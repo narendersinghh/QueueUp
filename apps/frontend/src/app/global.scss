@@ -20,6 +20,37 @@ body * {
   outline: none !important;
 }
 
+/* QueueUp: keyboard focus stays visible (brand yellow on dark, blue on light) */
+body *:focus-visible {
+  outline: 2px solid var(--qu-focus, #101ec5) !important;
+  outline-offset: 2px;
+}
+.dark {
+  --qu-focus: #f5d708;
+}
+.light {
+  --qu-focus: #101ec5;
+}
+
+body {
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--font-heading), 'Inter Tight', var(--font-body), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: #f5d708;
+  color: #0a0a0a;
+}
+
 .box {
   position: relative;
 }

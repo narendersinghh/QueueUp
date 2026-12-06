@@ -1,0 +1,12 @@
+QueueUp
+Copyright (C) 2026 Digital Nil
+
+This product is a modified version of Postiz (https://github.com/gitroomhq/postiz-app),
+Copyright (C) Gitroom and the Postiz contributors, licensed under the
+GNU Affero General Public License v3.0. The upstream version this fork is based on is
+v2.26.1 (commit 12e34e5). Modifications are listed in README.md and in the git history.
+
+QueueUp is distributed under the same license (see LICENSE).
+
+Bundled fonts: Inter and Inter Tight (SIL Open Font License 1.1), see
+apps/frontend/src/fonts/*/OFL.txt.

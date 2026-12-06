@@ -248,7 +248,7 @@ export const ConnectLink: FC<{
                     )
                   : t(
                       'connect_link_title',
-                      'Postiz wants to connect to your {{platform}}',
+                      'QueueUp wants to connect to your {{platform}}',
                       values
                     )}
               </h1>
@@ -314,7 +314,7 @@ export const ConnectLink: FC<{
                 <div>
                   {t(
                     'connect_link_redirect',
-                    'When you are done you will be sent to {{site}}, a website outside of Postiz',
+                    'When you are done you will be sent to {{site}}, a website outside of QueueUp',
                     values
                   )}
                 </div>
