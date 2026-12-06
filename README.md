@@ -4,11 +4,11 @@
 
 <h1 align="center">QueueUp</h1>
 
-<p align="center">Every client's social, queued up. A social media scheduler for agencies, by <a href="https://digitalnil.com">Digital Nil</a>.</p>
+<p align="center">Every client's social, queued up. An open-source social media scheduler for agencies, teams and creators.</p>
 
 ---
 
-QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. It keeps everything Postiz does (calendar, 30+ channels, analytics, team roles, media library, public API) and adds the fixes and features the Digital Nil team needed to run client accounts.
+QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. It keeps everything Postiz does (calendar, 30+ channels, analytics, team roles, media library, public API) and adds the fixes and features needed to run many client accounts from one place.
 
 ## What's different from Postiz
 

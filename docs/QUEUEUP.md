@@ -1,24 +1,23 @@
 # QueueUp setup notes
 
-This covers what changed from Postiz v2.26.1, the new environment variables, and how to move the existing `smm.digitalnil.in` deployment over.
+This covers what changed from Postiz v2.26.1, the new environment variables, and how to move an existing Postiz deployment over.
 
-## 1. Moving the current Hostinger deployment to QueueUp
+## 1. Moving an existing Postiz deployment to QueueUp
 
-The current deployment runs the upstream Postiz image with two startup patches: an X OAuth 2.0 helper (the `x-oauth2` project and the `xpatch` volume) and a LinkedIn `sed` in the `postiz-agly` compose `command` block. QueueUp has both fixes in its source code, so the patches go away.
+QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Postiz deployment works around these with startup patches (a custom compose `command:` that edits files with `sed`, a mounted patch volume, a helper container), those can go away.
 
-1. Build the image. Pushing to `main` or a `v*` tag runs `.github/workflows/build-image.yml`, which publishes `ghcr.io/narendersinghh/queueup` (`:edge` from `main`, `:latest` and `:vX.Y.Z` from tags). You can also run it by hand from the Actions tab (workflow_dispatch). The repository is private, so the package is too: on the VPS, run `docker login ghcr.io` with a GitHub token that has `read:packages`.
+1. Get the image. Pushing to `main` or a `v*` tag runs `.github/workflows/build-image.yml`, which publishes `ghcr.io/<owner>/queueup` (`:edge` from `main`, `:latest` and `:vX.Y.Z` from tags). You can also run it by hand from the Actions tab (workflow_dispatch). If your fork or its package is private, run `docker login ghcr.io` on the server with a GitHub token that has `read:packages`.
 2. Back up the database: `docker exec <postgres container> pg_dump -U <user> <db> > backup.sql`.
-3. In the `postiz-agly` compose file:
-   - set `image:` to `ghcr.io/narendersinghh/queueup:latest`;
-   - **delete the custom `command:` block** (the X patch and the LinkedIn `sed`);
-   - **remove the `xpatch` volume mount**. You can stop the separate `x-oauth2` helper project after the first successful X post;
-   - add the variables in section 2.
-   - Keep the service, volume and database names as they are, so the data stays where it is.
-4. Redeploy. On start the container runs `prisma db push`, which adds the new `HashtagGroup` table. Nothing existing changes.
+3. In your compose file:
+   - set `image:` to the QueueUp image, for example `ghcr.io/<owner>/queueup:latest`;
+   - **remove any custom `command:` block** and patch volumes that only existed to fix X or LinkedIn;
+   - add the variables in section 2;
+   - keep the service, volume and database names as they are, so the data stays where it is.
+4. Redeploy. On start the container runs `prisma db push`, which adds QueueUp's new tables. Nothing existing changes.
 5. Check:
    - the login page shows QueueUp;
    - X and LinkedIn channels still show as connected;
-   - the logs no longer print `x-oauth2: patched`. That line came from the old patch, so it should be gone.
+   - messages printed by the old patches are gone from the logs.
 
 ## 2. New environment variables
 
@@ -35,7 +34,7 @@ The current deployment runs the upstream Postiz image with two startup patches: 
 
 ### X
 - New connections use OAuth 2.0 when `X_CLIENT_ID` is set. Scopes: `tweet.read tweet.write users.read like.read media.write offline.access`. Tokens last 2 hours and are refreshed automatically.
-- Channels connected under OAuth 1.0a keep working. Reconnect @digitalnil7 once to move it to OAuth 2.0.
+- Channels connected under OAuth 1.0a keep working. Reconnect an X channel once to move it to OAuth 2.0.
 - X's pay-per-use API still needs credits. With $0 the post now fails with "X API credits are exhausted, add credits in the X developer console" instead of a generic error.
 
 ### LinkedIn
@@ -73,7 +72,7 @@ Clients connect their own accounts. Nobody has to share a password or get on a c
 1. Go to *Add channel* and click **Invite client** on a platform tile. The link button next to *Add channel* opens the same list.
 2. Pick the client (or "No client") and how long the link stays valid (1, 3, 7 or 14 days), then click *Create link*.
 3. Copy the link or send it straight from the dialog with **WhatsApp** or **Email**.
-4. The client opens it and sees "Digital Nil is asking to schedule posts on your Instagram account". The page lists what this allows and what it doesn't, including that we never see their password. They click *Continue with Instagram*, log in on Instagram's own page and allow access.
+4. The client opens it and sees "<your workspace> is asking to schedule posts on your Instagram account". The page lists what this allows and what it doesn't, including that we never see their password. They click *Continue with Instagram*, log in on Instagram's own page and allow access.
 5. The channel appears in QueueUp under that client. For Facebook, Instagram and LinkedIn Pages the client picks the Page during the flow, and the client assignment follows the Page they pick.
 
 Notes:
@@ -87,3 +86,65 @@ Notes:
 - **Instagram without a Facebook Page.** Meta's API only publishes to Business or Creator accounts linked to a Page. Twani Aesthetics, Apex Development and Apex Properties need their Instagram linked to their Page first.
 - **YouTube quota and the unverified Google app.** The default quota is 10,000 units a day, about 6 uploads. Request a quota increase and app verification in Google Cloud (project seo-dn).
 - **Passwords.** QueueUp never asks for a client's social media password. Platforms forbid it, and their APIs only accept the "log in and allow" flow (OAuth).
+
+## 7. Updates
+
+*Settings → Updates* shows the version QueueUp runs, the latest one on GitHub and what changed in between, and installs it with one click.
+
+### Who can use it
+
+The instance admin: a user with `isSuperAdmin` (the "admin" of the admin pages). An instance that has no such user is managed by the super admin of its oldest organization, the account that installed it. Everyone else gets a 403 and the section says that only the instance admin can manage updates. These settings belong to the whole instance, not to an organization.
+
+### What is compared
+
+- Every image built by `.github/workflows/build-image.yml` carries `QUEUEUP_COMMIT` (the commit), `QUEUEUP_VERSION` (the branch or tag) and `QUEUEUP_BUILT_AT`. A local build has none of them and shows "development".
+- **Latest commit** (default, branch `main`): compares the running commit with the head of the branch and lists up to 20 of the commits in between.
+- **Latest release**: compares it with the newest GitHub release, optionally including pre-releases.
+- It also shows whether the image of that commit is built yet (the workflow run of that commit) and links to the run. GitHub answers are cached for 10 minutes; *Check now* asks GitHub again.
+
+### Image tags
+
+Watchtower installs the newer image **of the tag the container already runs**, so the `image:` in `docker-compose.yaml` must match what is tracked:
+
+| Tracking | Image |
+|---|---|
+| Latest commit on `main` | `ghcr.io/narendersinghh/queueup:edge` |
+| Latest commit on another branch | `ghcr.io/narendersinghh/queueup:<branch>` (`/` becomes `-`), built with *Build image* or by hand from the Actions tab |
+| Latest release | `ghcr.io/narendersinghh/queueup:latest` (stable `vX.Y.Z` tags only) |
+| Latest release, with pre-releases | `ghcr.io/narendersinghh/queueup:next` (every `v*` tag) |
+
+Every image is also tagged with its ref (`main`, `v1.2.0`) and `sha-<commit>`, to go back to a known version.
+
+### One-click updates with Watchtower
+
+A container cannot replace itself, so *Update now* asks [Watchtower](https://containrrr.dev/watchtower/) in HTTP API mode to pull the newer image and recreate the QueueUp container. Without Watchtower, *Update now* shows the commands to run by hand: `docker compose pull && docker compose up -d`.
+
+1. Create a token: `openssl rand -hex 32`, and put it in a `.env` file next to `docker-compose.yaml`: `WATCHTOWER_TOKEN=<token>`.
+2. The `postiz` service already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
+3. Start it: `docker compose --profile updater up -d`. The `watchtower` service runs with `--label-enable --http-api-update --cleanup`: it only touches containers with the label, it only updates when QueueUp asks (no periodic polling) and it removes the old image.
+4. Private package: Watchtower needs the registry login. Run `docker login ghcr.io` on the server (a token with `read:packages`) and uncomment the `/root/.docker/config.json:/config.json:ro` volume of the watchtower service.
+5. Open *Settings → Updates* and click *Update now*. QueueUp is down for about a minute; the page waits for the new version and reloads by itself. If nothing changes within 5 minutes, check `docker logs watchtower`.
+
+Watchtower runs `containrrr/watchtower:1.7.1` with `DOCKER_API_VERSION=1.44` (Docker Engine 25 and newer refuse its default). On an older engine, lower it.
+
+| Variable | Where | Notes |
+|---|---|---|
+| `WATCHTOWER_URL` | postiz | `http://watchtower:8080`. Both must be set for one-click updates |
+| `WATCHTOWER_TOKEN` | postiz | The same value as `WATCHTOWER_HTTP_API_TOKEN` of the watchtower service |
+| `WATCHTOWER_HTTP_API_TOKEN` | watchtower | Watchtower does not start its API without it |
+| `QUEUEUP_COMMIT` / `QUEUEUP_VERSION` / `QUEUEUP_BUILT_AT` | image | Set by the build workflow, don't set them by hand |
+
+### Private repository and building images
+
+Under *Advanced* (closed by default): the repository (`narendersinghh/QueueUp` by default), the branch or releases to track, a GitHub token and automatic checks.
+
+- The token is only needed for a private repository, or to raise GitHub's limit from 60 to 5,000 requests an hour. Use a fine-grained token limited to this repository with **Contents: Read** and **Actions: Read** (add **Actions: Read and write** for *Build image*). It is stored encrypted (with `ENCRYPTION_PROVIDER` when it is set, otherwise with `JWT_SECRET`) and never sent back to the browser.
+- *Build image* starts the build workflow (`workflow_dispatch`) on the tracked branch or release tag, for when the latest commit has no image yet.
+- Errors from GitHub are explained in the card: 404 means the repository, branch or release doesn't exist, or it is private and there is no token; 401 means the token is wrong or expired; 403 means the rate limit was reached or the token has no access.
+
+### Security notes
+
+- Watchtower has the Docker socket, which is root on the server. Its API is only on the internal `postiz-network`; don't publish port 8080, and keep the token secret.
+- `--label-enable` keeps it away from the database, Redis and Temporal: only containers with the label are updated, and only when the instance admin clicks *Update now*.
+- An update installs whatever the tracked tag points to. Anyone who can push to `main` (or create a release) can ship code to this server, so protect the branch.
+- Back up the database before updating to a version with database changes: the container runs `prisma db push` on start.

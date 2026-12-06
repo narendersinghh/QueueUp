@@ -58,7 +58,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             </ul>
           </div>
           <div className="relative text-[13px] text-white/60">
-            {t('auth_footer', 'QueueUp by Digital Nil')}
+            {t('auth_footer', 'QueueUp, open-source social scheduling')}
           </div>
         </div>
       </div>
