@@ -777,6 +777,19 @@ export class IntegrationRepository {
     });
   }
 
+  getCustomerById(orgId: string, id: string) {
+    return this._customers.model.customer.findFirst({
+      where: {
+        id,
+        orgId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   getCustomerByName(orgId: string, name: string) {
     return this._customers.model.customer.findFirst({
       where: {

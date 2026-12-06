@@ -127,6 +127,7 @@ export class IntegrationManager {
   }
 
   async getAllIntegrations() {
+    const linkable = this.getLinkableSocialsIntegrations();
     return {
       social: await Promise.all(
         socialIntegrationList
@@ -139,6 +140,8 @@ export class IntegrationManager {
             isExternal: !!p.externalUrl,
             isWeb3: !!p.isWeb3,
             isChromeExtension: !!p.isChromeExtension,
+            // can be connected by the client with an invite link
+            linkable: linkable.includes(p.identifier),
             analyticsDays: p.analyticsDays?.() || [],
             ...(p.extensionCookies
               ? { extensionCookies: p.extensionCookies }

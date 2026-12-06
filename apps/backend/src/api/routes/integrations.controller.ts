@@ -23,6 +23,7 @@ import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/po
 import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
 import { IntegrationNameDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.name.dto';
 import { CustomerNameDto } from '@gitroom/nestjs-libraries/dtos/integrations/customer.name.dto';
+import { InviteConnectLinkDto } from '@gitroom/nestjs-libraries/dtos/integrations/invite.connect.link.dto';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
 import {
   Disconnect,
@@ -59,6 +60,22 @@ export class IntegrationsController {
     @Body() body: any
   ) {
     return this._integrationService.saveProviderPage(org.id, id, body);
+  }
+
+  // "Invite client to connect": a link the client opens to connect their own
+  // account, without sharing a password or joining a call
+  @Post('/connect-link')
+  @CheckPolicies([AuthorizationActions.Create, Sections.CHANNEL])
+  createInviteConnectLink(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: InviteConnectLinkDto
+  ) {
+    return this._integrationService.createInviteConnectLink(
+      org.id,
+      body.integration,
+      body.customerId,
+      body.expiresInDays
+    );
   }
 
   @Get('/:identifier/internal-plugs')

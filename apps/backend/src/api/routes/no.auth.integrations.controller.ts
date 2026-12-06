@@ -337,6 +337,16 @@ export class NoAuthIntegrationsController {
             : undefined)
       );
 
+    // a connect link made for a client adds the channel to that client
+    if (!refresh) {
+      await this._integrationService.assignConnectLinkCustomer(
+        org.id,
+        body.state,
+        createUpdate.id,
+        !!integrationProvider.isBetweenSteps
+      );
+    }
+
     // lets the dashboard ask for a reconnect when a feature needs more
     if (scopes) {
       await this._integrationService
@@ -421,8 +431,16 @@ export class NoAuthIntegrationsController {
   // The page of a connect link (POST /public/v1/integrations/connect), the
   // person who opens it may have no Postiz account
   @Get('/public/connect/:token')
-  getConnectLink(@Param('token') token: string) {
-    return this._integrationService.getConnectLink(token);
+  async getConnectLink(@Param('token') token: string) {
+    const link = await this._integrationService.getConnectLink(token);
+    const org = await this._organizationService.getOrgById(
+      await this._integrationService.getConnectLinkOrganization(token)
+    );
+    // the page is public: only the workspace's display name
+    return {
+      ...link,
+      ...(org?.name ? { organizationName: org.name } : {}),
+    };
   }
 
   // Capped per IP, since every attempt asks the platform for a new auth URL

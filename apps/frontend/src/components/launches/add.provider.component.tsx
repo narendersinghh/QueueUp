@@ -18,17 +18,20 @@ import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
-import copy from 'copy-to-clipboard';
 import { capitalize } from 'lodash';
+import { useInviteClient } from '@gitroom/frontend/components/launches/invite.client.modal';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
   const modal = useModals();
   const fetch = useFetch();
+  const t = useT();
   return useCallback(async () => {
     const data = await (await fetch('/integrations')).json();
     modal.openModal({
-      title: 'Add Channel',
+      title: invite
+        ? t('invite_client_pick_platform', 'Invite client to connect')
+        : 'Add Channel',
       withCloseButton: true,
       children: (
         <AddProviderComponent invite={!!invite} update={update} {...data} />
@@ -490,6 +493,8 @@ export const AddProviderComponent: FC<{
     isExternal: boolean;
     isWeb3: boolean;
     isChromeExtension?: boolean;
+    // can be connected by the client with an invite link
+    linkable?: boolean;
     extensionCookies?: Array<{
       name: string;
       domain: string;
@@ -517,9 +522,9 @@ export const AddProviderComponent: FC<{
   const router = useRouter();
   const fetch = useFetch();
   const modal = useModals();
+  const inviteClient = useInviteClient();
   const getSocialLink = useCallback(
     (
-        invite: boolean,
         identifier: string,
         isExternal: boolean,
         isWeb3: boolean,
@@ -601,16 +606,6 @@ export const AddProviderComponent: FC<{
               ),
               'warning'
             );
-            return;
-          }
-
-          if (invite) {
-            toaster.show(
-              'Invite link copied to clipboard, link will be available for 1 hour',
-              'success'
-            );
-            modal.closeAll();
-            copy(url);
             return;
           }
 
@@ -720,24 +715,22 @@ export const AddProviderComponent: FC<{
                 return true;
               }
 
-              return (
-                !item.isExternal &&
-                !item.isWeb3 &&
-                !item.isChromeExtension &&
-                !item.customFields
-              );
+              return !!item.linkable;
             })
             .map((item) => (
               <div
                 key={item.identifier}
-                onClick={getSocialLink(
-                  props.invite,
-                  item.identifier,
-                  item.isExternal,
-                  item.isWeb3,
-                  item.isChromeExtension,
-                  item.customFields
-                )}
+                onClick={
+                  props.invite
+                    ? () => inviteClient(item.identifier, item.name)
+                    : getSocialLink(
+                        item.identifier,
+                        item.isExternal,
+                        item.isWeb3,
+                        item.isChromeExtension,
+                        item.customFields
+                      )
+                }
                 {...(!!item.toolTip
                   ? {
                       'data-tooltip-id': 'tooltip',
@@ -751,6 +744,38 @@ export const AddProviderComponent: FC<{
                   'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer'
                 )}
               >
+                {!props.invite && !isMobile && !onboarding && item.linkable && (
+                  <button
+                    type="button"
+                    aria-label={t('invite_client', 'Invite client')}
+                    data-tooltip-id="tooltip"
+                    data-tooltip-content={t(
+                      'invite_client_tooltip',
+                      'Invite client: send a link so your client connects this account themselves'
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      inviteClient(item.identifier, item.name);
+                    }}
+                    className="absolute top-[6px] start-[6px] w-[24px] h-[24px] rounded-[6px] flex items-center justify-center text-textItemBlur hover:text-textColor hover:bg-boxHover"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                    >
+                      <path
+                        d="M6.6668 8.66599C6.9531 9.04875 7.31837 9.36545 7.73783 9.59462C8.1573 9.82379 8.62114 9.96007 9.0979 9.99422C9.57466 10.0284 10.0532 9.95957 10.501 9.79251C10.9489 9.62546 11.3555 9.36404 11.6935 9.02599L13.6935 7.02599C14.3007 6.39732 14.6366 5.55531 14.629 4.68132C14.6215 3.80733 14.2709 2.97129 13.6529 2.35326C13.0348 1.73524 12.1988 1.38467 11.3248 1.37708C10.4508 1.36948 9.60881 1.70547 8.98013 2.31266L7.83347 3.45266M9.33347 7.33266C9.04716 6.94991 8.68189 6.6332 8.26243 6.40403C7.84297 6.17486 7.37913 6.03858 6.90237 6.00444C6.4256 5.97029 5.94708 6.03908 5.49924 6.20614C5.0514 6.3732 4.64472 6.63461 4.3068 6.97266L2.3068 8.97266C1.69961 9.60133 1.36363 10.4433 1.37122 11.3173C1.37881 12.1913 1.72938 13.0274 2.3474 13.6454C2.96543 14.2634 3.80147 14.614 4.67546 14.6216C5.54945 14.6292 6.39146 14.2932 7.02013 13.686L8.16013 12.546"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                )}
                 <div>
                   <PlatformIcon
                     identifier={item.identifier}

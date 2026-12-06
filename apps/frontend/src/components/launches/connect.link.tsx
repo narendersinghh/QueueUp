@@ -12,6 +12,7 @@ interface ConnectLinkDetails {
   identifier: string;
   name: string;
   redirectTo?: string;
+  organizationName?: string;
 }
 
 const useConnectLink = (token: string) => {
@@ -32,37 +33,108 @@ const useConnectLink = (token: string) => {
 };
 
 const Wrapper: FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
+  <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden">
     {/* Background gradient decoration */}
     <div className="absolute inset-0 opacity-30">
-      <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#612BD3] rounded-full blur-[120px]" />
-      <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FC69FF] rounded-full blur-[120px]" />
+      <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
+      <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-boxFocused rounded-full blur-[120px]" />
     </div>
     {children}
   </div>
 );
 
-const Row: FC<{ icon: ReactNode; children: ReactNode }> = ({
-  icon,
+const Status: FC<{
+  success?: boolean;
+  title: string;
+  children: ReactNode;
+  identifier?: string;
+}> = ({ success, title, children, identifier }) => (
+  <Wrapper>
+    <div className="relative z-10 text-center px-[20px] max-w-[460px]">
+      <div className="relative w-[80px] h-[80px] mx-auto mb-[24px]">
+        <div
+          className={
+            success
+              ? 'w-full h-full rounded-full bg-green-500/20 flex items-center justify-center'
+              : 'w-full h-full rounded-full bg-red-500/20 flex items-center justify-center'
+          }
+        >
+          {success ? (
+            <svg
+              className="w-[40px] h-[40px] text-green-500"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                clipRule="evenodd"
+              />
+            </svg>
+          ) : (
+            <svg
+              className="w-[40px] h-[40px] text-red-500"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clipRule="evenodd"
+              />
+            </svg>
+          )}
+        </div>
+        {!!identifier && (
+          <div className="absolute -bottom-[4px] -end-[4px] w-[32px] h-[32px] rounded-full bg-newBgColorInner border border-newBorder flex items-center justify-center">
+            <PlatformIcon
+              identifier={identifier}
+              size={22}
+              iconClassName="w-[22px] h-[22px] rounded-full"
+              channel=""
+            />
+          </div>
+        )}
+      </div>
+      <div className="text-[28px] font-semibold mb-[12px]">{title}</div>
+      <div className="text-[16px] text-textItemBlur">{children}</div>
+    </div>
+  </Wrapper>
+);
+
+const Item: FC<{ allowed: boolean; children: ReactNode }> = ({
+  allowed,
   children,
 }) => (
-  <div className="flex gap-[12px] items-start">
+  <li className="flex gap-[10px] items-start">
     <svg
-      className="w-[20px] h-[20px] shrink-0 mt-[1px] text-[#FC69FF]"
+      className={
+        allowed
+          ? 'w-[18px] h-[18px] shrink-0 mt-[2px] text-green-500'
+          : 'w-[18px] h-[18px] shrink-0 mt-[2px] text-red-500'
+      }
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {icon}
+      {allowed ? (
+        <path d="M5 12l5 5L20 7" />
+      ) : (
+        <path d="M6 6l12 12M18 6L6 18" />
+      )}
     </svg>
     <div className="flex-1">{children}</div>
-  </div>
+  </li>
 );
 
-export const ConnectLink: FC<{ token: string }> = ({ token }) => {
+export const ConnectLink: FC<{
+  token: string;
+  // back from the platform: the channel is connected
+  connected?: boolean;
+}> = ({ token, connected }) => {
   const t = useT();
   const fetch = useFetch();
   const { data, error, isLoading, mutate } = useConnectLink(token);
@@ -95,161 +167,157 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
     }
   }, [token]);
 
+  // i18next escapes interpolated values for HTML, React already does
+  const values = {
+    platform: data?.name || '',
+    site: data?.redirectTo,
+    organization: data?.organizationName,
+    interpolation: { escapeValue: false },
+  };
+
   if (isLoading) {
     return (
       <Wrapper>
         <div className="relative z-10 flex justify-center">
-          <div className="w-[48px] h-[48px] border-[3px] border-[#612BD3] border-t-transparent rounded-full animate-spin" />
+          <div className="w-[48px] h-[48px] border-[3px] border-btnPrimary border-t-transparent rounded-full animate-spin" />
         </div>
       </Wrapper>
+    );
+  }
+
+  if (connected) {
+    return (
+      <Status
+        success
+        identifier={data?.identifier}
+        title={t('connect_link_done', "You're all set!")}
+      >
+        {data?.organizationName
+          ? t(
+              'connect_link_done_description_org',
+              'Your {{platform}} account is now connected and {{organization}} can schedule posts on it. You can close this page.',
+              values
+            )
+          : t(
+              'connect_link_done_description',
+              'Your account is now connected. You can close this page.'
+            )}
+      </Status>
     );
   }
 
   if (error || !data) {
     return (
-      <Wrapper>
-        <div className="relative z-10 text-center px-[20px]">
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
-            <svg
-              className="w-[40px] h-[40px] text-red-500"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-          <div className="text-[28px] font-semibold mb-[12px]">
-            {t('connect_link_expired', 'This link is no longer valid')}
-          </div>
-          <div className="text-[16px] text-[#9C9C9C] max-w-[400px]">
-            {t(
-              'connect_link_expired_description',
-              'Connection links work for one hour. Ask whoever sent it to you for a new one.'
-            )}
-          </div>
-        </div>
-      </Wrapper>
+      <Status title={t('connect_link_expired', 'This link is no longer valid')}>
+        {t(
+          'connect_link_expired_ask',
+          'This link has expired. Ask whoever sent it to you for a new one.'
+        )}
+      </Status>
     );
   }
-
-  // i18next escapes interpolated values for HTML, React already does
-  const values = {
-    platform: data.name,
-    site: data.redirectTo,
-    interpolation: { escapeValue: false },
-  };
 
   return (
     <Wrapper>
       <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
-        <div className="bg-[#1A1919] rounded-[16px] overflow-hidden flex flex-col">
-          <div className="relative h-[140px] bg-[#141313] overflow-hidden flex items-center justify-center gap-[14px]">
-            <div className="absolute -top-[70px] left-[5%] w-[260px] h-[200px] bg-[#612BD3] rounded-full blur-[60px] opacity-80" />
-            <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-[#FC69FF] rounded-full blur-[70px] opacity-60" />
-            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.22)_1px,transparent_1px)] bg-[length:7px_7px]" />
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
-              <img
-                src="/postiz.svg"
-                alt="Postiz"
-                className="w-[40px] h-[44px]"
-              />
-            </div>
-            <div className="relative w-[36px] h-[36px] rounded-[10px] bg-[#1A1919] border border-[#2A2929] flex items-center justify-center">
-              <svg
-                className="w-[18px] h-[18px]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 17H7a5 5 0 010-10h2" />
-                <path d="M15 7h2a5 5 0 010 10h-2" />
-                <path d="M8 12h8" />
-              </svg>
-            </div>
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+        <div className="bg-newBgColorInner border border-newBorder rounded-[16px] overflow-hidden flex flex-col">
+          <div className="relative h-[140px] bg-newBgColor overflow-hidden flex items-center justify-center">
+            <div className="absolute -top-[70px] left-[5%] w-[260px] h-[200px] bg-btnPrimary rounded-full blur-[60px] opacity-60" />
+            <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-boxFocused rounded-full blur-[70px] opacity-40" />
+            <div className="relative w-[80px] h-[80px] rounded-[20px] bg-newBgColorInner border-[2px] border-newBorder shadow-[0_8px_24px_rgba(0,0,0,0.25)] flex items-center justify-center">
               <PlatformIcon
                 identifier={data.identifier}
-                size={44}
-                iconClassName="w-[44px] h-[44px] rounded-[10px]"
+                size={48}
+                iconClassName="w-[48px] h-[48px] rounded-[12px]"
                 channel=""
               />
             </div>
           </div>
 
-          <div className="p-[32px] flex flex-col gap-[24px]">
-            <h1 className="text-[24px] leading-[32px] font-semibold text-center">
-              {t(
-                'connect_link_title',
-                'Postiz wants to connect to your {{platform}}',
-                values
-              )}
-            </h1>
+          <div className="p-[32px] mobile:p-[20px] flex flex-col gap-[24px]">
+            <div className="flex flex-col gap-[8px] text-center">
+              <div className="text-[14px] font-[600] text-textItemBlur">
+                {data.name}
+              </div>
+              <h1 className="text-[24px] leading-[32px] font-semibold">
+                {data.organizationName
+                  ? t(
+                      'connect_link_title_org',
+                      '{{organization}} is asking to schedule posts on your {{platform}} account',
+                      values
+                    )
+                  : t(
+                      'connect_link_title',
+                      'Postiz wants to connect to your {{platform}}',
+                      values
+                    )}
+              </h1>
+              <div className="text-[14px] text-textItemBlur">
+                {t(
+                  'connect_link_subtitle',
+                  'You log in on {{platform}} yourself and choose to allow access. It takes less than a minute.',
+                  values
+                )}
+              </div>
+            </div>
 
-            <div className="border border-[#2A2929] rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
-              <Row
-                icon={
-                  <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
-                }
-              >
+            <div className="grid grid-cols-2 mobile:grid-cols-1 gap-[12px] text-[14px]">
+              <div className="border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[10px]">
+                <div className="text-[12px] uppercase tracking-[0.5px] font-[600] text-textItemBlur">
+                  {t('connect_link_allows', 'This allows')}
+                </div>
+                <ul className="flex flex-col gap-[10px]">
+                  <Item allowed={true}>
+                    {t(
+                      'connect_link_allows_posts',
+                      'Scheduling and publishing posts on your account'
+                    )}
+                  </Item>
+                  <Item allowed={true}>
+                    {t(
+                      'connect_link_allows_profile',
+                      'Showing your account name and picture'
+                    )}
+                  </Item>
+                </ul>
+              </div>
+              <div className="border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[10px]">
+                <div className="text-[12px] uppercase tracking-[0.5px] font-[600] text-textItemBlur">
+                  {t('connect_link_not_allows', 'This does not')}
+                </div>
+                <ul className="flex flex-col gap-[10px]">
+                  <Item allowed={false}>
+                    {t(
+                      'connect_link_no_password',
+                      'Share your password: we never see it'
+                    )}
+                  </Item>
+                  <Item allowed={false}>
+                    {t(
+                      'connect_link_no_lock_in',
+                      'Lock you in: you can remove the access at any time from your {{platform}} settings',
+                      values
+                    )}
+                  </Item>
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-[8px] text-[13px] text-textItemBlur">
+              <div>
                 {t(
                   'connect_link_trust',
                   'Only continue if you trust whoever sent you this link'
                 )}
-              </Row>
-              <Row
-                icon={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" />}
-              >
-                {t(
-                  'connect_link_automate',
-                  'Postiz will automate your {{platform}} account: it can schedule and publish posts on your behalf',
-                  values
-                )}
-              </Row>
-              <Row
-                icon={
-                  <>
-                    <rect x="4" y="4" width="16" height="6" rx="1.5" />
-                    <rect x="4" y="14" width="16" height="6" rx="1.5" />
-                    <path d="M8 7h.01M8 17h.01" />
-                  </>
-                }
-              >
-                {t(
-                  'connect_link_system',
-                  'Everything goes through the Postiz system: your account is added to a Postiz workspace and managed from there'
-                )}
-              </Row>
+              </div>
               {!!data.redirectTo && (
-                <Row
-                  icon={
-                    <>
-                      <path d="M14 5h5v5" />
-                      <path d="M19 5l-8 8" />
-                      <path d="M11 6H6a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-5" />
-                    </>
-                  }
-                >
+                <div>
                   {t(
                     'connect_link_redirect',
                     'When you are done you will be sent to {{site}}, a website outside of Postiz',
                     values
                   )}
-                </Row>
-              )}
-            </div>
-
-            <div className="text-[12px] uppercase tracking-[0.5px] text-[#9C9C9C] text-center">
-              {t(
-                'connect_link_next',
-                'You will be taken to {{platform}} to sign in and approve the access',
-                values
+                </div>
               )}
             </div>
 
@@ -257,15 +325,25 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               <button
                 onClick={connect}
                 disabled={submitting}
-                className="bg-[#612BD3] hover:bg-[#7B3FF2] disabled:opacity-50 text-white rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
+                className="bg-btnPrimary hover:opacity-90 disabled:opacity-50 text-white rounded-[10px] h-[52px] px-[16px] text-[16px] font-semibold transition-opacity flex items-center justify-center gap-[10px]"
               >
-                {submitting
-                  ? t('connect_link_connecting', 'Connecting...')
-                  : t(
-                      'connect_link_continue',
-                      'Continue to {{platform}}',
+                {submitting ? (
+                  t('connect_link_connecting', 'Connecting...')
+                ) : (
+                  <>
+                    <PlatformIcon
+                      identifier={data.identifier}
+                      size={22}
+                      iconClassName="w-[22px] h-[22px] rounded-full"
+                      channel=""
+                    />
+                    {t(
+                      'connect_link_continue_with',
+                      'Continue with {{platform}}',
                       values
                     )}
+                  </>
+                )}
               </button>
               {failed && (
                 <div className="text-[14px] text-red-500 text-center">
@@ -276,7 +354,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                     )}
                 </div>
               )}
-              <div className="text-[12px] text-[#9C9C9C] text-center">
+              <div className="text-[12px] text-textItemBlur text-center">
                 {t(
                   'connect_link_close',
                   'Not what you expected? Close this page and nothing will be connected.'
@@ -286,9 +364,9 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
           </div>
         </div>
 
-        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-[#9C9C9C]">
+        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-textItemBlur">
           {t('connect_link_secured_by', 'Secured by')}
-          <span className="text-white flex">
+          <span className="text-newTextColor flex">
             <LogoTextComponent />
           </span>
         </div>

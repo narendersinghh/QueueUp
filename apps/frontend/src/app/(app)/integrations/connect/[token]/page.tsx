@@ -7,7 +7,13 @@ export default async function Page(props: {
   params: Promise<{
     token: string;
   }>;
+  searchParams: Promise<{
+    added?: string;
+  }>;
 }) {
   const { token } = await props.params;
-  return <ConnectLink token={token} />;
+  // an invite link of the dashboard sends the person back here once the
+  // platform approved the access
+  const { added } = await props.searchParams;
+  return <ConnectLink token={token} connected={!!added} />;
 }

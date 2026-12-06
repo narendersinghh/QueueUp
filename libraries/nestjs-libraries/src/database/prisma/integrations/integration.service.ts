@@ -614,6 +614,20 @@ export class IntegrationService {
       throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
     }
 
+    // the channel came from a connect link made for a client, and the page may
+    // have been saved on another (existing) channel
+    const customerId = await ioRedis
+      .get(`connectLinkCustomer:${id}`)
+      .catch((): null => null);
+    if (customerId) {
+      await ioRedis.del(`connectLinkCustomer:${id}`).catch(() => {});
+      await this.assignExistingCustomer(org, saved.id, customerId).catch(
+        (err) => {
+          console.log('Failed to add the channel to the client:', err);
+        }
+      );
+    }
+
     return { success: true };
   }
 
@@ -624,7 +638,16 @@ export class IntegrationService {
   async createConnectLink(
     org: string,
     integration: string,
-    redirectUrl?: string
+    redirectUrl?: string,
+    options: {
+      // the client (customer) the connected channel is added to
+      customerId?: string;
+      // seconds the link works, an hour unless the app asks for longer
+      expiresIn?: number;
+      // without a redirectUrl, send the person back to the link's own page,
+      // that shows them the channel is connected
+      returnToLink?: boolean;
+    } = {}
   ) {
     if (
       !this._integrationManager
@@ -647,21 +670,101 @@ export class IntegrationService {
     }
 
     const token = randomBytes(32).toString('hex');
+    const url = `${process.env.FRONTEND_URL}/integrations/connect/${token}`;
     await ioRedis.set(
       `connectLink:${token}`,
       JSON.stringify({
         org,
         integration,
-        redirectUrl,
+        redirectUrl: redirectUrl || (options.returnToLink ? url : undefined),
+        // only an address given by the caller is named as an outside website
         redirectTo: redirectUrl
           ? this.connectLinkRedirectHost(redirectUrl)
           : undefined,
+        ...(options.customerId ? { customerId: options.customerId } : {}),
       }),
       'EX',
-      3600
+      options.expiresIn || 3600
     );
 
-    return { url: `${process.env.FRONTEND_URL}/integrations/connect/${token}` };
+    return { url };
+  }
+
+  // "Invite client to connect" of the dashboard: a connect link that works for
+  // days instead of an hour, and adds the channel to one of the org's clients
+  async createInviteConnectLink(
+    org: string,
+    integration: string,
+    customerId?: string,
+    expiresInDays = 7
+  ) {
+    if (
+      customerId &&
+      !(await this._integrationRepository.getCustomerById(org, customerId))
+    ) {
+      throw new HttpException('Client not found', HttpStatus.BAD_REQUEST);
+    }
+
+    const expiresIn = expiresInDays * 24 * 3600;
+    const { url } = await this.createConnectLink(org, integration, undefined, {
+      customerId,
+      expiresIn,
+      returnToLink: true,
+    });
+
+    return {
+      url,
+      expiresAt: dayjs().add(expiresIn, 'second').toISOString(),
+    };
+  }
+
+  // A connect link made for a client: the channel it connected joins that
+  // client. A channel that still has a page to pick keeps the client by its
+  // id, the pick can save the page on another (existing) channel
+  async assignConnectLinkCustomer(
+    org: string,
+    state: string,
+    integrationId: string,
+    betweenSteps: boolean
+  ) {
+    try {
+      const customerId = await ioRedis.get(`customer:${state}`);
+      if (!customerId) {
+        return;
+      }
+      await ioRedis.del(`customer:${state}`);
+
+      await this.assignExistingCustomer(org, integrationId, customerId);
+
+      if (betweenSteps) {
+        await ioRedis.set(
+          `connectLinkCustomer:${integrationId}`,
+          customerId,
+          'EX',
+          7 * 24 * 3600
+        );
+      }
+    } catch (err) {
+      // the channel is connected either way, it can be moved to the client
+      // from the dashboard
+      console.log('Failed to add the channel to the client:', err);
+    }
+  }
+
+  private async assignExistingCustomer(
+    org: string,
+    integrationId: string,
+    customerId: string
+  ) {
+    // the client may have been deleted since the link was made
+    if (!(await this._integrationRepository.getCustomerById(org, customerId))) {
+      return;
+    }
+    await this._integrationRepository.updateIntegrationGroup(
+      org,
+      integrationId,
+      customerId
+    );
   }
 
   // The browser is sent to this URL with the result added to its query string,
@@ -692,6 +795,7 @@ export class IntegrationService {
       integration: string;
       redirectUrl?: string;
       redirectTo?: string;
+      customerId?: string;
     } | null;
     if (!link) {
       throw new HttpException(
@@ -722,7 +826,8 @@ export class IntegrationService {
   // dashboard, the platform sends them back to /integrations/social/:provider.
   // The link stays valid until it expires, so they can come back and try again
   async startConnectLink(token: string) {
-    const { org, integration, redirectUrl } = await this.loadConnectLink(token);
+    const { org, integration, redirectUrl, customerId } =
+      await this.loadConnectLink(token);
     const provider = this._integrationManager.getSocialIntegration(integration);
 
     try {
@@ -732,6 +837,9 @@ export class IntegrationService {
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
       if (redirectUrl) {
         await ioRedis.set(`redirect:${state}`, redirectUrl, 'EX', 3600);
+      }
+      if (customerId) {
+        await ioRedis.set(`customer:${state}`, customerId, 'EX', 3600);
       }
 
       return { url };
