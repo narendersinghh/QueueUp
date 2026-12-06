@@ -168,7 +168,7 @@ Meta, X and LinkedIn ask for a privacy policy, terms of service and a data-delet
 | Terms of service | `https://<your domain>/legal/terms` |
 | Data deletion | `https://<your domain>/legal/data-deletion` |
 
-The pages are public (no login) and linked from the login screen. The instance admin fills in the company name, contact email, website, address and effective date under **Settings → System → Legal pages**; until then the company name falls back to the domain. Each page has a built-in template that covers Meta, X, LinkedIn and Google/YouTube (including Google's Limited Use rules), and can be replaced with your own text (`## ` for headings, `- ` for list items, up to 20,000 characters a page).
+The pages are public (no login) and linked from the login screen. The instance admin fills in the company name, contact email, website, address and effective date under **Settings → System → Legal pages**; until then the values of `LEGAL_COMPANY_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_ADDRESS`, `LEGAL_WEBSITE` and `LEGAL_EFFECTIVE_DATE` (YYYY-MM-DD) in the compose file are used, and without those the company name falls back to the domain. A value saved in Settings always wins over the compose file. Each page has a built-in template that covers Meta, X, LinkedIn and Google/YouTube (including Google's Limited Use rules), and can be replaced with your own text (`## ` for headings, `- ` for list items, up to 20,000 characters a page).
 
 Where to paste them:
 

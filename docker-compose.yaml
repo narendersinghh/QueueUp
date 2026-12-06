@@ -124,6 +124,13 @@ services:
       WATCHTOWER_URL: 'http://watchtower:8080'
       WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'
 
+      # === Legal pages (/legal/*), used until saved in Settings > Legal pages
+      # LEGAL_COMPANY_NAME: ''
+      # LEGAL_CONTACT_EMAIL: ''
+      # LEGAL_ADDRESS: ''
+      # LEGAL_WEBSITE: ''
+      # LEGAL_EFFECTIVE_DATE: '' # YYYY-MM-DD
+
       # === Short Link Service Settings (Optional - leave blank if unused)
       # DUB_TOKEN: ""
       # DUB_API_ENDPOINT: "https://api.dub.co"

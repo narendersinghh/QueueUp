@@ -42,6 +42,19 @@ export const DEFAULT_LEGAL_PAGES: LegalPages = {
   contactEmail: '',
 };
 
+// Details set on the server (LEGAL_* in the compose file) fill what the
+// instance admin has not saved in Settings → Legal pages
+const legalPagesFromEnv = (): Partial<LegalPages> =>
+  Object.fromEntries(
+    Object.entries({
+      companyName: process.env.LEGAL_COMPANY_NAME,
+      contactEmail: process.env.LEGAL_CONTACT_EMAIL,
+      address: process.env.LEGAL_ADDRESS,
+      website: process.env.LEGAL_WEBSITE,
+      effectiveDate: process.env.LEGAL_EFFECTIVE_DATE,
+    }).filter(([, v]) => !!v?.trim())
+  );
+
 // Without an encryption provider (ENCRYPTION_PROVIDER) the EncryptionService
 // stores values plain, the token is then encrypted with the JWT secret like the
 // OAuth app secrets, so it is never stored plain
@@ -132,11 +145,14 @@ export class InstanceSettingsService {
     const value = await this._instanceSettingsRepository.getSetting(
       LEGAL_PAGES_KEY
     );
+    let saved: Partial<LegalPages> = {};
     try {
-      return { ...DEFAULT_LEGAL_PAGES, ...(value ? JSON.parse(value) : {}) };
-    } catch {
-      return { ...DEFAULT_LEGAL_PAGES };
-    }
+      saved = value ? JSON.parse(value) : {};
+    } catch {}
+    const filled = Object.fromEntries(
+      Object.entries(saved).filter(([, v]) => !!v)
+    );
+    return { ...DEFAULT_LEGAL_PAGES, ...legalPagesFromEnv(), ...filled };
   }
 
   async saveLegalPages(pages: LegalPages) {
