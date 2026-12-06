@@ -4,11 +4,17 @@ import {
   PostComment,
   withProvider,
 } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { FC } from 'react';
+import { FC, useMemo } from 'react';
 import { Select } from '@gitroom/react/form/select';
 import { Checkbox } from '@gitroom/react/form/checkbox';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
+import {
+  InstagramDto,
+  instagramCaptionLimitError,
+} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
+import { InstagramUserTags } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.user.tags';
+import { FacebookLocationSelector } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.location';
+import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { InstagramCollaboratorsTags } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.tags';
 import { InstagramAudioSelector } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.audio';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
@@ -40,11 +46,24 @@ const InstagramCollaborators: FC<{
 }> = (props) => {
   const t = useT();
   const { watch, register, formState, control } = useSettings();
-  const { integration } = useIntegration();
+  const { integration, value } = useIntegration();
   const postCurrentType = watch('post_type');
   const isTrialReel = watch('is_trial_reel');
   // The Audio API is only available with Facebook Login, not Instagram Login
   const supportsAudio = integration?.identifier === 'instagram';
+  // Searching places needs a Facebook token, with Instagram Login the place
+  // is given by its Facebook Page ID
+  const supportsLocationSearch = integration?.identifier === 'instagram';
+  const firstContent = value?.[0]?.content || '';
+  // Instagram rejects a caption over its hashtag / mention limits, the post
+  // fails with the same message when it is published
+  const captionError = useMemo(
+    () =>
+      postCurrentType === 'story'
+        ? ''
+        : instagramCaptionLimitError(stripHtmlValidation('none', firstContent)),
+    [firstContent, postCurrentType]
+  );
   return (
     <>
       <Select
@@ -61,6 +80,10 @@ const InstagramCollaborators: FC<{
         ))}
       </Select>
 
+      {!!captionError && (
+        <div className="mt-[18px] text-[14px] text-red-400">{captionError}</div>
+      )}
+
       {postCurrentType !== 'story' && (
         <InstagramCollaboratorsTags
           label="Collaborators (max 3) - accounts can't be private"
@@ -68,6 +91,48 @@ const InstagramCollaborators: FC<{
             value: [],
           })}
         />
+      )}
+
+      {postCurrentType !== 'story' && (
+        <div className="mt-[18px]">
+          <FacebookLocationSelector
+            label={t('instagram_location_label', 'Location')}
+            searchable={supportsLocationSearch}
+            {...register('location')}
+          />
+        </div>
+      )}
+
+      {postCurrentType !== 'story' && (
+        <div className="mt-[18px]">
+          <InstagramUserTags
+            label={t(
+              'instagram_user_tags_label',
+              'Tag people (max 20, photos only - first photo of a carousel)'
+            )}
+            {...register('user_tags', {
+              value: [],
+            })}
+          />
+        </div>
+      )}
+
+      {postCurrentType !== 'story' && (
+        <div className="mt-[18px] flex flex-col gap-[6px]">
+          <Checkbox
+            label={t(
+              'instagram_hashtags_first_comment',
+              'Move hashtags to the first comment'
+            )}
+            {...register('hashtags_first_comment')}
+          />
+          <div className="text-[12px] opacity-70">
+            {t(
+              'instagram_hashtags_first_comment_note',
+              'The lines of hashtags and the hashtags ending the caption are posted as the first comment, hashtags inside a sentence stay in the caption'
+            )}
+          </div>
+        </div>
       )}
 
       {postCurrentType === 'post' && (

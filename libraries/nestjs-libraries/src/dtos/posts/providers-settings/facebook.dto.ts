@@ -1,9 +1,13 @@
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDefined,
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   ValidateIf,
+  ValidateNested,
   IsUrl,
 } from 'class-validator';
 import { JSONSchema } from 'class-validator-jsonschema';
@@ -100,6 +104,20 @@ export const FACEBOOK_PRESETS: FacebookPreset[] = [
   { id: '1365883126823705', name: 'Solid blue' },
 ];
 
+export class FacebookLocation {
+  // a Facebook Page id with a location
+  @IsDefined()
+  @IsString()
+  @Matches(/^\d+$/, {
+    message: 'The location must be a numeric Facebook Page ID',
+  })
+  id: string;
+
+  @IsDefined()
+  @IsString()
+  name: string;
+}
+
 export class FacebookDto {
   @JSONSchema({
     description:
@@ -135,4 +153,13 @@ export class FacebookDto {
       'Labels the post as AI generated. Text, link and photo posts only - Facebook has no AI label for the video posts and stories published here, so it is discarded for those.',
   })
   made_with_ai?: boolean;
+
+  @Type(() => FacebookLocation)
+  @ValidateNested()
+  @IsOptional()
+  @JSONSchema({
+    description:
+      'Location (check-in): a Facebook Page ID that has a location and its name. Text, link and photo posts only, not videos or stories.',
+  })
+  location?: FacebookLocation;
 }

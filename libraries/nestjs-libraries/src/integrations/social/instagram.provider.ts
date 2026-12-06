@@ -18,7 +18,11 @@ import {
   SocialAbstract,
   ValidityMedia,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
+import {
+  InstagramDto,
+  instagramCaptionLimitError,
+  splitInstagramHashtags,
+} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import {
@@ -105,6 +109,11 @@ export class InstagramProvider
       );
       if (!hasVideo) {
         return 'Audio can only be added to a video Reel';
+      }
+    }
+    if (settings?.user_tags?.length && settings?.post_type !== 'story') {
+      if (!firstPost.some((f) => !hasExtension(f?.path, 'mp4'))) {
+        return 'Instagram can only tag people in photos';
       }
     }
     return true;
@@ -475,13 +484,23 @@ export class InstagramProvider
     token: string
   ): Promise<Omit<AuthTokenDetails, 'refreshToken' | 'expiresIn'>> {
     const [accessToken, userToken] = token.split('___');
-    const findPage = (await this.pages(accessToken)).find(
-      (p) => p.id === requiredId
+
+    // only the page of the Instagram account is needed: stop listing there
+    let pageId: string | undefined;
+    await FacebookProvider.metaPages(
+      accessToken,
+      'id,instagram_business_account',
+      (pages) => {
+        pageId = pages.find(
+          (p: any) => p.instagram_business_account?.id === requiredId
+        )?.id;
+        return !!pageId;
+      }
     );
 
     const information = await this.fetchPageInformation(accessToken, {
       id: requiredId,
-      pageId: findPage?.pageId!,
+      pageId: pageId!,
     });
 
     return {
@@ -576,60 +595,23 @@ export class InstagramProvider
     const seenPageIds = new Set<string>();
     const allFacebookPages: any[] = [];
 
-    const fetchPaginated = async (startUrl: string) => {
-      let nextUrl: string | undefined = startUrl;
-      while (nextUrl) {
-        const response = await (await fetch(nextUrl)).json();
-        if (response.data) {
-          for (const page of response.data) {
-            if (!seenPageIds.has(page.id)) {
-              seenPageIds.add(page.id);
-              allFacebookPages.push(page);
-            }
+    // the pages shared in the OAuth dialog, then the ones of the user's
+    // business portfolios that were not selected during that step. The
+    // Instagram account comes with its page (field expansion): no call per
+    // account, unless Meta refused the expansion.
+    await FacebookProvider.metaPages(
+      accessToken,
+      'id,instagram_business_account{id,name,username,profile_picture_url},username,name,access_token,picture.type(large)',
+      (pages) => {
+        for (const page of pages) {
+          if (!seenPageIds.has(page.id)) {
+            seenPageIds.add(page.id);
+            allFacebookPages.push(page);
           }
         }
-        nextUrl = response.paging?.next;
-      }
-    };
-
-    // Fetch pages the user explicitly shared during the OAuth dialog
-    await fetchPaginated(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/accounts?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
+      },
+      'id,instagram_business_account,username,name,access_token,picture.type(large)'
     );
-
-    // Also fetch pages via Business Manager API to discover pages
-    // not selected during the OAuth page selection step
-    try {
-      let bizUrl:
-        | string
-        | undefined = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/businesses?access_token=${accessToken}`;
-
-      while (bizUrl) {
-        const bizResponse = await (await fetch(bizUrl)).json();
-        if (bizResponse.data) {
-          for (const business of bizResponse.data) {
-            try {
-              await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/owned_pages?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
-              );
-            } catch {
-              // Continue with other businesses
-            }
-
-            try {
-              await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/client_pages?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
-              );
-            } catch {
-              // Continue with other businesses
-            }
-          }
-        }
-        bizUrl = bizResponse.paging?.next;
-      }
-    } catch {
-      // Business Manager API not available for all users
-    }
 
     const onlyConnectedAccounts = await Promise.all(
       allFacebookPages
@@ -638,11 +620,13 @@ export class InstagramProvider
           return {
             pageId: p.id,
             disabledReason: !p.access_token ? 'not_granted' : undefined,
-            ...(await (
-              await fetch(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${p.instagram_business_account.id}?fields=name,profile_picture_url&access_token=${accessToken}`
-              )
-            ).json()),
+            ...(p.instagram_business_account.username
+              ? p.instagram_business_account
+              : await (
+                  await fetch(
+                    `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${p.instagram_business_account.id}?fields=name,profile_picture_url&access_token=${accessToken}`
+                  )
+                ).json()),
             id: p.instagram_business_account.id,
           };
         })
@@ -662,11 +646,24 @@ export class InstagramProvider
     data: { pageId: string; id: string }
   ) {
     const [accessToken, userToken] = token.split('___');
-    const { access_token, ...all } = await (
+    // the page token and the Instagram account in one call
+    const page = await (
       await fetch(
-        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.pageId}?fields=access_token,name,picture.type(large)&access_token=${accessToken}`
+        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${
+          data.pageId
+        }?fields=${encodeURIComponent(
+          'access_token,name,picture.type(large),instagram_business_account{id,username,name,profile_picture_url}'
+        )}&access_token=${accessToken}`
       )
     ).json();
+
+    const { access_token } = page?.error
+      ? await (
+          await fetch(
+            `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.pageId}?fields=access_token,name,picture.type(large)&access_token=${accessToken}`
+          )
+        ).json()
+      : page;
 
     if (!access_token) {
       throw new Error(
@@ -674,11 +671,15 @@ export class InstagramProvider
       );
     }
 
-    const { id, name, profile_picture_url, username } = await (
-      await fetch(
-        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.id}?fields=username,name,profile_picture_url&access_token=${accessToken}`
-      )
-    ).json();
+    const { id, name, profile_picture_url, username } =
+      page?.instagram_business_account?.id === data.id &&
+      page.instagram_business_account.username
+        ? page.instagram_business_account
+        : await (
+            await fetch(
+              `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.id}?fields=username,name,profile_picture_url&access_token=${accessToken}`
+            )
+          ).json();
 
     return {
       id,
@@ -775,6 +776,33 @@ export class InstagramProvider
     }
   }
 
+  // The hashtags moved out of the caption, as the first comment. The post is
+  // live: never fail (and risk re-publishing) it over the comment.
+  private async igHashtagsComment(
+    mediaId: string,
+    hashtags: string,
+    accessToken: string,
+    type: string
+  ) {
+    try {
+      await this.fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/${mediaId}/comments?message=${encodeURIComponent(
+          hashtags
+        )}&access_token=${accessToken}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(30000),
+        },
+        'hashtags comment'
+      );
+    } catch (err) {
+      console.warn('Instagram did not add the hashtags comment to the post', {
+        mediaId,
+        message: (err as any)?.message,
+      });
+    }
+  }
+
   // The post is live, the permalink is only cosmetic: never fail (and risk
   // re-publishing) a live post over it.
   private async igPermalink(
@@ -805,6 +833,44 @@ export class InstagramProvider
     const [accessToken] = token.split('___');
     const [firstPost] = postDetails;
     const isStory = firstPost.settings.post_type === 'story';
+
+    // Instagram rejects the whole caption over its hashtag / mention limits
+    // (stories have no caption): fail before any container is created
+    const captionError = !isStory
+      ? instagramCaptionLimitError(firstPost.message)
+      : '';
+    if (captionError) {
+      throw new BadBody(this.identifier, '{}', '{}', captionError);
+    }
+
+    // the hashtags that are not part of a sentence move to the first comment,
+    // posted by finalizePost once the media is published
+    const { caption: message, hashtags } =
+      !isStory && this.assetBoolean(firstPost.settings.hashtags_first_comment)
+        ? splitInstagramHashtags(firstPost.message)
+        : { caption: firstPost.message, hashtags: [] as string[] };
+
+    // location_id goes on the single image / Reel container, or on the
+    // carousel container (not its children), never on stories
+    const locationId =
+      !isStory && firstPost.settings.location?.id
+        ? String(firstPost.settings.location.id)
+        : '';
+
+    // People tags are on photos only (not videos or stories): on a single
+    // photo, or on the first photo of a carousel, which is the one shown first
+    const userTags = !isStory
+      ? (firstPost.settings.user_tags || [])
+          .filter((p) => p?.username)
+          .map((p) => ({
+            username: this.stripHandle(String(p.username)),
+            x: Math.min(1, Math.max(0, Number(p.x ?? 0.5) || 0)),
+            y: Math.min(1, Math.max(0, Number(p.y ?? 0.5) || 0)),
+          }))
+      : [];
+    const userTagsIndex = userTags.length
+      ? (firstPost.media || []).findIndex((m) => !hasExtension(m.path, 'mp4'))
+      : -1;
     const collaborators =
       firstPost?.settings?.collaborators?.length && !isStory
         ? `&collaborators=${encodeURIComponent(
@@ -818,10 +884,10 @@ export class InstagramProvider
     const isTrialReel = this.assetBoolean(firstPost.settings.is_trial_reel);
     const madeWithAi = this.assetBoolean(firstPost.settings.made_with_ai);
     const medias = await Promise.all(
-      firstPost?.media?.map(async (m) => {
+      firstPost?.media?.map(async (m, index) => {
         const caption =
           firstPost.media?.length === 1
-            ? `&caption=${encodeURIComponent(firstPost.message)}`
+            ? `&caption=${encodeURIComponent(message)}`
             : ``;
         const isCarousel =
           (firstPost?.media?.length || 0) > 1 && !isStory
@@ -896,9 +962,19 @@ export class InstagramProvider
               )}`
             : ``;
 
+        const itemLocation =
+          locationId && firstPost?.media?.length === 1
+            ? `&location_id=${encodeURIComponent(locationId)}`
+            : ``;
+
+        const itemUserTags =
+          index === userTagsIndex
+            ? `&user_tags=${encodeURIComponent(JSON.stringify(userTags))}`
+            : ``;
+
         const { id: photoId } = await (
           await this.fetch(
-            `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${trialParams}${audioConfiguration}&access_token=${accessToken}${caption}`,
+            `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${trialParams}${audioConfiguration}${itemLocation}${itemUserTags}&access_token=${accessToken}${caption}`,
             {
               method: 'POST',
             }
@@ -927,7 +1003,9 @@ export class InstagramProvider
               ? 'single'
               : 'carousel',
           containers: medias,
-          message: firstPost?.message || '',
+          message: message || '',
+          ...(locationId ? { locationId } : {}),
+          ...(hashtags.length ? { hashtagsComment: hashtags.join(' ') } : {}),
           ...(collaborators
             ? {
                 collaborators: firstPost.settings.collaborators!.map((p) =>
@@ -951,6 +1029,8 @@ export class InstagramProvider
       carouselId?: string;
       collaborators?: string[];
       madeWithAi?: boolean;
+      locationId?: string;
+      hashtagsComment?: string;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1019,6 +1099,8 @@ export class InstagramProvider
       carouselId?: string;
       collaborators?: string[];
       madeWithAi?: boolean;
+      locationId?: string;
+      hashtagsComment?: string;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1081,8 +1163,10 @@ export class InstagramProvider
                   JSON.stringify(pendingData.collaborators)
                 )}`
               : ``
-          }${
-            pendingData.madeWithAi ? `&is_ai_generated=true` : ``
+          }${pendingData.madeWithAi ? `&is_ai_generated=true` : ``}${
+            pendingData.locationId
+              ? `&location_id=${encodeURIComponent(pendingData.locationId)}`
+              : ``
           }&access_token=${accessToken}`,
           {
             method: 'POST',
@@ -1128,6 +1212,16 @@ export class InstagramProvider
       if (!mediaId) {
         throw err;
       }
+    }
+
+    // before returning: the workflow posts the post's comments right after
+    if (pendingData.hashtagsComment) {
+      await this.igHashtagsComment(
+        mediaId,
+        pendingData.hashtagsComment,
+        accessToken,
+        pendingData.type
+      );
     }
 
     return {
@@ -1523,6 +1617,26 @@ export class InstagramProvider
       duration: audio.duration_in_ms || 0,
       previewUrl: audio.download_url || '',
     }));
+  }
+
+  // https://developers.facebook.com/docs/pages-api/search-pages
+  @Tool({
+    description:
+      'Search places (Facebook Pages with a location) to set as the "location" of a post, Reel or carousel, returns an empty list when Facebook does not allow the search: the user can then give the Page ID of the place',
+    dataSchema: [
+      {
+        key: 'q',
+        type: 'string',
+        description: 'The name of the place to search for',
+      },
+    ],
+  })
+  async locationSearch(token: string, data: { q?: string }) {
+    const [accessToken, userToken] = token.split('___');
+    return FacebookProvider.metaLocationSearch(
+      userToken || accessToken,
+      data?.q
+    );
   }
 
   async postAnalytics(

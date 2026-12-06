@@ -33,6 +33,7 @@ import {
 import { automationWebhooksEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 
 export const META_GRAPH_API_VERSION = 'v25.0';
 
@@ -441,60 +442,20 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     const seenIds = new Set<string>();
     const allPages: any[] = [];
 
-    const fetchPaginated = async (startUrl: string) => {
-      let nextUrl: string | undefined = startUrl;
-      while (nextUrl) {
-        const response = await (await fetch(nextUrl)).json();
-        if (response.data) {
-          for (const page of response.data) {
-            if (!seenIds.has(page.id)) {
-              seenIds.add(page.id);
-              allPages.push(page);
-            }
+    // the pages shared in the OAuth dialog, then the ones of the user's
+    // business portfolios that were not selected during that step
+    await FacebookProvider.metaPages(
+      accessToken,
+      'id,username,name,access_token,picture.type(large)',
+      (pages) => {
+        for (const page of pages) {
+          if (!seenIds.has(page.id)) {
+            seenIds.add(page.id);
+            allPages.push(page);
           }
         }
-        nextUrl = response.paging?.next;
       }
-    };
-
-    // Fetch pages the user explicitly shared during the OAuth dialog
-    await fetchPaginated(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/accounts?fields=id,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
     );
-
-    // Also fetch pages via Business Manager API to discover pages
-    // not selected during the OAuth page selection step
-    try {
-      let bizUrl:
-        | string
-        | undefined = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/businesses?access_token=${accessToken}`;
-
-      while (bizUrl) {
-        const bizResponse = await (await fetch(bizUrl)).json();
-        if (bizResponse.data) {
-          for (const business of bizResponse.data) {
-            try {
-              await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/owned_pages?fields=id,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
-              );
-            } catch {
-              // Continue with other businesses
-            }
-
-            try {
-              await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/client_pages?fields=id,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
-              );
-            } catch {
-              // Continue with other businesses
-            }
-          }
-        }
-        bizUrl = bizResponse.paging?.next;
-      }
-    } catch {
-      // Business Manager API not available for all users
-    }
 
     // Pages listed without an access_token were never granted to the app in
     // the Facebook dialog, so no page token can be issued for them
@@ -506,75 +467,35 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
 
   async fetchPageInformation(accessToken: string, data: { page: string }) {
     const pageId = data.page;
-    const fields = 'id,username,name,access_token,picture.type(large)';
     let foundWithoutToken = false;
+    let found: any;
 
-    const searchPaginated = async (startUrl: string) => {
-      let url: string | undefined = startUrl;
-      while (url) {
-        const response = await (await fetch(url)).json();
-        if (response.data) {
-          const page = response.data.find(
-            (p: any) => String(p.id) === String(pageId)
-          );
-          // A page listed through a business the user has no role on comes
-          // back without a page token, keep looking for a listing that has one
-          if (page && !page.access_token) {
-            foundWithoutToken = true;
-          } else if (page) {
-            return {
-              id: page.id,
-              name: page.name,
-              access_token: page.access_token,
-              picture: page.picture?.data?.url || '',
-              username: page.username,
-            };
-          }
+    // stops listing as soon as the page is found with its page token
+    await FacebookProvider.metaPages(
+      accessToken,
+      'id,username,name,access_token,picture.type(large)',
+      (pages) => {
+        const page = pages.find((p: any) => String(p.id) === String(pageId));
+        // A page listed through a business the user has no role on comes
+        // back without a page token, keep looking for a listing that has one
+        if (page && !page.access_token) {
+          foundWithoutToken = true;
+        } else if (page) {
+          found = page;
+          return true;
         }
-        url = response.paging?.next;
+        return false;
       }
-      return null;
-    };
-
-    // 1. Check /me/accounts
-    const fromAccounts = await searchPaginated(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/accounts?fields=${fields}&limit=100&access_token=${accessToken}`
     );
-    if (fromAccounts) return fromAccounts;
 
-    // 2. Check Business Manager owned_pages and client_pages
-    try {
-      let bizUrl:
-        | string
-        | undefined = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/businesses?access_token=${accessToken}`;
-
-      while (bizUrl) {
-        const bizResponse = await (await fetch(bizUrl)).json();
-        if (bizResponse.data) {
-          for (const business of bizResponse.data) {
-            try {
-              const fromOwned = await searchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/owned_pages?fields=${fields}&limit=100&access_token=${accessToken}`
-              );
-              if (fromOwned) return fromOwned;
-            } catch {
-              // Continue with other businesses
-            }
-
-            try {
-              const fromClient = await searchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/client_pages?fields=${fields}&limit=100&access_token=${accessToken}`
-              );
-              if (fromClient) return fromClient;
-            } catch {
-              // Continue with other businesses
-            }
-          }
-        }
-        bizUrl = bizResponse.paging?.next;
-      }
-    } catch {
-      // Business Manager API not available for all users
+    if (found) {
+      return {
+        id: found.id,
+        name: found.name,
+        access_token: found.access_token,
+        picture: found.picture?.data?.url || '',
+        username: found.username,
+      };
     }
 
     if (foundWithoutToken) {
@@ -584,6 +505,22 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     }
 
     throw new Error('Page not found in your accounts');
+  }
+
+  // https://developers.facebook.com/docs/pages-api/search-pages
+  @Tool({
+    description:
+      'Search places (Facebook Pages with a location) to set as the "location" of a post, returns an empty list when Facebook does not allow the search: the user can then give the Page ID of the place',
+    dataSchema: [
+      {
+        key: 'q',
+        type: 'string',
+        description: 'The name of the place to search for',
+      },
+    ],
+  })
+  async locationSearch(token: string, data: { q?: string }) {
+    return FacebookProvider.metaLocationSearch(token, data?.q);
   }
 
   // Single, read-only status check of a story video - the polling loop that
@@ -997,6 +934,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
                 ...(withPreset && presetId
                   ? { text_format_preset_id: presetId }
                   : {}),
+                // the location (check-in) of text, link and photo posts
+                ...(firstPost?.settings?.location?.id
+                  ? { place: firstPost.settings.location.id }
+                  : {}),
                 message: firstPost.message,
                 published: true,
               }),
@@ -1379,6 +1320,155 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       return result;
     } catch (err) {
       console.error('Error fetching Facebook video post analytics:', err);
+      return [];
+    }
+  }
+
+  // Meta page helpers, shared with the Instagram providers
+
+  // The pages a user token reaches, in the order they were always listed: the
+  // pages shared in the login dialog (me/accounts), then the owned and client
+  // pages of each business portfolio. Each listing is handed to `visit`, which
+  // returns true to stop listing. The portfolios come with their pages in one
+  // call (field expansion) instead of two more calls for each portfolio, which
+  // made connecting hit Meta's hourly app rate limit. A listing Meta rejects
+  // with `fields` (an expansion it can't serve) is asked again with
+  // `fallbackFields`, then portfolio by portfolio like before.
+  static async metaPages(
+    accessToken: string,
+    fields: string,
+    visit: (pages: any[]) => boolean | void,
+    fallbackFields?: string
+  ): Promise<void> {
+    const graph = `https://graph.facebook.com/${META_GRAPH_API_VERSION}`;
+    // a retry can't help a rate limited or invalid token
+    const retryable = (error: any) =>
+      !!error &&
+      ![4, 17, 32, 190, 613].includes(error.code) &&
+      !(error.code >= 80000);
+
+    const load = async (url: (fields: string) => string) => {
+      const response = await (await fetch(url(fields))).json();
+      return fallbackFields && retryable(response?.error)
+        ? (await fetch(url(fallbackFields))).json()
+        : response;
+    };
+
+    // visits a listing and its next pages, false when visit asked to stop
+    const paginate = async (listing: any): Promise<boolean> => {
+      let response = listing;
+      while (response?.data?.length) {
+        if (visit(response.data)) {
+          return false;
+        }
+        response = response.paging?.next
+          ? await (await fetch(response.paging.next)).json()
+          : undefined;
+      }
+      return true;
+    };
+
+    // Fetch pages the user explicitly shared during the OAuth dialog
+    if (
+      !(await paginate(
+        await load(
+          (f) =>
+            `${graph}/me/accounts?fields=${encodeURIComponent(
+              f
+            )}&limit=100&access_token=${accessToken}`
+        )
+      ))
+    ) {
+      return;
+    }
+
+    // Also fetch pages via Business Manager API to discover pages
+    // not selected during the OAuth page selection step
+    try {
+      const edges = ['owned_pages', 'client_pages'];
+      let bizResponse = await load(
+        (f) =>
+          `${graph}/me/businesses?fields=${encodeURIComponent(
+            `id,${edges.map((edge) => `${edge}.limit(100){${f}}`).join(',')}`
+          )}&limit=25&access_token=${accessToken}`
+      );
+
+      // one portfolio whose pages can't be read fails the expanded call
+      const expanded = !retryable(bizResponse?.error);
+      if (!expanded) {
+        bizResponse = await (
+          await fetch(`${graph}/me/businesses?access_token=${accessToken}`)
+        ).json();
+      }
+
+      while (bizResponse?.data?.length) {
+        for (const business of bizResponse.data) {
+          for (const edge of edges) {
+            try {
+              const listing = expanded
+                ? business[edge]
+                : await load(
+                    (f) =>
+                      `${graph}/${
+                        business.id
+                      }/${edge}?fields=${encodeURIComponent(
+                        f
+                      )}&limit=100&access_token=${accessToken}`
+                  );
+              if (!(await paginate(listing))) {
+                return;
+              }
+            } catch {
+              // Continue with other businesses
+            }
+          }
+        }
+
+        bizResponse = bizResponse.paging?.next
+          ? await (await fetch(bizResponse.paging.next)).json()
+          : undefined;
+      }
+    } catch {
+      // Business Manager API not available for all users
+    }
+  }
+
+  // Places to tag a post with: Facebook Pages that have a location. The
+  // search needs the app's "Page Public Metadata Access" feature, without it
+  // (or on any error) the list is empty and the user gives the Page ID instead.
+  static async metaLocationSearch(
+    token: string,
+    q?: string
+  ): Promise<{ id: string; name: string; address: string; link: string }[]> {
+    if (!q?.trim()) {
+      return [];
+    }
+
+    try {
+      const { data } = await (
+        await fetch(
+          `https://graph.facebook.com/${META_GRAPH_API_VERSION}/pages/search?q=${encodeURIComponent(
+            q.trim()
+          )}&fields=id,name,location,link&limit=25&access_token=${token}`,
+          { signal: AbortSignal.timeout(30000) }
+        )
+      ).json();
+
+      return (Array.isArray(data) ? data : [])
+        .filter((page: any) => page?.id && page?.location)
+        .map((page: any) => ({
+          id: String(page.id),
+          name: String(page.name || page.id),
+          address: [
+            page.location.street,
+            page.location.city,
+            page.location.country,
+          ]
+            .filter(Boolean)
+            .join(', '),
+          link: String(page.link || ''),
+        }));
+    } catch (err) {
       return [];
     }
   }

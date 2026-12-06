@@ -81,6 +81,11 @@ export class InstagramStandaloneProvider
     if (firstPost?.some((f) => (f?.alt?.length ?? 0) > 1000)) {
       return 'Instagram alt text can be up to 1000 characters';
     }
+    if (settings?.user_tags?.length && settings?.post_type !== 'story') {
+      if (!firstPost.some((f) => (f?.path?.indexOf?.('mp4') ?? -1) === -1)) {
+        return 'Instagram can only tag people in photos';
+      }
+    }
     return true;
   }
 

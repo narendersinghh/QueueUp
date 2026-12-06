@@ -15,6 +15,7 @@ import { Checkbox } from '@gitroom/react/form/checkbox';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { FacebookPreview } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.preview';
+import { FacebookLocationSelector } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.location';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useEffect } from 'react';
 
@@ -86,6 +87,15 @@ export const FacebookSettings = () => {
                 'Made with AI (only for text and photo posts)'
               )}
               {...register('made_with_ai')}
+            />
+          </div>
+          <div className="mb-[18px]">
+            <FacebookLocationSelector
+              label={t(
+                'facebook_location_label',
+                'Location (only for text and photo posts)'
+              )}
+              {...register('location')}
             />
           </div>
         </>
