@@ -868,7 +868,7 @@ export const VerticalDividerIcon: FC<IconProps> = ({ className, ...props }) => (
 );
 
 export const NoMediaIcon: FC = () => {
-  const [mode, setMode] = useCookie('mode', 'dark');
+  const [mode, setMode] = useCookie('mode', 'mix');
 
   useEffect(() => {
     modeEmitter.on('mode', (value) => {
@@ -882,7 +882,7 @@ export const NoMediaIcon: FC = () => {
 
   return (
     <>
-      {mode === 'light' ? (
+      {mode !== 'dark' ? (
         <svg
           width="192"
           height="151"

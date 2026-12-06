@@ -1,5 +1,6 @@
 :root {
-  .dark {
+  .dark,
+  .mix .mix-dark {
     --new-back-drop: #000;
     --new-settings: #1b1b1f;
     --new-border: #232328;
@@ -111,7 +112,8 @@
 }
 
 :root {
-  .dark {
+  .dark,
+  .mix .mix-dark {
     --color-primary: #050506;
     --color-secondary: #090b13;
     --color-text: #ffffff;

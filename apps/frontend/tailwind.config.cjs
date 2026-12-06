@@ -1,6 +1,7 @@
 const { join } = require('path');
 module.exports = {
-  darkMode: 'class',
+  // `dark:` applies in Dark mode, and inside `.mix-dark` surfaces in Mix mode
+  darkMode: ['variant', ['&:is(.dark *)', '&:is(.mix .mix-dark *)', '&:is(.mix .mix-dark)']],
   content: ['./src/**/*.{ts,tsx,html}', '../../libraries/**/*.{ts,tsx,html}'],
   theme: {
     extend: {

@@ -9,6 +9,7 @@ import { ReactNode } from 'react';
 import { brandFonts } from '@gitroom/frontend/fonts/brand.font';
 import PlausibleProvider from 'next-plausible';
 import clsx from 'clsx';
+import { bodyThemeClass } from '@gitroom/frontend/components/layout/theme.mode';
 import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
 import { Fragment } from 'react';
 import UtmSaver from '@gitroom/helpers/utils/utm.saver';
@@ -46,7 +47,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </head>
       <ChangeDirClient />
       <body
-        className={clsx(brandFonts, 'dark text-primary !bg-primary')}
+        className={clsx(brandFonts, bodyThemeClass(cookieStore.get('mode')?.value), 'text-primary !bg-primary')}
       >
         <VariableContextComponent
           storageProvider={

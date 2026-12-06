@@ -31,6 +31,12 @@ body *:focus-visible {
 .light {
   --qu-focus: #101ec5;
 }
+/* Mix theme: light content, dark surfaces marked with .mix-dark */
+.mix .mix-dark {
+  --qu-focus: #f5d708;
+  color: var(--new-btn-text);
+  color-scheme: dark;
+}
 
 body {
   font-feature-settings: 'cv11', 'ss01';

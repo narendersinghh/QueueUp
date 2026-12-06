@@ -8,17 +8,20 @@ import LayoutContext from '@gitroom/frontend/components/layout/layout.context';
 import { ReactNode } from 'react';
 import { brandFonts } from '@gitroom/frontend/fonts/brand.font';
 import clsx from 'clsx';
+import { bodyThemeClass } from '@gitroom/frontend/components/layout/theme.mode';
+import { cookies } from 'next/headers';
 import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
 import UtmSaver from '@gitroom/helpers/utils/utm.saver';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
+  const cookieStore = await cookies();
   return (
     <html>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
       </head>
       <body
-        className={clsx(brandFonts, 'dark text-primary !bg-primary')}
+        className={clsx(brandFonts, bodyThemeClass(cookieStore.get('mode')?.value), 'text-primary !bg-primary')}
       >
         <VariableContextComponent
           language="en"
