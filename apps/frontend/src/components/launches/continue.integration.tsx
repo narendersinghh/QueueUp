@@ -68,8 +68,9 @@ export const ContinueIntegration: FC<{
     }
     if (provider === 'x') {
       return {
-        state: searchParams.oauth_token || '',
-        code: searchParams.oauth_verifier || '',
+        // OAuth 1.0a returns oauth_token/oauth_verifier, OAuth 2.0 returns state/code
+        state: searchParams.oauth_token || searchParams.state || '',
+        code: searchParams.oauth_verifier || searchParams.code || '',
         refresh: searchParams.refresh || '',
       };
     }
