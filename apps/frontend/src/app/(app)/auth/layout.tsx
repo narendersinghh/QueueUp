@@ -57,8 +57,10 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
               ))}
             </ul>
           </div>
-          <div className="relative text-[13px] text-white/60">
-            {t('auth_footer', 'QueueUp, open-source social scheduling')}
+          <div className="relative text-[13px] text-white/60 flex flex-wrap gap-x-[16px] gap-y-[4px]">
+            <span>{t('auth_footer', 'QueueUp, open-source social scheduling')}</span>
+            <a href="/legal/privacy" className="hover:text-white underline">{t('privacy_policy', 'Privacy Policy')}</a>
+            <a href="/legal/terms" className="hover:text-white underline">{t('terms_of_service', 'Terms of Service')}</a>
           </div>
         </div>
       </div>

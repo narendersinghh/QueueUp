@@ -157,3 +157,23 @@ Under *Advanced* (closed by default): the repository (`narendersinghh/QueueUp` b
 - `--label-enable` keeps it away from the database, Redis and Temporal: only containers with the label are updated, and only when the instance admin clicks *Update now*.
 - An update installs whatever the tracked tag points to. Anyone who can push to `main` (or create a release) can ship code to this server, so protect the branch.
 - Back up the database before updating to a version with database changes: the container runs `prisma db push` on start.
+
+## 9. Legal pages
+
+Meta, X and LinkedIn ask for a privacy policy, terms of service and a data-deletion URL before they approve an app. QueueUp publishes all three itself:
+
+| Page | URL |
+|---|---|
+| Privacy policy | `https://<your domain>/legal/privacy` |
+| Terms of service | `https://<your domain>/legal/terms` |
+| Data deletion | `https://<your domain>/legal/data-deletion` |
+
+The pages are public (no login) and linked from the login screen. The instance admin fills in the company name, contact email, website, address and effective date under **Settings → System → Legal pages**; until then the company name falls back to the domain. Each page has a built-in template that covers Meta, X, LinkedIn and Google/YouTube (including Google's Limited Use rules), and can be replaced with your own text (`## ` for headings, `- ` for list items, up to 20,000 characters a page).
+
+Where to paste them:
+
+- **Meta** (developers.facebook.com → your app → App settings → Basic): Privacy Policy URL, Terms of Service URL, and User data deletion → *Data deletion instructions URL*.
+- **X** (developer.x.com → your app → User authentication settings): Terms of service and Privacy policy.
+- **LinkedIn** (linkedin.com/developers → your app → Settings): Privacy policy URL.
+
+The templates are a starting point, not legal advice: read them and change what doesn't match how you run your instance.

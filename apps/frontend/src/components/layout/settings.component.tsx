@@ -30,6 +30,7 @@ import { SignaturesComponent } from '@gitroom/frontend/components/settings/signa
 import { HashtagGroupsComponent } from '@gitroom/frontend/components/settings/hashtag.groups.component';
 import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { LegalPagesSettings } from '@gitroom/frontend/components/settings/legal.pages.component';
 import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
 import { LogRetentionSettings } from '@gitroom/frontend/components/logs/logs.component';
 import {
@@ -147,7 +148,10 @@ export const SettingsPopup: FC<{
             ? [{ tab: 'logs', label: t('logs_retention', 'Logs & retention') }]
             : []),
           ...(isInstanceAdmin
-            ? [{ tab: 'updates', label: t('updates', 'Updates') }]
+            ? [
+                { tab: 'legal', label: t('legal_pages', 'Legal pages') },
+                { tab: 'updates', label: t('updates', 'Updates') },
+              ]
             : []),
         ],
       },
@@ -180,8 +184,9 @@ export const SettingsPopup: FC<{
 
   // Updates is only known to be allowed once /updater/access answers
   useEffect(() => {
-    if (isInstanceAdmin && url.get('tab') === 'updates') {
-      setTabState('updates');
+    const requested = url.get('tab');
+    if (isInstanceAdmin && (requested === 'updates' || requested === 'legal')) {
+      setTabState(requested);
     }
   }, [isInstanceAdmin]);
 
@@ -253,6 +258,12 @@ export const SettingsPopup: FC<{
               {tab === 'logs' && isOrgAdmin && (
                 <div>
                   <LogRetentionSettings />
+                </div>
+              )}
+
+              {tab === 'legal' && isInstanceAdmin && (
+                <div>
+                  <LegalPagesSettings />
                 </div>
               )}
 

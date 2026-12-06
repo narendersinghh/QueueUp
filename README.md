@@ -25,6 +25,7 @@ QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. 
 | Activity and error logs | None | **Logs** page for admins: who did what (kept 90 days by default, configurable), and every frontend, backend, worker, database and platform error, grouped and counted. Search, filter, bulk resolve or delete, download as .txt |
 | Themes | Dark or light | Mix (default: dark navigation, light content), Light and Dark |
 | Settings | One flat list | Grouped into Account, Workspace, Automation, Connections and System |
+| Policy pages | Hosted elsewhere | Settings → Legal pages publishes a privacy policy, terms of service and data-deletion page at `/legal/*`, ready to paste into Meta, X and LinkedIn app settings |
 | Updates | Pull the image by hand | Settings → Updates checks the GitHub repo for new commits or releases and updates through Watchtower |
 | Brand | Postiz | QueueUp: black, `#101ec5` blue, `#f5d708` yellow; Inter Tight and Inter |
 

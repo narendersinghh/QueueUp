@@ -25,6 +25,23 @@ export const DEFAULT_UPDATER_SETTINGS: UpdaterSettings = {
   autoCheck: true,
 };
 
+export interface LegalPages {
+  companyName: string;
+  contactEmail: string;
+  address?: string;
+  website?: string;
+  effectiveDate?: string;
+  privacy?: string;
+  terms?: string;
+  dataDeletion?: string;
+}
+
+export const LEGAL_PAGES_KEY = 'legalPages';
+export const DEFAULT_LEGAL_PAGES: LegalPages = {
+  companyName: '',
+  contactEmail: '',
+};
+
 // Without an encryption provider (ENCRYPTION_PROVIDER) the EncryptionService
 // stores values plain, the token is then encrypted with the JWT secret like the
 // OAuth app secrets, so it is never stored plain
@@ -108,6 +125,35 @@ export class InstanceSettingsService {
         ...(newToken ? { token: newToken } : {}),
       })
     );
+  }
+
+  // public: shown to anyone on /legal/*, holds nothing secret
+  async getLegalPages(): Promise<LegalPages> {
+    const value = await this._instanceSettingsRepository.getSetting(
+      LEGAL_PAGES_KEY
+    );
+    try {
+      return { ...DEFAULT_LEGAL_PAGES, ...(value ? JSON.parse(value) : {}) };
+    } catch {
+      return { ...DEFAULT_LEGAL_PAGES };
+    }
+  }
+
+  async saveLegalPages(pages: LegalPages) {
+    await this._instanceSettingsRepository.setSetting(
+      LEGAL_PAGES_KEY,
+      JSON.stringify({
+        companyName: pages.companyName || '',
+        contactEmail: pages.contactEmail || '',
+        address: pages.address || undefined,
+        website: pages.website || undefined,
+        effectiveDate: pages.effectiveDate || undefined,
+        privacy: pages.privacy?.trim() || undefined,
+        terms: pages.terms?.trim() || undefined,
+        dataDeletion: pages.dataDeletion?.trim() || undefined,
+      })
+    );
+    return this.getLegalPages();
   }
 
   private async encryptToken(token: string) {
