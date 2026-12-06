@@ -209,6 +209,28 @@ export const useMenuItem = () => {
       requireBilling: true,
     },
     {
+      name: t('logs', 'Logs'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <path
+            d="M14 2.5H7.8C6.12 2.5 5.28 2.5 4.64 2.83C4.07 3.11 3.61 3.57 3.33 4.14C3 4.78 3 5.62 3 7.3V16.7C3 18.38 3 19.22 3.33 19.86C3.61 20.43 4.07 20.89 4.64 21.17C5.28 21.5 6.12 21.5 7.8 21.5H16.2C17.88 21.5 18.72 21.5 19.36 21.17C19.93 20.89 20.39 20.43 20.67 19.86C21 19.22 21 18.38 21 16.7V9.5M14 2.5L21 9.5M14 2.5V7.7C14 8.38 14 8.72 14.13 8.98C14.25 9.2 14.43 9.38 14.65 9.5C14.91 9.63 15.25 9.63 15.93 9.63H21M7.5 13H12M7.5 17H16.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/logs',
+      role: ['ADMIN', 'SUPERADMIN'],
+    },
+    {
       name: t('settings', 'Settings'),
       icon: (
         <svg

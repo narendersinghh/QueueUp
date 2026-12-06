@@ -30,7 +30,12 @@ import { SignaturesComponent } from '@gitroom/frontend/components/settings/signa
 import { HashtagGroupsComponent } from '@gitroom/frontend/components/settings/hashtag.groups.component';
 import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
+import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
+import { LogRetentionSettings } from '@gitroom/frontend/components/logs/logs.component';
+import {
+  UpdaterSettings,
+  useUpdaterAccess,
+} from '@gitroom/frontend/components/settings/updater.component';
 import { GlobalSettings } from '@gitroom/frontend/components/settings/global.settings';
 import { AppsComponent } from '@gitroom/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@gitroom/frontend/components/third-parties/third-party.component';
@@ -85,74 +90,132 @@ export const SettingsPopup: FC<{
   }, []);
 
   const t = useT();
-  const list = useMemo(() => {
-    const arr = [];
-    arr.push({ tab: 'global_settings', label: t('global_settings', 'Global Settings') });
-    // Populate tabs based on user permissions
-    if (user?.tier?.public_api && isGeneral && showLogout) {
-      arr.push({ tab: 'agents', label: t('agents_dev', 'Agents / Dev') });
-    }
-    if (user?.tier?.team_members && isGeneral && user?.role !== 'USER') {
-      arr.push({ tab: 'teams', label: t('teams', 'Teams') });
-    }
-    if (user?.tier?.webhooks) {
-      arr.push({ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') });
-    }
-    if (user?.tier?.autoPost) {
-      arr.push({ tab: 'autopost', label: t('auto_post', 'Auto Post') });
-    }
-    if (user?.tier.current !== 'FREE') {
-      arr.push({ tab: 'sets', label: t('sets', 'Sets') });
-    }
-    if (user?.tier.current !== 'FREE') {
-      arr.push({ tab: 'signatures', label: t('signatures', 'Signatures') });
-    }
-    if (user?.tier.current !== 'FREE') {
-      arr.push({
-        tab: 'hashtag_groups',
-        label: t('hashtag_groups', 'Hashtag groups'),
-      });
-    }
-    arr.push({ tab: 'integrations', label: t('integrations', 'Integrations') });
-    arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
-    arr.push({ tab: 'apps', label: t('apps', 'Apps') });
+  const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const { data: updaterAccess } = useUpdaterAccess();
+  const isInstanceAdmin = !!updaterAccess?.allowed;
+  const paid = user?.tier?.current !== 'FREE';
+  const groups = useMemo(() => {
+    const g: { name: string; items: { tab: string; label: string }[] }[] = [
+      {
+        name: t('settings_group_account', 'Account'),
+        items: [
+          { tab: 'global_settings', label: t('general', 'General') },
+          { tab: 'appearance', label: t('appearance', 'Appearance') },
+        ],
+      },
+      {
+        name: t('settings_group_workspace', 'Workspace'),
+        items: [
+          ...(user?.tier?.team_members && isGeneral && user?.role !== 'USER'
+            ? [{ tab: 'teams', label: t('teams', 'Teams') }]
+            : []),
+          ...(paid
+            ? [
+                { tab: 'signatures', label: t('signatures', 'Signatures') },
+                { tab: 'hashtag_groups', label: t('hashtag_groups', 'Hashtag groups') },
+                { tab: 'sets', label: t('sets', 'Sets') },
+              ]
+            : []),
+        ],
+      },
+      {
+        name: t('settings_group_publishing', 'Automation'),
+        items: [
+          ...(user?.tier?.autoPost
+            ? [{ tab: 'autopost', label: t('auto_post', 'Auto Post') }]
+            : []),
+          { tab: 'plugs', label: t('plugs', 'Plugs') },
+        ],
+      },
+      {
+        name: t('settings_group_connections', 'Connections'),
+        items: [
+          { tab: 'integrations', label: t('integrations', 'Integrations') },
+          ...(user?.tier?.webhooks
+            ? [{ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') }]
+            : []),
+          { tab: 'apps', label: t('apps', 'Apps') },
+          ...(user?.tier?.public_api && isGeneral && showLogout
+            ? [{ tab: 'agents', label: t('agents_dev', 'Agents / Dev') }]
+            : []),
+        ],
+      },
+      {
+        name: t('settings_group_system', 'System'),
+        items: [
+          ...(isOrgAdmin
+            ? [{ tab: 'logs', label: t('logs_retention', 'Logs & retention') }]
+            : []),
+          ...(isInstanceAdmin
+            ? [{ tab: 'updates', label: t('updates', 'Updates') }]
+            : []),
+        ],
+      },
+    ];
+    return g.filter((p) => p.items.length);
+  }, [user, isGeneral, showLogout, paid, isOrgAdmin, isInstanceAdmin, t]);
+  const list = useMemo(() => groups.flatMap((p) => p.items), [groups]);
 
-    return arr;
-  }, [user, isGeneral, showLogout, t]);
-
-  const [tab, setTab] = useState(() => {
+  const [tab, setTabState] = useState(() => {
     const requested = url.get('tab');
     return list.some((p) => p.tab === requested)
       ? requested!
       : 'global_settings';
   });
+  // keep ?tab= in the address bar so a section can be linked to
+  const setTab = useCallback(
+    (next: string) => {
+      setTabState(next);
+      if (getRef) return;
+      const u = new URL(window.location.href);
+      u.searchParams.set('tab', next);
+      window.history.replaceState(null, '', u.toString());
+    },
+    [getRef]
+  );
 
   useEffect(() => {
     loadProfile();
   }, []);
 
+  // Updates is only known to be allowed once /updater/access answers
+  useEffect(() => {
+    if (isInstanceAdmin && url.get('tab') === 'updates') {
+      setTabState('updates');
+    }
+  }, [isInstanceAdmin]);
+
   return (
     <>
-      <div className="bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col transition-all w-[260px] mobile:w-full">
-        <div className="flex flex-1 flex-col gap-[15px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-          {list.map(({ tab: tabKey, label }) => (
+      <nav
+        aria-label={t('settings', 'Settings')}
+        className="mix-dark text-newTextColor bg-newBgColorInner p-[16px] mobile:p-[12px] flex flex-col transition-all w-[260px] mobile:w-full"
+      >
+        <div className="flex flex-1 flex-col gap-[18px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+          {groups.map((group) => (
             <div
-              key={tabKey}
-              className={clsx(
-                'cursor-pointer flex items-center gap-[12px] group/profile hover:bg-boxHover rounded-e-[8px] mobile:shrink-0 mobile:whitespace-nowrap mobile:rounded-[8px] mobile:px-[12px] mobile:py-[8px]',
-                tabKey === tab && 'bg-boxHover'
-              )}
-              onClick={() => setTab(tabKey)}
+              key={group.name}
+              className="flex flex-col gap-[2px] mobile:flex-row mobile:gap-[8px] mobile:shrink-0"
             >
-              <div
-                className={clsx(
-                  'h-full w-[4px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity mobile:hidden',
-                  tabKey === tab && 'opacity-100'
-                )}
-              >
-                <SVGLine />
+              <div className="px-[12px] pb-[6px] text-[11px] font-[600] uppercase tracking-[0.08em] text-textItemBlur mobile:hidden">
+                {group.name}
               </div>
-              {label}
+              {group.items.map(({ tab: tabKey, label }) => (
+                <button
+                  type="button"
+                  key={tabKey}
+                  aria-current={tabKey === tab ? 'page' : undefined}
+                  className={clsx(
+                    'text-start h-[38px] px-[12px] rounded-[10px] text-[14px] font-[500] transition-colors mobile:shrink-0 mobile:whitespace-nowrap',
+                    tabKey === tab
+                      ? 'bg-boxFocused text-textItemFocused font-[600]'
+                      : 'text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
+                  )}
+                  onClick={() => setTab(tabKey)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           ))}
         </div>
@@ -163,7 +226,7 @@ export const SettingsPopup: FC<{
             </div>
           )}
         </div>
-      </div>
+      </nav>
       <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(submit)}>
@@ -181,6 +244,24 @@ export const SettingsPopup: FC<{
                   <GlobalSettings />
                 </div>
               )}
+              {tab === 'appearance' && (
+                <div>
+                  <AppearanceSettings />
+                </div>
+              )}
+
+              {tab === 'logs' && isOrgAdmin && (
+                <div>
+                  <LogRetentionSettings />
+                </div>
+              )}
+
+              {tab === 'updates' && isInstanceAdmin && (
+                <div>
+                  <UpdaterSettings />
+                </div>
+              )}
+
               {tab === 'teams' &&
                 !!user?.tier?.team_members &&
                 isGeneral &&
