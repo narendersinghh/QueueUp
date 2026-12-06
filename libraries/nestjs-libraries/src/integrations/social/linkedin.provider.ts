@@ -63,14 +63,21 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   oneTimeToken = true;
 
   isBetweenSteps = false;
+  // Personal posting needs only Sign In with LinkedIn (openid, profile) and
+  // Share on LinkedIn (w_member_social). The Community Management scopes can't
+  // live on the same app, so they are opt-in for apps that have both products.
   scopes = [
     'openid',
     'profile',
     'w_member_social',
-    'r_basicprofile',
-    'rw_organization_admin',
-    'w_organization_social',
-    'r_organization_social',
+    ...(process.env.LINKEDIN_PERSONAL_ORG_SCOPES === 'true'
+      ? [
+          'r_basicprofile',
+          'rw_organization_admin',
+          'w_organization_social',
+          'r_organization_social',
+        ]
+      : []),
   ];
   override maxConcurrentJob = 8; // LinkedIn limits are daily budgets
   refreshWait = true;
@@ -129,11 +136,48 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     return undefined;
   }
 
+  // LinkedIn app credentials, overridden by the Page provider (own app)
+  protected get clientId() {
+    return process.env.LINKEDIN_CLIENT_ID!;
+  }
+
+  protected get clientSecret() {
+    return process.env.LINKEDIN_CLIENT_SECRET!;
+  }
+
+  // OpenID profile when granted, else /v2/me (r_basicprofile) - a Community
+  // Management only app has no OpenID. A missing scope never fails the connect.
+  protected async loadProfile(accessToken: string) {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const userinfo = await (
+      await fetch('https://api.linkedin.com/v2/userinfo', { headers })
+    )
+      .json()
+      .catch(() => ({}));
+
+    const me = await (await fetch('https://api.linkedin.com/v2/me', { headers }))
+      .json()
+      .catch(() => ({}));
+
+    return {
+      id: (userinfo?.sub || me?.id) as string,
+      name: (userinfo?.name ||
+        [me?.localizedFirstName, me?.localizedLastName]
+          .filter(Boolean)
+          .join(' ')) as string,
+      picture: userinfo?.picture as string | undefined,
+      username: me?.vanityName as string,
+    };
+  }
+
+  // Programmatic refresh tokens are only issued to some apps: without one the
+  // refresh fails and the channel is flagged for a reconnect, as before.
   async refreshToken(refresh_token: string): Promise<AuthTokenDetails> {
     const {
       access_token: accessToken,
       refresh_token: refreshToken,
       expires_in,
+      error_description,
     } = await (
       await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
         method: 'POST',
@@ -143,40 +187,33 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
         body: new URLSearchParams({
           grant_type: 'refresh_token',
           refresh_token,
-          client_id: process.env.LINKEDIN_CLIENT_ID!,
-          client_secret: process.env.LINKEDIN_CLIENT_SECRET!,
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
         }),
       })
     ).json();
 
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
+    if (!accessToken) {
+      throw new Error(
+        `Could not refresh the LinkedIn token: ${
+          error_description || 'no access token returned'
+        }`
+      );
+    }
 
-    const {
-      name,
-      sub: id,
-      picture,
-    } = await (
-      await fetch('https://api.linkedin.com/v2/userinfo', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
+    const { id, name, picture, username } = await this.loadProfile(
+      accessToken
+    );
 
     return {
       id,
       accessToken,
-      refreshToken,
+      // LinkedIn keeps the same refresh token (its own expiry doesn't move)
+      refreshToken: refreshToken || refresh_token,
       expiresIn: expires_in,
       name,
       picture: picture || '',
-      username: vanityName,
+      username,
     };
   }
 
@@ -184,7 +221,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     const state = makeSecureId(6);
     const codeVerifier = makeSecureId(30);
     const url = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${
-      process.env.LINKEDIN_CLIENT_ID
+      this.clientId
     }&prompt=none&redirect_uri=${encodeURIComponent(
       `${process.env.FRONTEND_URL}/integrations/social/linkedin`
     )}&state=${state}&scope=${encodeURIComponent(this.scopes.join(' '))}`;
@@ -209,8 +246,8 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
         params.refresh ? `?refresh=${params.refresh}` : ''
       }`
     );
-    body.append('client_id', process.env.LINKEDIN_CLIENT_ID!);
-    body.append('client_secret', process.env.LINKEDIN_CLIENT_SECRET!);
+    body.append('client_id', this.clientId);
+    body.append('client_secret', this.clientSecret);
 
     const {
       access_token: accessToken,
@@ -229,25 +266,9 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
 
     this.checkScopes(this.scopes, scope);
 
-    const {
-      name,
-      sub: id,
-      picture,
-    } = await (
-      await fetch('https://api.linkedin.com/v2/userinfo', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
-
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
+    const { id, name, picture, username } = await this.loadProfile(
+      accessToken
+    );
 
     return {
       id,
@@ -256,7 +277,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       expiresIn,
       name,
       picture,
-      username: vanityName,
+      username,
     };
   }
 
@@ -285,8 +306,9 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       )
     ).json();
 
+    // a token without the organization scopes gets an error, no elements
     return {
-      options: elements.map((e: { localizedName: string; id: string }) => ({
+      options: (elements || []).map((e: { localizedName: string; id: string }) => ({
         label: e.localizedName,
         value: `@[${e.localizedName}](urn:li:organization:${e.id})`,
       }))?.[0],
@@ -500,24 +522,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     const pattern = /@\[.+?]\(urn:li:organization.+?\)/g;
     const matches = text.match(pattern) || [];
     const splitAll = text.split(pattern);
-    const splitTextReformat = splitAll.map((p) => {
-      return p
-        .replace(/\\/g, '\\\\')
-        .replace(/</g, '\\<')
-        .replace(/>/g, '\\>')
-        .replace(/#/g, '\\#')
-        .replace(/~/g, '\\~')
-        .replace(/_/g, '\\_')
-        .replace(/\|/g, '\\|')
-        .replace(/\[/g, '\\[')
-        .replace(/]/g, '\\]')
-        .replace(/\*/g, '\\*')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)')
-        .replace(/\{/g, '\\{')
-        .replace(/}/g, '\\}')
-        .replace(/@/g, '\\@');
-    });
+    const splitTextReformat = splitAll.map((p) => this.formatHashtags(p));
 
     const connectAll = splitTextReformat.reduce((all, current) => {
       const match = matches.shift();
@@ -529,6 +534,55 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     }, [] as string[]);
 
     return connectAll.join('');
+  }
+
+  // Real hashtags become LinkedIn's {hashtag|\#|tag} template so they publish
+  // clickable. A hashtag is "#" + letters/digits/_ (at least one letter) at the
+  // start or after a space/punctuation; urls, "C#", "#1" stay escaped.
+  private formatHashtags(text: string) {
+    return text
+      .split(/((?:https?:\/\/|www\.)\S+)/i)
+      .map((part, index) => {
+        // odd parts are the urls
+        if (index % 2) {
+          return this.escapeText(part);
+        }
+
+        return part
+          .split(/(?<![^\s\p{P}\p{S}])(?<![/#@&_\\])#([\p{L}\p{M}\p{N}_]+)/u)
+          .map((value, i) => {
+            // odd parts are the tag names
+            if (!(i % 2)) {
+              return this.escapeText(value);
+            }
+
+            return /\p{L}/u.test(value)
+              ? `{hashtag|\\#|${this.escapeText(value)}}`
+              : this.escapeText(`#${value}`);
+          })
+          .join('');
+      })
+      .join('');
+  }
+
+  // LinkedIn "little text" format: reserved characters are escaped
+  private escapeText(p: string) {
+    return p
+      .replace(/\\/g, '\\\\')
+      .replace(/</g, '\\<')
+      .replace(/>/g, '\\>')
+      .replace(/#/g, '\\#')
+      .replace(/~/g, '\\~')
+      .replace(/_/g, '\\_')
+      .replace(/\|/g, '\\|')
+      .replace(/\[/g, '\\[')
+      .replace(/]/g, '\\]')
+      .replace(/\*/g, '\\*')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)')
+      .replace(/\{/g, '\\{')
+      .replace(/}/g, '\\}')
+      .replace(/@/g, '\\@');
   }
 
   private async convertImagesToPdfCarousel(
@@ -1216,23 +1270,33 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     ],
   })
   override async mention(token: string, data: { query: string }) {
-    const { elements } = await (
-      await this.fetch(
-        `https://api.linkedin.com/v2/organizations?q=vanityName&vanityName=${encodeURIComponent(
-          data.query
-        )}&projection=(elements*(id,localizedName,logoV2(original~:playableStreams)))`,
-        {
-          headers: {
-            'X-Restli-Protocol-Version': '2.0.0',
-            'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      )
-    ).json();
+    let elements: any[] = [];
+    try {
+      ({ elements } = await (
+        await this.fetch(
+          `https://api.linkedin.com/v2/organizations?q=vanityName&vanityName=${encodeURIComponent(
+            data.query
+          )}&projection=(elements*(id,localizedName,logoV2(original~:playableStreams)))`,
+          {
+            headers: {
+              'X-Restli-Protocol-Version': '2.0.0',
+              'Content-Type': 'application/json',
+              'LinkedIn-Version': '202601',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        )
+      ).json());
+    } catch (err) {
+      if (err instanceof RefreshToken) {
+        throw err;
+      }
+      // the lookup can be denied without the organization scopes: no
+      // suggestions, the cached mentions still show
+      return [];
+    }
 
-    return elements.map((p: any) => ({
+    return (elements || []).map((p: any) => ({
       id: String(p.id),
       label: p.localizedName,
       image:

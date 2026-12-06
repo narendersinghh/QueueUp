@@ -30,9 +30,10 @@ export class LinkedinPageProvider
   // LinkedIn keeps 12 months of statistics, so the previous period loads too
   analyticsPreviousPeriod = true;
   override maxConcurrentJob = 2; // LinkedIn Page has professional posting limits
+  // A dedicated Community Management app (LINKEDIN_PAGE_CLIENT_ID) can't have
+  // the OpenID product, the profile then comes from r_basicprofile
   override scopes = [
-    'openid',
-    'profile',
+    ...(process.env.LINKEDIN_PAGE_CLIENT_ID ? [] : ['openid', 'profile']),
     'w_member_social',
     'r_basicprofile',
     'rw_organization_admin',
@@ -42,57 +43,19 @@ export class LinkedinPageProvider
 
   override editor = 'normal' as const;
 
-  override async refreshToken(
-    refresh_token: string
-  ): Promise<AuthTokenDetails> {
-    const {
-      access_token: accessToken,
-      expires_in,
-      refresh_token: refreshToken,
-    } = await (
-      await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          refresh_token,
-          client_id: process.env.LINKEDIN_CLIENT_ID!,
-          client_secret: process.env.LINKEDIN_CLIENT_SECRET!,
-        }),
-      })
-    ).json();
+  // Its own LinkedIn app when set, so Pages can use a Community Management
+  // API app next to the personal one; inherited refresh/auth use these too
+  protected override get clientId() {
+    return (
+      process.env.LINKEDIN_PAGE_CLIENT_ID || process.env.LINKEDIN_CLIENT_ID!
+    );
+  }
 
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
-
-    const {
-      name,
-      sub: id,
-      picture,
-    } = await (
-      await fetch('https://api.linkedin.com/v2/userinfo', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
-
-    return {
-      id,
-      accessToken,
-      refreshToken,
-      expiresIn: expires_in,
-      name,
-      picture,
-      username: vanityName,
-    };
+  protected override get clientSecret() {
+    return (
+      process.env.LINKEDIN_PAGE_CLIENT_SECRET ||
+      process.env.LINKEDIN_CLIENT_SECRET!
+    );
   }
 
   override async addComment(
@@ -129,7 +92,7 @@ export class LinkedinPageProvider
     const state = makeSecureId(6);
     const codeVerifier = makeSecureId(30);
     const url = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&prompt=none&client_id=${
-      process.env.LINKEDIN_CLIENT_ID
+      this.clientId
     }&redirect_uri=${encodeURIComponent(
       `${process.env.FRONTEND_URL}/integrations/social/linkedin-page`
     )}&state=${state}&scope=${encodeURIComponent(this.scopes.join(' '))}`;
@@ -230,8 +193,8 @@ export class LinkedinPageProvider
       'redirect_uri',
       `${process.env.FRONTEND_URL}/integrations/social/linkedin-page`
     );
-    body.append('client_id', process.env.LINKEDIN_CLIENT_ID!);
-    body.append('client_secret', process.env.LINKEDIN_CLIENT_SECRET!);
+    body.append('client_id', this.clientId);
+    body.append('client_secret', this.clientSecret);
 
     const {
       access_token: accessToken,
@@ -250,25 +213,9 @@ export class LinkedinPageProvider
 
     this.checkScopes(this.scopes, scope);
 
-    const {
-      name,
-      sub: id,
-      picture,
-    } = await (
-      await fetch('https://api.linkedin.com/v2/userinfo', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
-
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
+    const { id, name, picture, username } = await this.loadProfile(
+      accessToken
+    );
 
     // without the member id every failed lookup would share one placeholder,
     // and with it the tokens of every channel connected that way
@@ -285,7 +232,7 @@ export class LinkedinPageProvider
       expiresIn,
       name,
       picture,
-      username: vanityName,
+      username,
     };
   }
 
