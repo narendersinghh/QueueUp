@@ -5,9 +5,12 @@ import React, {
   Fragment,
   memo,
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { clientColor } from '@gitroom/frontend/components/launches/select.customer';
 import {
   CalendarContext,
   Integrations,
@@ -526,6 +529,17 @@ export const DayView = () => {
 export const WeekView = () => {
   const { startDate, endDate } = useCalendar();
   const t = useT();
+  const gridRef = useRef<HTMLDivElement>(null);
+  // open on working hours: an hour before now this week, else 8 AM
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const now = newDayjs();
+    const thisWeek = !now.isBefore(newDayjs(startDate)) && !now.isAfter(newDayjs(endDate).endOf('day'));
+    const hour = thisWeek ? Math.max(0, now.hour() - 1) : 8;
+    const row = grid.querySelector<HTMLElement>(`[data-hour="${hour}"]`);
+    if (row) grid.scrollTop = row.offsetTop - 66;
+  }, [startDate, endDate]);
 
   // Use dayjs to get localized day names
   const localizedDays = useMemo(() => {
@@ -548,7 +562,7 @@ export const WeekView = () => {
   return (
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 relative">
-        <div className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        <div ref={gridRef} className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
           <div className="z-10 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"></div>
           {localizedDays.map((day, index) => (
             <div
@@ -574,7 +588,7 @@ export const WeekView = () => {
           ))}
           {hours.map((hour) => (
             <Fragment key={hour}>
-              <div className="p-2 pe-4 tablet:px-[4px] text-center items-center justify-center flex text-[14px] tablet:text-[12px] tablet:whitespace-nowrap text-newTableText">
+              <div data-hour={hour} className="p-2 pe-4 tablet:px-[4px] text-center items-center justify-center flex text-[14px] tablet:text-[12px] tablet:whitespace-nowrap text-newTableText">
                 {convertTimeFormatBasedOnLocality(hour)}
               </div>
               {localizedDays.map((day, indexDay) => (
@@ -1235,8 +1249,15 @@ const CalendarItem: FC<{
     showTime,
     missingRelease,
     openPost,
+    integrations,
   } = props;
   const { disableXAnalytics } = useVariables();
+  // the client's colour, as on its folder in the channels panel
+  const client = useMemo(
+    () => integrations.find((p) => p.id === post.integration?.id)?.customer,
+    [integrations, post.integration?.id]
+  );
+  const accent = clientColor(client?.id);
   const user = useUser();
   const brandMark = isBrandMark(post.integration?.providerIdentifier);
   const showCreationMethodBadge =
@@ -1401,6 +1422,8 @@ const CalendarItem: FC<{
       </div>
       <div
         onClick={editPost}
+        title={client?.name || undefined}
+        style={accent ? { boxShadow: `inset 3px 0 0 ${accent}` } : undefined}
         className={clsx(
           'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newColColor',
           'relative',

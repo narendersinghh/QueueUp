@@ -142,7 +142,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                     </div>
                     <div className="flex-1 min-w-0 bg-newBgLineColor border border-newBorder rounded-[18px] overflow-hidden flex flex-col gap-[1px] blurMe">
                       {/* relative: the notifications popup spans this bar on phones */}
-                      <div className="relative flex bg-newBgColorInner h-[72px] mobile:h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center">
+                      <div className="mix-dark text-newTextColor relative flex bg-newBgColorInner h-[72px] mobile:h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center">
                         <button
                           className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
                           onClick={() => setMenuOpen(true)}

@@ -442,6 +442,7 @@ export const Filters = () => {
       {/* phones get a single filter button that opens the filters sheet */}
       <div className="contents mobile:hidden">
         <SelectCustomer
+          allowAll={true}
           customer={calendar.customer as string}
           onChange={(customer: string) => setCustomer(customer)}
           integrations={calendar.integrations}
@@ -568,6 +569,7 @@ export const Filters = () => {
           }}
         >
           <SelectCustomer
+            allowAll={true}
             list={true}
             customer={calendar.customer as string}
             onChange={(customer: string) => setCustomer(customer)}

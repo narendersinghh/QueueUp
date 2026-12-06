@@ -7,7 +7,14 @@ import {
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalize, groupBy, orderBy } from 'lodash';
-import { CalendarWeekProvider } from '@gitroom/frontend/components/launches/calendar.context';
+import {
+  CalendarWeekProvider,
+  useCalendar,
+} from '@gitroom/frontend/components/launches/calendar.context';
+import {
+  clientColor,
+  clientInitials,
+} from '@gitroom/frontend/components/launches/select.customer';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
@@ -148,6 +155,8 @@ const EditPencil = () => {
 export const MenuGroupComponent: FC<
   MenuComponentInterface & {
     changeItemGroup: (id: string, group: string) => void;
+    // label the "No client" group when other client folders exist
+    showHeader?: boolean;
     group: {
       id: string;
       name: string;
@@ -170,12 +179,13 @@ export const MenuGroupComponent: FC<
     refreshChannel,
     changeItemGroup,
     collapsed,
+    showHeader,
   } = props;
   const t = useT();
   const modals = useModals();
   const toaster = useToaster();
   const [isOpen, setIsOpen] = useState(
-    !!+(localStorage.getItem(group.name + '_isOpen') || '1')
+    !!+(localStorage.getItem((group.id || 'none') + '_isOpen') || '1')
   );
   const editGroupName = useCallback(
     async (e: any) => {
@@ -205,10 +215,24 @@ export const MenuGroupComponent: FC<
   const changeOpenClose = useCallback(
     (e: any) => {
       setIsOpen(!isOpen);
-      localStorage.setItem(group.name + '_isOpen', isOpen ? '0' : '1');
+      localStorage.setItem((group.id || 'none') + '_isOpen', isOpen ? '0' : '1');
       e.stopPropagation();
     },
     [isOpen]
+  );
+  const calendar = useCalendar();
+  const showing = !!group.id && calendar.customer === group.id;
+  const toggleCalendar = useCallback(
+    (e: any) => {
+      e.stopPropagation();
+      calendar.setFilters({
+        startDate: calendar.startDate,
+        endDate: calendar.endDate,
+        display: calendar.display as 'day' | 'week' | 'month' | 'list',
+        customer: showing ? '' : group.id,
+      });
+    },
+    [calendar, showing, group.id]
   );
   const [collectedProps, drop] = useDrop(() => ({
     accept: 'menu',
@@ -224,51 +248,133 @@ export const MenuGroupComponent: FC<
       isOver: !!monitor.isOver(),
     }),
   }));
+  const color = clientColor(group.id);
+  const label = group.name || t('no_client', 'No client');
   return (
     <div
-      className="gap-[16px] flex flex-col relative"
+      className={clsx(
+        'flex flex-col relative rounded-[12px] transition-colors',
+        collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused/60'
+      )}
       // @ts-ignore
       ref={drop}
     >
-      {collectedProps.isOver && (
-        <div className="absolute start-0 top-0 w-full h-full pointer-events-none">
-          <div className="w-full h-full start-0 top-0 relative">
-            <div className="bg-white/30 w-full h-full p-[8px] box-content rounded-md" />
-          </div>
+      {(!!group.name || showHeader) && (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isOpen}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && changeOpenClose(e)}
+          className={clsx(
+            'flex items-center gap-[8px] h-[32px] px-[6px] rounded-[8px] cursor-pointer group/folder select-none',
+            collapsed && 'justify-center',
+            showing ? 'bg-boxHover' : 'hover:bg-boxHover'
+          )}
+          onClick={changeOpenClose}
+          {...(collapsed
+            ? {
+                'data-tooltip-id': 'tooltip',
+                'data-tooltip-content': `${label} (${group.values.length})`,
+              }
+            : {})}
+        >
+          {!collapsed && (
+            <span className="text-textItemBlur w-[12px] flex justify-center">
+              <OpenClose isOpen={isOpen} />
+            </span>
+          )}
+          {group.name ? (
+            <span
+              className="w-[22px] h-[22px] min-w-[22px] rounded-[6px] flex items-center justify-center text-[10px] font-[700] text-white"
+              style={{ backgroundColor: color }}
+            >
+              {clientInitials(group.name)}
+            </span>
+          ) : (
+            <span className="w-[22px] h-[22px] min-w-[22px] rounded-[6px] flex items-center justify-center border border-dashed border-textItemBlur text-textItemBlur text-[11px]">
+              ?
+            </span>
+          )}
+          {!collapsed && (
+            <>
+              <span
+                className={clsx(
+                  'flex-1 min-w-0 truncate text-[13px] font-[600]',
+                  !group.name && 'text-textItemBlur font-[500]'
+                )}
+              >
+                {label}
+              </span>
+              {!!group.id && (
+                <button
+                  type="button"
+                  onClick={toggleCalendar}
+                  aria-pressed={showing}
+                  data-tooltip-id="tooltip"
+                  data-tooltip-content={
+                    showing
+                      ? t('show_all_clients', 'Show all clients on the calendar')
+                      : t('show_only_client', 'Show only this client on the calendar')
+                  }
+                  className={clsx(
+                    'w-[22px] h-[22px] rounded-[6px] items-center justify-center',
+                    showing
+                      ? 'flex bg-boxFocused text-textItemFocused'
+                      : 'hidden group-hover/folder:flex text-textItemBlur hover:text-newTextColor hover:bg-newBgColor'
+                  )}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M3 5h18l-7 8.5V19l-4 2v-7.5L3 5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
+              {!!group.name && (
+                <button
+                  type="button"
+                  className="hidden group-hover/folder:flex w-[22px] h-[22px] rounded-[6px] items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-newBgColor"
+                  onClick={editGroupName}
+                  data-tooltip-id="tooltip"
+                  data-tooltip-content={t('edit_group_name', 'Edit group name')}
+                >
+                  <EditPencil />
+                </button>
+              )}
+              <span className="min-w-[20px] h-[18px] px-[5px] rounded-full bg-newBgColor text-[10px] font-[600] text-textItemBlur flex items-center justify-center group-hover/folder:hidden">
+                {group.values.length}
+              </span>
+            </>
+          )}
         </div>
       )}
-      {!!group.name && (
+      {!isOpen && !collapsed && (
         <div
-          className="flex items-center gap-[5px] cursor-pointer group"
+          className="flex -space-x-[5px] rtl:space-x-reverse ps-[40px] pb-[4px] cursor-pointer"
           onClick={changeOpenClose}
         >
-          <div>
-            <OpenClose isOpen={isOpen} />
-          </div>
-          <div
-            className="line-clamp-1"
-            {...(collapsed
-              ? {
-                  'data-tooltip-id': 'tooltip',
-                  'data-tooltip-content': group.name,
-                }
-              : {})}
-          >
-            {group.name}
-          </div>
-          {!collapsed && (
-            <div
-              className="hidden group-hover:block hover:opacity-70"
-              onClick={editGroupName}
-            >
-              <EditPencil />
-            </div>
+          {group.values.slice(0, 6).map((integration) => (
+            <ImageWithFallback
+              key={integration.id}
+              fallbackSrc={'/no-picture.jpg'}
+              src={integration.picture || '/no-picture.jpg'}
+              className="rounded-full border-2 border-newBgColorInner"
+              alt={integration.name}
+              width={22}
+              height={22}
+            />
+          ))}
+          {group.values.length > 6 && (
+            <span className="w-[22px] h-[22px] rounded-full bg-newBgColor border-2 border-newBgColorInner text-[9px] font-[700] flex items-center justify-center">
+              +{group.values.length - 6}
+            </span>
           )}
         </div>
       )}
       <div
         className={clsx(
-          'gap-[12px] flex flex-col relative',
+          'gap-[2px] flex flex-col relative pt-[2px] pb-[6px]',
+          (!!group.name || showHeader) &&
+            !collapsed &&
+            'ms-[16px] ps-[6px] border-s border-newBorder',
           !isOpen && 'hidden'
         )}
       >
@@ -334,62 +440,59 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
+        'flex gap-[10px] items-center h-[36px] px-[6px] rounded-[8px] text-[14px] bg-newBgColorInner hover:bg-boxHover group/profile transition-all',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
       <div
         className={clsx(
-          'relative gap-[6px] flex justify-center items-center',
+          'relative flex justify-center items-center shrink-0',
           isBrandMark(integration.identifier)
             ? 'isolate'
             : integration.disabled && 'opacity-50'
         )}
       >
-        <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
-          <SVGLine />
-        </div>
         {(integration.inBetweenSteps || integration.refreshNeeded) && (
           <div
-            className="absolute start-0 top-0 w-[39px] h-[46px] cursor-pointer"
+            className="absolute start-0 top-0 w-[28px] h-[28px] cursor-pointer"
             onClick={
               integration.refreshNeeded
                 ? undefined
                 : continueIntegration(integration)
             }
           >
-            <div className="bg-red-500 w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
+            <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
               !
             </div>
-            <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+            <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-[7px] z-[199]" />
           </div>
         )}
         <ImageWithFallback
           fallbackSrc={'/no-picture.jpg'}
           src={integration.picture || '/no-picture.jpg'}
           className={clsx(
-            'rounded-[8px] min-w-[36px] min-h-[36px]',
+            'rounded-[7px] min-w-[28px] min-h-[28px]',
             isBrandMark(integration.identifier) &&
               integration.disabled &&
               'opacity-50'
           )}
           alt={integration.identifier}
-          width={36}
-          height={36}
+          width={28}
+          height={28}
         />
         {/* a brand mark stays above the reconnect overlay (z-[199]), the
             wrapper is isolated so it stays under the tooltips, and it hangs a
             little off the corner to hide less of the picture */}
         <PlatformIcon
           identifier={integration.identifier}
-          size={18.41}
+          size={14}
           inactive={integration.disabled}
           channel={
             integration.refreshNeeded || integration.inBetweenSteps
               ? undefined
               : integration.internalId
           }
-          className="absolute bottom-[5px] -end-[5px]"
+          className="absolute -bottom-[3px] -end-[4px]"
           iconClassName="z-10 rounded-[8px] border border-fifth"
           markClassName="z-[201] -mb-[5px] -me-[3px] transition-all bg-newBgColorInner group-hover/profile:bg-boxHover"
         />
@@ -486,10 +589,20 @@ export const LaunchesComponent = () => {
       ['desc', 'asc', 'asc']
     );
   }, [integrations]);
+  const [channelSearch, setChannelSearch] = useState('');
   const menuIntegrations = useMemo(() => {
+    const q = channelSearch.trim().toLowerCase();
+    const list = q
+      ? sortedIntegrations.filter(
+          (p: any) =>
+            p?.name?.toLowerCase().includes(q) ||
+            p?.customer?.name?.toLowerCase().includes(q) ||
+            p?.identifier?.toLowerCase().includes(q)
+        )
+      : sortedIntegrations;
     return orderBy(
       Object.values(
-        groupBy(sortedIntegrations, (o) => o?.customer?.id || '')
+        groupBy(list, (o) => o?.customer?.id || '')
       ).map((p) => ({
         name: (p[0].customer?.name || '') as string,
         id: (p[0].customer?.id || '') as string,
@@ -500,10 +613,11 @@ export const LaunchesComponent = () => {
           ['desc', 'asc', 'asc']
         ),
       })),
-      ['isEmpty', 'name'],
-      ['desc', 'asc']
+      // client folders A-Z, channels without a client last
+      [(p) => (p.id ? 0 : 1), (p) => p.name.toLowerCase()],
+      ['asc', 'asc']
     );
-  }, [sortedIntegrations]);
+  }, [sortedIntegrations, channelSearch]);
   const update = useCallback(async (shouldReload: boolean) => {
     if (shouldReload) {
       setReload(true);
@@ -691,7 +805,30 @@ export const LaunchesComponent = () => {
                   billingEnabled && <GeneratorComponent />}
               </div>
             </div>
-            <div className="gap-[32px] flex flex-col select-none flex-1">
+            {sortedIntegrations.length > 6 &&
+              (collapseMenu === '0' || channelsOpen) && (
+                <div className="relative">
+                  <svg className="absolute start-[12px] top-1/2 -translate-y-1/2 text-textItemBlur pointer-events-none" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+                    <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={channelSearch}
+                    onChange={(e) => setChannelSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Escape' && setChannelSearch('')}
+                    placeholder={t('search_channels', 'Search channels')}
+                    aria-label={t('search_channels', 'Search channels')}
+                    className="w-full h-[38px] ps-[34px] pe-[12px] rounded-[10px] bg-newBgColor border border-newBorder text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+                  />
+                </div>
+              )}
+            <div className="gap-[6px] flex flex-col select-none flex-1">
+              {!!channelSearch && menuIntegrations.length === 0 && (
+                <div className="text-[13px] text-textItemBlur text-center py-[16px]">
+                  {t('no_channels_match', 'No channels match your search')}
+                </div>
+              )}
               {sortedIntegrations.length === 0 &&
                 (collapseMenu === '0' || channelsOpen) && (
                   <div className="flex-1 max-h-[500px] justify-center items-center flex">
@@ -719,7 +856,8 @@ export const LaunchesComponent = () => {
                 <MenuGroupComponent
                   collapsed={collapseMenu === '1' && !channelsOpen}
                   changeItemGroup={changeItemGroup}
-                  key={menu.name}
+                  key={menu.id || 'none'}
+                  showHeader={menuIntegrations.length > 1}
                   group={menu}
                   mutate={mutate}
                   continueIntegration={continueIntegration}

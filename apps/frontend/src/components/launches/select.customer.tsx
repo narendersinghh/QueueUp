@@ -1,7 +1,7 @@
 'use client';
 
 import { uniqBy } from 'lodash';
-import React, { FC, useCallback, useMemo, useRef, useState } from 'react';
+import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
@@ -11,13 +11,26 @@ import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { UserIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
 
+// One stable colour per client, shared by the channel folders and calendar posts
+const CLIENT_COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#06b6d4', '#ec4899', '#84cc16', '#8b5cf6', '#f97316', '#14b8a6'];
+export const clientColor = (id?: string | null) => {
+  if (!id) return undefined;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return CLIENT_COLORS[Math.abs(h) % CLIENT_COLORS.length];
+};
+export const clientInitials = (name = '') =>
+  name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
+
 export const SelectCustomer: FC<{
   onChange: (value: string) => void;
   integrations: Integrations[];
   customer?: string;
   list?: boolean;
+  // calendar filter: offer "All clients" to clear the filter
+  allowAll?: boolean;
 }> = (props) => {
-  const { onChange, integrations, customer: currentCustomer, list } = props;
+  const { onChange, integrations, customer: currentCustomer, list, allowAll } = props;
   const { setCurrent } = useLaunchStore(
     useShallow((state) => ({
       setCurrent: state.setCurrent,
@@ -26,6 +39,10 @@ export const SelectCustomer: FC<{
   const toaster = useToaster();
   const t = useT();
   const [customer, setCustomer] = useState(currentCustomer || '');
+  // the filter can also change from a client folder in the channels panel
+  useEffect(() => {
+    setCustomer(currentCustomer || '');
+  }, [currentCustomer]);
   const [pos, setPos] = useState<any>({});
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(() => {
@@ -70,6 +87,10 @@ export const SelectCustomer: FC<{
   const customers = uniqBy(integrations, (u) => u?.customer?.name).filter(
     (f) => f.customer?.name
   );
+  const selected = customers.find((f) => f.customer?.id === customer);
+  const options = allowAll
+    ? [{ customer: { id: '', name: t('all_clients', 'All clients') } } as any, ...customers]
+    : customers;
 
   if (list) {
     return (
@@ -77,15 +98,16 @@ export const SelectCustomer: FC<{
         <div className="text-[14px] font-[600] text-textItemBlur">
           {t('customers', 'Customers')}
         </div>
-        {customers.map((p) => {
-          const selected = customer === p.customer?.id;
+        {options.map((p) => {
+          const selected = (customer || '') === (p.customer?.id || '');
           return (
             <div
               onClick={selectCustomer(p.customer?.id)}
-              key={p.customer?.id}
+              key={p.customer?.id || 'all'}
               className="min-h-[48px] flex items-center justify-between gap-[12px] cursor-pointer select-none"
             >
-              <div className="text-[14px] font-[600] truncate">
+              <div className="text-[14px] font-[600] truncate flex items-center gap-[10px]">
+                <span className={clsx('w-[10px] h-[10px] rounded-full shrink-0', !p.customer?.id && 'border border-textItemBlur')} style={{ backgroundColor: clientColor(p.customer?.id) }} />
                 {p.customer?.name}
               </div>
               <div
@@ -117,7 +139,15 @@ export const SelectCustomer: FC<{
         )}
       >
         <div>
-          <UserIcon />
+          {selected ? (
+            <span className="w-[10px] h-[10px] rounded-full block" style={{ backgroundColor: clientColor(selected.customer?.id) }} />
+          ) : (
+            <UserIcon />
+          )}
+        </div>
+        <div className="text-[14px] font-[500] max-w-[160px] truncate">
+          {selected?.customer?.name ||
+            (allowAll ? t('all_clients', 'All clients') : t('select_customer_tooltip', 'Select Customer'))}
         </div>
         <div>
           <DropdownArrowIcon rotated={open} />
@@ -128,16 +158,24 @@ export const SelectCustomer: FC<{
           style={pos}
           className="flex flex-col fixed pt-[12px] bg-newBgColorInner menu-shadow min-w-[250px]"
         >
-          <div className="text-[14px] font-[600] px-[12px] mb-[5px]">
+          <div className="text-[12px] font-[600] uppercase tracking-[0.06em] text-textItemBlur px-[12px] mb-[5px]">
             {t('customers', 'Customers')}
           </div>
-          {customers.map((p) => (
+          {options.map((p) => (
             <div
               onClick={selectCustomer(p.customer?.id)}
-              key={p.customer?.id}
-              className="p-[12px] hover:bg-newBgColor text-[14px] font-[500] h-[32px] flex items-center"
+              key={p.customer?.id || 'all'}
+              className={clsx(
+                'px-[12px] hover:bg-boxHover text-[14px] font-[500] h-[38px] flex items-center gap-[10px] cursor-pointer',
+                (customer || '') === (p.customer?.id || '') && 'font-[700]'
+              )}
             >
-              {p.customer?.name}
+              <span
+                className={clsx('w-[10px] h-[10px] rounded-full shrink-0', !p.customer?.id && 'border border-textItemBlur')}
+                style={{ backgroundColor: clientColor(p.customer?.id) }}
+              />
+              <span className="flex-1 truncate">{p.customer?.name}</span>
+              {(customer || '') === (p.customer?.id || '') && <span className="text-newTableTextFocused">✓</span>}
             </div>
           ))}
         </div>
