@@ -59,6 +59,7 @@ import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validatio
 import { postContentPlainText } from '@gitroom/helpers/utils/sanitize.post.content';
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { countLength } from '@gitroom/helpers/utils/count.length';
+import { ErrorLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/error.log.service';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 
 type PostWithConditionals = Post & {
@@ -78,7 +79,8 @@ export class PostsService {
     private _openaiService: OpenaiService,
     private _temporalService: TemporalService,
     private _refreshIntegrationService: RefreshIntegrationService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _errorLogService: ErrorLogService
   ) {}
 
   searchForMissingThreeHoursPosts() {
@@ -1507,7 +1509,32 @@ export class PostsService {
   }
 
   async changeState(id: string, state: State, err?: any, body?: any) {
-    return this._postRepository.changeState(id, state, err, body);
+    const update = await this._postRepository.changeState(
+      id,
+      state,
+      err,
+      body
+    );
+
+    // a post that failed to publish also goes to the developer's error log
+    if (state === 'ERROR' && err) {
+      this._errorLogService
+        .record({
+          source: 'integration',
+          message: typeof err === 'string' ? err : JSON.stringify(err),
+          platform: update.integration?.providerIdentifier,
+          organizationId: update.organizationId,
+          url: `${process.env.FRONTEND_URL}/p/${update.id}?share=true`,
+          extra: {
+            postId: update.id,
+            group: update.group,
+            integrationId: update.integrationId,
+          },
+        })
+        .catch(() => {});
+    }
+
+    return update;
   }
 
   async changePostStatus(

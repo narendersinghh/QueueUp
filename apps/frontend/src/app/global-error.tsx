@@ -2,6 +2,7 @@
 import * as Sentry from '@sentry/nextjs';
 import NextError from 'next/error';
 import { useEffect } from 'react';
+import { reportError } from '@gitroom/frontend/components/logs/error.reporter';
 
 export default function GlobalError({
   error,
@@ -13,6 +14,11 @@ export default function GlobalError({
     // layout), so don't gate on its DSN. Without a client this is a no-op, and
     // beforeSend already opens the report dialog for captured exceptions
     Sentry.captureException(error);
+    // and to the Error Logs of the app
+    reportError(error, {
+      boundary: 'global-error',
+      ...(error.digest ? { digest: error.digest } : {}),
+    });
   }, [error]);
   return (
     <html>

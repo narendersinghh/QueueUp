@@ -219,4 +219,33 @@ export class OrganizationService {
       shortlink
     );
   }
+
+  async getLogsRetention(orgId: string) {
+    return withDefaultLogsRetention(
+      await this._organizationRepository.getLogsRetention(orgId)
+    );
+  }
+
+  async updateLogsRetention(
+    orgId: string,
+    data: { activityRetentionDays?: number; errorRetentionDays?: number }
+  ) {
+    return withDefaultLogsRetention(
+      await this._organizationRepository.updateLogsRetention(orgId, data)
+    );
+  }
 }
+
+// days the activity and error logs are kept when the organization didn't pick
+export const DEFAULT_LOGS_RETENTION_DAYS = 90;
+
+const withDefaultLogsRetention = (
+  row: {
+    activityRetentionDays: number | null;
+    errorRetentionDays: number | null;
+  } | null
+) => ({
+  activityRetentionDays:
+    row?.activityRetentionDays ?? DEFAULT_LOGS_RETENTION_DAYS,
+  errorRetentionDays: row?.errorRetentionDays ?? DEFAULT_LOGS_RETENTION_DAYS,
+});

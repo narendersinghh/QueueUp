@@ -1,6 +1,7 @@
 import { TemporalModule } from 'nestjs-temporal-core';
 import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { emailQueues } from '@gitroom/nestjs-libraries/temporal/email.queues';
+import { errorLogActivityInterceptor } from '@gitroom/nestjs-libraries/temporal/temporal.error.log.interceptor';
 
 export const getTemporalModule = (
   isWorkers: boolean,
@@ -77,6 +78,7 @@ export const getTemporalModule = (
                     // Sending every 15s keeps the recorded heartbeat fresh even
                     // when individual sends fail or fire late.
                     maxHeartbeatThrottleInterval: '15s',
+                    interceptors: { activity: [errorLogActivityInterceptor] },
                   },
                 };
               }),
@@ -91,6 +93,7 @@ export const getTemporalModule = (
                 workerOptions: {
                   maxConcurrentActivityTaskExecutions: 10,
                   maxTaskQueueActivitiesPerSecond: perSecond,
+                  interceptors: { activity: [errorLogActivityInterceptor] },
                 },
               })),
           ],

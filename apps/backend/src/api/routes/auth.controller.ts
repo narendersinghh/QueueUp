@@ -29,6 +29,7 @@ import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id'
 import * as Sentry from '@sentry/nestjs';
 import { FarcasterProvider } from '@gitroom/nestjs-libraries/integrations/social/farcaster.provider';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+import { ActivityLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/activity.log.service';
 
 @ApiTags('Auth')
 @Controller('/auth')
@@ -36,7 +37,8 @@ export class AuthController {
   constructor(
     private _authService: AuthService,
     private _emailService: EmailService,
-    private _attributionService: AttributionService
+    private _attributionService: AttributionService,
+    private _activityLogService: ActivityLogService
   ) {}
 
   @Get('/can-register')
@@ -119,6 +121,14 @@ export class AuthController {
       }
 
       Sentry.metrics.count('new_user', 1);
+      this._activityLogService
+        .recordSignIn(jwt, {
+          action: 'Signed up',
+          provider: body.provider,
+          ip,
+          userAgent,
+        })
+        .catch(() => {});
       response.header('onboarding', 'true');
       response.status(200).json({
         register: true,
@@ -182,6 +192,15 @@ export class AuthController {
           response.header('showorg', addedOrg.organizationId);
         }
       }
+
+      this._activityLogService
+        .recordSignIn(jwt, {
+          action: 'Signed in',
+          provider: body.provider,
+          ip,
+          userAgent,
+        })
+        .catch(() => {});
 
       response.header('reload', 'true');
       response.status(200).json({
@@ -351,7 +370,9 @@ export class AuthController {
     @Body('redirect_uri') redirect_uri: string,
     @Body('state') state: string,
     @Param('provider') provider: string,
-    @Res({ passthrough: false }) response: Response
+    @Res({ passthrough: false }) response: Response,
+    @RealIP() ip: string,
+    @UserAgent() userAgent: string
   ) {
     // a cross-site form post can spoof any body field, a json body cannot
     if (!req.headers['content-type']?.includes('application/json')) {
@@ -414,6 +435,15 @@ export class AuthController {
         response.header('showorg', addedOrg.organizationId);
       }
     }
+
+    this._activityLogService
+      .recordSignIn(jwt, {
+        action: 'Signed in',
+        provider: provider.toUpperCase(),
+        ip,
+        userAgent,
+      })
+      .catch(() => {});
 
     response.header('reload', 'true');
 

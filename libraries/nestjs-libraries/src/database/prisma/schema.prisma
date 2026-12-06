@@ -21,6 +21,11 @@ model Organization {
   allowTrial          Boolean              @default(false)
   isTrailing          Boolean              @default(false)
   shortlink           ShortLinkPreference  @default(ASK)
+  // days to keep the activity / error logs, null = the default (90)
+  activityRetentionDays Int?
+  errorRetentionDays    Int?
+  activityLogs        ActivityLog[]
+  errorLogs           ErrorLog[]
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
@@ -121,6 +126,9 @@ model User {
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
   oauthAuthorizations   OAuthAuthorization[]
+  activityLogs          ActivityLog[]
+  errorLogs             ErrorLog[]           @relation("errorLogUser")
+  resolvedErrorLogs     ErrorLog[]           @relation("errorLogResolvedBy")
 
   @@unique([email, providerName])
   @@index([providerId, providerName])
@@ -847,6 +855,62 @@ model Errors {
   @@index([organizationId])
   @@index([createdAt])
   @@index([createdAt, platform])
+}
+
+// What the users of an organization did, kept Organization.activityRetentionDays
+model ActivityLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String?
+  category       String
+  action         String
+  summary        String
+  method         String?
+  path           String?
+  statusCode     Int?
+  entityType     String?
+  entityId       String?
+  ip             String?
+  userAgent      String?
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Errors anyone hit (frontend, backend, worker, integration, database),
+// grouped by fingerprint: a repeat increments count and reopens the row
+model ErrorLog {
+  id             String        @id @default(uuid())
+  organizationId String?
+  userId         String?
+  source         String
+  level          String        @default("error")
+  message        String
+  stack          String?
+  url            String?
+  method         String?
+  statusCode     Int?
+  platform       String?
+  fingerprint    String
+  count          Int           @default(1)
+  firstSeen      DateTime      @default(now())
+  lastSeen       DateTime      @default(now())
+  resolved       Boolean       @default(false)
+  resolvedAt     DateTime?
+  resolvedById   String?
+  extra          Json?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?         @relation("errorLogUser", fields: [userId], references: [id], onDelete: SetNull)
+  resolvedBy     User?         @relation("errorLogResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, fingerprint])
+  @@index([organizationId, lastSeen])
+  @@index([lastSeen])
 }
 
 model Mentions {
@@ -1954,4 +2018,12 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+// Settings of the whole instance (not of an organization), e.g. the updater.
+// One row per key, the value is a JSON string.
+model InstanceSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

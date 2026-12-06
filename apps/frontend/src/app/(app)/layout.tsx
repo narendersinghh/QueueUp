@@ -12,6 +12,7 @@ import clsx from 'clsx';
 import { bodyThemeClass } from '@gitroom/frontend/components/layout/theme.mode';
 import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
 import { Fragment } from 'react';
+import { ErrorReporter } from '@gitroom/frontend/components/logs/error.reporter';
 import UtmSaver from '@gitroom/helpers/utils/utm.saver';
 import { DubAnalytics } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.component';
@@ -100,6 +101,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             >
               <LayoutContext>
                 <UtmSaver />
+                <ErrorReporter />
                 {children}
               </LayoutContext>
             </Plausible>

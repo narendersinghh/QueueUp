@@ -10,7 +10,8 @@ import { AgentModule } from '@gitroom/nestjs-libraries/agent/agent.module';
 import { ThirdPartyModule } from '@gitroom/nestjs-libraries/3rdparties/thirdparty.module';
 import { VideoModule } from '@gitroom/nestjs-libraries/videos/video.module';
 import { SentryModule } from '@sentry/nestjs/setup';
-import { FILTER } from '@gitroom/nestjs-libraries/sentry/sentry.exception';
+import { ERROR_LOG_FILTER } from '@gitroom/nestjs-libraries/logs/error.log.filter';
+import { ACTIVITY_LOG_INTERCEPTOR } from '@gitroom/nestjs-libraries/logs/activity.log.interceptor';
 import { ChatModule } from '@gitroom/nestjs-libraries/chat/chat.module';
 import { getTemporalModule } from '@gitroom/nestjs-libraries/temporal/temporal.module';
 import { TemporalRegisterMissingSearchAttributesModule } from '@gitroom/nestjs-libraries/temporal/temporal.register';
@@ -44,7 +45,9 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
   ],
   controllers: [],
   providers: [
-    FILTER,
+    // Sentry's global filter, that also records to the error log
+    ERROR_LOG_FILTER,
+    ACTIVITY_LOG_INTERCEPTOR,
     {
       provide: APP_GUARD,
       useClass: ThrottlerBehindProxyGuard,

@@ -710,4 +710,39 @@ export class OrganizationRepository {
       },
     });
   }
+
+  getLogsRetention(orgId: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id: orgId,
+      },
+      select: {
+        activityRetentionDays: true,
+        errorRetentionDays: true,
+      },
+    });
+  }
+
+  updateLogsRetention(
+    orgId: string,
+    data: { activityRetentionDays?: number; errorRetentionDays?: number }
+  ) {
+    return this._organization.model.organization.update({
+      where: {
+        id: orgId,
+      },
+      data: {
+        ...(data.activityRetentionDays !== undefined
+          ? { activityRetentionDays: data.activityRetentionDays }
+          : {}),
+        ...(data.errorRetentionDays !== undefined
+          ? { errorRetentionDays: data.errorRetentionDays }
+          : {}),
+      },
+      select: {
+        activityRetentionDays: true,
+        errorRetentionDays: true,
+      },
+    });
+  }
 }

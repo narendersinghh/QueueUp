@@ -58,6 +58,13 @@ import { ErrorsRepository } from '@gitroom/nestjs-libraries/database/prisma/erro
 import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.service';
 import { AdminStatsRepository } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { ActivityLogRepository } from '@gitroom/nestjs-libraries/database/prisma/logs/activity.log.repository';
+import { ActivityLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/activity.log.service';
+import { ErrorLogRepository } from '@gitroom/nestjs-libraries/database/prisma/logs/error.log.repository';
+import { ErrorLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/error.log.service';
+import { InstanceSettingsRepository } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.repository';
+import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
+import { UpdaterService } from '@gitroom/nestjs-libraries/services/updater/updater.service';
 
 @Global()
 @Module({
@@ -125,6 +132,13 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     ErrorsService,
     AdminStatsRepository,
     AdminStatsService,
+    ActivityLogRepository,
+    ActivityLogService,
+    ErrorLogRepository,
+    ErrorLogService,
+    InstanceSettingsRepository,
+    InstanceSettingsService,
+    UpdaterService,
   ],
   get exports() {
     return this.providers;
