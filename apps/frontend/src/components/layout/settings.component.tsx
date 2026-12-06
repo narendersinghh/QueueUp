@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { Webhooks } from '@gitroom/frontend/components/webhooks/webhooks';
 import { Sets } from '@gitroom/frontend/components/sets/sets';
 import { SignaturesComponent } from '@gitroom/frontend/components/settings/signatures.component';
+import { HashtagGroupsComponent } from '@gitroom/frontend/components/settings/hashtag.groups.component';
 import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
@@ -105,6 +106,12 @@ export const SettingsPopup: FC<{
     }
     if (user?.tier.current !== 'FREE') {
       arr.push({ tab: 'signatures', label: t('signatures', 'Signatures') });
+    }
+    if (user?.tier.current !== 'FREE') {
+      arr.push({
+        tab: 'hashtag_groups',
+        label: t('hashtag_groups', 'Hashtag groups'),
+      });
     }
     arr.push({ tab: 'integrations', label: t('integrations', 'Integrations') });
     arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
@@ -204,6 +211,12 @@ export const SettingsPopup: FC<{
               {tab === 'signatures' && user?.tier.current !== 'FREE' && (
                 <div>
                   <SignaturesComponent />
+                </div>
+              )}
+
+              {tab === 'hashtag_groups' && user?.tier.current !== 'FREE' && (
+                <div>
+                  <HashtagGroupsComponent />
                 </div>
               )}
 

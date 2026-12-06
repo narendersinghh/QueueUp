@@ -18,6 +18,10 @@ import { Theme } from 'emoji-picker-react';
 import { BoldText } from '@gitroom/frontend/components/new-launch/bold.text';
 import { UText } from '@gitroom/frontend/components/new-launch/u.text';
 import { SignatureBox } from '@gitroom/frontend/components/signature';
+import {
+  HashtagCounter,
+  HashtagGroupsBox,
+} from '@gitroom/frontend/components/hashtag.groups';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   SelectedIntegrations,
@@ -1025,17 +1029,23 @@ export const Editor: FC<{
                         : undefined
                     }
                     information={
-                      <InformationComponent
-                        isPicture={pictures?.length > 0}
-                        chars={chars}
-                        totalChars={valueWithoutHtml.length}
-                        totalAllowedChars={props.totalChars}
-                        text={valueWithoutHtml}
-                      />
+                      <div className="flex items-center gap-[8px]">
+                        <HashtagCounter text={valueWithoutHtml} />
+                        <InformationComponent
+                          isPicture={pictures?.length > 0}
+                          chars={chars}
+                          totalChars={valueWithoutHtml.length}
+                          totalAllowedChars={props.totalChars}
+                          text={valueWithoutHtml}
+                        />
+                      </div>
                     }
                     toolBar={
                       <div className="flex gap-[5px] mobile:gap-[4px]">
                         <SignatureBox editor={editorRef?.current?.editor} />
+                        <HashtagGroupsBox
+                          editor={editorRef?.current?.editor}
+                        />
                         {editorType !== 'none' && (
                           <>
                             <UText

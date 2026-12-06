@@ -39,6 +39,7 @@ model Organization {
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
   signatures          Signatures[]
+  hashtagGroups       HashtagGroup[]
   subscription        Subscription?
   tags                Tags[]
   thirdParty          ThirdParty[]
@@ -365,6 +366,7 @@ model Customer {
   deletedAt    DateTime?
   organization Organization  @relation(fields: [orgId], references: [id])
   integrations Integration[]
+  hashtagGroups HashtagGroup[]
 
   @@unique([orgId, name, deletedAt])
 }
@@ -430,6 +432,23 @@ model Signatures {
 
   @@index([createdAt])
   @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model HashtagGroup {
+  id             String       @id @default(uuid())
+  organizationId String
+  customerId     String?
+  name           String
+  hashtags       String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+
+  @@index([organizationId])
+  @@index([customerId])
   @@index([deletedAt])
 }
 
