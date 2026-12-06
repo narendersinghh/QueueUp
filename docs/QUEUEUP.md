@@ -9,7 +9,7 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 1. Get the image. Pushing to `main` or a `v*` tag runs `.github/workflows/build-image.yml`, which publishes `ghcr.io/<owner>/queueup` (`:edge` from `main`, `:latest` and `:vX.Y.Z` from tags). You can also run it by hand from the Actions tab (workflow_dispatch). If your fork or its package is private, run `docker login ghcr.io` on the server with a GitHub token that has `read:packages`.
 2. Back up the database: `docker exec <postgres container> pg_dump -U <user> <db> > backup.sql`.
 3. In your compose file:
-   - set `image:` to the QueueUp image: `ghcr.io/<owner>/queueup:edge` follows the latest commit on `main`, `:latest` follows stable releases (see section 7);
+   - set `image:` to the QueueUp image: `ghcr.io/<owner>/queueup:edge` follows the latest commit on `main`, `:latest` follows stable releases (see section 8);
    - **remove any custom `command:` block** and patch volumes that only existed to fix X or LinkedIn;
    - add the variables in section 2;
    - keep the service, volume and database names as they are, so the data stays where it is.
@@ -87,7 +87,16 @@ Notes:
 - **YouTube quota and the unverified Google app.** The default quota is 10,000 units a day, about 6 uploads. Request a quota increase and app verification in Google Cloud (project seo-dn).
 - **Passwords.** QueueUp never asks for a client's social media password. Platforms forbid it, and their APIs only accept the "log in and allow" flow (OAuth).
 
-## 7. Updates
+## 7. Logs
+
+Admins (workspace ADMIN or SUPERADMIN) get **Logs** in the side menu.
+
+- **Activity Log**: sign-ins, posts scheduled, edited or deleted, channels connected, settings changed, API calls. Request bodies are never stored, only what happened and who did it.
+- **Error Logs**: errors from the browser (crashes, failed requests), the API, background workers, the database and the social platforms (a post that failed to publish). The same error is grouped into one row with a count. Select rows to mark them resolved, reopen or delete them, or download them as a .txt file.
+- **Retention**: activity and errors are kept 90 days by default. Change it in Settings → Logs & retention (7 to 365 days). Old rows are removed every hour.
+- The instance admin (a user with the super-admin flag) also sees system errors that don't belong to a workspace, and can switch to *All workspaces*.
+
+## 8. Updates
 
 *Settings → Updates* shows the version QueueUp runs, the latest one on GitHub and what changed in between, and installs it with one click.
 

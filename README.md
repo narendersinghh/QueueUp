@@ -21,6 +21,11 @@ QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. 
 | Meta connect | One Graph call per Page/portfolio, which hit the hourly rate limit | Fewer Graph calls when connecting |
 | Hashtags | No tools | Hashtag groups per client (Settings → Hashtag groups), one-click insert in the editor, live hashtag counter |
 | Connecting client channels | Someone with access logs in on your machine | **Invite client**: send a link. The client logs in to their own account and clicks Allow, and the channel is added under that client |
+| Client folders | Plain group names in the channel list | Colour-coded client folders with channel counts, a channel search, and one click to show only that client on the calendar. Posts on the calendar carry their client's colour |
+| Activity and error logs | None | **Logs** page for admins: who did what (kept 90 days by default, configurable), and every frontend, backend, worker, database and platform error, grouped and counted. Search, filter, bulk resolve or delete, download as .txt |
+| Themes | Dark or light | Mix (default: dark navigation, light content), Light and Dark |
+| Settings | One flat list | Grouped into Account, Workspace, Automation, Connections and System |
+| Updates | Pull the image by hand | Settings → Updates checks the GitHub repo for new commits or releases and updates through Watchtower |
 | Brand | Postiz | QueueUp: black, `#101ec5` blue, `#f5d708` yellow; Inter Tight and Inter |
 
 See [docs/QUEUEUP.md](docs/QUEUEUP.md) for setup notes per platform and how to move an existing Postiz deployment over.
@@ -33,7 +38,7 @@ Same stack as Postiz: Postgres, Redis and Temporal, run with Docker Compose.
 docker compose up -d
 ```
 
-The image is built by `.github/workflows/build-image.yml` and published as `ghcr.io/narendersinghh/queueup`. Copy `.env.example` for local development. The settings are the same as Postiz, plus the variables listed in docs/QUEUEUP.md.
+The image is built by `.github/workflows/build-image.yml` and published as `ghcr.io/narendersinghh/queueup` (`:edge` follows `main`, `:latest` follows releases). Copy `.env.example` for local development. The settings are the same as Postiz, plus the variables listed in docs/QUEUEUP.md.
 
 ## Development
 
