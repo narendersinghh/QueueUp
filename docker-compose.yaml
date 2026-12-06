@@ -1,8 +1,11 @@
 services:
   postiz:
-    image: ghcr.io/narendersinghh/queueup:latest
+    image: ghcr.io/narendersinghh/queueup:edge
     container_name: postiz
     restart: always
+    labels:
+      # lets the watchtower service below update this container (and only it)
+      com.centurylinklabs.watchtower.enable: 'true'
     environment:
       # === Required Settings
       MAIN_URL: 'http://localhost:4007'
@@ -115,6 +118,12 @@ services:
       # === Developer Settings
       NX_ADD_PLUGINS: false
 
+      # === In-app updates (Settings > Updates), see docs/QUEUEUP.md
+      # Set WATCHTOWER_TOKEN in a .env file next to this file (openssl rand -hex 32)
+      # and start the watchtower service: docker compose --profile updater up -d
+      WATCHTOWER_URL: 'http://watchtower:8080'
+      WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'
+
       # === Short Link Service Settings (Optional - leave blank if unused)
       # DUB_TOKEN: ""
       # DUB_API_ENDPOINT: "https://api.dub.co"
@@ -169,6 +178,27 @@ services:
       retries: 3
     volumes:
       - postiz-redis-data:/data
+    networks:
+      - postiz-network
+
+  # In-app updates: pulls the newer image of the tag postiz runs and recreates
+  # the container when QueueUp asks for it (Settings > Updates > Update now).
+  # Optional, started with: docker compose --profile updater up -d
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    container_name: watchtower
+    restart: always
+    profiles: ['updater']
+    command: --label-enable --http-api-update --cleanup
+    environment:
+      # the same value as WATCHTOWER_TOKEN of postiz, watchtower does not start without it
+      WATCHTOWER_HTTP_API_TOKEN: '${WATCHTOWER_TOKEN:-}'
+      # Docker Engine 25+ refuses watchtower's default API version, lower it for older engines
+      DOCKER_API_VERSION: '1.44'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # private ghcr.io image: the credentials of `docker login ghcr.io` on the server
+      # - /root/.docker/config.json:/config.json:ro
     networks:
       - postiz-network
 

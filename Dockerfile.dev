@@ -25,4 +25,14 @@ COPY var/docker/nginx.conf /etc/nginx/nginx.conf
 RUN pnpm install
 RUN NODE_OPTIONS="--max-old-space-size=4096" pnpm run build
 
+# What this image was built from, the in-app updater compares it with GitHub.
+# Set by .github/workflows/build-image.yml, after the build so the build cache
+# does not depend on them.
+ARG QUEUEUP_COMMIT
+ARG QUEUEUP_VERSION
+ARG QUEUEUP_BUILT_AT
+ENV QUEUEUP_COMMIT=$QUEUEUP_COMMIT \
+    QUEUEUP_VERSION=$QUEUEUP_VERSION \
+    QUEUEUP_BUILT_AT=$QUEUEUP_BUILT_AT
+
 CMD ["sh", "-c", "nginx && pnpm run pm2"]

@@ -32,6 +32,7 @@ jobs:
         run: |
           echo "image=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/queueup" >> "$GITHUB_OUTPUT"
           echo "version=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+          echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -41,10 +42,21 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          build-args: NEXT_PUBLIC_VERSION=${{ steps.meta.outputs.version }}
+          # QUEUEUP_* is what the in-app updater compares with GitHub
+          build-args: |
+            NEXT_PUBLIC_VERSION=${{ steps.meta.outputs.version }}
+            QUEUEUP_VERSION=${{ github.ref_name }}
+            QUEUEUP_COMMIT=${{ github.sha }}
+            QUEUEUP_BUILT_AT=${{ steps.meta.outputs.built }}
+          # <ref> and sha-<commit> always. Moving tags the updater (Watchtower)
+          # follows: edge = main, latest = stable releases (vX.Y.Z), next =
+          # every release including pre-releases (vX.Y.Z-rc.1). Other branches
+          # built by hand only get their own <branch> tag.
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
             ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
-            ${{ github.ref_type == 'tag' && format('{0}:latest', steps.meta.outputs.image) || format('{0}:edge', steps.meta.outputs.image) }}
+            ${{ github.ref_type == 'branch' && github.ref_name == 'main' && format('{0}:edge', steps.meta.outputs.image) || '' }}
+            ${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') && format('{0}:latest', steps.meta.outputs.image) || '' }}
+            ${{ github.ref_type == 'tag' && format('{0}:next', steps.meta.outputs.image) || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

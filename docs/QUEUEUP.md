@@ -9,7 +9,7 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 1. Get the image. Pushing to `main` or a `v*` tag runs `.github/workflows/build-image.yml`, which publishes `ghcr.io/<owner>/queueup` (`:edge` from `main`, `:latest` and `:vX.Y.Z` from tags). You can also run it by hand from the Actions tab (workflow_dispatch). If your fork or its package is private, run `docker login ghcr.io` on the server with a GitHub token that has `read:packages`.
 2. Back up the database: `docker exec <postgres container> pg_dump -U <user> <db> > backup.sql`.
 3. In your compose file:
-   - set `image:` to the QueueUp image, for example `ghcr.io/<owner>/queueup:latest`;
+   - set `image:` to the QueueUp image: `ghcr.io/<owner>/queueup:edge` follows the latest commit on `main`, `:latest` follows stable releases (see section 7);
    - **remove any custom `command:` block** and patch volumes that only existed to fix X or LinkedIn;
    - add the variables in section 2;
    - keep the service, volume and database names as they are, so the data stays where it is.
