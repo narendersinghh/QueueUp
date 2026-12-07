@@ -119,6 +119,14 @@ export class InstagramProvider
     return true;
   }
 
+  // the same caption limits postPending enforces, checked when scheduling
+  checkContent([caption]: string[], settings: any): string | true {
+    if (settings?.post_type === 'story') {
+      return true;
+    }
+    return instagramCaptionLimitError(caption) || true;
+  }
+
   async refreshToken(refresh_token: string): Promise<AuthTokenDetails> {
     return {
       refreshToken: '',

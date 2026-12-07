@@ -57,6 +57,10 @@ export class InstagramStandaloneProvider
     return 2200;
   }
 
+  checkContent(posts: string[], settings: any): string | true {
+    return instagramProvider.checkContent(posts, settings);
+  }
+
   override async checkValidity(
     [firstPost]: Array<ValidityMedia[]>,
     settings: any

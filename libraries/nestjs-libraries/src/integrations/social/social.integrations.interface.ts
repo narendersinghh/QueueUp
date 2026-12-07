@@ -221,6 +221,10 @@ export interface SocialProvider
     settings: any,
     additionalSettings: any[]
   ): Promise<string | true>;
+  // Optional rules on the text of a post before it is scheduled: `posts` is
+  // the plain text of the post followed by each comment. Returns `true` when
+  // valid, or an error message.
+  checkContent?(posts: string[], settings: any): string | true;
   checkPostStatus(
     accessToken: string,
     pendingData: any,

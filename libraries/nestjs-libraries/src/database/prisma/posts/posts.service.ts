@@ -1170,6 +1170,21 @@ export class PostsService {
           errors = err?.message || 'Invalid media';
         }
 
+        // Provider rules on the text (e.g. hashtag / mention limits), so a post
+        // from the API or an agent is refused now rather than failing later
+        if (errors === true && provider.checkContent) {
+          try {
+            errors = provider.checkContent(
+              (post.value || []).map((a) =>
+                stripHtmlValidation('normal', a.content || '', true)
+              ),
+              settings
+            );
+          } catch (err: any) {
+            errors = err?.message || 'Invalid content';
+          }
+        }
+
         const maximumCharacters = provider.maxLength(
           additionalSettings,
           settings
