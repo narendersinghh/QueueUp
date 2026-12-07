@@ -105,7 +105,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
           label,
           value: `${used}% used`,
           level: used >= 90 ? 'danger' : used >= 75 ? 'warning' : 'ok',
-          note: 'Calls, CPU and time of the app, shared by Facebook and both Instagram platforms. Meta throttles at 100%',
+          note: 'Calls, CPU and time of the app with user and app tokens, Meta throttles them at 100%. Posting with Page and Instagram tokens is limited per Page or account instead, which is not shown here. Meta only reports usage once the app makes enough calls, so 0% is normal on a quiet server',
         },
       ];
     } catch (err) {

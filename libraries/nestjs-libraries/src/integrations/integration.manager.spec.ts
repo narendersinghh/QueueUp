@@ -7,7 +7,16 @@ import {
 const FRONTEND_URL = 'https://app.example.com';
 const envNames = (p: { requiredEnv?: Array<string | string[]> }) =>
   (p.requiredEnv || []).flatMap((e) => (Array.isArray(e) ? e : [e]));
-const allEnvNames = [...new Set(socialIntegrationList.flatMap(envNames))];
+// INSTAGRAM_CONFIG_ID switches Instagram without a Page to Unified Login,
+// which then needs its own keys: listed here whatever the env holds
+const allEnvNames = [
+  ...new Set([
+    ...socialIntegrationList.flatMap(envNames),
+    'INSTAGRAM_CONFIG_ID',
+    'INSTAGRAM_APP_ID',
+    'INSTAGRAM_APP_SECRET',
+  ]),
+];
 const setAllKeys = () =>
   allEnvNames.forEach((name) => (process.env[name] = `value-of-${name}`));
 const statusOf = (identifier: string) =>
@@ -64,13 +73,27 @@ describe('Setup check: missing keys', () => {
     expect(gmb.callbackUrl).toBe(`${FRONTEND_URL}/integrations/social/gmb`);
   });
 
-  it('needs the Unified Login configuration for Instagram without a Page', () => {
+  it('needs the Instagram App ID and secret for Instagram without a Page', () => {
     process.env.FACEBOOK_APP_ID = 'app';
     process.env.FACEBOOK_APP_SECRET = 'secret';
     const instagram = statusOf('instagram-standalone');
     expect(instagram.status).toBe('missing');
-    expect(instagram.env.find((e) => !e.set)?.names).toEqual([
-      'INSTAGRAM_CONFIG_ID',
+    expect(instagram.env.filter((e) => !e.set).map((e) => e.names)).toEqual([
+      ['INSTAGRAM_APP_ID'],
+      ['INSTAGRAM_APP_SECRET'],
+    ]);
+    process.env.INSTAGRAM_APP_ID = 'instagram-app';
+    process.env.INSTAGRAM_APP_SECRET = 'instagram-secret';
+    expect(statusOf('instagram-standalone').status).toBe('ready');
+  });
+
+  it('needs the Meta app keys once Unified Login is configured', () => {
+    process.env.INSTAGRAM_CONFIG_ID = 'config';
+    const instagram = statusOf('instagram-standalone');
+    expect(instagram.status).toBe('missing');
+    expect(instagram.env.filter((e) => !e.set).map((e) => e.names)).toEqual([
+      ['FACEBOOK_APP_ID'],
+      ['FACEBOOK_APP_SECRET'],
     ]);
   });
 
@@ -179,8 +202,34 @@ describe('Login links and callback addresses', () => {
     expect(link.searchParams.get('config_id')).toBe(
       'value-of-INSTAGRAM_CONFIG_ID'
     );
+    expect(link.searchParams.get('response_type')).toBe('code');
+    expect(link.searchParams.get('override_default_response_type')).toBe('true');
+    // offers the Instagram login to people logged in to Facebook
+    expect(link.searchParams.get('prompt')).toBe('login');
     // the configuration holds the permissions
     expect(link.searchParams.has('scope')).toBe(false);
+    expect(provider.isBetweenSteps).toBe(true);
+  });
+
+  it('logs Instagram without a Page in with Instagram Login without a configuration', async () => {
+    setAllKeys();
+    delete process.env.INSTAGRAM_CONFIG_ID;
+    const provider = socialIntegrationList.find(
+      (p) => p.identifier === 'instagram-standalone'
+    )!;
+    const link = new URL((await provider.generateAuthUrl()).url);
+    expect(link.hostname).toBe('www.instagram.com');
+    expect(link.pathname).toBe('/oauth/authorize');
+    // the Instagram App ID, not the Facebook one: Meta answers "Invalid
+    // platform app" to the Facebook App ID
+    expect(link.searchParams.get('client_id')).toBe('value-of-INSTAGRAM_APP_ID');
+    expect(link.searchParams.get('scope')?.split(',')).toEqual(
+      expect.arrayContaining([
+        'instagram_business_basic',
+        'instagram_business_content_publish',
+      ])
+    );
+    expect(provider.isBetweenSteps).toBe(false);
   });
 });
 
@@ -190,13 +239,15 @@ describe('Setup check: quotas', () => {
     process.env.YOUTUBE_CLIENT_SECRET = 'secret';
     const manager = new IntegrationManager();
     expect(manager.getDailyQuotaProviders()).toEqual(['youtube']);
-    const [youtube] = await manager.getAppUsage({ youtube: 5 });
+    const [youtube] = await manager.getAppUsage({ youtube: 80 });
     expect(youtube.identifier).toBe('youtube');
     expect(youtube.usage[0]).toMatchObject({
-      value: '5 of about 6',
+      value: '80 of about 100',
       level: 'warning',
     });
-    const [full] = await manager.getAppUsage({ youtube: 6 });
+    const [quiet] = await manager.getAppUsage({ youtube: 5 });
+    expect(quiet.usage[0].level).toBe('ok');
+    const [full] = await manager.getAppUsage({ youtube: 100 });
     expect(full.usage[0].level).toBe('danger');
   });
 

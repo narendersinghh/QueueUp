@@ -50,7 +50,8 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
   // the keys can be YouTube's, the Google side still needs both of these
   extraSetup = [
     'Add the callback URL below to the Authorized redirect URIs of the Google OAuth client (it is not the YouTube one)',
-    'Google must approve the Business Profile API for the Google Cloud project (access request form, quota 0 until then)',
+    'Google must approve the Business Profile API for the Google Cloud project (GBP API contact form). It is approved when its quota in the Cloud console is above 0 QPM',
+    'Then enable My Business Account Management, My Business Business Information, Google My Business and Business Profile Performance APIs in the Cloud console',
   ];
   isBetweenSteps = true;
   pageRequiredToPost = true;

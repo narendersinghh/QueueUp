@@ -26,8 +26,8 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 | `X_CLIENT_ID` | X OAuth 2.0 | From the X developer portal: *User authentication settings → OAuth 2.0*, Type "Web App". Callback: `<FRONTEND_URL>/integrations/social/x`. When set, new X connections use OAuth 2.0 |
 | `X_CLIENT_SECRET` | X OAuth 2.0 | Confidential clients only |
 | `LINKEDIN_PAGE_CLIENT_ID` / `LINKEDIN_PAGE_CLIENT_SECRET` | LinkedIn company Pages | A second LinkedIn app with only the *Community Management API* product. Redirect URL: `<FRONTEND_URL>/integrations/social/linkedin-page`. Required to connect a Page: without them *LinkedIn Page* is hidden from *Add channel* (the personal app can't be granted the organization scopes, so LinkedIn would refuse the login). Pages connected through `LINKEDIN_CLIENT_ID` before keep refreshing with it while these are unset |
-| `INSTAGRAM_CONFIG_ID` | Instagram without a Facebook Page | The Configuration ID of a *Facebook Login for Business* configuration of the Facebook app (Unified Login). Needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` too. See section 4.1 |
-| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Old Instagram Login channels | Only for Instagram channels connected before the switch to Unified Login (their webhooks) |
+| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram without a Facebook Page | The **Instagram** App ID and secret of the Meta app (*API setup with Instagram login → Business login settings*), not its Facebook App ID. See section 4.1 |
+| `INSTAGRAM_CONFIG_ID` | Optional | Switches Instagram without a Facebook Page to Meta's Unified Login: the ID of its configuration. Then needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` instead. See section 4.1 |
 | `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back Postiz's old behaviour (personal app also asks for organization scopes). Leave it unset |
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
@@ -74,22 +74,44 @@ Not tested against Meta yet (no test post has been published). Before using thes
 *Add channel* has two Instagram tiles:
 
 - **Instagram (Facebook Business)**: the Instagram account is linked to a Facebook Page, and the person logs in with Facebook. Uses `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`.
-- **Instagram (without Facebook Page)**: the person logs in with Meta's **Unified Login** (a *Facebook Login for Business* configuration) and shares one or more Instagram accounts with QueueUp, then picks the account to add. No Facebook Page is needed. The account must be a professional account (Business or Creator); personal accounts can't be published to through Meta's API. Switching is free in the Instagram app: *Settings → Account type and tools → Switch to professional account*.
+- **Instagram (without Facebook Page)**: no Facebook Page is needed. The account must be a professional account (Business or Creator); personal accounts can't be published to through Meta's API. Switching is free in the Instagram app: *Settings → Account type and tools → Switch to professional account*.
 
-The tile used Meta's older *Instagram API with Instagram Login* before. New Meta apps can't use it (Instagram answers "Invalid platform app"), so the tile now uses Unified Login. Channels connected the old way keep working: their tokens start with `IG` and still go to `graph.instagram.com`; new ones publish through `graph.facebook.com`.
+Meta offers two logins for accounts without a Page, and both are current (Meta's *Instagram Platform* docs, checked December 2026). QueueUp uses one of them for the whole server:
 
-Meta app setup (developers.facebook.com, the same app as Facebook):
+| | Instagram Login (default) | Unified Login (when `INSTAGRAM_CONFIG_ID` is set) |
+|---|---|---|
+| Client logs in with | Instagram | Instagram or Facebook |
+| Keys | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `INSTAGRAM_CONFIG_ID` |
+| Client needs a business portfolio | No | Yes (they pick it in Meta's dialog) |
+| Token | Instagram user token, 60 days, QueueUp renews it | Business system-user token, expiry set in the configuration |
+| Picks the account | It is the account that logged in | From the accounts shared in Meta's dialog |
+| Automations (comment replies, messages) | Yes | Not yet |
 
-1. *Your app → Add product → Facebook Login for Business*.
-2. *Facebook Login for Business → Configurations → Create configuration*: login variation **General**, access token **System-user access token**, token expiration **Never**, assets **Instagram accounts**, permissions `instagram_basic` and `instagram_content_publish` (add `instagram_manage_comments` and `instagram_manage_insights` for first comments and analytics, and `instagram_manage_messages` for automations).
-3. Copy the configuration's **Configuration ID** into `INSTAGRAM_CONFIG_ID`.
-4. *Facebook Login for Business → Settings → Valid OAuth Redirect URIs*: add `<FRONTEND_URL>/integrations/social/instagram-standalone` (exactly, `https`).
-5. While the app is in Development mode, only people with a role on the app can log in. To let any client connect, the app needs Business Verification, Advanced Access for the permissions above in App Review, and Live mode (section 6).
-6. Restart QueueUp. *Settings → System → Setup check* should show the platform as *Ready*, and *Add channel* shows **Instagram (without Facebook Page)**.
+**Instagram Login is the simpler choice.** "Invalid platform app" means the login link carried the wrong app ID: this login needs the **Instagram App ID**, which is a different number from the Facebook App ID of the same Meta app.
 
-Without `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` and `INSTAGRAM_CONFIG_ID` the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to a Meta error page. `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` are only needed for channels connected the old way (their webhooks).
+Instagram Login setup (developers.facebook.com, the same Meta app as Facebook):
 
-This was written from Meta's published flow and has not been tried against a live Meta app yet: use the *Test post* button on a channel after connecting it. *Reconnect channel* works for these channels too (the account must be selected again in Meta's dialog). Comment and message automations aren't offered for channels connected this way yet; they still work for channels connected with the old Instagram Login.
+1. *Your app → Use cases → Manage messaging & content on Instagram → Customize → API setup with Instagram login* (or *Instagram → API setup with Instagram login*).
+2. Section *3. Set up Instagram business login → Business login settings*:
+   - copy **Instagram App ID** into `INSTAGRAM_APP_ID` and **Instagram App Secret** into `INSTAGRAM_APP_SECRET` (not the Facebook App ID and secret from *App settings → Basic*);
+   - under **OAuth redirect URIs**, add `<FRONTEND_URL>/integrations/social/instagram-standalone`, exactly, with `https`. Meta may add a trailing slash: check that it matches.
+3. Permissions: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments` and `instagram_business_manage_insights` (and `instagram_business_manage_messages` for automations).
+4. While the app is in Development mode, only accounts added under *Generate access tokens → Add account* (Instagram testers, who accept the invitation in Instagram: *Settings → Website permissions → Apps and websites → Tester invites*) can log in. To let any client connect, the app needs Business Verification, Advanced Access for those permissions in App Review, and Live mode (section 6).
+5. Leave `INSTAGRAM_CONFIG_ID` empty, restart QueueUp, and check *Settings → System → Setup check*.
+
+Unified Login setup (only if you want clients to be able to log in with Facebook too, or need Meta's newer features):
+
+1. The Meta app must be owned by a business portfolio, and use *Facebook Login for Business* (new business apps do).
+2. *Use cases → Manage messaging & content on Instagram → Customize → API setup with Unified login → Configure your app → Create new configuration*. The default configuration asks for an Instagram account and an optional ad account, with `instagram_basic` and `instagram_manage_messages` (required) plus `instagram_manage_comments`, `instagram_content_publish`, `ads_management` and `ads_read`. Add `instagram_manage_insights` for analytics. You can also pick an existing configuration that has the **Instagram Login Compatible** label.
+3. Under **Redirect URL**, enter `<FRONTEND_URL>/integrations/social/instagram-standalone` and save.
+4. Copy the configuration ID into `INSTAGRAM_CONFIG_ID` and restart. The login link adds `prompt=login`, so a client already logged in to Facebook still gets the Instagram option.
+5. Clients pick a business portfolio and the Instagram accounts to share; QueueUp then lists those accounts to pick from. The same App Review and Live mode rules apply as above.
+
+Channels keep the login they were connected with: tokens that start with `IG` go to `graph.instagram.com`, Unified Login ones to `graph.facebook.com`. A channel connected with Instagram Login moves to Unified Login if it is reconnected while `INSTAGRAM_CONFIG_ID` is set.
+
+Without the keys of the active login, the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to a Meta error page.
+
+Not tried against a live Meta app yet: use *Send test post* on a channel after connecting it.
 
 ## 5. Invite links: connecting client channels without their passwords
 
@@ -110,8 +132,8 @@ Notes:
 
 - **Meta app in Development mode.** Only people with a role on the app can authorise it. To let clients connect through invite links, take the Meta app through App Review and Business Verification and switch it to Live.
 - **Personal Instagram accounts.** Meta's API only publishes to professional (Business or Creator) accounts.
-- **Instagram accounts without a Facebook Page (Twani Aesthetics, Apex Development, Apex Properties).** They can't connect yet. The code for Unified Login is in place (section 4.1), but it needs the Facebook Login for Business configuration and its ID in `INSTAGRAM_CONFIG_ID`, and, for accounts whose owners have no role on the Meta app, Business Verification, App Review and Live mode. Until then, linking each account to a Facebook Page and using *Instagram (Facebook Business)* is the only way.
-- **YouTube quota and the unverified Google app.** The default quota is 10,000 units a day, about 6 uploads. Request a quota increase and app verification in Google Cloud (project seo-dn).
+- **Instagram accounts without a Facebook Page (Twani Aesthetics, Apex Development, Apex Properties).** They can't connect yet. QueueUp supports them (section 4.1), but the server needs the Instagram App ID and secret (or a Unified Login configuration), and the Meta app needs these accounts added as Instagram testers while it is in Development mode, or Business Verification, App Review and Live mode. Until then, linking each account to a Facebook Page and using *Instagram (Facebook Business)* is the only way.
+- **YouTube quota and the unverified Google app.** The default quota is 100 uploads a day for the Google Cloud project (uploads have their own bucket; other calls share 10,000 units). Request app verification, and more quota if needed, in Google Cloud (project seo-dn).
 - **Passwords.** QueueUp never asks for a client's social media password. Platforms forbid it, and their APIs only accept the "log in and allow" flow (OAuth).
 
 ## 7. Logs
@@ -252,8 +274,8 @@ A platform with a missing key can't be connected: *Add channel*, invite links an
 Under the platform list, Setup check asks the platforms what this server's apps have left, with the server keys (never a channel's login), each time the page opens:
 
 - **X:** the API credit balance of the developer account (`GET /2/usage/credits`, pay-per-use plans), read with an app token made from `X_API_KEY` / `X_API_SECRET`, or `X_BEARER_TOKEN` if set. Red at $0: posting fails until credits are added in the X Developer Console.
-- **Meta:** the Facebook app's rate-limit use of the last hour (the `X-App-Usage` header: calls, CPU and time, the highest is shown). Shared by Facebook and both Instagram platforms. Meta throttles the app at 100%.
-- **YouTube:** Google doesn't report the quota left, so QueueUp counts the videos sent to YouTube (published or failed) in the last 24 hours against the default of about 6 a day (10,000 units, 1,600 per upload, reset at midnight Pacific time).
+- **Meta:** the Facebook app's rate-limit use of the last hour (the `X-App-Usage` header: calls, CPU and time, the highest is shown), which covers calls made with user and app tokens. Meta throttles them at 100%. Posting with Page and Instagram tokens is limited per Page or account instead (Meta's *Business Use Case* limits, and about 100 posts a day per Instagram account), which this doesn't show. Meta only sends the header once the app makes enough calls, so 0% is normal on a quiet server.
+- **YouTube:** Google doesn't report the quota left, so QueueUp counts the videos sent to YouTube (published or failed) in the last 24 hours against the default of 100 uploads a day (uploads have their own quota bucket since Google's change; it resets at midnight Pacific time).
 
 A platform that doesn't answer shows *Unavailable* with the reason.
 
@@ -268,7 +290,7 @@ Every OAuth platform sends the person back to `<FRONTEND_URL>/integrations/socia
 | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/linkedin-page` |
 | Facebook Page | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/facebook` |
 | Instagram (Facebook Business) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/instagram` |
-| Instagram (without Facebook Page) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `INSTAGRAM_CONFIG_ID` | `<FRONTEND_URL>/integrations/social/instagram-standalone` |
+| Instagram (without Facebook Page) | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (or `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `INSTAGRAM_CONFIG_ID` for Unified Login) | `<FRONTEND_URL>/integrations/social/instagram-standalone` |
 | Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET` | `<FRONTEND_URL>/integrations/social/threads` |
 | YouTube | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/youtube` |
 | Google My Business | `GOOGLE_GMB_CLIENT_ID`, `GOOGLE_GMB_CLIENT_SECRET` (falls back to the YouTube ones). Setup check shows *Needs extra setup*: the keys are not enough | `<FRONTEND_URL>/integrations/social/gmb`, added to the Google OAuth client's *Authorized redirect URIs* even when it is the YouTube client. Google must also approve the Business Profile API for the Cloud project (its quota is 0 until then) |

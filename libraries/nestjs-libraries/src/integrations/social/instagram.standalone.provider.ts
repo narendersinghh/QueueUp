@@ -20,14 +20,21 @@ import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { AutomationAction } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { requestedScopes } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 
 const instagramProvider = new InstagramProvider();
 
-// Instagram Login (instagram.com/oauth, INSTAGRAM_APP_ID) is not offered to
-// new Meta apps: they connect these accounts with Meta's Unified Login, a
-// Facebook Login for Business configuration (INSTAGRAM_CONFIG_ID) that gives
-// a business system-user token used on graph.facebook.com. Channels connected
-// with Instagram Login before keep their tokens, which start with IG.
+// Two Meta logins connect an Instagram account without a Facebook Page:
+// - Instagram Login (instagram.com/oauth) with the Instagram App ID and secret
+//   of the Meta app (Instagram > API setup with Instagram login), not its
+//   Facebook App ID. Its tokens start with IG and are used on
+//   graph.instagram.com
+// - Unified Login, used when INSTAGRAM_CONFIG_ID is set: a Facebook Login for
+//   Business configuration that gives a business system-user token, used on
+//   graph.facebook.com
+// Channels keep the login they were connected with
+const unifiedLogin = () => !!process.env.INSTAGRAM_CONFIG_ID?.trim();
+
 export const instagramGraphHost = (token: string) =>
   token.startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
 
@@ -55,16 +62,23 @@ export class InstagramStandaloneProvider
 {
   identifier = 'instagram-standalone';
   // a Business or Creator account connects by itself, without a Facebook
-  // Page, through Meta's Unified Login
+  // Page, through Instagram Login or Meta's Unified Login
   name = 'Instagram\n(without Facebook Page)';
   toolTip =
     'Business or Creator Instagram account, logs in with Meta. No Facebook Page needed';
-  requiredEnv = ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'INSTAGRAM_CONFIG_ID'];
+  get requiredEnv() {
+    return unifiedLogin()
+      ? ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'INSTAGRAM_CONFIG_ID']
+      : ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'];
+  }
   testPostSettings = { post_type: 'post' };
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
-  // one login can grant several accounts: the person picks one
-  isBetweenSteps = true;
+  // a Unified Login can grant several accounts: the person picks one. An
+  // Instagram Login is the account itself
+  get isBetweenSteps() {
+    return unifiedLogin();
+  }
   refreshCron = true;
   scopes = [
     'instagram_business_basic',
@@ -171,18 +185,28 @@ export class InstagramStandaloneProvider
     }/integrations/social/instagram-standalone`;
   }
 
-  // the configuration replaces the scopes: no scope parameter
+  // Unified Login: the configuration replaces the scopes (no scope
+  // parameter), prompt=login offers the Instagram login even to a person
+  // already logged in to Facebook
   async generateAuthUrl() {
     const state = makeSecureId(6);
     return {
-      url:
-        `https://www.facebook.com/${META_GRAPH_API_VERSION}/dialog/oauth` +
-        `?client_id=${process.env.FACEBOOK_APP_ID}` +
-        `&redirect_uri=${encodeURIComponent(this.callbackUrl())}` +
-        `&response_type=code` +
-        `&config_id=${process.env.INSTAGRAM_CONFIG_ID}` +
-        `&override_default_response_type=true` +
-        `&state=${state}`,
+      url: unifiedLogin()
+        ? `https://www.facebook.com/${META_GRAPH_API_VERSION}/dialog/oauth` +
+          `?client_id=${process.env.FACEBOOK_APP_ID}` +
+          `&redirect_uri=${encodeURIComponent(this.callbackUrl())}` +
+          `&response_type=code` +
+          `&config_id=${process.env.INSTAGRAM_CONFIG_ID}` +
+          `&override_default_response_type=true` +
+          `&prompt=login` +
+          `&state=${state}`
+        : `https://www.instagram.com/oauth/authorize?enable_fb_login=0&client_id=${
+            process.env.INSTAGRAM_APP_ID
+          }&redirect_uri=${encodeURIComponent(
+            this.callbackUrl()
+          )}&response_type=code&scope=${encodeURIComponent(
+            requestedScopes(this).join(',')
+          )}` + `&state=${state}`,
       codeVerifier: makeSecureId(10),
       state,
     };
@@ -236,12 +260,89 @@ export class InstagramStandaloneProvider
     codeVerifier: string;
     refresh: string;
   }) {
+    return unifiedLogin()
+      ? this.authenticateUnifiedLogin(params.code)
+      : this.authenticateInstagramLogin(params.code);
+  }
+
+  private async authenticateInstagramLogin(code: string) {
+    const formData = new FormData();
+    formData.append('client_id', process.env.INSTAGRAM_APP_ID!);
+    formData.append('client_secret', process.env.INSTAGRAM_APP_SECRET!);
+    formData.append('grant_type', 'authorization_code');
+    formData.append('redirect_uri', this.callbackUrl());
+    formData.append('code', code);
+
+    const getAccessToken = await (
+      await fetch('https://api.instagram.com/oauth/access_token', {
+        method: 'POST',
+        body: formData,
+      })
+    ).json();
+
+    if (!getAccessToken.access_token) {
+      console.error(
+        'Instagram standalone token exchange failed:',
+        JSON.stringify(getAccessToken)
+      );
+      throw new Error(
+        getAccessToken.error_message || 'Instagram token exchange failed'
+      );
+    }
+
+    const { access_token, expires_in, ...all } = await (
+      await fetch(
+        'https://graph.instagram.com/access_token' +
+          '?grant_type=ig_exchange_token' +
+          `&client_id=${process.env.INSTAGRAM_APP_ID}` +
+          `&client_secret=${process.env.INSTAGRAM_APP_SECRET}` +
+          `&access_token=${getAccessToken.access_token}`
+      )
+    ).json();
+
+    try {
+      this.checkScopes(this.scopes, getAccessToken.permissions);
+    } catch (err) {
+      const { access_token: shortLivedToken, ...exchange } = getAccessToken;
+      console.error(
+        'Instagram standalone scope check failed:',
+        JSON.stringify({
+          ...exchange,
+          longLived: { hasToken: !!access_token, expires_in, ...all },
+        })
+      );
+      throw err;
+    }
+
+    const { user_id, name, username, profile_picture_url } = await (
+      await fetch(
+        `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id,username,name,profile_picture_url&access_token=${access_token}`
+      )
+    ).json();
+
+    return {
+      id: user_id,
+      name,
+      accessToken: access_token,
+      refreshToken: access_token,
+      expiresIn: dayjs().add(58, 'days').unix() - dayjs().unix(),
+      picture: profile_picture_url,
+      username,
+      scopes: Array.isArray(getAccessToken.permissions)
+        ? getAccessToken.permissions
+        : String(getAccessToken.permissions || '')
+            .split(',')
+            .filter(Boolean),
+    };
+  }
+
+  private async authenticateUnifiedLogin(code: string) {
     const { access_token: accessToken } = await this.graphJson(
       `https://graph.facebook.com/${META_GRAPH_API_VERSION}/oauth/access_token` +
         `?client_id=${process.env.FACEBOOK_APP_ID}` +
         `&redirect_uri=${encodeURIComponent(this.callbackUrl())}` +
         `&client_secret=${process.env.FACEBOOK_APP_SECRET}` +
-        `&code=${params.code}`
+        `&code=${code}`
     );
     if (!accessToken) {
       throw new Error('Meta did not return an access token');
@@ -310,17 +411,28 @@ export class InstagramStandaloneProvider
 
   // A reconnect (or a refresh of a picked channel) logs in as the business
   // system user again: the channel's account must be among the accounts
-  // shared in the Meta dialog. Channels connected with Instagram Login
-  // before move to Unified Login here
+  // shared in the Meta dialog. Channels connected with Instagram Login move
+  // to Unified Login when they reconnect while INSTAGRAM_CONFIG_ID is set
   async reConnect(
     id: string,
     requiredId: string,
     token: string
   ): Promise<Omit<AuthTokenDetails, 'refreshToken' | 'expiresIn'>> {
-    // a refreshed Instagram Login token belongs to the account itself, there
-    // is nothing to look up (only the token of the result is stored)
+    // an Instagram Login token belongs to the account itself: it is the
+    // account that logged in, as before reConnect existed
     if (instagramGraphHost(token) === 'graph.instagram.com') {
-      return { id: String(requiredId), name: '', accessToken: token, picture: '', username: '' };
+      const { user_id, name, username, profile_picture_url } = await (
+        await fetch(
+          `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id,username,name,profile_picture_url&access_token=${token}`
+        )
+      ).json();
+      return {
+        id: String(user_id || requiredId),
+        name: name || username || '',
+        accessToken: token,
+        picture: profile_picture_url || '',
+        username: username || '',
+      };
     }
 
     const accounts = await this.pages(token);
