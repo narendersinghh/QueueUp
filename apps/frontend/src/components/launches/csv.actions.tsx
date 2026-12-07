@@ -10,14 +10,17 @@ import { useCalendar } from '@gitroom/frontend/components/launches/calendar.cont
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import {
+  CSV_COLUMNS,
   downloadCsv,
   ImportCsvModal,
 } from '@gitroom/frontend/components/launches/import.csv.modal';
 
+// the import reads "schedule" and "draft", published and failed rows are
+// skipped by it with an error
 const STATES: Record<string, string> = {
-  QUEUE: 'scheduled',
+  QUEUE: 'schedule',
   PUBLISHED: 'published',
-  ERROR: 'error',
+  ERROR: 'failed',
   DRAFT: 'draft',
 };
 
@@ -98,17 +101,22 @@ export const CsvActions: FC<{ iconOnly?: boolean }> = ({ iconOnly }) => {
         .map((post) => {
           const date = fromUtc(post.publishDate);
           const channel = channelOf(post.integration?.id);
+          const identifier =
+            channel?.identifier || post.integration?.providerIdentifier || '';
+          const name = channel?.name || post.integration?.name || '';
+          // same columns as the import, so an export can be imported again
           return [
             date.format('YYYY-MM-DD'),
             date.format('HH:mm'),
-            channel?.customer?.name || '',
-            channel?.name || post.integration?.name || '',
-            post.integration?.providerIdentifier || channel?.identifier || '',
-            STATES[post.state] || (post.state || '').toLowerCase(),
+            identifier ? `${identifier}:${name}` : name,
+            '',
             stripHtmlValidation('none', post.content || '', false, true, false),
             (media.get(`${post.group}:${post.integration?.id}`) || []).join(
               '|'
             ),
+            '',
+            STATES[post.state] || (post.state || '').toLowerCase(),
+            channel?.customer?.name || '',
             post.releaseURL || '',
             post.error || '',
           ];
@@ -126,18 +134,7 @@ export const CsvActions: FC<{ iconOnly?: boolean }> = ({ iconOnly }) => {
           .filter((p) => p)
           .join('-') + '.csv',
         [
-          [
-            'date',
-            'time',
-            'client',
-            'channel',
-            'platform',
-            'status',
-            'text',
-            'media_urls',
-            'post_url',
-            'error',
-          ],
+[...CSV_COLUMNS, 'client_name', 'post_url', 'error'],
           ...rows,
         ]
       );

@@ -4,7 +4,7 @@ import React, { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import copy from 'copy-to-clipboard';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
+import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { uniqBy } from 'lodash';
 import {
   areYouSure,
@@ -122,6 +122,8 @@ export const ShareIcon: FC<{ size?: number }> = ({ size = 18 }) => (
   </svg>
 );
 
+const ALL_CHANNELS = 'all';
+
 export const ReviewLinksModal: FC<{
   customers: { id: string; name: string }[];
   customerId?: string;
@@ -131,9 +133,15 @@ export const ReviewLinksModal: FC<{
   const toaster = useToaster();
   const { frontEndUrl } = useVariables();
   const { data: links, mutate } = useReviewLinks();
-  const [customerId, setCustomerId] = useState(defaultCustomer || '');
-  const [from, setFrom] = useState(dayjs().format('YYYY-MM-DD'));
-  const [to, setTo] = useState(dayjs().add(14, 'day').format('YYYY-MM-DD'));
+  // with clients, a link for every channel must be picked on purpose: it shows
+  // the posts of all clients
+  const [customerId, setCustomerId] = useState(
+    defaultCustomer || (customers.length ? '' : ALL_CHANNELS)
+  );
+  const [from, setFrom] = useState(newDayjs().format('YYYY-MM-DD'));
+  const [to, setTo] = useState(
+    newDayjs().add(14, 'day').format('YYYY-MM-DD')
+  );
   const [expiresInDays, setExpiresInDays] = useState(14);
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
@@ -158,9 +166,10 @@ export const ReviewLinksModal: FC<{
       const response = await fetch('/review-links', {
         method: 'POST',
         body: JSON.stringify({
-          ...(customerId ? { customerId } : {}),
-          from: dayjs(from).startOf('day').toISOString(),
-          to: dayjs(to).endOf('day').toISOString(),
+          ...(customerId && customerId !== ALL_CHANNELS ? { customerId } : {}),
+          // the days are in the timezone of the user, not of the browser
+          from: newDayjs(`${from}T00:00:00`).toISOString(),
+          to: newDayjs(`${to}T23:59:59`).toISOString(),
           expiresInDays,
         }),
       });
@@ -245,8 +254,18 @@ export const ReviewLinksModal: FC<{
               onChange={(e) => setCustomerId(e.target.value)}
               className={fieldClassName}
             >
-              <option value="">
-                {t('review_link_all_channels', 'All channels')}
+              {!!customers.length && (
+                <option value="" disabled>
+                  {t('review_link_choose_client', 'Choose a client')}
+                </option>
+              )}
+              <option value={ALL_CHANNELS}>
+                {customers.length
+                  ? t(
+                      'review_link_all_clients',
+                      'All channels of every client'
+                    )
+                  : t('review_link_all_channels', 'All channels')}
               </option>
               {customers.map((customer) => (
                 <option key={customer.id} value={customer.id}>
@@ -318,7 +337,7 @@ export const ReviewLinksModal: FC<{
             </Button>
           </div>
         )}
-        <Button onClick={createLink} loading={loading} disabled={!from || !to}>
+        <Button onClick={createLink} loading={loading} disabled={!from || !to || !customerId}>
           {t('review_link_create', 'Create review link')}
         </Button>
       </section>

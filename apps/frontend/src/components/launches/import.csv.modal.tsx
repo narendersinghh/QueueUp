@@ -454,7 +454,13 @@ export const ImportCsvModal: FC<{
           !['draft', 'schedule', 'scheduled'].includes(rawStatus)
         ) {
           errors.push(
-            t('csv_bad_status', 'Status must be "schedule" or "draft"')
+            ['published', 'failed'].includes(rawStatus)
+              ? t(
+                  'csv_past_status',
+                  'This post is {{status}} already, change the status to "schedule" or "draft" to post it again',
+                  { ...plain, status: rawStatus }
+                )
+              : t('csv_bad_status', 'Status must be "schedule" or "draft"')
           );
         }
 

@@ -5,7 +5,10 @@ import useSWR from 'swr';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+import {
+  fromUtc,
+  newDayjs,
+} from '@gitroom/frontend/components/layout/set.timezone';
 import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
 
 interface ReviewDecisionItem {
@@ -47,8 +50,19 @@ export const ReviewDecisionBadge: FC<{ group: string; className?: string }> = ({
   className,
 }) => {
   const t = useT();
-  const { startDate, endDate } = useCalendar();
-  const { data } = useReviewDecisions(startDate, endDate);
+  const { startDate, endDate, display, listPosts } = useCalendar();
+  // the list view shows posts beyond the week of startDate/endDate
+  const range = useMemo(() => {
+    if (display !== 'list' || !listPosts.length) {
+      return { startDate, endDate };
+    }
+    const dates = listPosts.map((p) => fromUtc(p.publishDate).valueOf());
+    return {
+      startDate: newDayjs(Math.min(...dates)).format('YYYY-MM-DD'),
+      endDate: newDayjs(Math.max(...dates)).format('YYYY-MM-DD'),
+    };
+  }, [display, listPosts, startDate, endDate]);
+  const { data } = useReviewDecisions(range.startDate, range.endDate);
   const decision = useMemo(
     () => (data || []).find((p) => p.group === group),
     [data, group]

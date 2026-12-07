@@ -66,8 +66,9 @@ interface ReviewData {
   status: 'active' | 'expired' | 'revoked';
   organizationName: string;
   customerName: string | null;
-  from: string;
-  to: string;
+  // empty once the link is off
+  from: string | null;
+  to: string | null;
   expiresAt: string;
   posts: ReviewPost[];
 }
@@ -95,8 +96,8 @@ const formatDay = (date: string) =>
     day: 'numeric',
     month: 'long',
   });
-const formatShortDate = (date: string) =>
-  new Date(date).toLocaleDateString(undefined, {
+const formatShortDate = (date: string | null) =>
+  new Date(date || '').toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
   });

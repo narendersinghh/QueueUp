@@ -475,7 +475,9 @@ export const Filters = () => {
         e.altKey ||
         isTypingTarget(e.target) ||
         isModalOpen() ||
-        document.querySelector('[aria-modal="true"]')
+        document.querySelector('[aria-modal="true"]') ||
+        // the channel search is there only with many channels
+        (e.key === '/' && !document.querySelector('#channel-search'))
       ) {
         return;
       }
@@ -580,7 +582,7 @@ export const Filters = () => {
               data-tooltip-id="tooltip"
               data-tooltip-content={t(
                 'failed_posts_hint',
-                'Posts that failed to publish in this period. Show the failed posts'
+                'Posts that failed to publish in this period. Click to see every failed post'
               )}
               className="shrink-0 h-[26px] px-[9px] mobile:px-[7px] rounded-full border border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400 text-[12px] font-[600] flex items-center gap-[5px] tabular-nums hover:bg-red-500/15 transition-colors mobile:order-5"
             >

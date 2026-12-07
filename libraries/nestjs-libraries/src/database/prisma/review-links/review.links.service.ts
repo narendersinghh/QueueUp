@@ -29,15 +29,19 @@ const linkStatus = (link: {
     ? 'expired'
     : 'active';
 
+const isWebPath = (path: unknown) =>
+  typeof path === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(path);
+
 // only the address of each media, as the public preview (/p/:id) shows it
 const publicMedia = (image: string | null) => {
   try {
     const list = JSON.parse(image || '[]');
     return (Array.isArray(list) ? list : [])
-      .filter((m: any) => typeof m?.path === 'string' && m.path)
+      // only web addresses, a stored javascript: path would run on click
+      .filter((m: any) => isWebPath(m?.path))
       .map((m: any) => ({
         path: m.path as string,
-        ...(typeof m.thumbnail === 'string' && m.thumbnail
+        ...(isWebPath(m.thumbnail)
           ? { thumbnail: m.thumbnail as string }
           : {}),
         ...(typeof m.alt === 'string' && m.alt ? { alt: m.alt as string } : {}),
@@ -144,11 +148,15 @@ export class ReviewLinksService {
 
   // the badges of the calendar, for the posts of the visible range
   async getDecisions(orgId: string, query: ReviewDecisionsQueryDto) {
+    // at most half a year at once, like a long list view page
+    const start = dayjs(query.startDate);
+    const limit = start.add(186, 'day');
+    const end = dayjs(query.endDate).isAfter(limit) ? limit : dayjs(query.endDate);
     const groups = (
       await this._reviewLinksRepository.getCalendarGroups(
         orgId,
-        dayjs(query.startDate).toDate(),
-        dayjs(query.endDate).toDate()
+        start.toDate(),
+        end.toDate()
       )
     ).map((p) => p.group);
 
@@ -172,6 +180,20 @@ export class ReviewLinksService {
   // groups (to send a decision), no tokens, only the posts of the link
   async getPublicReview(token: string) {
     const { link, status } = await this.getActiveLink(token);
+    // a link that is off says only that and who to ask, not whose posts it
+    // showed
+    if (status !== 'active') {
+      return {
+        status,
+        organizationName: link.organization.name,
+        customerName: null as string | null,
+        from: null as Date | null,
+        to: null as Date | null,
+        expiresAt: link.expiresAt,
+        posts: [] as any[],
+      };
+    }
+
     const header = {
       status,
       organizationName: link.organization.name,
@@ -180,10 +202,6 @@ export class ReviewLinksService {
       to: link.to,
       expiresAt: link.expiresAt,
     };
-
-    if (status !== 'active') {
-      return { ...header, posts: [] };
-    }
 
     const posts = await this._reviewLinksRepository.getScopePosts(link);
     const groups = [...new Set(posts.map((p) => p.group))];
