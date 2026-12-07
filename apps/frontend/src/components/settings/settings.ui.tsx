@@ -180,7 +180,7 @@ export const SettingsItem: FC<{
 // Small rounded label next to an item title
 export const SettingsBadge: FC<{
   children: ReactNode;
-  tone?: 'neutral' | 'brand' | 'success' | 'danger';
+  tone?: 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
 }> = ({ children, tone = 'neutral' }) => (
   <span
     className={clsx(
@@ -188,6 +188,7 @@ export const SettingsBadge: FC<{
       tone === 'neutral' && 'bg-newBgLineColor text-textItemBlur',
       tone === 'brand' && 'bg-boxFocused text-textItemFocused',
       tone === 'success' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+      tone === 'warning' && 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
       tone === 'danger' && 'bg-red-500/10 text-red-600 dark:text-red-400'
     )}
   >

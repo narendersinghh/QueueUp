@@ -1180,6 +1180,30 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     return [this.createPostResponse(commentPostId, commentPost.id, false)];
   }
 
+  // w_member_social (personal) and w_organization_social (page) allow
+  // deleting the posts they created. LinkedIn answers 204 without a body,
+  // which this.fetch would treat as an error.
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    const response = await fetch(
+      `https://api.linkedin.com/rest/posts/${encodeURIComponent(postId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'LinkedIn-Version': '202601',
+          'X-Restli-Protocol-Version': '2.0.0',
+          'X-RestLi-Method': 'DELETE',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+
+    return response.ok;
+  }
+
   @PostPlug({
     identifier: 'linkedin-add-comment',
     title: 'Add comments by a different account',

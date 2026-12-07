@@ -26,7 +26,8 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 | `X_CLIENT_ID` | X OAuth 2.0 | From the X developer portal: *User authentication settings → OAuth 2.0*, Type "Web App". Callback: `<FRONTEND_URL>/integrations/social/x`. When set, new X connections use OAuth 2.0 |
 | `X_CLIENT_SECRET` | X OAuth 2.0 | Confidential clients only |
 | `LINKEDIN_PAGE_CLIENT_ID` / `LINKEDIN_PAGE_CLIENT_SECRET` | LinkedIn company Pages | A second LinkedIn app with only the *Community Management API* product. Redirect URL: `<FRONTEND_URL>/integrations/social/linkedin-page`. Required to connect a Page: without them *LinkedIn Page* is hidden from *Add channel* (the personal app can't be granted the organization scopes, so LinkedIn would refuse the login). Pages connected through `LINKEDIN_CLIENT_ID` before keep refreshing with it while these are unset |
-| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram without a Facebook Page | The *Instagram app ID* and *secret* of the Meta app's Instagram product (not the Facebook App ID). See section 4.1 |
+| `INSTAGRAM_CONFIG_ID` | Instagram without a Facebook Page | The Configuration ID of a *Facebook Login for Business* configuration of the Facebook app (Unified Login). Needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` too. See section 4.1 |
+| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Old Instagram Login channels | Only for Instagram channels connected before the switch to Unified Login (their webhooks) |
 | `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back Postiz's old behaviour (personal app also asks for organization scopes). Leave it unset |
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
@@ -73,18 +74,22 @@ Not tested against Meta yet (no test post has been published). Before using thes
 *Add channel* has two Instagram tiles:
 
 - **Instagram (Facebook Business)**: the Instagram account is linked to a Facebook Page, and the person logs in with Facebook. Uses `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`.
-- **Instagram (without Facebook Page)**: the person logs in with Instagram itself. Meta calls this the *Instagram API with Instagram Login* (Instagram business login), the answer to "connect an Instagram account that has no Page". The account must be a professional account (Business or Creator); personal accounts can't be published to through Meta's API. Switching is free in the Instagram app: *Settings → Account type and tools → Switch to professional account*.
+- **Instagram (without Facebook Page)**: the person logs in with Meta's **Unified Login** (a *Facebook Login for Business* configuration) and shares one or more Instagram accounts with QueueUp, then picks the account to add. No Facebook Page is needed. The account must be a professional account (Business or Creator); personal accounts can't be published to through Meta's API. Switching is free in the Instagram app: *Settings → Account type and tools → Switch to professional account*.
 
-Meta app setup (developers.facebook.com, the same app as Facebook works):
+The tile used Meta's older *Instagram API with Instagram Login* before. New Meta apps can't use it (Instagram answers "Invalid platform app"), so the tile now uses Unified Login. Channels connected the old way keep working: their tokens start with `IG` and still go to `graph.instagram.com`; new ones publish through `graph.facebook.com`.
 
-1. *Your app → Add product → Instagram*, then open **API setup with Instagram login**.
-2. Copy the **Instagram app ID** and **Instagram app secret** shown there into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. They are not the Facebook App ID and secret of *App settings → Basic*.
-3. Under **Set up Instagram business login → Business login settings**, add the OAuth redirect URI `<FRONTEND_URL>/integrations/social/instagram-standalone` (exactly, `https`).
-4. Permissions QueueUp asks for: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_insights`, plus `instagram_business_manage_messages` when automations are on.
-5. While the app is in Development mode, only accounts added under *App roles → Roles → Instagram testers* can connect; the account accepts the invite in Instagram (*Settings → Website permissions → Apps and websites → Tester invites*). To let any client connect, request Advanced Access for the permissions above in App Review and switch the app to Live (section 6).
+Meta app setup (developers.facebook.com, the same app as Facebook):
+
+1. *Your app → Add product → Facebook Login for Business*.
+2. *Facebook Login for Business → Configurations → Create configuration*: login variation **General**, access token **System-user access token**, token expiration **Never**, assets **Instagram accounts**, permissions `instagram_basic` and `instagram_content_publish` (add `instagram_manage_comments` and `instagram_manage_insights` for first comments and analytics, and `instagram_manage_messages` for automations).
+3. Copy the configuration's **Configuration ID** into `INSTAGRAM_CONFIG_ID`.
+4. *Facebook Login for Business → Settings → Valid OAuth Redirect URIs*: add `<FRONTEND_URL>/integrations/social/instagram-standalone` (exactly, `https`).
+5. While the app is in Development mode, only people with a role on the app can log in. To let any client connect, the app needs Business Verification, Advanced Access for the permissions above in App Review, and Live mode (section 6).
 6. Restart QueueUp. *Settings → System → Setup check* should show the platform as *Ready*, and *Add channel* shows **Instagram (without Facebook Page)**.
 
-Without `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to an Instagram error page.
+Without `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` and `INSTAGRAM_CONFIG_ID` the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to a Meta error page. `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` are only needed for channels connected the old way (their webhooks).
+
+This was written from Meta's published flow and has not been tried against a live Meta app yet: use the *Test post* button on a channel after connecting it.
 
 ## 5. Invite links: connecting client channels without their passwords
 
@@ -104,7 +109,8 @@ Notes:
 ## 6. What still can't be fixed in code
 
 - **Meta app in Development mode.** Only people with a role on the app can authorise it. To let clients connect through invite links, take the Meta app through App Review and Business Verification and switch it to Live.
-- **Personal Instagram accounts.** Meta's API only publishes to professional (Business or Creator) accounts. A Facebook Page is no longer needed: such accounts connect through *Instagram (without Facebook Page)* (section 4.1), so Twani Aesthetics, Apex Development and Apex Properties can connect without linking a Page first.
+- **Personal Instagram accounts.** Meta's API only publishes to professional (Business or Creator) accounts.
+- **Instagram accounts without a Facebook Page (Twani Aesthetics, Apex Development, Apex Properties).** They can't connect yet. The code for Unified Login is in place (section 4.1), but it needs the Facebook Login for Business configuration and its ID in `INSTAGRAM_CONFIG_ID`, and, for accounts whose owners have no role on the Meta app, Business Verification, App Review and Live mode. Until then, linking each account to a Facebook Page and using *Instagram (Facebook Business)* is the only way.
 - **YouTube quota and the unverified Google app.** The default quota is 10,000 units a day, about 6 uploads. Request a quota increase and app verification in Google Cloud (project seo-dn).
 - **Passwords.** QueueUp never asks for a client's social media password. Platforms forbid it, and their APIs only accept the "log in and allow" flow (OAuth).
 
@@ -237,9 +243,19 @@ The status filter next to the client filter shows only scheduled, draft, publish
 
 - the environment variables it needs, each marked set or missing. Only the names are shown, never the values;
 - the callback URL to paste in the platform's developer console, with a copy button;
-- *Missing keys*, *Ready*, *No server keys needed* (people connect with their own API key, instance URL, wallet or the browser extension) or *Not checked* (the platform doesn't declare its keys: use the table below), and whether it is hidden with `HIDDEN_PROVIDERS`.
+- *Missing keys*, *Ready*, *Needs extra setup* (the keys are set but the platform needs more, listed as steps: Google My Business), *No server keys needed* (people connect with their own API key, instance URL, wallet or the browser extension) or *Not checked* (the platform doesn't declare its keys: use the table below), and whether it is hidden with `HIDDEN_PROVIDERS`.
 
 A platform with a missing key can't be connected: *Add channel*, invite links and the MCP *Connect Channel* tool leave it out, and asking for its login URL (dashboard, public API or a connect link) answers `400` ("not set up on this server yet, ask the instance admin"; the variable names are only shown here), instead of sending the person to the platform with `client_id=undefined`. Channels already connected keep working and can always be reconnected: a reconnect is never refused, so a LinkedIn Page connected through `LINKEDIN_CLIENT_ID` before still reconnects with it. Instance admins still see it in *Add channel*, greyed out with *Not set up*; hovering shows the missing variables and clicking opens the Setup check. Add the variables to the server's environment (compose file or `.env`) and restart QueueUp.
+
+### Credits, rate limits and quotas
+
+Under the platform list, Setup check asks the platforms what this server's apps have left, with the server keys (never a channel's login), each time the page opens:
+
+- **X:** the API credit balance of the developer account (`GET /2/usage/credits`, pay-per-use plans), read with an app token made from `X_API_KEY` / `X_API_SECRET`, or `X_BEARER_TOKEN` if set. Red at $0: posting fails until credits are added in the X Developer Console.
+- **Meta:** the Facebook app's rate-limit use of the last hour (the `X-App-Usage` header: calls, CPU and time, the highest is shown). Shared by Facebook and both Instagram platforms. Meta throttles the app at 100%.
+- **YouTube:** Google doesn't report the quota left, so QueueUp counts the videos sent to YouTube (published or failed) in the last 24 hours against the default of about 6 a day (10,000 units, 1,600 per upload, reset at midnight Pacific time).
+
+A platform that doesn't answer shows *Unavailable* with the reason.
 
 ### Callback URLs
 
@@ -252,12 +268,12 @@ Every OAuth platform sends the person back to `<FRONTEND_URL>/integrations/socia
 | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/linkedin-page` |
 | Facebook Page | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/facebook` |
 | Instagram (Facebook Business) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/instagram` |
-| Instagram (without Facebook Page) | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | `<FRONTEND_URL>/integrations/social/instagram-standalone` |
+| Instagram (without Facebook Page) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `INSTAGRAM_CONFIG_ID` | `<FRONTEND_URL>/integrations/social/instagram-standalone` |
 | Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET` | `<FRONTEND_URL>/integrations/social/threads` |
 | YouTube | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/youtube` |
-| Google My Business | `GOOGLE_GMB_CLIENT_ID`, `GOOGLE_GMB_CLIENT_SECRET` (falls back to the YouTube ones) | `<FRONTEND_URL>/integrations/social/gmb` |
-| TikTok (Business) | `TIKTOK_BUSINESS_CLIENT_ID`, `TIKTOK_BUSINESS_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok-business/` (with the trailing slash, TikTok requires it for Business apps) |
-| Tiktok | `TIKTOK_CLIENT_ID`, `TIKTOK_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok` |
+| Google My Business | `GOOGLE_GMB_CLIENT_ID`, `GOOGLE_GMB_CLIENT_SECRET` (falls back to the YouTube ones). Setup check shows *Needs extra setup*: the keys are not enough | `<FRONTEND_URL>/integrations/social/gmb`, added to the Google OAuth client's *Authorized redirect URIs* even when it is the YouTube client. Google must also approve the Business Profile API for the Cloud project (its quota is 0 until then) |
+| TikTok Business | `TIKTOK_BUSINESS_CLIENT_ID`, `TIKTOK_BUSINESS_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok-business/` (with the trailing slash, TikTok requires it for Business apps) |
+| TikTok (personal) | `TIKTOK_CLIENT_ID`, `TIKTOK_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok` |
 | Pinterest | `PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/pinterest` |
 | Reddit | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/reddit` |
 | Dribbble | `DRIBBBLE_CLIENT_ID`, `DRIBBBLE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/dribbble` |
@@ -274,4 +290,35 @@ Every OAuth platform sends the person back to `<FRONTEND_URL>/integrations/socia
 | Farcaster | `NEYNAR_CLIENT_ID`, `NEYNAR_SECRET_KEY` | None |
 | Bluesky, Lemmy, Nostr, Medium, Dev.to, Hashnode, WordPress, ListMonk, Moltbook, Skool | None: people enter their own credentials or use the browser extension | None |
 
-When `FRONTEND_URL` is not `https` (local development), Threads, Tiktok, TikTok (Business), Slack, VK and Instagram (without Facebook Page) send `https://redirectmeto.com/<FRONTEND_URL>/integrations/social/<identifier>` instead, because those platforms only accept `https` redirects.
+When `FRONTEND_URL` is not `https` (local development), Threads, TikTok (personal), TikTok Business, Slack, VK and Instagram (without Facebook Page) send `https://redirectmeto.com/<FRONTEND_URL>/integrations/social/<identifier>` instead, because those platforms only accept `https` redirects.
+
+## 14. Agency tools
+
+### Login expiry warnings
+
+Every day the orchestrator looks for channels that will need a new login: the login expires within 7 days and the platform can't renew it on its own (for example LinkedIn apps without refresh tokens), or the channel was disconnected (*Reconnect channel* shown) in the last 30 days. Organization admins get one email and one in-app notification per client, listing each channel, its platform, client and expiry date, with a link to the calendar filtered to that client: open the channel's menu there and choose *Reconnect channel*. Each login is warned once (redis key per channel and expiry date). Needs `RUN_CRON` on the backend, `REDIS_URL` and an email provider; admins who turned off failure emails only get the in-app notification.
+
+### Send test post
+
+Each channel's menu has *Send test post*. It publishes "QueueUp test post — please ignore" with the time (and an image from the media library if you pick one) right away, without adding anything to the calendar, then deletes it where the platform allows it: X, Facebook Pages, LinkedIn and LinkedIn Pages, Bluesky, Mastodon and Telegram. On Instagram, Threads and the others the post stays up and the modal gives its link to delete it yourself. Use it to check Meta Development mode, location tags, first-comment hashtags or X credits before scheduling real posts. Platforms that need extra settings for every post (a Discord channel, a Pinterest board, a YouTube video) answer with their own error, which still shows the login works. The option is greyed out for disabled channels, channels that need reconnecting and unfinished connects.
+
+### Client reports
+
+*Report* in the calendar toolbar: pick a client (or all channels) and a month, then *Download CSV* or *Open printable report* (a light page with the QueueUp logo, the client, the month, totals per channel and every post; print it or choose *Save as PDF*). The month follows your timezone. It lists posts, their status and links; reach and engagement are loaded live from each platform, so they stay in Analytics.
+
+### Assigning a client when connecting
+
+*Add channel* starts with a *Client* picker (the calendar's client filter by default). The chosen client is carried through the platform login under its OAuth state (`addChannelCustomer:<state>` in redis, one hour) and applied when the channel is created, after checking that it belongs to the workspace. Platforms with a page or account picker get it on the new channel; picking a page that is already a channel keeps that channel's client. Reconnects never change a channel's client.
+
+### Creating posts per client
+
+*Create post* starts with the client picker: *All clients* or one client, whose channels are then the only ones offered (channels of other clients are unselected). When a selected channel has a location setting (Facebook, Instagram, TikTok), *Add location* above the editor opens the channel settings at it.
+
+## 15. Billing and error reporting
+
+- **Billing** is off unless `STRIPE_PUBLISHABLE_KEY` is set, and `DISABLE_BILLING=true` turns it off even when it is. With billing off every feature is unlocked, the billing pages, menu item and upgrade prompts are hidden (`/billing` opens the calendar) and the Stripe / payment webhook routes answer 404. The frontend reads it at runtime, no rebuild needed.
+- **Sentry** is only used with your own `NEXT_PUBLIC_SENTRY_DSN`: without it nothing is initialised or sent, in the browser or on the server. Source maps are uploaded at build time only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are all set.
+
+## 16. Tests
+
+`pnpm test:unit` runs the unit tests (Vitest, `*.spec.ts` in `libraries/` and `apps/backend`, `apps/orchestrator`). The *Build* workflow runs them on every push. They cover each platform's login link and callback address, the Setup check (missing keys, extra setup, quotas), old X tokens ending in `:o2` and the cleanup of abandoned connects.

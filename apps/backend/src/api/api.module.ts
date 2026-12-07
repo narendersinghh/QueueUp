@@ -23,6 +23,7 @@ import { ClippingWidgetController } from '@gitroom/backend/api/routes/clipping.w
 import { ClippingWidgetAuthMiddleware } from '@gitroom/backend/services/auth/clipping.widget.auth.middleware';
 import { UploadModule } from '@gitroom/nestjs-libraries/upload/upload.module';
 import { BillingController } from '@gitroom/backend/api/routes/billing.controller';
+import { billingEnabled } from '@gitroom/helpers/utils/billing.enabled';
 import { NotificationsController } from '@gitroom/backend/api/routes/notifications.controller';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
@@ -72,6 +73,7 @@ import {
   PublicReviewLinksController,
   ReviewLinksController,
 } from '@gitroom/backend/api/routes/review.links.controller';
+import { ReportsController } from '@gitroom/backend/api/routes/reports.controller';
 
 const authenticatedController = [
   UsersController,
@@ -81,7 +83,8 @@ const authenticatedController = [
   PostsController,
   MediaController,
   ClippingController,
-  BillingController,
+  // without billing the billing routes and payment webhooks answer 404
+  ...(billingEnabled() ? [BillingController] : []),
   NotificationsController,
   CopilotController,
   WebhookController,
@@ -101,6 +104,7 @@ const authenticatedController = [
   LegalController,
   SetupCheckController,
   ReviewLinksController,
+  ReportsController,
 ];
 @Module({
   imports: [UploadModule],
@@ -113,8 +117,7 @@ const authenticatedController = [
       ]
     : [
         RootController,
-        PaymentController,
-        StripeController,
+        ...(billingEnabled() ? [PaymentController, StripeController] : []),
         AuthController,
         PublicController,
         MonitorController,

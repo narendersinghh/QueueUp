@@ -14,6 +14,18 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 - **Delete confirmations** are red, so destructive actions stand out.
 - **Agents / Dev tab:** the CLI steps point the Postiz CLI at your QueueUp server (`POSTIZ_API_URL`) with your API key, instead of `postiz auth:login`, which signs in to the hosted Postiz.
 - **Public post previews** no longer show how the post was created.
+- **Instagram without a Facebook Page** now logs in with Meta's Unified Login (a Facebook Login for Business configuration, `INSTAGRAM_CONFIG_ID`) and publishes through `graph.facebook.com`. New Meta apps can no longer use the old Instagram Login ("Invalid platform app"). Channels connected the old way keep working. Not tried against a live Meta app yet.
+- **Setup check:** Google My Business shows *Needs extra setup* with the steps (its own callback in the Google OAuth client, Business Profile API approval) instead of *Ready*. The two TikTok platforms are named *TikTok (personal)* and *TikTok Business*. A new *Credits, rate limits and quotas* section shows the X API credit balance, the Meta app's hourly rate-limit use and YouTube uploads in the last 24 hours against the default quota of about 6 a day.
+- **Login expiry warnings:** every day, QueueUp warns admins (email and in-app notification, one per client) about channels whose login expires within 7 days and can't renew itself (for example LinkedIn), or that were disconnected, with a link to reconnect. Each login is warned once.
+- **Send test post** in each channel's menu: publishes a short "QueueUp test post — please ignore" (optionally with an image) to check the channel really publishes, then deletes it where the platform allows it (X, Facebook Pages, LinkedIn, Bluesky, Mastodon, Telegram). Elsewhere (Instagram, Threads, …) it stays up and you get its link. Nothing is added to the calendar.
+- **Client reports:** a *Report* button in the calendar toolbar makes a monthly report per client (or for all channels): every post with date, channel, status, text and link, plus totals per channel. Download it as CSV, or open a printable page and save it as PDF. Reach and engagement stay in Analytics.
+- **Add channel** starts with a *Client* picker (defaults to the calendar's client filter): the new channel joins that client once connected, including platforms with a page or account picker. Reconnects and existing channels keep their client.
+- **Create post** starts with the client: pick one (or *All clients*) and only its channels are offered. An *Add location* button opens the channel settings at the Location field when a selected channel supports it (Facebook, Instagram, TikTok).
+- **Channels panel:** channels no longer have their own background inside a client box; client boxes have more padding and more space between them.
+- **Billing can be switched off** with `DISABLE_BILLING=true`, even when Stripe keys are set: no billing pages, menu item, upgrade or trial prompts, every feature unlocked, and the Stripe routes answer 404. Self-hosted installs no longer get "not available in trial mode" or "upgrade" errors for AI video and clipping.
+- **Sentry** stays off unless you set your own `NEXT_PUBLIC_SENTRY_DSN` (checked: nothing was sent before either).
+- **Branding:** the remaining English "Postiz" texts are renamed (FAQ, MCP server name in the client configurations, user agents, browser extension), except the Postiz CLI, which really is Postiz's.
+- **Tests:** unit tests (`pnpm test:unit`, run on every push) cover each platform's login link and callback address, the Setup check's missing-key logic and quotas, old X `:o2` tokens and the cleanup of abandoned connects.
 
 ## 0.1.0 (2026-12-07)
 

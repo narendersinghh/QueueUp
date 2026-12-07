@@ -364,6 +364,16 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
 
     return [];
   }
+
+  // The bot can delete the messages it sent (accessToken is the chat id)
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    return telegramBot.deleteMessage(accessToken, Number(postId));
+  }
+
   // chunkMedia is used to split media into groups of "size". 10 is used here because telegram api allows a maximum of 10 media per group
   private chunkMedia(media: { type: string; media: string }[], size: number) {
     const result = [];

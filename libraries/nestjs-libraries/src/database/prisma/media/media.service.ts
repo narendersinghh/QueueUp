@@ -510,7 +510,7 @@ export class MediaService {
       throw new Error(`Video type ${type} not found`);
     }
 
-    if (!video.trial && org.isTrailing) {
+    if (!video.trial && org.isTrailing && process.env.STRIPE_PUBLISHABLE_KEY) {
       throw new HttpException(
         `This video is not available in trial mode. To use it now, open ${process.env.FRONTEND_URL}/billing and click "End trial and pay now" (this charges the plan immediately). Only an admin or the super admin of the organization can end the trial and pay`,
         406
@@ -526,7 +526,7 @@ export class MediaService {
       'ai_videos'
     );
 
-    if (totalCredits.credits <= 0) {
+    if (process.env.STRIPE_PUBLISHABLE_KEY && totalCredits.credits <= 0) {
       throw new SubscriptionException({
         action: AuthorizationActions.Create,
         section: Sections.VIDEOS_PER_MONTH,
@@ -538,7 +538,7 @@ export class MediaService {
       throw new Error(`Video type ${body.type} not found`);
     }
 
-    if (!video.trial && org.isTrailing) {
+    if (!video.trial && org.isTrailing && process.env.STRIPE_PUBLISHABLE_KEY) {
       throw new HttpException(
         `This video is not available in trial mode. To use it now, open ${process.env.FRONTEND_URL}/billing and click "End trial and pay now" (this charges the plan immediately). Only an admin or the super admin of the organization can end the trial and pay`,
         406
@@ -564,7 +564,8 @@ export class MediaService {
 
           const file = await this.storage.uploadSimple(loadedData);
           return this.saveFile(org.id, file.split('/').pop(), file);
-        }
+        },
+        !!process.env.STRIPE_PUBLISHABLE_KEY
       );
     } catch (err) {
       throw generationError(err);

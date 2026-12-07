@@ -25,6 +25,7 @@ import { IntegrationNameDto } from '@gitroom/nestjs-libraries/dtos/integrations/
 import { CustomerNameDto } from '@gitroom/nestjs-libraries/dtos/integrations/customer.name.dto';
 import { InviteConnectLinkDto } from '@gitroom/nestjs-libraries/dtos/integrations/invite.connect.link.dto';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
+import { TestPostDto } from '@gitroom/nestjs-libraries/dtos/integrations/test.post.dto';
 import {
   Disconnect,
   RefreshToken,
@@ -181,6 +182,8 @@ export class IntegrationsController {
             time: JSON.parse(p.postingTimes),
             changeProfilePicture: !!findIntegration?.changeProfilePicture,
             changeNickName: !!findIntegration?.changeNickname,
+            // "Send test post" deletes its post again
+            canDeletePost: !!findIntegration?.deletePost,
             analyticsDays: findIntegration?.analyticsDays?.() || [],
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
@@ -267,6 +270,7 @@ export class IntegrationsController {
     @Query('externalUrl') externalUrl: string,
     @Query('redirectUrl') redirectUrl: string,
     @Query('onboarding') onboarding: string,
+    @Query('customer') customer: string,
     @GetOrgFromRequest() org: Organization
   ) {
     if (
@@ -319,6 +323,12 @@ export class IntegrationsController {
 
       if (redirectUrl) {
         await ioRedis.set(`redirect:${state}`, redirectUrl, 'EX', 3600);
+      }
+
+      // the client picked in "Add channel", checked against the org when the
+      // new channel joins it. A reconnect keeps the channel's client
+      if (customer && !refresh) {
+        await ioRedis.set(`addChannelCustomer:${state}`, customer, 'EX', 3600);
       }
 
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
@@ -500,6 +510,18 @@ export class IntegrationsController {
       }
     }
     throw new Error('Function not found');
+  }
+
+  // "Send test post": publishes a test post on the channel right away and
+  // deletes it again when the platform allows it, nothing reaches the
+  // calendar. Open to the same members as the other channel actions
+  @Post('/:id/test-post')
+  sendTestPost(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: TestPostDto
+  ) {
+    return this._postService.sendTestPost(org, id, body);
   }
 
   @Post('/disable')

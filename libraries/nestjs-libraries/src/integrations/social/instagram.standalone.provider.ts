@@ -18,12 +18,29 @@ import { InstagramProvider } from '@gitroom/nestjs-libraries/integrations/social
 import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import {
-  AutomationAction,
-  requestedScopes,
-} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import { AutomationAction } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 
 const instagramProvider = new InstagramProvider();
+
+// Instagram Login (instagram.com/oauth, INSTAGRAM_APP_ID) is not offered to
+// new Meta apps: they connect these accounts with Meta's Unified Login, a
+// Facebook Login for Business configuration (INSTAGRAM_CONFIG_ID) that gives
+// a business system-user token used on graph.facebook.com. Channels connected
+// with Instagram Login before keep their tokens, which start with IG.
+export const instagramGraphHost = (token: string) =>
+  token.startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
+
+// the configuration lists the permissions, these are needed to publish
+const UNIFIED_LOGIN_SCOPES = ['instagram_basic', 'instagram_content_publish'];
+// stored under the names of the same permissions in Instagram Login, which
+// the automation actions and older channels of this tile use
+const UNIFIED_SCOPE_NAMES: Record<string, string> = {
+  instagram_basic: 'instagram_business_basic',
+  instagram_content_publish: 'instagram_business_content_publish',
+  instagram_manage_comments: 'instagram_business_manage_comments',
+  instagram_manage_insights: 'instagram_business_manage_insights',
+  instagram_manage_messages: 'instagram_business_manage_messages',
+};
 
 @Rules(
   [
@@ -36,15 +53,16 @@ export class InstagramStandaloneProvider
   implements SocialProvider
 {
   identifier = 'instagram-standalone';
-  // Instagram API with Instagram Login: a Business or Creator account
-  // connects by itself, without a Facebook Page
+  // a Business or Creator account connects by itself, without a Facebook
+  // Page, through Meta's Unified Login
   name = 'Instagram\n(without Facebook Page)';
   toolTip =
-    'Business or Creator Instagram account, logs in with Instagram. No Facebook Page needed';
-  requiredEnv = ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'];
+    'Business or Creator Instagram account, logs in with Meta. No Facebook Page needed';
+  requiredEnv = ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'INSTAGRAM_CONFIG_ID'];
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
-  isBetweenSteps = false;
+  // one login can grant several accounts: the person picks one
+  isBetweenSteps = true;
   refreshCron = true;
   scopes = [
     'instagram_business_basic',
@@ -111,6 +129,10 @@ export class InstagramStandaloneProvider
   }
 
   async refreshToken(refresh_token: string): Promise<AuthTokenDetails> {
+    if (instagramGraphHost(refresh_token) === 'graph.facebook.com') {
+      return this.refreshUnifiedLogin(refresh_token);
+    }
+
     const { access_token } = await (
       await fetch(
         `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${refresh_token}`
@@ -147,19 +169,63 @@ export class InstagramStandaloneProvider
     }/integrations/social/instagram-standalone`;
   }
 
+  // the configuration replaces the scopes: no scope parameter
   async generateAuthUrl() {
     const state = makeSecureId(6);
     return {
       url:
-        `https://www.instagram.com/oauth/authorize?enable_fb_login=0&client_id=${
-          process.env.INSTAGRAM_APP_ID
-        }&redirect_uri=${encodeURIComponent(
-          this.callbackUrl()
-        )}&response_type=code&scope=${encodeURIComponent(
-          requestedScopes(this).join(',')
-        )}` + `&state=${state}`,
+        `https://www.facebook.com/${META_GRAPH_API_VERSION}/dialog/oauth` +
+        `?client_id=${process.env.FACEBOOK_APP_ID}` +
+        `&redirect_uri=${encodeURIComponent(this.callbackUrl())}` +
+        `&response_type=code` +
+        `&config_id=${process.env.INSTAGRAM_CONFIG_ID}` +
+        `&override_default_response_type=true` +
+        `&state=${state}`,
       codeVerifier: makeSecureId(10),
       state,
+    };
+  }
+
+  private async graphJson(url: string) {
+    const body = await (await fetch(url)).json();
+    if (body?.error) {
+      throw new Error(body.error.message || 'Meta answered with an error');
+    }
+    return body;
+  }
+
+  // a system-user token: debug_token gives its permissions and expiry,
+  // expires_at 0 is a token that does not expire
+  private async debugUnifiedToken(accessToken: string) {
+    const { data } = await this.graphJson(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/debug_token` +
+        `?input_token=${accessToken}` +
+        `&access_token=${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
+    );
+    return data || {};
+  }
+
+  private unifiedExpiresIn(expiresAt?: number) {
+    return expiresAt
+      ? expiresAt - dayjs().unix()
+      : dayjs().add(10, 'years').unix() - dayjs().unix();
+  }
+
+  private async refreshUnifiedLogin(token: string): Promise<AuthTokenDetails> {
+    const [accessToken] = token.split('___');
+    const data = await this.debugUnifiedToken(accessToken);
+    if (!data.is_valid) {
+      throw new Error('The Meta login of this channel is no longer valid');
+    }
+
+    return {
+      id: '',
+      name: '',
+      picture: '',
+      username: '',
+      accessToken: `${accessToken}___${accessToken}`,
+      refreshToken: accessToken,
+      expiresIn: this.unifiedExpiresIn(data.expires_at),
     };
   }
 
@@ -168,73 +234,94 @@ export class InstagramStandaloneProvider
     codeVerifier: string;
     refresh: string;
   }) {
-    const formData = new FormData();
-    formData.append('client_id', process.env.INSTAGRAM_APP_ID!);
-    formData.append('client_secret', process.env.INSTAGRAM_APP_SECRET!);
-    formData.append('grant_type', 'authorization_code');
-    formData.append('redirect_uri', this.callbackUrl());
-    formData.append('code', params.code);
-
-    const getAccessToken = await (
-      await fetch('https://api.instagram.com/oauth/access_token', {
-        method: 'POST',
-        body: formData,
-      })
-    ).json();
-
-    if (!getAccessToken.access_token) {
-      console.error(
-        'Instagram standalone token exchange failed:',
-        JSON.stringify(getAccessToken)
-      );
-      throw new Error(
-        getAccessToken.error_message || 'Instagram token exchange failed'
-      );
+    const { access_token: accessToken } = await this.graphJson(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/oauth/access_token` +
+        `?client_id=${process.env.FACEBOOK_APP_ID}` +
+        `&redirect_uri=${encodeURIComponent(this.callbackUrl())}` +
+        `&client_secret=${process.env.FACEBOOK_APP_SECRET}` +
+        `&code=${params.code}`
+    );
+    if (!accessToken) {
+      throw new Error('Meta did not return an access token');
     }
 
-    const { access_token, expires_in, ...all } = await (
-      await fetch(
-        'https://graph.instagram.com/access_token' +
-          '?grant_type=ig_exchange_token' +
-          `&client_id=${process.env.INSTAGRAM_APP_ID}` +
-          `&client_secret=${process.env.INSTAGRAM_APP_SECRET}` +
-          `&access_token=${getAccessToken.access_token}`
-      )
-    ).json();
+    const data = await this.debugUnifiedToken(accessToken);
+    this.checkScopes(UNIFIED_LOGIN_SCOPES, data.scopes || []);
 
-    try {
-      this.checkScopes(this.scopes, getAccessToken.permissions);
-    } catch (err) {
-      const { access_token: shortLivedToken, ...exchange } = getAccessToken;
-      console.error(
-        'Instagram standalone scope check failed:',
-        JSON.stringify({
-          ...exchange,
-          longLived: { hasToken: !!access_token, expires_in, ...all },
-        })
-      );
-      throw err;
-    }
+    const { id, name } = await this.graphJson(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me?fields=id,name&access_token=${accessToken}`
+    );
 
-    const { user_id, name, username, profile_picture_url } = await (
-      await fetch(
-        `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id,username,name,profile_picture_url&access_token=${access_token}`
-      )
-    ).json();
-
+    // the business system user, replaced by the account picked next
     return {
-      id: user_id,
-      name,
-      accessToken: access_token,
-      refreshToken: access_token,
-      expiresIn: dayjs().add(58, 'days').unix() - dayjs().unix(),
-      picture: profile_picture_url,
+      id: String(id || data.user_id),
+      name: name || 'Instagram',
+      accessToken,
+      refreshToken: accessToken,
+      expiresIn: this.unifiedExpiresIn(data.expires_at),
+      picture: '',
+      username: '',
+      scopes: (data.scopes || []).map(
+        (scope: string) => UNIFIED_SCOPE_NAMES[scope] || scope
+      ),
+    };
+  }
+
+  // the accounts the person shared in the Meta dialog. There is no Page:
+  // the account id stands in for it so the picker keeps its shape
+  async pages(token: string) {
+    const [accessToken] = token.split('___');
+    const accounts: { id: string; username?: string }[] = [];
+    const seen = new Set<string>();
+
+    let next: string | undefined =
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/assigned_instagram_accounts` +
+      `?fields=id,username&limit=100&access_token=${accessToken}`;
+    while (next) {
+      const response = await this.graphJson(next);
+      for (const account of response.data || []) {
+        if (account?.id && !seen.has(String(account.id))) {
+          seen.add(String(account.id));
+          accounts.push({ id: String(account.id), username: account.username });
+        }
+      }
+      next = response.paging?.next;
+    }
+
+    return Promise.all(
+      accounts.map(async (account) => {
+        const info = await this.graphJson(
+          `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${account.id}?fields=username,name,profile_picture_url&access_token=${accessToken}`
+        ).catch(() => ({} as any));
+
+        return {
+          pageId: account.id,
+          id: account.id,
+          name: info.name || info.username || account.username || account.id,
+          username: info.username || account.username || '',
+          picture: { data: { url: info.profile_picture_url || '' } },
+        };
+      })
+    );
+  }
+
+  async fetchPageInformation(
+    token: string,
+    data: { pageId: string; id: string }
+  ) {
+    const [accessToken] = token.split('___');
+    const { id, name, profile_picture_url, username } = await this.graphJson(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.id}?fields=id,username,name,profile_picture_url&access_token=${accessToken}`
+    );
+
+    // no Page token here: the system-user token fills both parts of the
+    // stored "pageToken___userToken"
+    return {
+      id: String(id),
+      name: name || username,
+      picture: profile_picture_url || '',
+      access_token: `${accessToken}___${accessToken}`,
       username,
-      scopes: Array.isArray(getAccessToken.permissions)
-        ? getAccessToken.permissions
-        : String(getAccessToken.permissions || '')
-            .split(',')
-            .filter(Boolean),
     };
   }
 
@@ -249,7 +336,7 @@ export class InstagramStandaloneProvider
       accessToken,
       postDetails,
       integration,
-      'graph.instagram.com'
+      instagramGraphHost(accessToken)
     );
   }
 
@@ -264,7 +351,7 @@ export class InstagramStandaloneProvider
       accessToken,
       postDetails,
       integration,
-      'graph.instagram.com'
+      instagramGraphHost(accessToken)
     );
   }
 
@@ -308,7 +395,7 @@ export class InstagramStandaloneProvider
       accessToken,
       postDetails,
       integration,
-      'graph.instagram.com'
+      instagramGraphHost(accessToken)
     );
   }
 
@@ -322,7 +409,7 @@ export class InstagramStandaloneProvider
       accessToken,
       date,
       offset,
-      'graph.instagram.com'
+      instagramGraphHost(accessToken)
     );
   }
 
@@ -339,14 +426,16 @@ export class InstagramStandaloneProvider
       postId,
       date,
       integration,
-      'graph.instagram.com'
+      instagramGraphHost(accessToken)
     );
   }
 
   async automationVerification(request: AutomationWebhookRequest) {
+    // Instagram Login apps sign with their own secret, Unified Login
+    // channels belong to the Facebook app
     return instagramProvider.automationVerification(
       request,
-      process.env.INSTAGRAM_APP_SECRET
+      process.env.INSTAGRAM_APP_SECRET || process.env.FACEBOOK_APP_SECRET
     );
   }
 
@@ -357,9 +446,11 @@ export class InstagramStandaloneProvider
   async subscribeToAutomations(integration: Integration) {
     return instagramProvider.subscribeToAutomations(
       integration,
-      'graph.instagram.com',
+      instagramGraphHost(integration.token),
       ['comments', 'messages'],
-      process.env.INSTAGRAM_APP_ID
+      instagramGraphHost(integration.token) === 'graph.instagram.com'
+        ? process.env.INSTAGRAM_APP_ID
+        : process.env.FACEBOOK_APP_ID
     );
   }
 
@@ -370,7 +461,7 @@ export class InstagramStandaloneProvider
     return instagramProvider.automationCommentExists(
       integration,
       comment,
-      'graph.instagram.com'
+      instagramGraphHost(integration.token)
     );
   }
 
@@ -391,7 +482,7 @@ export class InstagramStandaloneProvider
       integration,
       comment,
       message,
-      'graph.instagram.com'
+      instagramGraphHost(integration.token)
     );
   }
 
@@ -412,7 +503,7 @@ export class InstagramStandaloneProvider
       integration,
       comment,
       message,
-      'graph.instagram.com'
+      instagramGraphHost(integration.token)
     );
   }
 }

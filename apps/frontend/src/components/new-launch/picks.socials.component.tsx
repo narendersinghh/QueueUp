@@ -77,7 +77,9 @@ export const IntegrationListRow: FC<{
 export const PicksSocialsComponent: FC<{
   toolTip?: boolean;
   list?: boolean;
-}> = ({ toolTip, list }) => {
+  // only the channels of this client ('' or unset: every channel)
+  customer?: string;
+}> = ({ toolTip, list, customer }) => {
   const exising = useExistingData();
 
   const {
@@ -101,7 +103,11 @@ export const PicksSocialsComponent: FC<{
         !!exising.siblings?.some((sibling) => sibling.integration === f.id)
       );
     }
-    return !f.inBetweenSteps && !f.disabled;
+    return (
+      !f.inBetweenSteps &&
+      !f.disabled &&
+      (!customer || f.customer?.id === customer)
+    );
   });
 
   const toggleIntegration = (integration: Integrations) => () => {

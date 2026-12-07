@@ -84,6 +84,21 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const toaster = useToaster();
   const modal = useModals();
   const [showSettings, setShowSettings] = useState(false);
+  // a selected channel's settings have a location field (data-setting): the
+  // "Add location" shortcut opens the settings at it
+  const [hasLocation, setHasLocation] = useState(false);
+  useEffect(() => {
+    const settings = document.getElementById('social-settings');
+    if (!settings) {
+      return;
+    }
+    const check = () =>
+      setHasLocation(!!settings.querySelector('[data-setting="location"]'));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(settings, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [mobileSheet, setMobileSheet] = useState<
     'channels' | 'settings' | 'tags' | 'repeat' | 'date' | null
@@ -133,6 +148,18 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       activateExitButton: state.activateExitButton,
     }))
   );
+  const openLocation = useCallback(() => {
+    setShowSettings(true);
+    // once the panel is shown
+    setTimeout(() => {
+      const settings = document.getElementById('social-settings');
+      (
+        settings?.querySelector(
+          `[data-id="${current}"] [data-setting="location"]`
+        ) || settings?.querySelector('[data-setting="location"]')
+      )?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 50);
+  }, [current]);
   // the other channels of an existing post show and move only their own date
   const channelDate = channelDates[current];
   const pickerDate = channelDate || date;
@@ -224,19 +251,25 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     );
   }, [current]);
 
+  // the client is picked first: only its channels are offered, and channels
+  // of other clients are unselected ('' = all clients)
+  const [customer, setCustomer] = useState('');
   const changeCustomer = useCallback(
-    (customer: string) => {
-      const neededIntegrations = integrations.filter(
-        (p) => p?.customer?.id === customer
-      );
+    (value: string) => {
+      setCustomer(value);
+      if (!value) {
+        return;
+      }
       setSelectedIntegrations(
-        neededIntegrations.map((p) => ({
-          settings: {},
-          selectedIntegrations: p,
-        }))
+        selectedIntegrations
+          .filter((p) => p.integration?.customer?.id === value)
+          .map((p) => ({
+            settings: p.settings,
+            selectedIntegrations: p.integration,
+          }))
       );
     },
-    [integrations]
+    [selectedIntegrations]
   );
 
   const askClose = useCallback(async () => {
@@ -1091,17 +1124,22 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       !existingData.integration && 'mobile:hidden'
                     )}
                   >
-                    <div className="flex flex-1">
-                      <PicksSocialsComponent toolTip={true} />
-                    </div>
-                    <div className="mobile:hidden">
-                      {/* an existing post keeps its channels */}
-                      {!dummy && !existingData.integration && (
+                    {/* an existing post keeps its channels */}
+                    {!dummy && !existingData.integration && (
+                      <div className="mobile:hidden empty:hidden pe-[12px] me-[12px] border-e border-newBorder self-start">
                         <SelectCustomer
                           onChange={changeCustomer}
                           integrations={integrations}
+                          customer={customer}
+                          allowAll={true}
                         />
-                      )}
+                      </div>
+                    )}
+                    <div className="flex flex-1">
+                      <PicksSocialsComponent
+                        toolTip={true}
+                        customer={customer}
+                      />
                     </div>
                     {!!existingData.integration && (
                       <>
@@ -1124,6 +1162,30 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                         {(!existingData.integration ||
                           !!existingData.siblings?.length) && <SelectCurrent />}
                       </div>
+                      {hasLocation && !locked && (
+                        <button
+                          type="button"
+                          onClick={openLocation}
+                          className="mobile:hidden self-start shrink-0 h-[32px] px-[10px] rounded-[8px] border border-newBorder bg-newBgColorInner hover:bg-boxHover text-[13px] font-[500] text-newTextColor flex items-center gap-[6px] transition-colors"
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            className="text-textItemBlur"
+                          >
+                            <path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21Z" />
+                            <circle cx="12" cy="9.5" r="2.5" />
+                          </svg>
+                          {t('add_location', 'Add location')}
+                        </button>
+                      )}
                       {!existingData.integration && (
                         <>
                           <div
@@ -1388,10 +1450,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               <SelectCustomer
                 onChange={changeCustomer}
                 integrations={integrations}
+                customer={customer}
+                allowAll={true}
+                list={true}
               />
             </div>
           )}
-          <PicksSocialsComponent list={true} />
+          <PicksSocialsComponent list={true} customer={customer} />
         </BottomSheet>
       )}
       {mobileSheet === 'settings' && (

@@ -9,6 +9,7 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
+  AppUsage,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import dayjs from 'dayjs';
@@ -73,6 +74,44 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   isBetweenSteps = true;
   pageRequiredToPost = true;
   noRefreshBeforeCall = true;
+
+  // Meta reports the app's rate-limit use of the last hour in the
+  // X-App-Usage header of any call made with the app token, as percentages.
+  // Shared by the Facebook and both Instagram platforms (same app)
+  async appUsage(): Promise<AppUsage[]> {
+    const label = 'Meta app rate limit (last hour)';
+    try {
+      const response = await fetch(
+        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${process.env.FACEBOOK_APP_ID}?fields=id&access_token=${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
+      );
+      if (!response.ok) {
+        const body = await response.json().catch((): null => null);
+        return [
+          {
+            label,
+            value: 'Unavailable',
+            note: body?.error?.message || 'Meta refused the app keys',
+          },
+        ];
+      }
+      const usage = JSON.parse(response.headers.get('x-app-usage') || '{}');
+      const used = Math.max(
+        Number(usage.call_count) || 0,
+        Number(usage.total_time) || 0,
+        Number(usage.total_cputime) || 0
+      );
+      return [
+        {
+          label,
+          value: `${used}% used`,
+          level: used >= 90 ? 'danger' : used >= 75 ? 'warning' : 'ok',
+          note: 'Calls, CPU and time of the app, shared by Facebook and both Instagram platforms. Meta throttles at 100%',
+        },
+      ];
+    } catch (err) {
+      return [{ label, value: 'Unavailable', note: 'Meta did not answer' }];
+    }
+  }
   // Page insights keep two years and allow 90 days per since/until request
   analyticsPreviousPeriod = true;
   scopes = [
@@ -1051,6 +1090,27 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         status: 'success',
       },
     ];
+  }
+
+  // pages_manage_posts allows deleting the page's posts and videos
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    const data = await (
+      await this.fetch(
+        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${encodeURIComponent(
+          postId
+        )}?access_token=${accessToken}`,
+        {
+          method: 'DELETE',
+        },
+        'delete post'
+      )
+    ).json();
+
+    return !!data?.success;
   }
 
   analyticsDays() {

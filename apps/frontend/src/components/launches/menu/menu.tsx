@@ -39,8 +39,10 @@ import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.m
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 import copy from 'copy-to-clipboard';
+import clsx from 'clsx';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
+import { TestPostModal } from '@gitroom/frontend/components/launches/test.post.modal';
 
 const RenameChannelModal: FC<{
   name: string;
@@ -401,6 +403,39 @@ export const Menu: FC<{
     toast.show(t('channel_name_reset', 'Channel name reset'), 'success');
     setShow(false);
   }, [id, t]);
+  // why "Send test post" can't run for this channel, if it can't
+  const testPostBlocked = useMemo(() => {
+    if (findIntegration?.disabled) {
+      return t('test_post_blocked_disabled', 'Enable the channel first');
+    }
+    if (findIntegration?.refreshNeeded) {
+      return t('test_post_blocked_refresh', 'Reconnect the channel first');
+    }
+    if (findIntegration?.inBetweenSteps) {
+      return t(
+        'test_post_blocked_steps',
+        'Finish connecting the channel first'
+      );
+    }
+    return '';
+  }, [findIntegration, t]);
+  const sendTestPost = useCallback(() => {
+    if (testPostBlocked) {
+      return;
+    }
+    setShow(false);
+    modal.openModal({
+      title: t('send_test_post', 'Send test post'),
+      children: (close) => (
+        <TestPostModal
+          id={id}
+          name={findIntegration?.name || ''}
+          canDeletePost={!!findIntegration?.canDeletePost}
+          close={close}
+        />
+      ),
+    });
+  }, [findIntegration, testPostBlocked, id, t]);
   const updateCredentials = useCallback(() => {
     modal.openModal({
       title: t('custom_url', 'Custom URL'),
@@ -473,6 +508,42 @@ export const Menu: FC<{
               </div>
             </div>
           )}
+          <div
+            className={clsx(
+              'flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors',
+              testPostBlocked
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:bg-boxHover'
+            )}
+            onClick={sendTestPost}
+            aria-disabled={!!testPostBlocked}
+            {...(testPostBlocked
+              ? {
+                  'data-tooltip-id': 'tooltip',
+                  'data-tooltip-content': testPostBlocked,
+                }
+              : {})}
+          >
+            <div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M22 2 11 13" />
+                <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+              </svg>
+            </div>
+            <div className="text-[14px]">
+              {t('send_test_post', 'Send test post')}
+            </div>
+          </div>
           <div
             className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={copyChannelId(findIntegration)}

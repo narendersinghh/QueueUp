@@ -850,6 +850,18 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  // postId is the at:// post URI, the app password can delete its records
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string,
+    integration: Integration
+  ): Promise<boolean> {
+    const agent = await this.getAgent(integration);
+    await agent.deletePost(postId);
+    return true;
+  }
+
   // postId is the at:// post URI. Read from the public AppView: it needs no
   // login (the stored accessJwt is short-lived and createSession is strictly
   // rate limited) and indexes posts from every PDS, self-hosted ones included.

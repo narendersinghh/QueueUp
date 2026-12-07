@@ -14,9 +14,15 @@ import {
   SettingsSection,
 } from '@gitroom/frontend/components/settings/settings.ui';
 
-// ready: every key is set, missing: one is not, none: people connect with
-// their own credentials, unknown: the platform doesn't declare its keys
-export type SetupCheckStatus = 'ready' | 'missing' | 'none' | 'unknown';
+// ready: every key is set, missing: one is not, extra: the keys are set but
+// the platform needs more than keys, none: people connect with their own
+// credentials, unknown: the platform doesn't declare its keys
+export type SetupCheckStatus =
+  | 'ready'
+  | 'missing'
+  | 'extra'
+  | 'none'
+  | 'unknown';
 
 export interface SetupCheckProvider {
   identifier: string;
@@ -24,6 +30,8 @@ export interface SetupCheckProvider {
   status: SetupCheckStatus;
   // one entry per setting, met when any of its names is set
   env: { names: string[]; set: boolean }[];
+  // steps outside QueueUp, shown while the status is extra
+  extraSetup: string[];
   // listed in HIDDEN_PROVIDERS
   hidden: boolean;
   // OAuth platforms: the redirect URL to register in their developer console
@@ -47,6 +55,73 @@ export const useSetupCheck = (enabled: boolean) => {
     { revalidateOnFocus: false }
   );
 };
+
+export interface SetupCheckUsage {
+  identifier: string;
+  usage: {
+    label: string;
+    value: string;
+    level?: 'ok' | 'warning' | 'danger';
+    note?: string;
+  }[];
+}
+
+// Credits, rate limits and quotas: the backend asks the platforms, so it is
+// loaded apart from the check and not refreshed on focus
+export const useSetupCheckUsage = (enabled: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const response = await fetch('/setup-check/usage');
+    if (!response.ok) {
+      throw new Error(String(response.status));
+    }
+    return response.json();
+  }, []);
+
+  return useSWR<{ providers: SetupCheckUsage[] }>(
+    enabled ? 'setup-check-usage' : null,
+    load,
+    { revalidateOnFocus: false }
+  );
+};
+
+const UsageRow: FC<{ provider: SetupCheckUsage; name: string }> = ({
+  provider,
+  name,
+}) => (
+  <div className="flex items-start gap-[14px] py-[14px] border-b border-newTableBorder last:border-b-0">
+    <PlatformIcon
+      identifier={provider.identifier}
+      size={28}
+      className="mt-[2px] shrink-0"
+      iconClassName="w-[28px] h-[28px] rounded-full"
+    />
+    <div className="flex flex-col gap-[10px] min-w-0 flex-1">
+      <div className="text-[14px] leading-[20px] font-[500] text-newTextColor">
+        {name}
+      </div>
+      {provider.usage.map((line) => (
+        <div key={line.label} className="flex flex-col gap-[4px] min-w-0">
+          <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
+            <span className="text-[13px] text-textItemBlur">{line.label}</span>
+            <SettingsBadge
+              tone={
+                line.level === 'ok' ? 'success' : line.level || 'neutral'
+              }
+            >
+              {line.value}
+            </SettingsBadge>
+          </div>
+          {!!line.note && (
+            <div className="text-[12px] leading-[17px] text-textItemBlur">
+              {line.note}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const CheckIcon: FC<{ ok: boolean }> = ({ ok }) => (
   <svg
@@ -123,6 +198,11 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
               {t('setup_check_missing_keys', 'Missing keys')}
             </SettingsBadge>
           )}
+          {provider.status === 'extra' && (
+            <SettingsBadge tone="brand">
+              {t('setup_check_extra', 'Needs extra setup')}
+            </SettingsBadge>
+          )}
           {provider.status === 'none' && (
             <SettingsBadge>
               {t('setup_check_no_keys', 'No server keys needed')}
@@ -145,6 +225,13 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
               <EnvChip key={p.names.join()} names={p.names} set={p.set} />
             ))}
           </div>
+        )}
+        {!!provider.extraSetup?.length && (
+          <ol className="list-decimal ps-[18px] flex flex-col gap-[4px] text-[13px] leading-[18px] text-textItemBlur">
+            {provider.extraSetup.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
         )}
         {provider.status === 'none' && (
           <div className="text-[13px] leading-[18px] text-textItemBlur">
@@ -205,6 +292,13 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
 export const SetupCheckSettings: FC = () => {
   const t = useT();
   const { data, error, isLoading } = useSetupCheck(true);
+  const { data: usage, isLoading: usageLoading } = useSetupCheckUsage(
+    !!data
+  );
+  const usageList = useMemo(
+    () => (usage?.providers || []).filter((p) => p.usage.length),
+    [usage]
+  );
 
   const groups = useMemo(() => {
     const list = data?.providers || [];
@@ -217,6 +311,15 @@ export const SetupCheckSettings: FC = () => {
           "Hidden from Add channel until they're set. Add them to the server's environment (compose file or .env) and restart QueueUp."
         ),
         items: list.filter((p) => p.status === 'missing'),
+      },
+      {
+        key: 'extra',
+        title: t('setup_check_extra_title', 'Keys set, needs extra setup'),
+        description: t(
+          'setup_check_extra_description',
+          "The keys are set, but the platform also needs the steps listed, done in its own console. Connecting fails until they're done."
+        ),
+        items: list.filter((p) => p.status === 'extra'),
       },
       {
         key: 'ready',
@@ -283,6 +386,33 @@ export const SetupCheckSettings: FC = () => {
                   'The setup check could not be loaded, try again.'
                 )}
           </div>
+        </SettingsSection>
+      )}
+      {!!data && (usageLoading || !!usageList.length) && (
+        <SettingsSection
+          title={t('setup_check_usage', 'Credits, rate limits and quotas')}
+          description={t(
+            'setup_check_usage_description',
+            "What this server's platform apps have left, read with the server keys when this page opens."
+          )}
+        >
+          {usageLoading ? (
+            <div className="py-[16px] text-[13px] text-textItemBlur">
+              {t('setup_check_usage_loading', 'Asking the platforms...')}
+            </div>
+          ) : (
+            usageList.map((provider) => (
+              <UsageRow
+                key={provider.identifier}
+                provider={provider}
+                name={
+                  data.providers.find(
+                    (p) => p.identifier === provider.identifier
+                  )?.name || provider.identifier
+                }
+              />
+            ))
+          )}
         </SettingsSection>
       )}
       {groups.map((group) => (

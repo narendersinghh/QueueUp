@@ -6,7 +6,6 @@ import { Integrations } from '@gitroom/frontend/components/launches/calendar.con
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import { useClickOutside } from '@mantine/hooks';
-import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { UserIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
@@ -36,7 +35,6 @@ export const SelectCustomer: FC<{
       setCurrent: state.setCurrent,
     }))
   );
-  const toaster = useToaster();
   const t = useT();
   const [customer, setCustomer] = useState(currentCustomer || '');
   // the filter can also change from a client folder in the channels panel
@@ -68,10 +66,6 @@ export const SelectCustomer: FC<{
 
   const selectCustomer = useCallback(
     (id: string) => () => {
-      toaster.show(
-        t('customer_socials_selected', 'Customer socials selected'),
-        'success'
-      );
       setCustomer(id);
       onChange(id);
       setOpen(false);

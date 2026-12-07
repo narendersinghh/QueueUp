@@ -16,6 +16,7 @@ import {
   From,
   CreationMethod,
   State,
+  Organization,
 } from '@prisma/client';
 import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
 import { GetPostsListDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.list.dto';
@@ -46,10 +47,21 @@ import {
   organizationId,
   postId as postIdSearchParam,
 } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
-import { AnalyticsData } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+import {
+  AnalyticsData,
+  MediaContent,
+  PostDetails,
+  PostResponse,
+  SocialProvider,
+} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import {
+  Disconnect,
+  PublishedWithError,
+  RefreshToken,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import { TestPostDto } from '@gitroom/nestjs-libraries/dtos/integrations/test.post.dto';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { stripLinks } from '@gitroom/helpers/utils/strip.links';
@@ -61,6 +73,17 @@ import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/
 import { countLength } from '@gitroom/helpers/utils/count.length';
 import { ErrorLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/error.log.service';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+
+// The result of a channel's "Send test post"
+export type TestPostResult = {
+  published: boolean;
+  releaseURL?: string;
+  canDelete?: boolean; // the provider can delete its posts
+  deleted?: boolean; // the test post was deleted again
+  warning?: string; // published, but a follow-up step failed
+  error?: string; // the platform's message when nothing was published
+  reconnect?: boolean; // the channel has to be reconnected
+};
 
 type PostWithConditionals = Post & {
   integration?: Integration;
@@ -418,6 +441,268 @@ export class PostsService {
     return [];
   }
 
+  // "Send test post" of a channel: publishes a short post right away through
+  // the provider's post(), like the post activity does, then deletes it again
+  // when the provider can (deletePost). Nothing is stored: no post row, so the
+  // calendar, the analytics and the monthly post count never see it. A token
+  // the platform rejects is refreshed once and the publish repeated, like the
+  // post workflow does.
+  async sendTestPost(
+    org: Organization,
+    integrationId: string,
+    body: TestPostDto
+  ): Promise<TestPostResult> {
+    const integration = await this._integrationService.getIntegrationById(
+      org.id,
+      integrationId
+    );
+    if (!integration || integration.deletedAt || integration.type !== 'social') {
+      throw new NotFoundException('Channel not found');
+    }
+
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+    if (!provider) {
+      throw new NotFoundException('Channel not found');
+    }
+
+    if (integration.disabled) {
+      return {
+        published: false,
+        error: 'This channel is disabled, enable it to send a test post',
+      };
+    }
+
+    if (integration.refreshNeeded) {
+      return {
+        published: false,
+        reconnect: true,
+        error: 'This channel has to be reconnected before it can publish',
+      };
+    }
+
+    if (
+      integration.inBetweenSteps ||
+      this._integrationService.needsPageSelection(integration, provider)
+    ) {
+      return {
+        published: false,
+        error:
+          'The connection of this channel was not finished, select its page or account first',
+      };
+    }
+
+    // like the post activity: nothing is published without a subscription
+    if (
+      process.env.STRIPE_SECRET_KEY &&
+      !(org as Organization & { subscription?: unknown }).subscription
+    ) {
+      return {
+        published: false,
+        error: 'No active subscription found for this organization',
+      };
+    }
+
+    // one test post per channel at a time (a double click publishes twice)
+    if (
+      !(await ioRedis.set(`test-post:${integration.id}`, '1', 'EX', 300, 'NX'))
+    ) {
+      return {
+        published: false,
+        error: 'A test post is already being sent to this channel',
+      };
+    }
+
+    try {
+      return await this.publishTestPost(org, integration, provider, body);
+    } finally {
+      await ioRedis.del(`test-post:${integration.id}`).catch(() => {});
+    }
+  }
+
+  private async publishTestPost(
+    org: Organization,
+    integration: Integration,
+    provider: SocialProvider,
+    body: TestPostDto
+  ): Promise<TestPostResult> {
+    let media: MediaContent[] = [];
+    if (body.media?.id) {
+      const stored = await this._mediaService.getMediaById(body.media.id);
+      if (
+        !stored ||
+        stored.organizationId !== org.id ||
+        stored.deletedAt ||
+        stored.type !== 'image' ||
+        stored.status !== 'ready'
+      ) {
+        throw new BadRequestException('Pick a ready image of the media library');
+      }
+
+      // resolved like the media of a post, without saving it anywhere
+      media = await this.updateMedia(
+        '',
+        [
+          {
+            id: stored.id,
+            path: stored.path,
+            ...(stored.alt ? { alt: stored.alt } : {}),
+          },
+        ],
+        provider.convertToJPEG || false,
+        false
+      );
+    }
+
+    const details: PostDetails[] = [
+      {
+        id: uuidv4(),
+        message: `QueueUp test post — please ignore (${dayjs
+          .utc()
+          .format('YYYY-MM-DD HH:mm:ss')} UTC)`,
+        settings: {},
+        media,
+      },
+    ];
+
+    let current = integration;
+    let published: PostResponse | undefined;
+    let warning: string | undefined;
+    try {
+      [published] = await this.testPostPublish(current, provider, details);
+    } catch (err: any) {
+      if (err instanceof RefreshToken) {
+        const refreshed = await this._refreshIntegrationService
+          .refresh(current, err.message || '')
+          .catch(() => false as const);
+
+        if (!refreshed || !refreshed.accessToken) {
+          return {
+            published: false,
+            reconnect: true,
+            error:
+              'The platform rejected the login of this channel, reconnect the channel and try again',
+          };
+        }
+
+        if (provider.refreshWait) {
+          await timer(10000);
+        }
+
+        current = {
+          ...current,
+          token: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken || current.refreshToken,
+        };
+
+        try {
+          [published] = await this.testPostPublish(current, provider, details);
+        } catch (retryErr: any) {
+          return this.testPostError(org, current, retryErr);
+        }
+      } else if (err instanceof PublishedWithError) {
+        // live on the platform, a follow-up step failed
+        published = {
+          id: details[0].id,
+          postId: err.releaseId,
+          releaseURL: err.releaseURL,
+          status: 'success',
+        };
+        warning = err.message;
+      } else {
+        return this.testPostError(org, current, err);
+      }
+    }
+
+    if (!published?.postId && !published?.releaseURL) {
+      return {
+        published: false,
+        error: 'The platform did not return the published post',
+      };
+    }
+
+    let deleted = false;
+    if (provider.deletePost && published.postId) {
+      try {
+        deleted = await provider.deletePost(
+          current.internalId,
+          current.token,
+          published.postId,
+          current
+        );
+      } catch (err: any) {
+        console.error(
+          `Could not delete the test post of ${current.providerIdentifier} integration ${current.id}`,
+          err?.message || err
+        );
+      }
+    }
+
+    return {
+      published: true,
+      releaseURL: published.releaseURL || '',
+      canDelete: !!provider.deletePost,
+      deleted,
+      ...(warning ? { warning } : {}),
+    };
+  }
+
+  private testPostPublish(
+    integration: Integration,
+    provider: SocialProvider,
+    details: PostDetails[]
+  ) {
+    return provider.post(
+      integration.internalId,
+      integration.token,
+      details,
+      integration
+    );
+  }
+
+  // The provider's own message (its handleErrors), a channel the platform
+  // keeps rejecting is flagged for a reconnect like in the post activity
+  private async testPostError(
+    org: Organization,
+    integration: Integration,
+    err: any
+  ): Promise<TestPostResult> {
+    if (err instanceof Disconnect) {
+      await this._integrationService
+        .disconnectChannel(org.id, integration, err.message)
+        .catch(() => {});
+
+      return {
+        published: false,
+        reconnect: true,
+        error: err.message || 'The platform disconnected this channel',
+      };
+    }
+
+    if (err instanceof RefreshToken) {
+      return {
+        published: false,
+        reconnect: true,
+        error:
+          'The platform rejected the login of this channel, reconnect the channel and try again',
+      };
+    }
+
+    console.error(
+      `Test post of ${integration.providerIdentifier} integration ${integration.id} failed`,
+      err?.details?.[0]?.json || err?.message || err
+    );
+
+    return {
+      published: false,
+      error:
+        !err?.message || err.message === 'Unknown Error'
+          ? 'The platform rejected the test post without a reason'
+          : err.message,
+    };
+  }
+
   // The channel's latest published posts of the period with each one's
   // metrics, for the analytics page. Loaded one after another, so a token
   // refresh made by the first post is reused by the next ones instead of
@@ -598,7 +883,14 @@ export class PostsService {
     );
   }
 
-  async updateMedia(id: string, imagesList: any[], convertToJPEG = false) {
+  // persist: false for media that belongs to no post (the "Send test post"
+  // of a channel), the resolved list is only returned
+  async updateMedia(
+    id: string,
+    imagesList: any[],
+    convertToJPEG = false,
+    persist = true
+  ) {
     try {
       let imageUpdateNeeded = false;
       const getImageList = await Promise.all(
@@ -699,7 +991,7 @@ export class PostsService {
           })
       );
 
-      if (imageUpdateNeeded) {
+      if (imageUpdateNeeded && persist) {
         await this._postRepository.updateImages(
           id,
           JSON.stringify(getImageList)

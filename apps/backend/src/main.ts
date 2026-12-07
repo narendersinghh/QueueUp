@@ -1,5 +1,7 @@
 import { initializeSentry } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
 initializeSentry('backend', true);
+import { applyBillingSwitch } from '@gitroom/helpers/utils/billing.enabled';
+applyBillingSwitch();
 import compression from 'compression';
 
 import { loadSwagger } from '@gitroom/helpers/swagger/load.swagger';

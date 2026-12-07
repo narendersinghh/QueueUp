@@ -2,7 +2,10 @@ import 'reflect-metadata';
 
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
-import { SocialProvider } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+import {
+  AppUsage,
+  SocialProvider,
+} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
 import { RedditProvider } from '@gitroom/nestjs-libraries/integrations/social/reddit.provider';
 import { DevToProvider } from '@gitroom/nestjs-libraries/integrations/social/dev.to.provider';
@@ -285,6 +288,15 @@ export class IntegrationManager {
       .map((p) => p.identifier);
   }
 
+  // Providers whose channels never wait for a person when their stored login
+  // date passes: refreshed in the background before it (refreshCron), or the
+  // token does not expire on that date (noRefreshBeforeCall)
+  getSelfRefreshingSocialsIntegrations() {
+    return socialIntegrationList
+      .filter((p) => !!p.refreshCron || !!p.noRefreshBeforeCall)
+      .map((p) => p.identifier);
+  }
+
   // OAuth: the platform sends the person back to the callback URL
   private connectsWithRedirect(p: SocialProvider) {
     return (
@@ -343,16 +355,20 @@ export class IntegrationManager {
       return {
         identifier: p.identifier,
         name: p.name.replace(/\n/g, ' '),
-        // missing: a key is not set, none: people connect with their own
+        // missing: a key is not set, extra: the keys are set but the platform
+        // needs more than keys, none: people connect with their own
         // credentials, unknown: the provider doesn't declare its keys
         status: env.length
           ? env.every((e) => e.set)
-            ? ('ready' as const)
+            ? p.extraSetup?.length
+              ? ('extra' as const)
+              : ('ready' as const)
             : ('missing' as const)
           : redirect
           ? ('unknown' as const)
           : ('none' as const),
         env,
+        extraSetup: p.extraSetup || [],
         hidden: this.isHiddenProvider(p.identifier),
         ...(redirect
           ? {
@@ -364,6 +380,41 @@ export class IntegrationManager {
       };
     });
   }
+  // The platforms with a daily limit Setup check counts posts against
+  getDailyQuotaProviders() {
+    return socialIntegrationList
+      .filter((p) => p.dailyPostQuota && this.isConfigured(p.identifier))
+      .map((p) => p.identifier);
+  }
+
+  // Settings > Setup check: usage, credits and quotas of the configured
+  // platforms. sent: posts sent per platform in the last 24 hours
+  async getAppUsage(sent: Record<string, number>) {
+    const list = socialIntegrationList.filter(
+      (p) =>
+        (p.appUsage || p.dailyPostQuota) && this.isConfigured(p.identifier)
+    );
+    return Promise.all(
+      list.map(async (p) => {
+        const usage = p.appUsage
+          ? await p.appUsage().catch((): AppUsage[] => [])
+          : [];
+        if (p.dailyPostQuota) {
+          const count = sent[p.identifier] || 0;
+          const { limit, note } = p.dailyPostQuota;
+          usage.push({
+            label: 'Posts in the last 24 hours',
+            value: `${count} of about ${limit}`,
+            level:
+              count >= limit ? 'danger' : count >= limit * 0.75 ? 'warning' : 'ok',
+            note,
+          });
+        }
+        return { identifier: p.identifier, usage };
+      })
+    );
+  }
+
   getSocialIntegration(integration: string): SocialProvider {
     return socialIntegrationList.find((i) => i.identifier === integration)!;
   }

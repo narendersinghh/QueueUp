@@ -35,7 +35,7 @@ import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorato
 )
 export class TiktokProvider extends SocialAbstract implements SocialProvider {
   identifier = 'tiktok';
-  name = 'Tiktok';
+  name = 'TikTok (personal)';
   requiredEnv = ['TIKTOK_CLIENT_ID', 'TIKTOK_CLIENT_SECRET'];
 
   // the address sent as redirect_uri (an http server goes through

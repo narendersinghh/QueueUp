@@ -20,14 +20,38 @@ interface InstagramSelection {
   pageId: string;
 }
 
+const instagramPicker = {
+  endpoint: 'pages',
+  titleKey: 'select_instagram_account',
+  titleDefault: 'Select Instagram Account:',
+  getItemId: (item: InstagramItem) => item.id,
+  getSelectionValue: (item: InstagramItem) => ({
+    id: item.id,
+    pageId: item.pageId,
+  }),
+  transformSaveData: (selection: InstagramSelection) => selection,
+  isSelected: (item: InstagramItem, selection?: InstagramSelection) =>
+    selection?.id === item.id,
+  renderItem: (item: InstagramItem) => (
+    <>
+      <div>
+        <img
+          className="w-full max-w-[156px]"
+          src={item.picture.data.url}
+          alt="profile"
+        />
+      </div>
+      <div>{item.name}</div>
+    </>
+  ),
+};
+
 export const InstagramContinue = withContinueProvider<
   InstagramItem,
   InstagramSelection
 >({
-  endpoint: 'pages',
+  ...instagramPicker,
   swrKey: 'load-instagram-pages',
-  titleKey: 'select_instagram_account',
-  titleDefault: 'Select Instagram Account:',
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_the_selected_pages',
@@ -55,20 +79,27 @@ export const InstagramContinue = withContinueProvider<
           },
         }
       : undefined,
-  getItemId: (item) => item.id,
-  getSelectionValue: (item) => ({ id: item.id, pageId: item.pageId }),
-  transformSaveData: (selection) => selection,
-  isSelected: (item, selection) => selection?.id === item.id,
-  renderItem: (item) => (
-    <>
-      <div>
-        <img
-          className="w-full max-w-[156px]"
-          src={item.picture.data.url}
-          alt="profile"
-        />
-      </div>
-      <div>{item.name}</div>
-    </>
-  ),
+});
+
+// Unified Login: the accounts shared in the Meta dialog, there is no Page
+export const InstagramStandaloneContinue = withContinueProvider<
+  InstagramItem,
+  InstagramSelection
+>({
+  ...instagramPicker,
+  swrKey: 'load-instagram-standalone-accounts',
+  emptyStateMessages: [
+    {
+      key: 'no_instagram_account_was_shared',
+      text: 'No Instagram account was shared with QueueUp in the Meta dialog.',
+    },
+    {
+      key: 'only_business_or_creator_accounts_can_be_added',
+      text: 'Only Business or Creator accounts can be added.',
+    },
+    {
+      key: 'please_close_this_dialog_delete_your_integration_and_add_a_new_channel_again',
+      text: 'Please close this dialog, delete your integration and add a new channel again.',
+    },
+  ],
 });

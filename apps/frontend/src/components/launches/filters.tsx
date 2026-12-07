@@ -15,6 +15,7 @@ import { useNewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 import { isModalOpen } from '@gitroom/frontend/components/layout/new-modal';
 import { isTypingTarget } from '@gitroom/frontend/components/logs/logs.ui';
+import { ClientReportButton } from '@gitroom/frontend/components/reports/client.report.modal';
 import {
   isTouchScreen,
   useShortcutsHelp,
@@ -815,6 +816,7 @@ export const Filters = () => {
           </svg>
         </div>
       </div>
+      {calendar.integrations.length > 0 && <ClientReportButton />}
       {filtersOpen && (
         <BottomSheet
           title={t('select_channels', 'Select Channels')}

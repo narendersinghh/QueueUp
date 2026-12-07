@@ -271,7 +271,7 @@ export const MenuGroupComponent: FC<
         // each client is its own box, washed with its colour
         (!!group.name || showHeader) &&
           !collapsed &&
-          'border border-newBorder p-[4px]',
+          'border border-newBorder p-[8px]',
         collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused'
       )}
       style={
@@ -486,7 +486,7 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[10px] group-[.sidebar]:gap-[2px] items-center h-[36px] px-[6px] group-[.sidebar]:px-[4px] rounded-[8px] text-[13px] font-[500] text-newTextColor bg-newBgColorInner hover:bg-boxHover group/profile transition-colors',
+        'flex gap-[10px] group-[.sidebar]:gap-[2px] items-center h-[36px] px-[6px] group-[.sidebar]:px-[4px] rounded-[8px] text-[13px] font-[500] text-newTextColor hover:bg-boxHover group/profile transition-colors',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
@@ -954,7 +954,7 @@ export const LaunchesComponent = () => {
                   />
                 </div>
               )}
-            <div className="gap-[10px] flex flex-col select-none flex-1">
+            <div className="gap-[16px] flex flex-col select-none flex-1">
               {!!channelSearch && menuIntegrations.length === 0 && (
                 <div className="text-[13px] text-textItemBlur text-center py-[16px]">
                   {t('no_channels_match', 'No channels match your search')}

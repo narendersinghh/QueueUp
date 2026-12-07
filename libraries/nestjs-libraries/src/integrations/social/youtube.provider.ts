@@ -68,6 +68,11 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
   identifier = 'youtube';
   name = 'YouTube';
   requiredEnv = ['YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET'];
+  // Google doesn't report the quota left through the API
+  dailyPostQuota = {
+    limit: 6,
+    note: 'Default YouTube Data API quota: 10,000 units a day, an upload costs 1,600 (about 6 uploads), shared by every channel of this server. It resets at midnight Pacific time. Ask Google for more in the Cloud console (YouTube Data API v3 > Quotas)',
+  };
   isBetweenSteps = true;
   // The Analytics API has no lookback limit, so the previous period loads too
   analyticsPreviousPeriod = true;

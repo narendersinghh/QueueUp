@@ -107,6 +107,29 @@ export class NotificationService {
     }
   }
 
+  // Like sendEmailsToOrg, only to the admins of the organization: for what an
+  // admin has to act on (reconnecting a channel)
+  async sendEmailsToOrgAdmins(
+    orgId: string,
+    subject: string,
+    message: string,
+    type?: NotificationType
+  ) {
+    const team = await this._organizationRepository.getTeam(orgId);
+    for (const user of team?.users || []) {
+      if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+        continue;
+      }
+      if (type === 'success' && !user.user.sendSuccessEmails) {
+        continue;
+      }
+      if (type === 'fail' && !user.user.sendFailureEmails) {
+        continue;
+      }
+      await this.sendEmail(user.user.email, subject, message);
+    }
+  }
+
   async sendEmail(to: string, subject: string, html: string, replyTo?: string) {
     await this._emailService.sendEmail(to, subject, html, 'top', replyTo);
   }

@@ -190,7 +190,8 @@ export class ClippingService {
       throw new HttpException('Only YouTube videos can be clipped', 400);
     }
 
-    if (org.isTrailing) {
+    // every organization starts in trial, only billing ends it
+    if (org.isTrailing && process.env.STRIPE_PUBLISHABLE_KEY) {
       throw new HttpException(
         `Clipping is not available in trial mode. To use it now, open ${process.env.FRONTEND_URL}/billing and click "End trial and pay now" (this charges the plan immediately). Only an admin or the super admin of the organization can end the trial and pay`,
         406

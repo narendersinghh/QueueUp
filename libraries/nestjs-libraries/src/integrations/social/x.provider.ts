@@ -8,6 +8,7 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
+  AppUsage,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { lookup } from 'mime-types';
 import sharp from 'sharp';
@@ -103,6 +104,79 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 10;
   toolTip =
     'You will be logged in into your current account, if you would like a different account, change it first on X';
+
+  // The app's bearer token: X_BEARER_TOKEN, or one made from the OAuth 1.0a
+  // app keys (client credentials)
+  private async appBearerToken() {
+    if (process.env.X_BEARER_TOKEN) {
+      return process.env.X_BEARER_TOKEN;
+    }
+    if (!process.env.X_API_KEY || !process.env.X_API_SECRET) {
+      return '';
+    }
+    const response = await fetch('https://api.x.com/oauth2/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(
+          `${encodeURIComponent(process.env.X_API_KEY)}:${encodeURIComponent(
+            process.env.X_API_SECRET
+          )}`
+        ).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      },
+      body: 'grant_type=client_credentials',
+    });
+    return ((await response.json()) as { access_token?: string })
+      .access_token || '';
+  }
+
+  // Pay-per-use credit balance of the developer account (USD)
+  async appUsage(): Promise<AppUsage[]> {
+    const label = 'API credit balance';
+    try {
+      const token = await this.appBearerToken();
+      if (!token) {
+        return [
+          {
+            label,
+            value: 'Not checked',
+            note: 'Needs X_API_KEY and X_API_SECRET (or X_BEARER_TOKEN) to read it',
+          },
+        ];
+      }
+      const response = await fetch('https://api.x.com/2/usage/credits', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await response.json();
+      const data = body?.data || body;
+      const total = Number(data?.total_balance);
+      if (!response.ok || !Number.isFinite(total)) {
+        return [
+          {
+            label,
+            value: 'Unavailable',
+            note:
+              body?.detail ||
+              body?.title ||
+              'X did not return a balance (plans without pay-per-use credits have none)',
+          },
+        ];
+      }
+      return [
+        {
+          label,
+          value: `$${total.toFixed(2)}`,
+          level: total <= 0 ? 'danger' : total < 5 ? 'warning' : 'ok',
+          note:
+            total <= 0
+              ? 'Posting to X fails until credits are added in the X Developer Console'
+              : 'Each post and media upload uses credits',
+        },
+      ];
+    } catch (err) {
+      return [{ label, value: 'Unavailable', note: 'X did not answer' }];
+    }
+  }
 
   // The provider receives the rich HTML so articles keep their formatting;
   // regular tweets are stripped to plain text inside the provider.
@@ -1625,6 +1699,31 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         status: 'posted',
       },
     ];
+  }
+
+  // tweet.write (or the OAuth 1.0a app) allows deleting the account's tweets
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    const deleteUrl = `https://api.x.com/2/tweets/${encodeURIComponent(
+      postId
+    )}`;
+    const { data } = await (
+      await this.fetch(
+        deleteUrl,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: this.authHeader('DELETE', deleteUrl, accessToken),
+          },
+        },
+        'delete tweet'
+      )
+    ).json();
+
+    return !!data?.deleted;
   }
 
   private loadAllTweets = async (

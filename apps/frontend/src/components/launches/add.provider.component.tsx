@@ -1,7 +1,7 @@
 'use client';
 
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import React, { FC, useCallback, useMemo } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Input } from '@gitroom/react/form/input';
 import { FieldValues, FormProvider, useForm } from 'react-hook-form';
@@ -22,7 +22,11 @@ import {
   PlatformIcon,
 } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { capitalize } from 'lodash';
-import { useInviteClient } from '@gitroom/frontend/components/launches/invite.client.modal';
+import {
+  useInviteClient,
+  useInviteCustomers,
+} from '@gitroom/frontend/components/launches/invite.client.modal';
+import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
 import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { useSetupCheck } from '@gitroom/frontend/components/settings/setup.check.component';
 const resolver = classValidatorResolver(ApiKeyDto);
@@ -31,6 +35,8 @@ export const useAddProvider = (update?: () => void, invite?: boolean) => {
   const modal = useModals();
   const fetch = useFetch();
   const t = useT();
+  // the client the calendar is filtered on, the new channel joins it
+  const { customer } = useCalendar();
   return useCallback(async () => {
     const data = await (await fetch('/integrations')).json();
     modal.openModal({
@@ -39,10 +45,15 @@ export const useAddProvider = (update?: () => void, invite?: boolean) => {
         : 'Add Channel',
       withCloseButton: true,
       children: (
-        <AddProviderComponent invite={!!invite} update={update} {...data} />
+        <AddProviderComponent
+          invite={!!invite}
+          update={update}
+          {...data}
+          customer={customer || undefined}
+        />
       ),
     });
-  }, []);
+  }, [customer]);
 };
 export const AddProviderButton: FC<{
   update?: () => void;
@@ -183,8 +194,10 @@ export const CustomVariables: FC<{
   identifier: string;
   gotoUrl(url: string): void;
   onboarding?: boolean;
+  // the client picked in "Add channel", the new channel joins it
+  customer?: string;
 }> = (props) => {
-  const { close, gotoUrl, identifier, variables, onboarding } = props;
+  const { close, gotoUrl, identifier, variables, onboarding, customer } = props;
   const fetch = useFetch();
   const modals = useModals();
   const schema = useMemo(() => {
@@ -221,10 +234,14 @@ export const CustomVariables: FC<{
   });
   const submit = useCallback(
     async (data: FieldValues) => {
+      const params = [
+        onboarding ? 'onboarding=true' : '',
+        customer ? `customer=${encodeURIComponent(customer)}` : '',
+      ]
+        .filter(Boolean)
+        .join('&');
       const response = await fetch(
-        `/integrations/social/${identifier}${
-          onboarding ? '?onboarding=true' : ''
-        }`
+        `/integrations/social/${identifier}${params ? `?${params}` : ''}`
       );
       if (response.status === 402) {
         return;
@@ -237,7 +254,7 @@ export const CustomVariables: FC<{
         ).toString('base64')}${onboarding ? '&onboarding=true' : ''}`
       );
     },
-    [variables, onboarding]
+    [variables, onboarding, customer]
   );
 
   const t = useT();
@@ -332,7 +349,7 @@ export const useExtensionConnect = () => {
   return useCallback(
     async (
       identifier: string,
-      params: { onboarding?: boolean; refresh?: string }
+      params: { onboarding?: boolean; refresh?: string; customer?: string }
     ) => {
       if (
         !extensionId ||
@@ -395,14 +412,18 @@ export const useExtensionConnect = () => {
           );
           return;
         }
+        const query = params.refresh
+          ? `refresh=${params.refresh}`
+          : [
+              params.onboarding ? 'onboarding=true' : '',
+              params.customer
+                ? `customer=${encodeURIComponent(params.customer)}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('&');
         const response = await fetch(
-          `/integrations/social/${identifier}${
-            params.refresh
-              ? `?refresh=${params.refresh}`
-              : params.onboarding
-              ? '?onboarding=true'
-              : ''
-          }`
+          `/integrations/social/${identifier}${query ? `?${query}` : ''}`
         );
         if (response.status === 402) {
           return;
@@ -525,6 +546,8 @@ export const AddProviderComponent: FC<{
   update?: () => void;
   onboarding?: boolean;
   isMobile?: boolean;
+  // the client picked first, the calendar's client filter
+  customer?: string;
 }> = (props) => {
   const { update, social, article, onboarding, isMobile } = props;
   const extensionConnect = useExtensionConnect();
@@ -533,6 +556,16 @@ export const AddProviderComponent: FC<{
   const fetch = useFetch();
   const modal = useModals();
   const inviteClient = useInviteClient();
+  // The client the new channel joins, not for an invite (its own modal picks
+  // one) nor the onboarding
+  const pickCustomer = !props.invite && !onboarding;
+  const { data: customers } = useInviteCustomers();
+  const [customerId, setCustomerId] = useState(props.customer || '');
+  // the calendar's client may have been deleted since
+  const customer =
+    pickCustomer && customers?.some((p) => p.id === customerId)
+      ? customerId
+      : '';
   // Platforms the server has no keys for are hidden, the instance admin sees
   // them greyed out with the settings that are missing
   const { data: updaterAccess } = useUpdaterAccess();
@@ -571,14 +604,18 @@ export const AddProviderComponent: FC<{
       ) =>
       async () => {
         const onboardingParam = onboarding ? 'onboarding=true' : '';
+        const customerParam = customer
+          ? `customer=${encodeURIComponent(customer)}`
+          : '';
         const openWeb3 = async () => {
           const { component: Web3Providers } = web3List.find(
             (item) => item.identifier === identifier
           )!;
+          const params = [onboardingParam, customerParam]
+            .filter(Boolean)
+            .join('&');
           const response = await fetch(
-            `/integrations/social/${identifier}${
-              onboarding ? '?onboarding=true' : ''
-            }`
+            `/integrations/social/${identifier}${params ? `?${params}` : ''}`
           );
           if (response.status === 402) {
             return;
@@ -630,6 +667,7 @@ export const AddProviderComponent: FC<{
           const params = [
             `externalUrl=${encodeURIComponent(externalUrl)}`,
             onboardingParam,
+            customerParam,
             isMobile
               ? `redirectUrl=${encodeURIComponent('postiz://integrations')}`
               : '',
@@ -701,7 +739,7 @@ export const AddProviderComponent: FC<{
           if (!confirmed) {
             return;
           }
-          await extensionConnect(identifier, { onboarding });
+          await extensionConnect(identifier, { onboarding, customer });
           return;
         }
         if (isExternal) {
@@ -733,6 +771,7 @@ export const AddProviderComponent: FC<{
                   gotoUrl={(url: string) => router.push(url)}
                   variables={customFields}
                   onboarding={onboarding}
+                  customer={customer}
                 />
               </div>
             ),
@@ -741,13 +780,44 @@ export const AddProviderComponent: FC<{
         }
         await gotoIntegration();
       },
-    [onboarding]
+    [onboarding, customer]
   );
 
   const t = useT();
 
   return (
     <div className="w-full flex flex-col gap-[20px] rounded-[4px] relative]">
+      {pickCustomer && !!customers?.length && (
+        <div className="flex flex-col gap-[6px]">
+          <label
+            htmlFor="add-channel-customer"
+            className="text-[14px] text-textColor"
+          >
+            {t('add_channel_customer', 'Client')}
+          </label>
+          <select
+            id="add-channel-customer"
+            value={customer}
+            onChange={(e) => setCustomerId(e.target.value)}
+            className="bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full"
+          >
+            <option value="">
+              {t('add_channel_no_customer', 'No client')}
+            </option>
+            {customers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <div className="text-[12px] text-textItemBlur">
+            {t(
+              'add_channel_customer_hint',
+              'The new channel is added to this client'
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col">
         <div
           className={clsx(

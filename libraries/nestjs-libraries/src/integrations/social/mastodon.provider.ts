@@ -608,6 +608,41 @@ export class MastodonProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string,
+    integration: Integration
+  ): Promise<boolean> {
+    return this.dynamicDeletePost(
+      process.env.MASTODON_URL || 'https://mastodon.social',
+      accessToken,
+      postId
+    );
+  }
+
+  // write:statuses allows deleting the account's own statuses
+  protected async dynamicDeletePost(
+    url: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    const status = await (
+      await this.fetch(
+        `${url}/api/v1/statuses/${encodeURIComponent(postId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+        'delete status'
+      )
+    ).json();
+
+    return !!status?.id;
+  }
+
   async postAnalytics(
     integrationId: string,
     accessToken: string,

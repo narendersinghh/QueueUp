@@ -104,7 +104,8 @@ export const TikTokLocationSelector: FC<{
   }, [emit]);
 
   return (
-    <div className="flex flex-col gap-[6px]">
+    // data-setting: the editor's "Add location" shortcut finds it
+    <div className="flex flex-col gap-[6px]" data-setting="location">
       <div className="text-[14px]">{label}</div>
       {value?.id ? (
         <div className="flex items-center gap-[12px] bg-newBgColorInner border-newTableBorder border rounded-[8px] p-[12px]">

@@ -110,7 +110,8 @@ export const FacebookLocationSelector: FC<{
   }, [emit]);
 
   return (
-    <div className="flex flex-col gap-[6px]">
+    // data-setting: the editor's "Add location" shortcut finds it
+    <div className="flex flex-col gap-[6px]" data-setting="location">
       <div className="flex items-center gap-[6px] text-[14px]">
         {label}
         <svg

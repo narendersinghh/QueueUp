@@ -24,7 +24,7 @@ import {
 import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
-import { difference, uniq } from 'lodash';
+import { difference, escape, groupBy, uniq } from 'lodash';
 import utc from 'dayjs/plugin/utc';
 import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
@@ -262,6 +262,15 @@ export class IntegrationService {
 
   getIntegrationsList(org: string) {
     return this._integrationRepository.getIntegrationsList(org);
+  }
+
+  // Settings > Setup check: platform usage, credits and quotas of this server
+  async getAppUsage() {
+    const sent = await this._integrationRepository.countSentPostsSince(
+      this._integrationManager.getDailyQuotaProviders(),
+      dayjs().subtract(24, 'hours').toDate()
+    );
+    return { providers: await this._integrationManager.getAppUsage(sent) };
   }
 
   getChannelHealth(org: string, includeDeleted = false) {
@@ -588,6 +597,177 @@ export class IntegrationService {
     );
   }
 
+  // Login expiry warnings (loginExpiryWarningWorkflow, once a day): one page of
+  // organizations with channels that need a person to log in again - their
+  // login expires in the next 7 days and nothing refreshes it, or they were
+  // flagged as disconnected in the last 30 days. Every channel is warned once
+  // per login (redis), with an in-app notification and an email to the admins
+  // per client. Never throws for one organization. Returns the next cursor,
+  // or null when there are no more organizations.
+  async sendLoginExpiryWarnings(cursor?: string) {
+    const selfRefreshing =
+      this._integrationManager.getSelfRefreshingSocialsIntegrations();
+    const expiresBefore = dayjs().add(7, 'day').toDate();
+    const flaggedAfter = dayjs().subtract(30, 'day').toDate();
+
+    const organizations =
+      await this._integrationRepository.getLoginExpiryOrganizations(
+        selfRefreshing,
+        expiresBefore,
+        flaggedAfter,
+        cursor
+      );
+
+    for (const orgId of organizations) {
+      try {
+        await this.sendLoginExpiryWarningsToOrg(
+          orgId,
+          selfRefreshing,
+          expiresBefore,
+          flaggedAfter
+        );
+      } catch (err) {
+        console.error(
+          `Could not send the login expiry warnings of organization ${orgId}:`,
+          (err as Error)?.message || err
+        );
+      }
+    }
+
+    return organizations.length
+      ? organizations[organizations.length - 1]
+      : null;
+  }
+
+  private async sendLoginExpiryWarningsToOrg(
+    orgId: string,
+    selfRefreshing: string[],
+    expiresBefore: Date,
+    flaggedAfter: Date
+  ) {
+    const channels = await this._integrationRepository.getLoginExpiryChannels(
+      orgId,
+      selfRefreshing,
+      expiresBefore,
+      flaggedAfter
+    );
+    if (!channels.length) {
+      return;
+    }
+
+    // a reconnect stores a new expiration, so the next login is warned again
+    const keyOf = (channel: (typeof channels)[number]) =>
+      `login_expiry_warning:${channel.id}:${
+        channel.tokenExpiration?.getTime() || 0
+      }`;
+    const sent = await Promise.all(
+      channels.map((channel) => ioRedis.get(keyOf(channel)))
+    );
+    const toWarn = channels.filter((_, index) => !sent[index]);
+
+    const clients = groupBy(toWarn, (channel) =>
+      channel.customer && !channel.customer.deletedAt ? channel.customer.id : ''
+    );
+
+    for (const [customerId, list] of Object.entries(clients)) {
+      const clientName = customerId ? list[0].customer!.name : '';
+      // there is no link that starts the reconnect of one channel: the
+      // calendar of the client, where the channel's menu has "Reconnect channel"
+      const link = `${process.env.FRONTEND_URL}/launches${
+        customerId ? `?customer=${encodeURIComponent(customerId)}` : ''
+      }`;
+
+      const rows = list.map((channel) => ({
+        name: channel.customName || channel.name,
+        platform:
+          this._integrationManager.getSocialIntegration(
+            channel.providerIdentifier
+          )?.name || channel.providerIdentifier,
+        status: channel.refreshNeeded
+          ? 'disconnected, it does not post until it is reconnected'
+          : `login expires on ${dayjs
+              .utc(channel.tokenExpiration)
+              .format('MMM D, YYYY')} (UTC)`,
+      }));
+
+      const subject = clientName
+        ? `${clientName}: ${list.length} channel${
+            list.length > 1 ? 's' : ''
+          } must be reconnected`
+        : `${list.length} channel${
+            list.length > 1 ? 's' : ''
+          } must be reconnected`;
+
+      const text = `${
+        clientName ? `Client ${clientName}: ` : ''
+      }log in again to keep these channels posting: ${rows
+        .map((row) => `${row.platform} "${row.name}" (${row.status})`)
+        .join(', ')}. Open ${link} and choose "Reconnect channel" in the menu of each channel.`;
+
+      const html = `<p>${
+        clientName ? `Client <strong>${escape(clientName)}</strong>: ` : ''
+      }log in again to keep these channels posting.</p><ul>${rows
+        .map(
+          (row) =>
+            `<li><strong>${escape(row.name)}</strong> (${escape(
+              row.platform
+            )}${
+              clientName ? `, ${escape(clientName)}` : ''
+            }): ${escape(row.status)} - <a href="${escape(
+              link
+            )}">reconnect</a></li>`
+        )
+        .join('')}</ul><p>On the page, open the menu of the channel and choose "Reconnect channel".</p>`;
+
+      // without the in-app notification the warning is tried again tomorrow
+      try {
+        await this._notificationService.inAppNotification(
+          orgId,
+          subject,
+          text,
+          false
+        );
+      } catch (err) {
+        console.error(
+          `Could not add the login expiry notification of organization ${orgId}:`,
+          (err as Error)?.message || err
+        );
+        continue;
+      }
+
+      try {
+        await this._notificationService.sendEmailsToOrgAdmins(
+          orgId,
+          subject,
+          html,
+          'fail'
+        );
+      } catch (err) {
+        console.error(
+          `Could not email the login expiry warning of organization ${orgId}:`,
+          (err as Error)?.message || err
+        );
+      }
+
+      for (const channel of list) {
+        // kept 45 days past the expiration, longer than a flagged channel is
+        // looked at (30 days); a reconnect stores a new expiration anyway
+        const ttl = Math.max(
+          dayjs(channel.tokenExpiration || undefined).diff(dayjs(), 'second'),
+          0
+        );
+        await ioRedis
+          .set(keyOf(channel), '1', 'EX', ttl + 86400 * 45)
+          .catch((err) => {
+            console.error(
+              `Could not save the login expiry warning of channel ${channel.id}:`,
+              err?.message || err
+            );
+          });
+      }
+    }
+  }
+
   async refreshNeeded(org: string, id: string) {
     return this._integrationRepository.refreshNeeded(org, id);
   }
@@ -891,6 +1071,45 @@ export class IntegrationService {
           7 * 24 * 3600
         );
       }
+    } catch (err) {
+      // the channel is connected either way, it can be moved to the client
+      // from the dashboard
+      console.log('Failed to add the channel to the client:', err);
+    }
+  }
+
+  // "Add channel" of the dashboard with a client picked: only a channel this
+  // connect created joins that client, an existing channel connected again
+  // keeps its own. A channel that still has a page to pick joins it now, the
+  // pick keeps it on this channel, or saves the page on an existing channel
+  // that keeps its client
+  async assignAddChannelCustomer(
+    org: string,
+    state: string,
+    integrationId: string,
+    existing: Pick<
+      Integration,
+      | 'inBetweenSteps'
+      | 'internalId'
+      | 'rootInternalId'
+      | 'providerIdentifier'
+      | 'createdAt'
+      | 'updatedAt'
+    > | null
+  ) {
+    try {
+      const customerId = await ioRedis.get(`addChannelCustomer:${state}`);
+      if (!customerId) {
+        return;
+      }
+      await ioRedis.del(`addChannelCustomer:${state}`);
+
+      // a connect left in the picker earlier is the same new channel
+      if (existing && !this.isPendingConnect(existing)) {
+        return;
+      }
+
+      await this.assignExistingCustomer(org, integrationId, customerId);
     } catch (err) {
       // the channel is connected either way, it can be moved to the client
       // from the dashboard

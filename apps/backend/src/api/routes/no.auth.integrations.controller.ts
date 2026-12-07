@@ -278,14 +278,15 @@ export class NoAuthIntegrationsController {
       );
     }
 
+    // The channel this connect saves to, when the org already has it
+    const existing = await this._integrationService.getIntegrationByInternalId(
+      org.id,
+      String(id)
+    );
+
     // The guard skips this route (no org on the request), and the plan was
     // checked when the auth URL was made, up to an hour ago
-    if (
-      !(await this._integrationService.getIntegrationByInternalId(
-        org.id,
-        String(id)
-      ))
-    ) {
+    if (!existing) {
       const ability = await this._permissionsService.check(
         org.id,
         org.createdAt,
@@ -344,6 +345,14 @@ export class NoAuthIntegrationsController {
         body.state,
         createUpdate.id,
         !!integrationProvider.isBetweenSteps
+      );
+
+      // a client picked in "Add channel" of the dashboard, for a new channel
+      await this._integrationService.assignAddChannelCustomer(
+        org.id,
+        body.state,
+        createUpdate.id,
+        existing
       );
     }
 

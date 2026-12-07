@@ -11,7 +11,7 @@ import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.comp
 
 const expiryOptions = [1, 3, 7, 14];
 
-const useInviteCustomers = () => {
+export const useInviteCustomers = () => {
   const fetch = useFetch();
   const load = useCallback(async (): Promise<
     Array<{ id: string; name: string }>

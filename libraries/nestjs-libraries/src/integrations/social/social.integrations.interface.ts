@@ -1,5 +1,13 @@
 import { Integration } from '@prisma/client';
 
+// One line of a platform's usage in Setup check, level warns from 75% on
+export interface AppUsage {
+  label: string;
+  value: string;
+  level?: 'ok' | 'warning' | 'danger';
+  note?: string;
+}
+
 export interface ClientInformation {
   client_id: string;
   client_secret: string;
@@ -138,6 +146,17 @@ export interface ISocialMediaIntegration {
     postDetails: PostDetails[],
     integration: Integration
   ): Promise<PostResponse[]>; // Schedules a new post
+
+  // Removes a published post from the platform (used by "Send test post" to
+  // clean up after itself). Only for platforms that allow it with the scopes
+  // the provider already requests. `postId` is the PostResponse postId.
+  // Returns false when the platform did not delete it.
+  deletePost?(
+    id: string,
+    accessToken: string,
+    postId: string,
+    integration: Integration
+  ): Promise<boolean>;
 }
 
 export type PostResponse = {
@@ -265,6 +284,17 @@ export interface SocialProvider
   // The redirect URL to register in the platform's developer console, when
   // it isn't <FRONTEND_URL>/integrations/social/<identifier>
   callbackUrl?(): string;
+  // Steps outside QueueUp the keys alone don't cover (an approval by the
+  // platform, a second redirect URL). Setup check shows the platform as
+  // needing extra setup instead of ready
+  extraSetup?: string[];
+  // Settings > Setup check: the usage, credit or quota of this server's app
+  // on the platform, read with the server keys (never a channel's login).
+  // Should not throw: an entry can say the platform didn't answer
+  appUsage?(): Promise<AppUsage[]>;
+  // A daily limit of the server's app the platform doesn't report: Setup
+  // check counts the posts sent to the platform in the last 24 hours
+  dailyPostQuota?: { limit: number; note: string };
   oneTimeToken?: boolean;
   isBetweenSteps: boolean;
   pageRequiredToPost?: boolean;

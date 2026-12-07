@@ -27,4 +27,10 @@ export class IntegrationsActivity {
   async encryptStoredTokens(afterId?: string) {
     return this._integrationService.encryptStoredTokens(afterId);
   }
+
+  // One page of organizations, the cursor of the next one or null
+  @ActivityMethod()
+  async sendLoginExpiryWarnings({ cursor }: { cursor?: string }) {
+    return this._integrationService.sendLoginExpiryWarnings(cursor);
+  }
 }
