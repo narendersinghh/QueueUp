@@ -255,8 +255,17 @@ export const MenuGroupComponent: FC<
     <div
       className={clsx(
         'flex flex-col relative rounded-[12px] transition-colors',
+        // each client is its own box, edged with its colour
+        (!!group.name || showHeader) &&
+          !collapsed &&
+          'border border-newBorder border-s-[3px] bg-newBgColor/40 p-[4px]',
         collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused/60'
       )}
+      style={
+        (!!group.name || showHeader) && !collapsed
+          ? { borderInlineStartColor: group.name ? color : undefined }
+          : undefined
+      }
       // @ts-ignore
       ref={drop}
     >
@@ -372,8 +381,8 @@ export const MenuGroupComponent: FC<
       )}
       <div
         className={clsx(
-          'gap-[1px] flex flex-col relative pt-[2px] pb-[8px]',
-          (!!group.name || showHeader) && !collapsed && 'ms-[20px]',
+          'gap-[1px] flex flex-col relative pt-[4px]',
+          (!!group.name || showHeader) && !collapsed && 'mt-[4px] border-t border-newBorder',
           !isOpen && 'hidden'
         )}
       >
@@ -482,19 +491,23 @@ export const MenuComponent: FC<
         {/* a brand mark stays above the reconnect overlay (z-[199]), the
             wrapper is isolated so it stays under the tooltips, and it hangs a
             little off the corner to hide less of the picture */}
+        {/* YouTube's own mark can't be shrunk under 20px or cover the
+            picture, it sits at the end of the row instead (see below) */}
+        {(!isBrandMark(integration.identifier) || collapsed) && (
         <PlatformIcon
-          identifier={integration.identifier}
-          size={14}
-          inactive={integration.disabled}
-          channel={
-            integration.refreshNeeded || integration.inBetweenSteps
-              ? undefined
-              : integration.internalId
-          }
-          className="absolute -bottom-[3px] -end-[4px]"
-          iconClassName="z-10 rounded-full ring-2 ring-newBgColorInner group-hover/profile:ring-boxHover"
-          markClassName="z-[201] -mb-[5px] -me-[3px] transition-all bg-newBgColorInner group-hover/profile:bg-boxHover"
-        />
+            identifier={integration.identifier}
+            size={14}
+            inactive={integration.disabled}
+            channel={
+              integration.refreshNeeded || integration.inBetweenSteps
+                ? undefined
+                : integration.internalId
+            }
+            className="absolute -bottom-[3px] -end-[4px]"
+            iconClassName="z-10 rounded-full ring-2 ring-newBgColorInner group-hover/profile:ring-boxHover"
+            markClassName="z-[201] -mb-[5px] -me-[3px] transition-all bg-newBgColorInner group-hover/profile:bg-boxHover"
+          />
+        )}
       </div>
       <div
         // @ts-ignore
@@ -517,6 +530,19 @@ export const MenuComponent: FC<
       >
         {integration.name}
       </div>
+      {isBrandMark(integration.identifier) && !collapsed && (
+        <PlatformIcon
+          identifier={integration.identifier}
+          size={14}
+          inactive={integration.disabled}
+          channel={
+            integration.refreshNeeded || integration.inBetweenSteps
+              ? undefined
+              : integration.internalId
+          }
+          className="group-[.sidebar]:hidden"
+        />
+      )}
       <Menu
         canChangeProfilePicture={integration.changeProfilePicture}
         canChangeNickName={integration.changeNickName}
@@ -868,7 +894,7 @@ export const LaunchesComponent = () => {
                   />
                 </div>
               )}
-            <div className="gap-[4px] flex flex-col select-none flex-1">
+            <div className="gap-[10px] flex flex-col select-none flex-1">
               {!!channelSearch && menuIntegrations.length === 0 && (
                 <div className="text-[13px] text-textItemBlur text-center py-[16px]">
                   {t('no_channels_match', 'No channels match your search')}
@@ -911,11 +937,6 @@ export const LaunchesComponent = () => {
               {billingEnabled && user?.isLifetime && (
                 <div>{capitalize(user?.tier?.current || '')} tier</div>
               )}
-              <div>
-                {process.env.NEXT_PUBLIC_VERSION
-                  ? process.env.NEXT_PUBLIC_VERSION
-                  : ''}
-              </div>
             </div>
           </div>
         </div>
