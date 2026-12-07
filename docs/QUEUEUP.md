@@ -25,10 +25,13 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 |---|---|---|
 | `X_CLIENT_ID` | X OAuth 2.0 | From the X developer portal: *User authentication settings → OAuth 2.0*, Type "Web App". Callback: `<FRONTEND_URL>/integrations/social/x`. When set, new X connections use OAuth 2.0 |
 | `X_CLIENT_SECRET` | X OAuth 2.0 | Confidential clients only |
-| `LINKEDIN_PAGE_CLIENT_ID` / `LINKEDIN_PAGE_CLIENT_SECRET` | LinkedIn company Pages | A second LinkedIn app with only the *Community Management API* product. Redirect URL: `<FRONTEND_URL>/integrations/social/linkedin-page`. Without them, Pages use `LINKEDIN_CLIENT_ID` as before |
+| `LINKEDIN_PAGE_CLIENT_ID` / `LINKEDIN_PAGE_CLIENT_SECRET` | LinkedIn company Pages | A second LinkedIn app with only the *Community Management API* product. Redirect URL: `<FRONTEND_URL>/integrations/social/linkedin-page`. Required to connect a Page: without them *LinkedIn Page* is hidden from *Add channel* (the personal app can't be granted the organization scopes, so LinkedIn would refuse the login). Pages connected through `LINKEDIN_CLIENT_ID` before keep refreshing with it while these are unset |
+| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram without a Facebook Page | The *Instagram app ID* and *secret* of the Meta app's Instagram product (not the Facebook App ID). See section 4.1 |
 | `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back Postiz's old behaviour (personal app also asks for organization scopes). Leave it unset |
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
+
+Every platform's keys and callback URL are listed in section 13, and *Settings → System → Setup check* shows which ones this server has.
 
 ## 3. Per-platform notes
 
@@ -44,7 +47,7 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 - LinkedIn tokens still last about 2 months. If the app gets programmatic refresh tokens, QueueUp refreshes them by itself; otherwise the channel is flagged for reconnect as before.
 
 ### Instagram and Facebook
-See section 4.
+See section 4. For Instagram accounts that have no Facebook Page, see section 4.1.
 
 ### Hashtag groups
 - Go to *Settings → Hashtag groups* and create named sets, up to 30 hashtags each. A group can belong to one client or to all clients.
@@ -65,6 +68,24 @@ New options in the post's Instagram and Facebook settings panels. None of them a
 
 Not tested against Meta yet (no test post has been published). Before using these for clients, publish one post with a location and one with "hashtags to first comment" on a low-risk account.
 
+### 4.1 Instagram without a Facebook Page
+
+*Add channel* has two Instagram tiles:
+
+- **Instagram (Facebook Business)**: the Instagram account is linked to a Facebook Page, and the person logs in with Facebook. Uses `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`.
+- **Instagram (without Facebook Page)**: the person logs in with Instagram itself. Meta calls this the *Instagram API with Instagram Login* (Instagram business login), the answer to "connect an Instagram account that has no Page". The account must be a professional account (Business or Creator); personal accounts can't be published to through Meta's API. Switching is free in the Instagram app: *Settings → Account type and tools → Switch to professional account*.
+
+Meta app setup (developers.facebook.com, the same app as Facebook works):
+
+1. *Your app → Add product → Instagram*, then open **API setup with Instagram login**.
+2. Copy the **Instagram app ID** and **Instagram app secret** shown there into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. They are not the Facebook App ID and secret of *App settings → Basic*.
+3. Under **Set up Instagram business login → Business login settings**, add the OAuth redirect URI `<FRONTEND_URL>/integrations/social/instagram-standalone` (exactly, `https`).
+4. Permissions QueueUp asks for: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_insights`, plus `instagram_business_manage_messages` when automations are on.
+5. While the app is in Development mode, only accounts added under *App roles → Roles → Instagram testers* can connect; the account accepts the invite in Instagram (*Settings → Website permissions → Apps and websites → Tester invites*). To let any client connect, request Advanced Access for the permissions above in App Review and switch the app to Live (section 6).
+6. Restart QueueUp. *Settings → System → Setup check* should show the platform as *Ready*, and *Add channel* shows **Instagram (without Facebook Page)**.
+
+Without `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to an Instagram error page.
+
 ## 5. Invite links: connecting client channels without their passwords
 
 Clients connect their own accounts. Nobody has to share a password or get on a call.
@@ -83,7 +104,7 @@ Notes:
 ## 6. What still can't be fixed in code
 
 - **Meta app in Development mode.** Only people with a role on the app can authorise it. To let clients connect through invite links, take the Meta app through App Review and Business Verification and switch it to Live.
-- **Instagram without a Facebook Page.** Meta's API only publishes to Business or Creator accounts linked to a Page. Twani Aesthetics, Apex Development and Apex Properties need their Instagram linked to their Page first.
+- **Personal Instagram accounts.** Meta's API only publishes to professional (Business or Creator) accounts. A Facebook Page is no longer needed: such accounts connect through *Instagram (without Facebook Page)* (section 4.1), so Twani Aesthetics, Apex Development and Apex Properties can connect without linking a Page first.
 - **YouTube quota and the unverified Google app.** The default quota is 10,000 units a day, about 6 uploads. Request a quota increase and app verification in Google Cloud (project seo-dn).
 - **Passwords.** QueueUp never asks for a client's social media password. Platforms forbid it, and their APIs only accept the "log in and allow" flow (OAuth).
 
@@ -205,3 +226,50 @@ Ctrl K (⌘ K on a Mac) opens the command palette anywhere: create a post, add a
 On the calendar: `C` new post, `T` today, `←`/`→` (or `K`/`J`) previous/next, `D` `W` `M` `L` day, week, month and list view, `/` channel search, `?` all shortcuts. Shortcuts are ignored while you type or when a dialog is open.
 
 The status filter next to the client filter shows only scheduled, draft, published or failed posts. The red badge next to the date counts the failed posts in the visible range and opens them.
+
+## 13. Platform keys and callback URLs
+
+### Setup check
+
+*Settings → System → Setup check* (instance admin only, like *Updates* and *Legal pages*) lists every platform with:
+
+- the environment variables it needs, each marked set or missing. Only the names are shown, never the values;
+- the callback URL to paste in the platform's developer console, with a copy button;
+- *Missing keys*, *Ready*, *No server keys needed* (people connect with their own API key, instance URL, wallet or the browser extension) or *Not checked* (the platform doesn't declare its keys: use the table below), and whether it is hidden with `HIDDEN_PROVIDERS`.
+
+A platform with a missing key can't be connected: *Add channel*, invite links and the MCP *Connect Channel* tool leave it out, and asking for its login URL (dashboard, public API or a connect link) answers `400` ("not set up on this server yet, ask the instance admin"; the variable names are only shown here), instead of sending the person to the platform with `client_id=undefined`. Channels already connected keep working and can always be reconnected: a reconnect is never refused, so a LinkedIn Page connected through `LINKEDIN_CLIENT_ID` before still reconnects with it. Instance admins still see it in *Add channel*, greyed out with *Not set up*; hovering shows the missing variables and clicking opens the Setup check. Add the variables to the server's environment (compose file or `.env`) and restart QueueUp.
+
+### Callback URLs
+
+Every OAuth platform sends the person back to `<FRONTEND_URL>/integrations/social/<identifier>`. Register it exactly (scheme, host, path, no trailing slash unless shown) in the platform's developer console, where it is called *Callback URL*, *Redirect URI* or *OAuth redirect URI*. `FRONTEND_URL` is the address people open QueueUp at, e.g. `https://app.example.com`.
+
+| Add channel tile | Environment variables | Callback URL |
+|---|---|---|
+| X | `X_CLIENT_ID` (+ `X_CLIENT_SECRET` for a confidential client) for OAuth 2.0, or `X_API_KEY` + `X_API_SECRET` for OAuth 1.0a | `<FRONTEND_URL>/integrations/social/x` (`X_URL` replaces `FRONTEND_URL` when set) |
+| LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/linkedin` |
+| LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/linkedin-page` |
+| Facebook Page | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/facebook` |
+| Instagram (Facebook Business) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `<FRONTEND_URL>/integrations/social/instagram` |
+| Instagram (without Facebook Page) | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | `<FRONTEND_URL>/integrations/social/instagram-standalone` |
+| Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET` | `<FRONTEND_URL>/integrations/social/threads` |
+| YouTube | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/youtube` |
+| Google My Business | `GOOGLE_GMB_CLIENT_ID`, `GOOGLE_GMB_CLIENT_SECRET` (falls back to the YouTube ones) | `<FRONTEND_URL>/integrations/social/gmb` |
+| TikTok (Business) | `TIKTOK_BUSINESS_CLIENT_ID`, `TIKTOK_BUSINESS_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok-business/` (with the trailing slash, TikTok requires it for Business apps) |
+| Tiktok | `TIKTOK_CLIENT_ID`, `TIKTOK_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tiktok` |
+| Pinterest | `PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/pinterest` |
+| Reddit | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/reddit` |
+| Dribbble | `DRIBBBLE_CLIENT_ID`, `DRIBBBLE_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/dribbble` |
+| Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN_ID` | `<FRONTEND_URL>/integrations/social/discord` |
+| Slack | `SLACK_ID`, `SLACK_SECRET` | `<FRONTEND_URL>/integrations/social/slack` |
+| Mastodon | `MASTODON_CLIENT_ID`, `MASTODON_CLIENT_SECRET` (`MASTODON_URL` optional, `https://mastodon.social` by default) | `<FRONTEND_URL>/integrations/social/mastodon` |
+| Twitch | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/twitch` |
+| Kick | `KICK_CLIENT_ID`, `KICK_SECRET` | `<FRONTEND_URL>/integrations/social/kick` |
+| Tumblr | `TUMBLR_CLIENT_ID`, `TUMBLR_CLIENT_SECRET` | `<FRONTEND_URL>/integrations/social/tumblr` |
+| VK | `VK_ID` | `<FRONTEND_URL>/integrations/social/vk` |
+| Whop | `WHOP_CLIENT_ID` | `<FRONTEND_URL>/integrations/social/whop` |
+| MeWe | `MEWE_APP_ID`, `MEWE_API_KEY` (`MEWE_HOST` optional) | `<FRONTEND_URL>/integrations/social/mewe` |
+| Telegram | `TELEGRAM_TOKEN` (and `TELEGRAM_BOT_NAME` for the frontend) | None, people add the bot to their channel |
+| Farcaster | `NEYNAR_CLIENT_ID`, `NEYNAR_SECRET_KEY` | None |
+| Bluesky, Lemmy, Nostr, Medium, Dev.to, Hashnode, WordPress, ListMonk, Moltbook, Skool | None: people enter their own credentials or use the browser extension | None |
+
+When `FRONTEND_URL` is not `https` (local development), Threads, Tiktok, TikTok (Business), Slack, VK and Instagram (without Facebook Page) send `https://redirectmeto.com/<FRONTEND_URL>/integrations/social/<identifier>` instead, because those platforms only accept `https` redirects.

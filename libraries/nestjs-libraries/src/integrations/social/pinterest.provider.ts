@@ -54,6 +54,7 @@ export class PinterestProvider
 {
   identifier = 'pinterest';
   name = 'Pinterest';
+  requiredEnv = ['PINTEREST_CLIENT_ID', 'PINTEREST_CLIENT_SECRET'];
   isBetweenSteps = false;
   scopes = [
     'boards:read',

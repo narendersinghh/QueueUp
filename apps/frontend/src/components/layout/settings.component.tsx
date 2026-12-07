@@ -31,6 +31,7 @@ import { HashtagGroupsComponent } from '@gitroom/frontend/components/settings/ha
 import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LegalPagesSettings } from '@gitroom/frontend/components/settings/legal.pages.component';
+import { SetupCheckSettings } from '@gitroom/frontend/components/settings/setup.check.component';
 import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
 import { LogRetentionSettings } from '@gitroom/frontend/components/logs/logs.component';
 import {
@@ -161,6 +162,11 @@ export const useSettingsGroups = (showLogout: boolean) => {
             : []),
           ...(isInstanceAdmin
             ? [
+                {
+                  tab: 'setup_check',
+                  label: t('setup_check', 'Setup check'),
+                  icon: 'setup' as const,
+                },
                 {
                   tab: 'legal',
                   label: t('legal_pages', 'Legal pages'),
@@ -350,6 +356,12 @@ export const SettingsPopup: FC<{
               {tab === 'logs' && isOrgAdmin && (
                 <div>
                   <LogRetentionSettings />
+                </div>
+              )}
+
+              {tab === 'setup_check' && isInstanceAdmin && (
+                <div>
+                  <SetupCheckSettings />
                 </div>
               )}
 

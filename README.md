@@ -29,10 +29,12 @@ QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. 
 | Client approval | None | **Share for review**: a link where a client approves posts or asks for changes, with badges on the calendar |
 | Bulk scheduling | None | CSV import with a template and a review step before anything is created; CSV export |
 | Speed of use | Mouse only | Ctrl/⌘ K command palette, calendar keyboard shortcuts, status filter and a failed-posts badge |
+| Platform setup | A platform without its keys still shows in Add channel and fails on the platform's login page (`client_id=undefined`) | Settings → System → Setup check lists every platform's keys (set or missing, names only) and the callback URL to register. Platforms without keys are hidden from Add channel |
+| Instagram without a Facebook Page | Shown as "Instagram (Standalone)" | Named **Instagram (without Facebook Page)**: Business and Creator accounts log in with Instagram, no Page needed (`INSTAGRAM_APP_ID`) |
 | Updates | Pull the image by hand | Settings → Updates checks the GitHub repo for new commits or releases and updates through Watchtower |
 | Brand | Postiz | QueueUp: black, `#101ec5` blue, `#f5d708` yellow; Inter Tight and Inter |
 
-See [docs/QUEUEUP.md](docs/QUEUEUP.md) for setup notes per platform and how to move an existing Postiz deployment over.
+See [docs/QUEUEUP.md](docs/QUEUEUP.md) for setup notes per platform, every platform's environment variables and callback URL (section 13), and how to move an existing Postiz deployment over.
 
 ## Run it
 

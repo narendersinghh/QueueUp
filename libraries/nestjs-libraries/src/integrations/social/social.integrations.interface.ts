@@ -256,6 +256,15 @@ export interface SocialProvider
   >;
   name: string;
   toolTip?: string;
+  // The server settings (env var names, never values) a new connection
+  // needs, like the platform app's client id and secret. An entry that is a
+  // list is met when any one of its names is set (a dedicated app with a
+  // fallback). While one is missing the provider can't be connected, and
+  // Settings > Setup check lists it. Without it nothing is checked
+  requiredEnv?: Array<string | string[]>;
+  // The redirect URL to register in the platform's developer console, when
+  // it isn't <FRONTEND_URL>/integrations/social/<identifier>
+  callbackUrl?(): string;
   oneTimeToken?: boolean;
   isBetweenSteps: boolean;
   pageRequiredToPost?: boolean;

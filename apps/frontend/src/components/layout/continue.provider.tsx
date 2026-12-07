@@ -1,4 +1,4 @@
-import React, { FC, useCallback, useEffect, useMemo } from 'react';
+import React, { FC, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
@@ -11,6 +11,7 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 export const Null: FC<{
   onSave: (data: any) => Promise<void>;
   existingId: string[];
+  connectedId?: string[];
 }> = () => null;
 export const ContinueProvider: FC = () => {
   const { mutate } = useSWRConfig();
@@ -23,7 +24,7 @@ export const ContinueProvider: FC = () => {
     const list = (await (await fetch(path)).json()).integrations;
     return list;
   }, []);
-  const { data: integrations } = useSWR('/integrations/list', load, {
+  const { data: integrations, isLoading } = useSWR('/integrations/list', load, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     revalidateIfStale: false,
@@ -48,7 +49,8 @@ export const ContinueProvider: FC = () => {
     );
   }, [added]);
 
-  if (!added || !continueId || !integrations) {
+  // the modal reads the channels once when it opens: wait for them
+  if (!added || !continueId || !integrations || isLoading) {
     return null;
   }
 
@@ -57,7 +59,14 @@ export const ContinueProvider: FC = () => {
       refreshList={refreshList}
       added={added}
       continueId={continueId}
-      integrations={integrations.map((p: any) => p.internalId)}
+      // another provider's channel with the same id can't be saved, this
+      // provider's channels are offered again to reconnect them
+      integrations={integrations
+        .filter((p: any) => p.identifier !== added)
+        .map((p: any) => p.internalId)}
+      connected={integrations
+        .filter((p: any) => p.identifier === added)
+        .map((p: any) => p.internalId)}
       provider={Provider}
     />
   );
@@ -69,7 +78,15 @@ const ModalContent: FC<{
   provider: any;
   closeModal: () => void;
   integrations: string[];
-}> = ({ continueId, added, provider: Provider, closeModal, integrations }) => {
+  connected: string[];
+}> = ({
+  continueId,
+  added,
+  provider: Provider,
+  closeModal,
+  integrations,
+  connected,
+}) => {
   const fetch = useFetch();
 
   const onSave = useCallback(
@@ -109,7 +126,11 @@ const ModalContent: FC<{
         },
       }}
     >
-      <Provider onSave={onSave} existingId={integrations} />
+      <Provider
+        onSave={onSave}
+        existingId={integrations}
+        connectedId={connected}
+      />
     </IntegrationContext.Provider>
   );
 };
@@ -119,17 +140,32 @@ const ContinueModal: FC<{
   added: any;
   provider: any;
   integrations: string[];
+  connected: string[];
   refreshList: () => void;
 }> = (props) => {
   const modals = useModals();
+  const fetch = useFetch();
+  const saved = useRef(false);
 
   useEffect(() => {
     modals.openModal({
       title: 'Configure Channel',
+      // closed without picking a page: the channel waiting for it is removed
+      // instead of staying in the list with an error
+      onClose: async () => {
+        if (saved.current) {
+          return;
+        }
+        await fetch(`/integrations/provider/${props.continueId}/connect`, {
+          method: 'DELETE',
+        }).catch(() => {});
+        props.refreshList();
+      },
       children: (close) => (
         <ModalContent
           {...props}
           closeModal={() => {
+            saved.current = true;
             props.refreshList();
             close();
           }}

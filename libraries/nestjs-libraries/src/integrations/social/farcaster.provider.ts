@@ -45,6 +45,7 @@ export class FarcasterProvider
 {
   identifier = 'wrapcast';
   name = 'Farcaster';
+  requiredEnv = ['NEYNAR_CLIENT_ID', 'NEYNAR_SECRET_KEY'];
   isBetweenSteps = false;
   isWeb3 = true;
   scopes = [] as string[];

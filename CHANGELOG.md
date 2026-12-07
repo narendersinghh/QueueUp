@@ -2,6 +2,14 @@
 
 QueueUp versions follow [semantic versioning](https://semver.org). Each release is a `vX.Y.Z` tag on GitHub; the image built from it is published as `:vX.Y.Z` and `:latest`.
 
+## Unreleased
+
+- **Setup check** (Settings → System, admins): which platforms have their server keys, the missing variable names and the callback URL each platform needs. Platforms without keys are hidden from *Add channel* (admins see them greyed out) and can't be connected; reconnecting an existing channel always works.
+- **Instagram without a Facebook Page:** shown as its own option, with the Meta setup in the docs.
+- **Connect flow:** a connect left in the page picker without saving is removed (on cancel, or after an hour); the pickers mark accounts that are already connected and offer *Reconnect*; X tokens saved as `token:o2` by an older patch are read as OAuth 2.0.
+- **Channels:** client boxes are tinted with the client's colour, with a deeper name row; YouTube uses the same small badge as other platforms.
+- **Logs:** "AI is not configured" answers are no longer recorded as errors.
+
 ## 0.1.0 (2026-12-07)
 
 The first QueueUp release, built on Postiz v2.26.1 (AGPL-3.0).

@@ -346,6 +346,59 @@ export class IntegrationRepository {
     });
   }
 
+  // A connect left in the account / page picker, removed the way a page pick
+  // removes it (updateIntegration): out of the way of the account's next
+  // connect. Only while it still holds the id it was read with and never got
+  // a post or a plug. `updatedAt` is the one it was read with: a pick or a new
+  // connect in between changes it, and the row is left alone.
+  async removePendingConnect(
+    org: string,
+    id: string,
+    internalId: string,
+    updatedAt: Date
+  ) {
+    const { count } = await this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        internalId,
+        rootInternalId: internalId,
+        inBetweenSteps: true,
+        updatedAt,
+        deletedAt: null,
+        posts: { none: {} },
+        plugs: { none: {} },
+      },
+      data: {
+        internalId: `deleted_${internalId}_${makeId(10)}`,
+        deletedAt: new Date(),
+      },
+    });
+
+    return count > 0;
+  }
+
+  // The org's live channels of a provider among the given ids
+  async getConnectedInternalIds(
+    org: string,
+    providerIdentifier: string,
+    internalIds: string[]
+  ) {
+    const connected = await this._integration.model.integration.findMany({
+      where: {
+        organizationId: org,
+        providerIdentifier,
+        internalId: { in: internalIds },
+        deletedAt: null,
+      },
+      select: {
+        internalId: true,
+      },
+    });
+
+    return connected.map((p) => p.internalId);
+  }
+
   async getIntegrationByInternalId(org: string, internalId: string) {
     return this.decryptTokens(
       await this._integration.model.integration.findFirst({

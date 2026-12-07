@@ -43,6 +43,10 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 3;
   identifier = 'gmb';
   name = 'Google My Business';
+  requiredEnv = [
+    ['GOOGLE_GMB_CLIENT_ID', 'YOUTUBE_CLIENT_ID'],
+    ['GOOGLE_GMB_CLIENT_SECRET', 'YOUTUBE_CLIENT_SECRET'],
+  ];
   isBetweenSteps = true;
   pageRequiredToPost = true;
   // No previous period yet: Google reports the latest days late and returns

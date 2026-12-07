@@ -24,6 +24,14 @@ export class LinkedinPageProvider
 {
   override identifier = 'linkedin-page';
   override name = 'LinkedIn Page';
+  // New Page connections need the Community Management app: the personal
+  // app can't be granted the organization scopes, LinkedIn refuses the
+  // login. The fallback of clientId stays for Pages connected through the
+  // personal app before, so their tokens still refresh
+  override requiredEnv = [
+    'LINKEDIN_PAGE_CLIENT_ID',
+    'LINKEDIN_PAGE_CLIENT_SECRET',
+  ];
   override isBetweenSteps = true;
   pageRequiredToPost = true;
   override refreshWait = true;

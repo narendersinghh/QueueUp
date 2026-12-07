@@ -180,14 +180,15 @@ export const SettingsItem: FC<{
 // Small rounded label next to an item title
 export const SettingsBadge: FC<{
   children: ReactNode;
-  tone?: 'neutral' | 'brand' | 'success';
+  tone?: 'neutral' | 'brand' | 'success' | 'danger';
 }> = ({ children, tone = 'neutral' }) => (
   <span
     className={clsx(
       'inline-flex items-center h-[20px] px-[8px] rounded-full text-[12px] font-[500] whitespace-nowrap',
       tone === 'neutral' && 'bg-newBgLineColor text-textItemBlur',
       tone === 'brand' && 'bg-boxFocused text-textItemFocused',
-      tone === 'success' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+      tone === 'success' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+      tone === 'danger' && 'bg-red-500/10 text-red-600 dark:text-red-400'
     )}
   >
     {children}
@@ -333,6 +334,13 @@ const iconPaths = {
       <path d="M14 3v5h5" />
       <path d="M9 13h6" />
       <path d="M9 17h4" />
+    </>
+  ),
+  setup: (
+    <>
+      <path d="M9 4.5H7A2 2 0 0 0 5 6.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2" />
+      <rect x="9" y="3" width="6" height="3.5" rx="1" />
+      <path d="m9 13.5 2 2 4-4" />
     </>
   ),
   legal: (

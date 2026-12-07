@@ -205,6 +205,9 @@ export const activityRoutes: Record<string, ActivityRoute> = {
         : undefined,
   },
   'POST /integrations/provider/:id/connect': channel('Selected channel page'),
+  'DELETE /integrations/provider/:id/connect': channel(
+    'Cancelled channel page selection'
+  ),
   'POST /integrations/connect-link': {
     category: 'channel',
     action: 'Created connect link',

@@ -22,6 +22,18 @@ export class VkProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 5; // VK limits are per user token
   identifier = 'vk';
   name = 'VK';
+  requiredEnv = ['VK_ID'];
+
+  // the address sent as redirect_uri (an http server goes through
+  // redirectmeto.com), shown in Settings > Setup check
+  callbackUrl() {
+    return `${
+      process?.env?.FRONTEND_URL?.indexOf('https') === -1
+        ? `https://redirectmeto.com/${process?.env?.FRONTEND_URL}`
+        : `${process?.env?.FRONTEND_URL}`
+    }/integrations/social/vk`;
+  }
+
   isBetweenSteps = false;
   scopes = [
     'vkid.personal_info',

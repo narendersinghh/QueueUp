@@ -16,6 +16,8 @@ interface TwoStepState {
   integrationId: string;
   onboarding: boolean;
   pages: any[];
+  // the offered pages / accounts that are already channels of the workspace
+  connectedIds: string[];
   returnURL?: string;
 }
 
@@ -164,6 +166,7 @@ export const ContinueIntegration: FC<{
         id,
         onboarding: resOnboarding,
         pages,
+        connectedIds,
         returnURL,
         extensionToken,
       } = await data.json();
@@ -203,6 +206,7 @@ export const ContinueIntegration: FC<{
           integrationId: id,
           onboarding,
           pages: pages || [],
+          connectedIds: connectedIds || [],
           returnURL,
         });
         return;
@@ -273,6 +277,29 @@ export const ContinueIntegration: FC<{
     },
     [twoStepState, fetch, modifiedParams, provider, navigateOrShow]
   );
+
+  // Leaving the picker without picking: the channel waiting for its page is
+  // removed instead of staying in the list with an error (a channel nobody
+  // finishes is also removed after an hour). Without a login (a client's
+  // connect link) only that hour removes it.
+  const onBack = useCallback(async () => {
+    if (!twoStepState) return;
+
+    if (logged) {
+      await fetch(
+        `/integrations/provider/${twoStepState.integrationId}/connect`,
+        {
+          method: 'DELETE',
+        }
+      ).catch(() => {});
+    }
+
+    navigateOrShow(
+      '/launches',
+      twoStepState.returnURL,
+      'Channel setup cancelled'
+    );
+  }, [twoStepState, logged, fetch, navigateOrShow]);
 
   const Provider = useMemo(() => {
     return (
@@ -383,17 +410,11 @@ export const ContinueIntegration: FC<{
               <Provider
                 onSave={onSave}
                 existingId={[]}
+                connectedId={twoStepState.connectedIds}
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
                 onBack={
-                  logged || twoStepState.returnURL
-                    ? () =>
-                        navigateOrShow(
-                          '/launches',
-                          twoStepState.returnURL,
-                          'Channel setup cancelled'
-                        )
-                    : undefined
+                  logged || twoStepState.returnURL ? onBack : undefined
                 }
               />
             </IntegrationContext.Provider>

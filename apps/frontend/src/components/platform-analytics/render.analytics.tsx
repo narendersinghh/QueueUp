@@ -4,6 +4,7 @@ import useSWR from 'swr';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useToaster } from '@gitroom/react/toaster/toaster';
 import {
   AnalyticsMetric,
   MetricTile,
@@ -108,6 +109,7 @@ export const RenderAnalytics: FC<{
   const { integration, date } = props;
   const fetch = useFetch();
   const t = useT();
+  const toaster = useToaster();
 
   const load = useCallback(async () => {
     return (await fetch(`/analytics/${integration.id}?date=${date}`)).json();
@@ -134,7 +136,7 @@ export const RenderAnalytics: FC<{
         }
       ) =>
       async () => {
-        const { url } = await (
+        const { url, message } = await (
           await fetch(
             `/integrations/social/${integrationData.identifier}?refresh=${integrationData.internalId}`,
             {
@@ -142,6 +144,19 @@ export const RenderAnalytics: FC<{
             }
           )
         ).json();
+        if (!url) {
+          // like a platform whose keys were removed from the server
+          toaster.show(
+            typeof message === 'string'
+              ? message
+              : t(
+                  'could_not_connect_to_platform',
+                  'Could not connect to the platform'
+                ),
+            'warning'
+          );
+          return;
+        }
         window.location.href = url;
       },
     []

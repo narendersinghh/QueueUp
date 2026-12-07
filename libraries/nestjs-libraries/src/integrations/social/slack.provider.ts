@@ -20,6 +20,18 @@ export class SlackProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 10; // Slack limits are per workspace
   identifier = 'slack';
   name = 'Slack';
+  requiredEnv = ['SLACK_ID', 'SLACK_SECRET'];
+
+  // the address sent as redirect_uri (an http server goes through
+  // redirectmeto.com), shown in Settings > Setup check
+  callbackUrl() {
+    return `${
+      process?.env?.FRONTEND_URL?.indexOf('https') === -1
+        ? `https://redirectmeto.com/${process?.env?.FRONTEND_URL}`
+        : `${process?.env?.FRONTEND_URL}`
+    }/integrations/social/slack`;
+  }
+
   isBetweenSteps = false;
   editor = 'normal' as const;
   // groups:read is left out on purpose: everyone in the Postiz organization

@@ -89,6 +89,7 @@ export class TumblrProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 3;
   identifier = 'tumblr';
   name = 'Tumblr';
+  requiredEnv = ['TUMBLR_CLIENT_ID', 'TUMBLR_CLIENT_SECRET'];
   isBetweenSteps = true;
   scopes = ['write', 'offline_access'];
   // postAnalytics reads with the app API key, refreshing the short-lived user

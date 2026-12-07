@@ -91,6 +91,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   identifier = 'x';
   name = 'X';
   isBetweenSteps = false;
+  // OAuth 2.0 (X_CLIENT_ID) or the older OAuth 1.0a app (X_API_KEY)
+  requiredEnv = [['X_CLIENT_ID', 'X_API_KEY']];
   scopes = [] as string[];
   stripLinks = () => !!process.env.STRIP_LINKS_FROM_X_POSTS;
   // X rate limits are per user (300 posts / 3 hours), not per app, so the cap
@@ -476,7 +478,9 @@ export class XProvider extends SocialAbstract implements SocialProvider {
       accessToken,
       refreshToken: newRefreshToken,
       expiresIn,
-    } = await this.oauth2Client().refreshOAuth2Token(refreshToken);
+    } = await this.oauth2Client().refreshOAuth2Token(
+      this.withoutOAuth2Suffix(refreshToken)
+    );
 
     return {
       id: '',
@@ -501,16 +505,28 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     });
   }
 
+  callbackUrl() {
+    return this.redirectUri();
+  }
+
   private redirectUri() {
     return (
       (process.env.X_URL || process.env.FRONTEND_URL) + `/integrations/social/x`
     );
   }
 
+  // An older runtime patch stored OAuth 2.0 tokens as `<token>:o2`: the
+  // suffix only marks them, X knows the token without it. Tokens stored since
+  // (and every refreshed one) have no suffix.
+  private withoutOAuth2Suffix(token: string) {
+    return token.endsWith(':o2') ? token.slice(0, -3) : token;
+  }
+
   // Stored OAuth 1.0a tokens are `accessToken:accessSecret`, OAuth 2.0 access
-  // tokens never contain ':' - so old connections keep OAuth 1.0a.
+  // tokens never contain ':' (apart from the suffix above) - so old
+  // connections keep OAuth 1.0a.
   private isOAuth2Token(token: string) {
-    return !token.includes(':');
+    return !this.withoutOAuth2Suffix(token).includes(':');
   }
 
   // Plugs run with the stored token, without the refresh posts get: an
@@ -632,7 +648,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   // signed OAuth 1.0a client for `accessToken:accessSecret`.
   private async getClient(accessToken: string) {
     if (this.isOAuth2Token(accessToken)) {
-      return new TwitterApi(accessToken);
+      return new TwitterApi(this.withoutOAuth2Suffix(accessToken));
     }
 
     const [accessTokenSplit, accessSecretSplit] = accessToken.split(':');
@@ -647,7 +663,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   // Authorization header of the raw this.fetch calls, for both token kinds.
   private authHeader(method: string, url: string, accessToken: string) {
     if (this.isOAuth2Token(accessToken)) {
-      return `Bearer ${accessToken}`;
+      return `Bearer ${this.withoutOAuth2Suffix(accessToken)}`;
     }
 
     const [accessTokenSplit, accessSecretSplit] = accessToken.split(':');

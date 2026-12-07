@@ -60,6 +60,7 @@ type LinkedinPendingData = {
 export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   identifier = 'linkedin';
   name = 'LinkedIn';
+  requiredEnv = ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'];
   oneTimeToken = true;
 
   isBetweenSteps = false;

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
 import { SocialProvider } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
@@ -140,6 +140,9 @@ export class IntegrationManager {
             isExternal: !!p.externalUrl,
             isWeb3: !!p.isWeb3,
             isChromeExtension: !!p.isChromeExtension,
+            // the server has the keys it needs (requiredEnv): the others
+            // can't be connected, Settings > Setup check lists what is missing
+            configured: this.isConfigured(p.identifier),
             // can be connected by the client with an invite link
             linkable: linkable.includes(p.identifier),
             analyticsDays: p.analyticsDays?.() || [],
@@ -276,12 +279,90 @@ export class IntegrationManager {
       .filter(
         (p) =>
           !this.isHiddenProvider(p.identifier) &&
-          !p.externalUrl &&
-          !p.customFields &&
-          !p.isWeb3 &&
-          !p.isChromeExtension
+          this.connectsWithRedirect(p) &&
+          this.isConfigured(p.identifier)
       )
       .map((p) => p.identifier);
+  }
+
+  // OAuth: the platform sends the person back to the callback URL
+  private connectsWithRedirect(p: SocialProvider) {
+    return (
+      !p.externalUrl && !p.customFields && !p.isWeb3 && !p.isChromeExtension
+    );
+  }
+
+  // The entries of the provider's requiredEnv that are not set, alternatives
+  // joined with " or ". Names only, the values never leave the server
+  getMissingEnv(identifier: string): string[] {
+    return this.getEnvStatus(this.getSocialIntegration(identifier))
+      .filter((p) => !p.set)
+      .map((p) => p.names.join(' or '));
+  }
+
+  isConfigured(identifier: string) {
+    return !this.getMissingEnv(identifier).length;
+  }
+
+  // Before an auth URL is built for a new channel: without its keys the
+  // platform would get client_id=undefined and show the person an error page.
+  // A reconnect of an existing channel is never refused: it was connected with
+  // keys this server has (a fallback, like LinkedIn Page on the LinkedIn app).
+  // The names of the missing keys are only in Settings > Setup check.
+  checkConfigured(identifier: string, reconnect = false) {
+    if (reconnect || this.isConfigured(identifier)) {
+      return;
+    }
+    throw new HttpException(
+      this.notConfiguredMessage(identifier),
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  notConfiguredMessage(identifier: string) {
+    return `${this.getSocialIntegration(identifier).name.replace(
+      /\n/g,
+      ' '
+    )} is not set up on this server yet. Ask the instance admin to add its keys (Settings > Setup check)`;
+  }
+
+  private getEnvStatus(provider?: SocialProvider) {
+    return (provider?.requiredEnv || []).map((entry) => {
+      const names = Array.isArray(entry) ? entry : [entry];
+      return { names, set: names.some((name) => !!process.env[name]?.trim()) };
+    });
+  }
+
+  // Settings > Setup check (instance admin): per platform, which server keys
+  // it needs and whether each is set, and the callback URL to register in the
+  // platform's developer console. Booleans and env names only, never values
+  getSetupCheck() {
+    return socialIntegrationList.map((p) => {
+      const env = this.getEnvStatus(p);
+      const redirect = this.connectsWithRedirect(p);
+      return {
+        identifier: p.identifier,
+        name: p.name.replace(/\n/g, ' '),
+        // missing: a key is not set, none: people connect with their own
+        // credentials, unknown: the provider doesn't declare its keys
+        status: env.length
+          ? env.every((e) => e.set)
+            ? ('ready' as const)
+            : ('missing' as const)
+          : redirect
+          ? ('unknown' as const)
+          : ('none' as const),
+        env,
+        hidden: this.isHiddenProvider(p.identifier),
+        ...(redirect
+          ? {
+              callbackUrl:
+                p.callbackUrl?.() ||
+                `${process.env.FRONTEND_URL}/integrations/social/${p.identifier}`,
+            }
+          : {}),
+      };
+    });
   }
   getSocialIntegration(integration: string): SocialProvider {
     return socialIntegrationList.find((i) => i.identifier === integration)!;

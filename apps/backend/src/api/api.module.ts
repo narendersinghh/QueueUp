@@ -67,6 +67,7 @@ import {
   LegalController,
   PublicLegalController,
 } from '@gitroom/backend/api/routes/legal.controller';
+import { SetupCheckController } from '@gitroom/backend/api/routes/setup.check.controller';
 import {
   PublicReviewLinksController,
   ReviewLinksController,
@@ -98,6 +99,7 @@ const authenticatedController = [
   LogsController,
   UpdaterController,
   LegalController,
+  SetupCheckController,
   ReviewLinksController,
 ];
 @Module({

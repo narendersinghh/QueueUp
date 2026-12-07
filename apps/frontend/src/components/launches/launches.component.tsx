@@ -738,7 +738,7 @@ export const LaunchesComponent = () => {
           return;
         }
 
-        const { url } = await (
+        const { url, message } = await (
           await fetch(
             `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
             {
@@ -746,6 +746,19 @@ export const LaunchesComponent = () => {
             }
           )
         ).json();
+        if (!url) {
+          // like a platform whose keys were removed from the server
+          toast.show(
+            typeof message === 'string'
+              ? message
+              : t(
+                  'could_not_connect_to_platform',
+                  'Could not connect to the platform'
+                ),
+            'warning'
+          );
+          return;
+        }
         window.location.href = url;
       },
     []

@@ -49,6 +49,7 @@ export class InstagramProvider
 {
   identifier = 'instagram';
   name = 'Instagram\n(Facebook Business)';
+  requiredEnv = ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET'];
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
   isBetweenSteps = true;

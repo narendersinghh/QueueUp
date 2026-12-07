@@ -380,6 +380,21 @@ export class PublicIntegrationsController {
       );
     }
 
+    // not for a reconnect, see IntegrationManager.checkConfigured
+    if (
+      !refresh &&
+      !this._integrationManager.isConfigured(integrationProvider.identifier)
+    ) {
+      throw new HttpException(
+        {
+          msg: this._integrationManager.notConfiguredMessage(
+            integrationProvider.identifier
+          ),
+        },
+        400
+      );
+    }
+
     try {
       const { codeVerifier, state, url } =
         await integrationProvider.generateAuthUrl();

@@ -61,6 +61,9 @@ services:
       THREADS_APP_SECRET: ''
       FACEBOOK_APP_ID: ''
       FACEBOOK_APP_SECRET: ''
+      # Instagram without a Facebook Page (Instagram login), see docs/QUEUEUP.md 4.1
+      INSTAGRAM_APP_ID: ''
+      INSTAGRAM_APP_SECRET: ''
       YOUTUBE_CLIENT_ID: ''
       YOUTUBE_CLIENT_SECRET: ''
       TIKTOK_CLIENT_ID: ''

@@ -38,6 +38,7 @@ export class TiktokBusinessProvider
 {
   identifier = 'tiktok-business';
   name = 'TikTok';
+  requiredEnv = ['TIKTOK_BUSINESS_CLIENT_ID', 'TIKTOK_BUSINESS_CLIENT_SECRET'];
   isBetweenSteps = false;
   convertToJPEG = true;
   scopes = [
@@ -61,6 +62,10 @@ export class TiktokBusinessProvider
   // The TikTok developer portal only accepts redirect URLs that end with "/"
   // for Business apps, so the trailing slash here is not cosmetic - the
   // redirect_uri sent on the token exchange must match the registered one.
+  callbackUrl() {
+    return this.redirectUri();
+  }
+
   private redirectUri() {
     return `${
       process?.env?.FRONTEND_URL?.indexOf('https') === -1

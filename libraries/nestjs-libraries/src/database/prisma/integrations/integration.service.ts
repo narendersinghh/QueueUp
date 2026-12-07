@@ -287,6 +287,137 @@ export class IntegrationService {
     );
   }
 
+  // A connect still waiting in the account / page picker after the login: the
+  // channel is flagged in between steps, holds the login's own id (no page or
+  // account was picked yet) and was created by that connect. A picked channel
+  // whose refresh failed holds its page id, and an existing channel a new
+  // connect went through again (same login id) was created long before its
+  // last update: neither matches.
+  private isPendingConnect(
+    integration: Pick<
+      Integration,
+      | 'inBetweenSteps'
+      | 'internalId'
+      | 'rootInternalId'
+      | 'providerIdentifier'
+      | 'createdAt'
+      | 'updatedAt'
+    >
+  ) {
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+
+    return (
+      !!provider?.isBetweenSteps &&
+      integration.inBetweenSteps === true &&
+      !!integration.rootInternalId &&
+      integration.internalId === integration.rootInternalId &&
+      !provider.isPageId?.(integration.internalId) &&
+      !!integration.createdAt &&
+      !!integration.updatedAt &&
+      dayjs(integration.updatedAt).diff(integration.createdAt, 'minute') <= 15
+    );
+  }
+
+  // Connects left in the picker (the page was closed, the person never came
+  // back) are only an error in the channels list: they can be finished for an
+  // hour, then they are removed. Returns the list without them.
+  async withoutAbandonedConnects<
+    T extends Pick<
+      Integration,
+      | 'id'
+      | 'inBetweenSteps'
+      | 'internalId'
+      | 'rootInternalId'
+      | 'providerIdentifier'
+      | 'createdAt'
+      | 'updatedAt'
+    >
+  >(org: string, list: T[]) {
+    const before = dayjs().subtract(1, 'hour');
+    const removed: string[] = [];
+
+    for (const integration of list) {
+      if (
+        !this.isPendingConnect(integration) ||
+        dayjs(integration.updatedAt).isAfter(before)
+      ) {
+        continue;
+      }
+
+      // a client's invite link keeps the pick open for days
+      if (
+        await ioRedis
+          .get(`connectLinkCustomer:${integration.id}`)
+          .catch((): null => null)
+      ) {
+        continue;
+      }
+
+      // the list is shown either way, the next load tries again
+      if (
+        await this._integrationRepository
+          .removePendingConnect(
+            org,
+            integration.id,
+            integration.internalId,
+            integration.updatedAt
+          )
+          .catch((): false => false)
+      ) {
+        removed.push(integration.id);
+      }
+    }
+
+    return removed.length
+      ? list.filter((p) => !removed.includes(p.id))
+      : list;
+  }
+
+  // The picker was closed without picking a page or an account
+  async cancelPendingConnect(org: string, id: string) {
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+
+    if (
+      !integration ||
+      integration.deletedAt ||
+      !this.isPendingConnect(integration)
+    ) {
+      return { removed: false };
+    }
+
+    return {
+      removed: await this._integrationRepository.removePendingConnect(
+        org,
+        id,
+        integration.internalId,
+        integration.updatedAt
+      ),
+    };
+  }
+
+  // Which of the accounts / pages offered by the picker are already channels
+  // of the org, picking one of them reconnects that channel
+  connectedInternalIds(
+    org: string,
+    providerIdentifier: string,
+    internalIds: string[]
+  ) {
+    if (!internalIds.length) {
+      return Promise.resolve([] as string[]);
+    }
+
+    return this._integrationRepository.getConnectedInternalIds(
+      org,
+      providerIdentifier,
+      internalIds
+    );
+  }
+
   getIntegrationForOrder(id: string, order: string, user: string, org: string) {
     return this._integrationRepository.getIntegrationForOrder(
       id,
@@ -672,6 +803,8 @@ export class IntegrationService {
       throw new HttpException('Integration not allowed', HttpStatus.BAD_REQUEST);
     }
 
+    this._integrationManager.checkConfigured(integration);
+
     if (
       !this._integrationManager
         .getLinkableSocialsIntegrations()
@@ -843,6 +976,8 @@ export class IntegrationService {
     const { org, integration, redirectUrl, customerId } =
       await this.loadConnectLink(token);
     const provider = this._integrationManager.getSocialIntegration(integration);
+    // the keys can be removed after the link was sent
+    this._integrationManager.checkConfigured(integration);
 
     try {
       const { codeVerifier, state, url } = await provider.generateAuthUrl();

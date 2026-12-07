@@ -17,9 +17,14 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
-import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
+import {
+  isBrandMark,
+  PlatformIcon,
+} from '@gitroom/frontend/components/ui/platform.icon.component';
 import { capitalize } from 'lodash';
 import { useInviteClient } from '@gitroom/frontend/components/launches/invite.client.modal';
+import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
+import { useSetupCheck } from '@gitroom/frontend/components/settings/setup.check.component';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -496,6 +501,8 @@ export const AddProviderComponent: FC<{
     isExternal: boolean;
     isWeb3: boolean;
     isChromeExtension?: boolean;
+    // false: the server doesn't have the platform's keys, it can't be connected
+    configured?: boolean;
     // can be connected by the client with an invite link
     linkable?: boolean;
     extensionCookies?: Array<{
@@ -526,6 +533,27 @@ export const AddProviderComponent: FC<{
   const fetch = useFetch();
   const modal = useModals();
   const inviteClient = useInviteClient();
+  // Platforms the server has no keys for are hidden, the instance admin sees
+  // them greyed out with the settings that are missing
+  const { data: updaterAccess } = useUpdaterAccess();
+  const isInstanceAdmin = !!updaterAccess?.allowed;
+  const { data: setupCheck } = useSetupCheck(
+    isInstanceAdmin && social.some((p) => p.configured === false)
+  );
+  const missingEnv = useCallback(
+    (identifier: string) =>
+      (
+        setupCheck?.providers
+          ?.find((p) => p.identifier === identifier)
+          ?.env.filter((p) => !p.set)
+          .map((p) => p.names.join(' or ')) || []
+      ).join(', '),
+    [setupCheck]
+  );
+  const openSetupCheck = useCallback(() => {
+    modal.closeAll();
+    router.push('/settings?tab=setup_check');
+  }, []);
   const getSocialLink = useCallback(
     (
         identifier: string,
@@ -555,7 +583,19 @@ export const AddProviderComponent: FC<{
           if (response.status === 402) {
             return;
           }
-          const { url } = await response.json();
+          const { url, message } = await response.json();
+          if (!response.ok) {
+            toaster.show(
+              typeof message === 'string'
+                ? message
+                : t(
+                    'could_not_connect_to_platform',
+                    'Could not connect to the platform'
+                  ),
+              'warning'
+            );
+            return;
+          }
           modal.openModal({
             title: `Add ${capitalize(identifier)}`,
             withCloseButton: true,
@@ -569,7 +609,9 @@ export const AddProviderComponent: FC<{
               >
                 <Web3Providers
                   onComplete={(code, newState) => {
-                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(code)}&state=${newState}${
+                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(
+                      code
+                    )}&state=${newState}${
                       onboarding ? '&onboarding=true' : ''
                     }`;
                   }}
@@ -600,13 +642,16 @@ export const AddProviderComponent: FC<{
           if (response.status === 402) {
             return;
           }
-          const { url, err } = await response.json();
-          if (err) {
+          const { url, err, message } = await response.json();
+          if (err || !response.ok) {
+            // a 400 explains itself, like a platform not set up on the server
             toaster.show(
-              t(
-                'could_not_connect_to_platform',
-                'Could not connect to the platform'
-              ),
+              !err && typeof message === 'string'
+                ? message
+                : t(
+                    'could_not_connect_to_platform',
+                    'Could not connect to the platform'
+                  ),
               'warning'
             );
             return;
@@ -715,105 +760,139 @@ export const AddProviderComponent: FC<{
           {social
             .filter((item) => {
               if (!props.invite) {
-                return true;
+                return item.configured !== false || isInstanceAdmin;
               }
 
               return !!item.linkable;
             })
-            .map((item) => (
-              <div
-                key={item.identifier}
-                onClick={
-                  props.invite
-                    ? () => inviteClient(item.identifier, item.name)
-                    : getSocialLink(
-                        item.identifier,
-                        item.isExternal,
-                        item.isWeb3,
-                        item.isChromeExtension,
-                        item.customFields
-                      )
-                }
-                {...(!!item.toolTip
-                  ? {
-                      'data-tooltip-id': 'tooltip',
-                      'data-tooltip-content': item.toolTip,
-                    }
-                  : {})}
-                className={clsx(
-                  isMobile
-                    ? 'flex-row h-[72px] p-[16px]'
-                    : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                  'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer'
-                )}
-              >
-                {!props.invite && !isMobile && !onboarding && item.linkable && (
-                  <button
-                    type="button"
-                    aria-label={t('invite_client', 'Invite client')}
-                    data-tooltip-id="tooltip"
-                    data-tooltip-content={t(
-                      'invite_client_tooltip',
-                      'Invite client: send a link so your client connects this account themselves'
-                    )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      inviteClient(item.identifier, item.name);
-                    }}
-                    className="absolute top-[6px] start-[6px] w-[24px] h-[24px] rounded-[6px] flex items-center justify-center text-textItemBlur hover:text-textColor hover:bg-boxHover"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                    >
-                      <path
-                        d="M6.6668 8.66599C6.9531 9.04875 7.31837 9.36545 7.73783 9.59462C8.1573 9.82379 8.62114 9.96007 9.0979 9.99422C9.57466 10.0284 10.0532 9.95957 10.501 9.79251C10.9489 9.62546 11.3555 9.36404 11.6935 9.02599L13.6935 7.02599C14.3007 6.39732 14.6366 5.55531 14.629 4.68132C14.6215 3.80733 14.2709 2.97129 13.6529 2.35326C13.0348 1.73524 12.1988 1.38467 11.3248 1.37708C10.4508 1.36948 9.60881 1.70547 8.98013 2.31266L7.83347 3.45266M9.33347 7.33266C9.04716 6.94991 8.68189 6.6332 8.26243 6.40403C7.84297 6.17486 7.37913 6.03858 6.90237 6.00444C6.4256 5.97029 5.94708 6.03908 5.49924 6.20614C5.0514 6.3732 4.64472 6.63461 4.3068 6.97266L2.3068 8.97266C1.69961 9.60133 1.36363 10.4433 1.37122 11.3173C1.37881 12.1913 1.72938 13.0274 2.3474 13.6454C2.96543 14.2634 3.80147 14.614 4.67546 14.6216C5.54945 14.6292 6.39146 14.2932 7.02013 13.686L8.16013 12.546"
-                        stroke="currentColor"
-                        strokeWidth="1.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </button>
-                )}
-                <div>
-                  <PlatformIcon
-                    identifier={item.identifier}
-                    size={32}
-                    iconClassName={clsx(
-                      'w-[32px] h-[32px]',
-                      item.identifier !== 'google_my_business' && 'rounded-full'
-                    )}
-                  />
-                </div>
+            .map((item) => {
+              const notSetUp = item.configured === false;
+              const tooltip = notSetUp
+                ? `${t('not_set_up_on_server', 'Not set up on this server')}${
+                    missingEnv(item.identifier)
+                      ? `: ${missingEnv(item.identifier)}`
+                      : ''
+                  }. ${t(
+                    'open_setup_check',
+                    'Click to open Settings > Setup check'
+                  )}`
+                : item.toolTip;
+              return (
                 <div
+                  key={item.identifier}
+                  onClick={
+                    notSetUp
+                      ? openSetupCheck
+                      : props.invite
+                      ? () => inviteClient(item.identifier, item.name)
+                      : getSocialLink(
+                          item.identifier,
+                          item.isExternal,
+                          item.isWeb3,
+                          item.isChromeExtension,
+                          item.customFields
+                        )
+                  }
+                  {...(!!tooltip
+                    ? {
+                        'data-tooltip-id': 'tooltip',
+                        'data-tooltip-content': tooltip,
+                      }
+                    : {})}
+                  aria-disabled={notSetUp || undefined}
                   className={clsx(
-                    isMobile ? '' : 'whitespace-pre-wrap',
-                    'text-center'
+                    isMobile
+                      ? 'flex-row h-[72px] p-[16px]'
+                      : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
+                    'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer',
+                    notSetUp && 'border border-dashed border-newBorder'
                   )}
                 >
-                  {item.name}
-                  {!!item.toolTip && !isMobile && (
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 26 26"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="absolute top-[10px] end-[10px]"
-                    >
-                      <path
-                        d="M13 0C10.4288 0 7.91543 0.762437 5.77759 2.1909C3.63975 3.61935 1.97351 5.64968 0.989572 8.02512C0.0056327 10.4006 -0.251811 13.0144 0.249797 15.5362C0.751405 18.0579 1.98953 20.3743 3.80762 22.1924C5.6257 24.0105 7.94208 25.2486 10.4638 25.7502C12.9856 26.2518 15.5995 25.9944 17.9749 25.0104C20.3503 24.0265 22.3807 22.3603 23.8091 20.2224C25.2376 18.0846 26 15.5712 26 13C25.9964 9.5533 24.6256 6.24882 22.1884 3.81163C19.7512 1.37445 16.4467 0.00363977 13 0ZM13 21C12.7033 21 12.4133 20.912 12.1667 20.7472C11.92 20.5824 11.7277 20.3481 11.6142 20.074C11.5007 19.7999 11.471 19.4983 11.5288 19.2074C11.5867 18.9164 11.7296 18.6491 11.9393 18.4393C12.1491 18.2296 12.4164 18.0867 12.7074 18.0288C12.9983 17.9709 13.2999 18.0007 13.574 18.1142C13.8481 18.2277 14.0824 18.42 14.2472 18.6666C14.412 18.9133 14.5 19.2033 14.5 19.5C14.5 19.8978 14.342 20.2794 14.0607 20.5607C13.7794 20.842 13.3978 21 13 21ZM14 14.91V15C14 15.2652 13.8946 15.5196 13.7071 15.7071C13.5196 15.8946 13.2652 16 13 16C12.7348 16 12.4804 15.8946 12.2929 15.7071C12.1054 15.5196 12 15.2652 12 15V14C12 13.7348 12.1054 13.4804 12.2929 13.2929C12.4804 13.1054 12.7348 13 13 13C14.6538 13 16 11.875 16 10.5C16 9.125 14.6538 8 13 8C11.3463 8 10 9.125 10 10.5V11C10 11.2652 9.89465 11.5196 9.70711 11.7071C9.51958 11.8946 9.26522 12 9.00001 12C8.73479 12 8.48044 11.8946 8.2929 11.7071C8.10536 11.5196 8.00001 11.2652 8.00001 11V10.5C8.00001 8.01875 10.2425 6 13 6C15.7575 6 18 8.01875 18 10.5C18 12.6725 16.28 14.4913 14 14.91Z"
-                        fill="currentColor"
-                      />
-                    </svg>
-                  )}
+                  {!props.invite &&
+                    !isMobile &&
+                    !onboarding &&
+                    item.linkable && (
+                      <button
+                        type="button"
+                        aria-label={t('invite_client', 'Invite client')}
+                        data-tooltip-id="tooltip"
+                        data-tooltip-content={t(
+                          'invite_client_tooltip',
+                          'Invite client: send a link so your client connects this account themselves'
+                        )}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          inviteClient(item.identifier, item.name);
+                        }}
+                        className="absolute top-[6px] start-[6px] w-[24px] h-[24px] rounded-[6px] flex items-center justify-center text-textItemBlur hover:text-textColor hover:bg-boxHover"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                        >
+                          <path
+                            d="M6.6668 8.66599C6.9531 9.04875 7.31837 9.36545 7.73783 9.59462C8.1573 9.82379 8.62114 9.96007 9.0979 9.99422C9.57466 10.0284 10.0532 9.95957 10.501 9.79251C10.9489 9.62546 11.3555 9.36404 11.6935 9.02599L13.6935 7.02599C14.3007 6.39732 14.6366 5.55531 14.629 4.68132C14.6215 3.80733 14.2709 2.97129 13.6529 2.35326C13.0348 1.73524 12.1988 1.38467 11.3248 1.37708C10.4508 1.36948 9.60881 1.70547 8.98013 2.31266L7.83347 3.45266M9.33347 7.33266C9.04716 6.94991 8.68189 6.6332 8.26243 6.40403C7.84297 6.17486 7.37913 6.03858 6.90237 6.00444C6.4256 5.97029 5.94708 6.03908 5.49924 6.20614C5.0514 6.3732 4.64472 6.63461 4.3068 6.97266L2.3068 8.97266C1.69961 9.60133 1.36363 10.4433 1.37122 11.3173C1.37881 12.1913 1.72938 13.0274 2.3474 13.6454C2.96543 14.2634 3.80147 14.614 4.67546 14.6216C5.54945 14.6292 6.39146 14.2932 7.02013 13.686L8.16013 12.546"
+                            stroke="currentColor"
+                            strokeWidth="1.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  <div
+                    className={clsx(
+                      notSetUp &&
+                        !isBrandMark(item.identifier) &&
+                        'opacity-50 grayscale'
+                    )}
+                  >
+                    <PlatformIcon
+                      identifier={item.identifier}
+                      size={32}
+                      inactive={notSetUp}
+                      iconClassName={clsx(
+                        'w-[32px] h-[32px]',
+                        item.identifier !== 'google_my_business' &&
+                          'rounded-full'
+                      )}
+                    />
+                  </div>
+                  <div
+                    className={clsx(
+                      isMobile ? '' : 'whitespace-pre-wrap',
+                      'text-center',
+                      notSetUp && 'text-textItemBlur'
+                    )}
+                  >
+                    {item.name}
+                    {notSetUp && (
+                      <div className="mt-[2px] text-[11px] leading-[14px] font-[600] text-red-600 dark:text-red-400">
+                        {t('not_set_up', 'Not set up')}
+                      </div>
+                    )}
+                    {!!item.toolTip && !notSetUp && !isMobile && (
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 26 26"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="absolute top-[10px] end-[10px]"
+                      >
+                        <path
+                          d="M13 0C10.4288 0 7.91543 0.762437 5.77759 2.1909C3.63975 3.61935 1.97351 5.64968 0.989572 8.02512C0.0056327 10.4006 -0.251811 13.0144 0.249797 15.5362C0.751405 18.0579 1.98953 20.3743 3.80762 22.1924C5.6257 24.0105 7.94208 25.2486 10.4638 25.7502C12.9856 26.2518 15.5995 25.9944 17.9749 25.0104C20.3503 24.0265 22.3807 22.3603 23.8091 20.2224C25.2376 18.0846 26 15.5712 26 13C25.9964 9.5533 24.6256 6.24882 22.1884 3.81163C19.7512 1.37445 16.4467 0.00363977 13 0ZM13 21C12.7033 21 12.4133 20.912 12.1667 20.7472C11.92 20.5824 11.7277 20.3481 11.6142 20.074C11.5007 19.7999 11.471 19.4983 11.5288 19.2074C11.5867 18.9164 11.7296 18.6491 11.9393 18.4393C12.1491 18.2296 12.4164 18.0867 12.7074 18.0288C12.9983 17.9709 13.2999 18.0007 13.574 18.1142C13.8481 18.2277 14.0824 18.42 14.2472 18.6666C14.412 18.9133 14.5 19.2033 14.5 19.5C14.5 19.8978 14.342 20.2794 14.0607 20.5607C13.7794 20.842 13.3978 21 13 21ZM14 14.91V15C14 15.2652 13.8946 15.5196 13.7071 15.7071C13.5196 15.8946 13.2652 16 13 16C12.7348 16 12.4804 15.8946 12.2929 15.7071C12.1054 15.5196 12 15.2652 12 15V14C12 13.7348 12.1054 13.4804 12.2929 13.2929C12.4804 13.1054 12.7348 13 13 13C14.6538 13 16 11.875 16 10.5C16 9.125 14.6538 8 13 8C11.3463 8 10 9.125 10 10.5V11C10 11.2652 9.89465 11.5196 9.70711 11.7071C9.51958 11.8946 9.26522 12 9.00001 12C8.73479 12 8.48044 11.8946 8.2929 11.7071C8.10536 11.5196 8.00001 11.2652 8.00001 11V10.5C8.00001 8.01875 10.2425 6 13 6C15.7575 6 18 8.01875 18 10.5C18 12.6725 16.28 14.4913 14 14.91Z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
         </div>
       </div>
     </div>

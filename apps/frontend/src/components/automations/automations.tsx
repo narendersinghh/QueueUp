@@ -416,6 +416,7 @@ const ReconnectBanner: FC<{
 }> = (props) => {
   const { channels } = props;
   const t = useT();
+  const toaster = useToaster();
   const fetch = useFetch();
   const router = useRouter();
 
@@ -426,7 +427,7 @@ const ReconnectBanner: FC<{
         router.push('/launches');
         return;
       }
-      const { url } = await (
+      const { url, message } = await (
         await fetch(
           `/integrations/social/${encodeURIComponent(
             channel.identifier
@@ -435,9 +436,19 @@ const ReconnectBanner: FC<{
       )
         .json()
         .catch(() => ({}));
-      if (url) {
-        window.location.href = url;
+      if (!url) {
+        toaster.show(
+          typeof message === 'string'
+            ? message
+            : t(
+                'could_not_connect_to_platform',
+                'Could not connect to the platform'
+              ),
+          'warning'
+        );
+        return;
       }
+      window.location.href = url;
     },
     []
   );

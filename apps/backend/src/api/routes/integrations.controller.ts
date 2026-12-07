@@ -62,6 +62,16 @@ export class IntegrationsController {
     return this._integrationService.saveProviderPage(org.id, id, body);
   }
 
+  // The account / page picker was closed without picking one: the channel it
+  // was for is removed (only while it still waits for its page)
+  @Delete('/provider/:id/connect')
+  cancelProviderPage(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._integrationService.cancelPendingConnect(org.id, id);
+  }
+
   // "Invite client to connect": a link the client opens to connect their own
   // account, without sharing a password or joining a call
   @Post('/connect-link')
@@ -130,7 +140,11 @@ export class IntegrationsController {
 
   @Get('/list')
   async getIntegrationList(@GetOrgFromRequest() org: Organization) {
-    const list = await this._integrationService.getIntegrationsList(org.id);
+    // connects left in the account / page picker for an hour are removed
+    const list = await this._integrationService.withoutAbandonedConnects(
+      org.id,
+      await this._integrationService.getIntegrationsList(org.id)
+    );
 
     // the permissions of channels connected before they were saved, read in
     // the background: the next load has them
@@ -277,6 +291,12 @@ export class IntegrationsController {
     if (integrationProvider.externalUrl && !externalUrl) {
       throw new Error('Missing external url');
     }
+
+    // 400 instead of an auth URL with undefined, not for a reconnect
+    this._integrationManager.checkConfigured(
+      integrationProvider.identifier,
+      !!refresh
+    );
 
     try {
       const getExternalUrl = integrationProvider.externalUrl

@@ -99,6 +99,11 @@ export class EnterpriseController {
         load.provider
       );
 
+      this._integrationManager.checkConfigured(
+        load.provider,
+        !!load.refreshId
+      );
+
       const { codeVerifier, state, url } =
         await integrationProvider.generateAuthUrl();
 

@@ -19,7 +19,11 @@ const SWR_OPTIONS = {
 
 export interface ContinueProviderProps {
   onSave: (data: any) => Promise<void>;
+  // hidden: channels of another provider, the backend refuses to save them
   existingId: string[];
+  // already channels of this provider: shown as connected, picking one
+  // reconnects that channel instead of adding another
+  connectedId?: string[];
   initialData?: any[];
   isSaving?: boolean;
   // Shows a "Back to Postiz" button in the empty state — used by the
@@ -71,7 +75,8 @@ export function withContinueProvider<TItem, TSelection>(
   } = config;
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
-    const { onSave, existingId, initialData, isSaving, onBack } = props;
+    const { onSave, existingId, connectedId, initialData, isSaving, onBack } =
+      props;
     const call = useCustomProviderFunction();
     const t = useT();
     const [selection, setSelection] = useState<TSelection | null>(null);
@@ -147,12 +152,23 @@ export function withContinueProvider<TItem, TSelection>(
       );
     }
 
+    // the picked one is already a channel: saving reconnects it
+    const reconnects =
+      !!selection &&
+      filteredData.some(
+        (item) =>
+          isSelected(item, selection) &&
+          !!connectedId?.includes(getItemId(item))
+      );
+
     return (
       <div className="flex flex-col gap-[20px]">
         <div>{t(titleKey, titleDefault)}</div>
         <div className="grid grid-cols-3 justify-items-center select-none cursor-pointer gap-[10px]">
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
+            const connected =
+              !disabled && !!connectedId?.includes(getItemId(item));
             return (
               <div
                 key={getItemId(item)}
@@ -166,6 +182,41 @@ export function withContinueProvider<TItem, TSelection>(
                 onClick={disabled ? undefined : handleSelect(item)}
               >
                 {renderItem(item, isSelected(item, selection))}
+                {connected && (
+                  <div className="flex justify-center">
+                    <span
+                      className={clsx(
+                        'h-[22px] px-[8px] mobile:px-[5px] rounded-full text-[12px] font-[600] flex items-center gap-[4px]',
+                        isSelected(item, selection)
+                          ? 'bg-white/20 text-white'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      )}
+                      data-tooltip-id="tooltip"
+                      data-tooltip-place="bottom"
+                      data-tooltip-content={t(
+                        'already_connected_tooltip',
+                        'Already a channel in this workspace. Selecting it reconnects that channel instead of adding a new one.'
+                      )}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span className="mobile:sr-only">
+                        {t('already_connected', 'Connected')}
+                      </span>
+                    </span>
+                  </div>
+                )}
                 {!!disabled && (
                   <div className="flex items-center justify-center gap-[6px] text-[12px]">
                     <span>
@@ -204,12 +255,18 @@ export function withContinueProvider<TItem, TSelection>(
           })}
         </div>
         <div className="flex gap-[10px]">
-          <Button disabled={!selection || isSaving} loading={isSaving} onClick={handleSave}>
-            {t('save', 'Save')}
+          <Button
+            disabled={!selection || isSaving}
+            loading={isSaving}
+            onClick={handleSave}
+          >
+            {reconnects ? t('reconnect', 'Reconnect') : t('save', 'Save')}
           </Button>
-          {!!onBack && hasDisabled && (
+          {!!onBack && (
             <Button type="button" secondary={true} onClick={onBack}>
-              {t('back_to_postiz', 'Back to QueueUp')}
+              {hasDisabled
+                ? t('back_to_postiz', 'Back to QueueUp')
+                : t('cancel', 'Cancel')}
             </Button>
           )}
         </div>

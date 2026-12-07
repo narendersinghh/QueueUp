@@ -403,10 +403,29 @@ export class NoAuthIntegrationsController {
       ...safeIntegration
     } = createUpdate as any;
 
+    // the offered pages / accounts the org already has as channels: picking
+    // one reconnects it. Not for a client on a connect / invite link, it
+    // would tell them which of their pages the workspace already has
+    const fromLink =
+      !!returnURL ||
+      !!(await ioRedis
+        .get(`connectLinkCustomer:${createUpdate.id}`)
+        .catch((): null => null));
+    const connectedIds = fromLink
+      ? []
+      : await this._integrationService
+          .connectedInternalIds(
+            org.id,
+            integration,
+            pages.map((page) => String(page?.id))
+          )
+          .catch((): string[] => []);
+
     return {
       ...safeIntegration,
       onboarding: onboarding === 'true',
       pages,
+      connectedIds,
       ...(returnURL ? { returnURL } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };

@@ -36,7 +36,12 @@ export class InstagramStandaloneProvider
   implements SocialProvider
 {
   identifier = 'instagram-standalone';
-  name = 'Instagram\n(Standalone)';
+  // Instagram API with Instagram Login: a Business or Creator account
+  // connects by itself, without a Facebook Page
+  name = 'Instagram\n(without Facebook Page)';
+  toolTip =
+    'Business or Creator Instagram account, logs in with Instagram. No Facebook Page needed';
+  requiredEnv = ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'];
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
   isBetweenSteps = false;
@@ -134,6 +139,14 @@ export class InstagramStandaloneProvider
     };
   }
 
+  callbackUrl() {
+    return `${
+      process?.env.FRONTEND_URL?.indexOf('https') == -1
+        ? `https://redirectmeto.com/${process?.env.FRONTEND_URL}`
+        : `${process?.env.FRONTEND_URL}`
+    }/integrations/social/instagram-standalone`;
+  }
+
   async generateAuthUrl() {
     const state = makeSecureId(6);
     return {
@@ -141,11 +154,7 @@ export class InstagramStandaloneProvider
         `https://www.instagram.com/oauth/authorize?enable_fb_login=0&client_id=${
           process.env.INSTAGRAM_APP_ID
         }&redirect_uri=${encodeURIComponent(
-          `${
-            process?.env.FRONTEND_URL?.indexOf('https') == -1
-              ? `https://redirectmeto.com/${process?.env.FRONTEND_URL}`
-              : `${process?.env.FRONTEND_URL}`
-          }/integrations/social/instagram-standalone`
+          this.callbackUrl()
         )}&response_type=code&scope=${encodeURIComponent(
           requestedScopes(this).join(',')
         )}` + `&state=${state}`,
@@ -163,14 +172,7 @@ export class InstagramStandaloneProvider
     formData.append('client_id', process.env.INSTAGRAM_APP_ID!);
     formData.append('client_secret', process.env.INSTAGRAM_APP_SECRET!);
     formData.append('grant_type', 'authorization_code');
-    formData.append(
-      'redirect_uri',
-      `${
-        process?.env.FRONTEND_URL?.indexOf('https') == -1
-          ? `https://redirectmeto.com/${process?.env.FRONTEND_URL}`
-          : `${process?.env.FRONTEND_URL}`
-      }/integrations/social/instagram-standalone`
-    );
+    formData.append('redirect_uri', this.callbackUrl());
     formData.append('code', params.code);
 
     const getAccessToken = await (

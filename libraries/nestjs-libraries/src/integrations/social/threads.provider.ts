@@ -27,6 +27,18 @@ import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorato
 export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   identifier = 'threads';
   name = 'Threads';
+  requiredEnv = ['THREADS_APP_ID', 'THREADS_APP_SECRET'];
+
+  // the address sent as redirect_uri (an http server goes through
+  // redirectmeto.com), shown in Settings > Setup check
+  callbackUrl() {
+    return `${
+      process?.env?.FRONTEND_URL?.indexOf('https') === -1
+        ? `https://redirectmeto.com/${process?.env?.FRONTEND_URL}`
+        : `${process?.env?.FRONTEND_URL}`
+    }/integrations/social/threads`;
+  }
+
   isBetweenSteps = false;
   scopes = [
     'threads_basic',
