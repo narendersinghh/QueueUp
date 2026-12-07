@@ -52,6 +52,9 @@ export class CopilotController {
       process.env.OPENAI_API_KEY === ''
     ) {
       Logger.warn('OpenAI API key not set, chat functionality will not work');
+      // expected without a key, not an error for the error log
+      // @ts-ignore
+      req.errorLogged = true;
       // answered, or the request (made on every page load) stays open
       res.status(503).json({ message: 'AI is not configured' });
       return;
@@ -81,6 +84,9 @@ export class CopilotController {
       process.env.OPENAI_API_KEY === ''
     ) {
       Logger.warn('OpenAI API key not set, chat functionality will not work');
+      // expected without a key, not an error for the error log
+      // @ts-ignore
+      req.errorLogged = true;
       // answered, or the request (made on every page load) stays open
       res.status(503).json({ message: 'AI is not configured' });
       return;

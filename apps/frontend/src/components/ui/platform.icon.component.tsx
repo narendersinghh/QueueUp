@@ -27,21 +27,11 @@ const brandMarks: Record<
     link: (channel: string) => string;
   }
 > = {
-  youtube: {
-    src: '/icons/platforms/youtube.svg',
-    whiteSrc: '/icons/platforms/youtube-white.svg',
-    blackSrc: '/icons/platforms/youtube-black.svg',
-    ratio: 396.533 / 277.776,
-    // "The minimum height for digital media is 20 dp (20 px)", the YouTube API
-    // compliance review measures it on every icon
-    minHeight: 20,
-    link: (channel) =>
-      /^UC[\w-]{22}$/.test(channel)
-        ? `https://www.youtube.com/channel/${channel}`
-        : /^@[^\s/?#\\]+$/.test(channel)
-        ? `https://www.youtube.com/${encodeURI(channel)}`
-        : 'https://www.youtube.com',
-  },
+  // YouTube used to be here with its official mark (minimum 20px tall, see
+  // https://developers.google.com/youtube/terms/branding-guidelines). It now
+  // shows the same small badge as every other platform, so the channel list
+  // looks the same for all of them. Put it back here if a YouTube API
+  // compliance review asks for the official mark.
 };
 
 // A brand mark can't be dimmed (opacity, grayscale) with its channel: the

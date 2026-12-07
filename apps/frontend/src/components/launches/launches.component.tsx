@@ -272,7 +272,14 @@ export const MenuGroupComponent: FC<
       )}
       style={
         (!!group.name || showHeader) && !collapsed
-          ? { borderInlineStartColor: group.name ? color : undefined }
+          ? group.name && color
+            ? {
+                borderInlineStartColor: color,
+                // a light wash of the client's colour, so boxes next to each
+                // other read as different clients
+                backgroundImage: `linear-gradient(color-mix(in srgb, ${color} 9%, transparent), color-mix(in srgb, ${color} 9%, transparent))`,
+              }
+            : undefined
           : undefined
       }
       // @ts-ignore
