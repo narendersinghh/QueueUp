@@ -2,6 +2,7 @@
 
 import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
+import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { Button } from '@gitroom/react/form/button';
@@ -89,42 +90,68 @@ const useStats = (params: {
   );
 };
 
+const card =
+  'bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]';
+
+const fieldClass =
+  'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:[color-scheme:dark]';
+
 const SummaryCard: FC<{ label: string; value: number }> = ({
   label,
   value,
 }) => (
-  <div className="border border-newTableBorder rounded-[8px] p-[16px] bg-newBgColorInner">
-    <div className="text-[12px] opacity-70">{label}</div>
-    <div className="text-[28px] font-[600]">{value.toLocaleString()}</div>
+  <div className={`${card} p-[16px] flex flex-col justify-between gap-[8px] min-w-0`}>
+    <div className="text-[13px] font-[500] text-textItemBlur line-clamp-2 min-h-[20px]">
+      {label}
+    </div>
+    <div className="font-heading text-[28px] leading-[32px] font-[650] tracking-[-0.02em] tabular-nums">
+      {value.toLocaleString()}
+    </div>
   </div>
 );
 
 const PerSocialTable: FC<{ title: string; block: StatsBlock }> = ({
   title,
   block,
-}) => (
-  <div className="border border-newTableBorder rounded-[8px] overflow-hidden">
-    <div className="grid grid-cols-[1fr_120px] gap-[12px] px-[12px] py-[10px] bg-newBgColorInner text-[12px] uppercase opacity-70 border-b border-newTableBorder">
-      <div>{title}</div>
-      <div className="text-right">Count</div>
-    </div>
-    {block.perSocial.length === 0 ? (
-      <div className="px-[12px] py-[10px] text-[13px] opacity-70">
-        No data for this timeframe.
+}) => {
+  const max = Math.max(1, ...block.perSocial.map((row) => row.count));
+  return (
+    <div className={`${card} overflow-hidden min-w-0`}>
+      <div className="px-[16px] py-[14px] text-[14px] font-[600] border-b border-newTableBorder">
+        {title}
       </div>
-    ) : (
-      block.perSocial.map((row) => (
-        <div
-          key={row.provider}
-          className="grid grid-cols-[1fr_120px] gap-[12px] px-[12px] py-[10px] text-[13px] border-b border-newTableBorder last:border-b-0"
-        >
-          <div className="capitalize">{row.provider}</div>
-          <div className="text-right">{row.count.toLocaleString()}</div>
+      <div className="grid grid-cols-[1fr_90px] gap-[12px] px-[16px] h-[32px] items-center bg-newTableHeader text-[12px] uppercase tracking-[0.04em] text-textItemBlur border-b border-newTableBorder">
+        <div>Name</div>
+        <div className="text-end">Count</div>
+      </div>
+      {block.perSocial.length === 0 ? (
+        <div className="px-[16px] py-[14px] text-[13px] text-textItemBlur">
+          No data for this timeframe.
         </div>
-      ))
-    )}
-  </div>
-);
+      ) : (
+        block.perSocial.map((row) => (
+          <div
+            key={row.provider}
+            className="relative grid grid-cols-[1fr_90px] gap-[12px] px-[16px] h-[40px] items-center text-[14px] border-b border-newTableBorder last:border-b-0 hover:bg-boxHover transition-colors"
+          >
+            <div className="flex items-center gap-[10px] min-w-0">
+              <div className="h-[6px] w-[48px] shrink-0 rounded-full bg-newBgLineColor overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-newChart1"
+                  style={{ width: `${Math.max((row.count / max) * 100, 4)}%` }}
+                />
+              </div>
+              <div className="capitalize truncate">{row.provider}</div>
+            </div>
+            <div className="text-end tabular-nums font-[500]">
+              {row.count.toLocaleString()}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+};
 
 export const AdminStatsComponent: FC = () => {
   const user = useUser();
@@ -144,67 +171,69 @@ export const AdminStatsComponent: FC = () => {
 
   if (!user?.isSuperAdmin) {
     return (
-      <div className="text-textColor p-[20px]">
+      <div className="text-[14px] text-textItemBlur">
         You do not have access to this page.
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[16px] text-textColor">
-      <div className="flex items-center justify-between">
-        <div className="text-[20px] font-[600]">Admin Stats</div>
-        {data && (
-          <div className="text-[13px] opacity-70">
-            {new Date(data.from).toLocaleDateString()} —{' '}
-            {new Date(data.to).toLocaleDateString()}
-          </div>
-        )}
+    <div className="flex flex-col gap-[20px] text-newTextColor w-full max-w-[1280px] mx-auto">
+      <div className="flex items-center justify-between gap-[12px] flex-wrap">
+        <div className="flex flex-col gap-[2px]">
+          <div className="font-heading text-[16px] font-[600]">Admin Stats</div>
+          {data && (
+            <div className="text-[13px] text-textItemBlur tabular-nums">
+              {new Date(data.from).toLocaleDateString()} —{' '}
+              {new Date(data.to).toLocaleDateString()}
+            </div>
+          )}
+        </div>
+        <div className="inline-flex p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor max-w-full overflow-x-auto">
+          {PRESETS.map((preset) => {
+            const next = preset.range();
+            const active = range.from === next.from && range.to === next.to;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => applyRange(next)}
+                className={clsx(
+                  'h-[30px] px-[12px] rounded-[8px] text-[13px] font-[500] cursor-pointer whitespace-nowrap transition-colors',
+                  active
+                    ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                    : 'text-textItemBlur hover:text-newTextColor'
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-[8px]">
-        {PRESETS.map((preset) => {
-          const next = preset.range();
-          const active = range.from === next.from && range.to === next.to;
-          return (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applyRange(next)}
-              className={`h-[32px] px-[12px] rounded-[8px] text-[13px] border cursor-pointer whitespace-nowrap ${
-                active
-                  ? 'bg-forth text-white border-forth'
-                  : 'bg-newBgColorInner text-textColor border-newTableBorder hover:bg-tableBorder'
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap gap-[12px] items-end bg-newBgColorInner border border-newTableBorder rounded-[8px] p-[12px]">
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[12px] opacity-70">From</div>
+      <div className={`${card} flex flex-wrap gap-[12px] items-end p-[16px]`}>
+        <label className="flex flex-col gap-[6px]">
+          <span className="text-[13px] font-[500] text-textItemBlur">From</span>
           <input
             type="date"
             value={fromInput}
             max={toInput}
             onChange={(e) => setFromInput(e.target.value)}
-            className="bg-newBgColorInner h-[38px] border border-newTableBorder rounded-[8px] px-[10px] text-[14px] text-textColor"
+            className={fieldClass}
           />
-        </div>
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[12px] opacity-70">To</div>
+        </label>
+        <label className="flex flex-col gap-[6px]">
+          <span className="text-[13px] font-[500] text-textItemBlur">To</span>
           <input
             type="date"
             value={toInput}
             min={fromInput}
             max={today()}
             onChange={(e) => setToInput(e.target.value)}
-            className="bg-newBgColorInner h-[38px] border border-newTableBorder rounded-[8px] px-[10px] text-[14px] text-textColor"
+            className={fieldClass}
           />
-        </div>
+        </label>
         <Button
           onClick={() => setRange({ from: fromInput, to: toInput })}
           disabled={!fromInput || !toInput || fromInput > toInput}
@@ -213,13 +242,14 @@ export const AdminStatsComponent: FC = () => {
         </Button>
 
         <label
-          className="flex items-center gap-[6px] text-[13px] cursor-pointer h-[38px]"
+          className="flex items-center gap-[8px] text-[14px] cursor-pointer h-[40px] ms-[4px]"
           title='Only count errors whose message matches "message":"Unknown Error" (affects the error stats only)'
         >
           <input
             type="checkbox"
             checked={unknownOnly}
             onChange={(e) => setUnknownOnly(e.target.checked)}
+            className="w-[16px] h-[16px] accent-btnPrimary dark:[color-scheme:dark]"
           />
           Unknown errors only
         </label>
@@ -228,148 +258,106 @@ export const AdminStatsComponent: FC = () => {
       {isLoading ? (
         <LoadingComponent />
       ) : error || !data ? (
-        <div className="text-red-400">Failed to load stats.</div>
+        <div className={`${card} p-[16px] text-[14px] text-red-600 dark:text-red-400`}>
+          Failed to load stats.
+        </div>
       ) : (
-        <div className="overflow-x-auto pb-[8px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor flex flex-col gap-[16px]">
-          <div className="flex gap-[12px]">
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <SummaryCard
-                label="Total posts published"
-                value={data.posts.total}
-              />
-            </div>
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <SummaryCard
-                label="Total connected accounts"
-                value={data.connected.total}
-              />
-            </div>
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <SummaryCard
-                label={unknownOnly ? 'Total unknown errors' : 'Total errors'}
-                value={data.errors.total}
-              />
-            </div>
+        <div className="flex flex-col gap-[20px]">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[12px] mobile:grid-cols-2">
+            <SummaryCard label="Total posts published" value={data.posts.total} />
+            <SummaryCard
+              label="Total connected accounts"
+              value={data.connected.total}
+            />
+            <SummaryCard
+              label={unknownOnly ? 'Total unknown errors' : 'Total errors'}
+              value={data.errors.total}
+            />
             {data.publishingChannels && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Unique channels - published (all platforms combined)"
-                  value={data.publishingChannels.total}
-                />
-              </div>
+              <SummaryCard
+                label="Unique channels - published (all platforms combined)"
+                value={data.publishingChannels.total}
+              />
             )}
             {data.scheduledChannels && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Unique channels - scheduled (all platforms combined)"
-                  value={data.scheduledChannels.total}
-                />
-              </div>
+              <SummaryCard
+                label="Unique channels - scheduled (all platforms combined)"
+                value={data.scheduledChannels.total}
+              />
             )}
             {data.publishingAccounts && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Unique users - published (all platforms combined)"
-                  value={data.publishingAccounts.total}
-                />
-              </div>
+              <SummaryCard
+                label="Unique users - published (all platforms combined)"
+                value={data.publishingAccounts.total}
+              />
             )}
             {data.scheduledAccounts && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Unique users - scheduled (all platforms combined)"
-                  value={data.scheduledAccounts.total}
-                />
-              </div>
+              <SummaryCard
+                label="Unique users - scheduled (all platforms combined)"
+                value={data.scheduledAccounts.total}
+              />
             )}
             {data.activeOrgsBySource && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Unique users - active (all sources combined)"
-                  value={data.activeOrgsBySource.total}
-                />
-              </div>
+              <SummaryCard
+                label="Unique users - active (all sources combined)"
+                value={data.activeOrgsBySource.total}
+              />
             )}
             {data.connectedClients && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <SummaryCard
-                  label="Connected clients (all clients combined)"
-                  value={data.connectedClients.total}
-                />
-              </div>
+              <SummaryCard
+                label="Connected clients (all clients combined)"
+                value={data.connectedClients.total}
+              />
             )}
           </div>
 
-          <div className="flex gap-[12px] items-start">
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <PerSocialTable
-                title="Posts published per social"
-                block={data.posts}
-              />
-            </div>
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <PerSocialTable
-                title="Connected accounts per social"
-                block={data.connected}
-              />
-            </div>
-            <div className="flex-1 min-w-[220px] shrink-0">
-              <PerSocialTable
-                title={
-                  unknownOnly
-                    ? 'Unknown errors per social'
-                    : 'Errors per social'
-                }
-                block={data.errors}
-              />
-            </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-[16px] items-start">
+            <PerSocialTable title="Posts published per social" block={data.posts} />
+            <PerSocialTable
+              title="Connected accounts per social"
+              block={data.connected}
+            />
+            <PerSocialTable
+              title={
+                unknownOnly ? 'Unknown errors per social' : 'Errors per social'
+              }
+              block={data.errors}
+            />
             {data.publishingChannels && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Unique channels - published"
-                  block={data.publishingChannels}
-                />
-              </div>
+              <PerSocialTable
+                title="Unique channels - published"
+                block={data.publishingChannels}
+              />
             )}
             {data.scheduledChannels && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Unique channels - scheduled"
-                  block={data.scheduledChannels}
-                />
-              </div>
+              <PerSocialTable
+                title="Unique channels - scheduled"
+                block={data.scheduledChannels}
+              />
             )}
             {data.publishingAccounts && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Unique users - published"
-                  block={data.publishingAccounts}
-                />
-              </div>
+              <PerSocialTable
+                title="Unique users - published"
+                block={data.publishingAccounts}
+              />
             )}
             {data.scheduledAccounts && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Unique users - scheduled"
-                  block={data.scheduledAccounts}
-                />
-              </div>
+              <PerSocialTable
+                title="Unique users - scheduled"
+                block={data.scheduledAccounts}
+              />
             )}
             {data.activeOrgsBySource && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Active users per source"
-                  block={data.activeOrgsBySource}
-                />
-              </div>
+              <PerSocialTable
+                title="Active users per source"
+                block={data.activeOrgsBySource}
+              />
             )}
             {data.connectedClients && (
-              <div className="flex-1 min-w-[220px] shrink-0">
-                <PerSocialTable
-                  title="Connected clients per name"
-                  block={data.connectedClients}
-                />
-              </div>
+              <PerSocialTable
+                title="Connected clients per name"
+                block={data.connectedClients}
+              />
             )}
           </div>
         </div>

@@ -9,7 +9,8 @@ export const Slider: FC<{
   label?: string;
   onChange: (value: 'on' | 'off') => void;
 }> = (props) => {
-  const { value, onChange, fill, label } = props;
+  // `fill` is kept for callers; the on state is always filled now
+  const { value, onChange, label } = props;
   const change = useCallback(() => {
     onChange(value === 'on' ? 'off' : 'on');
   }, [value]);
@@ -26,19 +27,17 @@ export const Slider: FC<{
         }
       }}
       className={clsx(
-        'w-[57px] h-[34px] p-[4px] border-fifth border rounded-[100px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
-        value === 'on' && fill && 'bg-customColor4'
+        'relative shrink-0 w-[36px] h-[20px] rounded-full cursor-pointer transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-brand-blue/30',
+        value === 'on' ? 'bg-btnPrimary' : 'bg-newSep hover:brightness-95'
       )}
       onClick={change}
     >
-      <div className="w-full h-full relative rounded-[100px]">
-        <div
-          className={clsx(
-            'absolute left-0 top-0 w-[24px] h-[24px] bg-customColor5 rounded-full transition-all cursor-pointer',
-            value === 'on' ? 'left-[100%] -translate-x-[100%]' : 'left-0'
-          )}
-        />
-      </div>
+      <span
+        className={clsx(
+          'absolute top-[2px] start-[2px] w-[16px] h-[16px] bg-white rounded-full shadow-[0_1px_2px_rgba(16,24,40,0.25)] transition-transform duration-150',
+          value === 'on' && 'translate-x-[16px] rtl:-translate-x-[16px]'
+        )}
+      />
     </div>
   );
 };

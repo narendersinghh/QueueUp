@@ -377,11 +377,14 @@ export const CalendarWeekProvider: FC<{
     [posts, internalData]
   );
 
-  useEffect(() => {
-    if (posts) {
-      setInternalData(posts);
-    }
-  }, [posts]);
+  // the loaded posts replace the local copy (moved by drag and drop) during
+  // the render, so the calendar isn't drawn once more with the old posts
+  // null first: posts already in the SWR cache on mount are copied too
+  const [loadedPosts, setLoadedPosts] = useState<typeof posts | null>(null);
+  if (loadedPosts !== posts) {
+    setLoadedPosts(posts);
+    setInternalData(posts);
+  }
 
   // Combined reload function that handles both calendar and list views
   const reloadCalendarView = useCallback(() => {
@@ -405,33 +408,66 @@ export const CalendarWeekProvider: FC<{
     [internalData]
   );
 
+  const visiblePosts = useMemo(
+    () => (calendarIsLoading ? [] : filterByChannels(internalData)),
+    [calendarIsLoading, filterByChannels, internalData]
+  );
+
+  // every calendar cell reads this context: a new value re-renders all of
+  // them, so it only changes when something in it does (and not, for example,
+  // on every key typed in the channels search of the page around it)
+  const value = useMemo(
+    () => ({
+      trendings,
+      reloadCalendarView,
+      ...filters,
+      posts: visiblePosts,
+      postDates,
+      loading,
+      integrations,
+      setFilters: setFiltersWrapper,
+      changeDate,
+      comments,
+      sets: sets || [],
+      signature: sign,
+      // List view specific
+      listPosts,
+      listPage,
+      listTotalPages,
+      setListPage,
+      listState,
+      setListState,
+      selectedChannels,
+      setSelectedChannels,
+      currentHour,
+    }),
+    [
+      trendings,
+      reloadCalendarView,
+      filters,
+      visiblePosts,
+      postDates,
+      loading,
+      integrations,
+      setFiltersWrapper,
+      changeDate,
+      comments,
+      sets,
+      sign,
+      listPosts,
+      listPage,
+      listTotalPages,
+      setListPage,
+      listState,
+      setListState,
+      selectedChannels,
+      setSelectedChannels,
+      currentHour,
+    ]
+  );
+
   return (
-    <CalendarContext.Provider
-      value={{
-        trendings,
-        reloadCalendarView,
-        ...filters,
-        posts: calendarIsLoading ? [] : filterByChannels(internalData),
-        postDates,
-        loading,
-        integrations,
-        setFilters: setFiltersWrapper,
-        changeDate,
-        comments,
-        sets: sets || [],
-        signature: sign,
-        // List view specific
-        listPosts,
-        listPage,
-        listTotalPages,
-        setListPage,
-        listState,
-        setListState,
-        selectedChannels,
-        setSelectedChannels,
-        currentHour,
-      }}
-    >
+    <CalendarContext.Provider value={value}>
       {children}
     </CalendarContext.Provider>
   );

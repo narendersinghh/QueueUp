@@ -18,9 +18,23 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
 import { CheckPayment } from '@gitroom/frontend/components/layout/check.payment';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
-import { ShowMediaBoxModal } from '@gitroom/frontend/components/media/media.component';
+// listeners for the media library and the media settings, opened from the
+// post editor: their code (with the uploader) loads after the page
+const ShowMediaBoxModal = dynamic(
+  () =>
+    import('@gitroom/frontend/components/media/media.component').then(
+      (mod) => mod.ShowMediaBoxModal
+    ),
+  { ssr: false }
+);
 import { ShowLinkedinCompany } from '@gitroom/frontend/components/launches/helpers/linkedin.component';
-import { MediaSettingsLayout } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
+const MediaSettingsLayout = dynamic(
+  () =>
+    import(
+      '@gitroom/frontend/components/launches/helpers/media.settings.component'
+    ).then((mod) => mod.MediaSettingsLayout),
+  { ssr: false }
+);
 import { Toaster } from '@gitroom/react/toaster/toaster';
 import { ShowPostSelector } from '@gitroom/frontend/components/post-url-selector/post.url.selector';
 import { NewSubscription } from '@gitroom/frontend/components/layout/new.subscription';
@@ -33,14 +47,20 @@ import { Impersonate } from '@gitroom/frontend/components/layout/impersonate';
 import { AnnouncementBanner } from '@gitroom/frontend/components/layout/announcement.banner';
 import { Title } from '@gitroom/frontend/components/layout/title';
 import { TopMenu } from '@gitroom/frontend/components/layout/top.menu';
-import { LanguageComponent } from '@gitroom/frontend/components/layout/language.component';
 import { ChromeExtensionComponent } from '@gitroom/frontend/components/layout/chrome.extension.component';
 import NotificationComponent from '@gitroom/frontend/components/notifications/notification.component';
 import { OrganizationSelector } from '@gitroom/frontend/components/layout/organization.selector';
 import { StreakComponent } from '@gitroom/frontend/components/layout/streak.component';
 import { PreConditionComponent } from '@gitroom/frontend/components/layout/pre-condition.component';
 import { AttachToFeedbackIcon } from '@gitroom/frontend/components/new-layout/sentry.feedback.component';
-import { FirstBillingComponent } from '@gitroom/frontend/components/billing/first.billing.component';
+// only shown to accounts without a plan, with Stripe
+const FirstBillingComponent = dynamic(
+  () =>
+    import('@gitroom/frontend/components/billing/first.billing.component').then(
+      (mod) => mod.FirstBillingComponent
+    ),
+  { ssr: false }
+);
 import { TrialTracker } from '@gitroom/frontend/components/layout/gtm.component';
 import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
@@ -98,97 +118,88 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             <PreConditionComponent />
             <NewSubscription />
             <ContinueProvider />
-            <div
-              className={clsx(
-                'flex flex-col min-h-screen min-w-screen text-newTextColor p-[12px] mobile:p-[8px] mobile:pb-[80px]',
-                brandFonts
-              )}
-            >
-              <div>{user?.admin ? <Impersonate /> : <div />}</div>
+            {user?.admin ? (
+              <div className="p-[8px] pb-0">
+                <Impersonate />
+              </div>
+            ) : null}
+            <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
               {user.tier === 'FREE' && isGeneral && billingEnabled ? (
-                <FirstBillingComponent />
+                <div className="flex-1 p-[12px]">
+                  <FirstBillingComponent />
+                </div>
               ) : (
                 <>
-                  <AnnouncementBanner />
-                  <div className="flex-1 flex gap-[8px] mobile:gap-0">
-                    <Support />
-                    {menuOpen && (
-                      <div
-                        className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[490]"
-                        onClick={() => setMenuOpen(false)}
-                      />
-                    )}
+                  <Support />
+                  {menuOpen && (
                     <div
-                      className={clsx(
-                        'mix-dark text-newTextColor flex flex-col bg-newBgColorInner border border-newBorder w-[80px] rounded-[18px] mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:rounded-none mobile:overflow-y-auto mobile:overflow-x-hidden',
-                        !menuOpen && 'mobile:hidden'
-                      )}
+                      className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[490]"
                       onClick={() => setMenuOpen(false)}
-                    >
-                      <div
-                        id="left-menu"
-                        className={clsx(
-                          'fixed h-full w-[64px] start-[20px] flex flex-1 top-0 mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
-                          user?.admin && 'pt-[52px] max-h-[1000px]:w-[500px]'
-                        )}
-                      >
-                        <div className="flex flex-col h-full gap-[32px] mobile:gap-[16px] flex-1 min-w-0 pt-[12px] pb-[20px] mobile:pb-[12px]">
-                          <div className="flex justify-center">
-                            <Logo />
-                          </div>
-                          <TopMenu />
-                        </div>
-                      </div>
+                    />
+                  )}
+                  <aside
+                    id="left-menu"
+                    className={clsx(
+                      'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder flex flex-col shrink-0 sticky top-0 h-screen z-[20] transition-[width] duration-200 mobile:fixed mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
+                      'w-[84px]',
+                      !menuOpen && 'mobile:hidden'
+                    )}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <div className="h-[72px] shrink-0 flex items-center justify-center">
+                      <Logo collapsed={true} />
                     </div>
-                    <div className="flex-1 min-w-0 bg-newBgLineColor border border-newBorder rounded-[18px] overflow-hidden flex flex-col gap-[1px] blurMe">
-                      {/* relative: the notifications popup spans this bar on phones */}
-                      <div className="mix-dark text-newTextColor relative flex bg-newBgColorInner h-[72px] mobile:h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center">
-                        <button
-                          className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
-                          onClick={() => setMenuOpen(true)}
-                          aria-label="Open menu"
+                    <nav className="flex flex-col flex-1 min-h-0 overflow-y-auto px-[10px] pb-[16px]">
+                      <TopMenu />
+                    </nav>
+                  </aside>
+                  <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
+                    <AnnouncementBanner />
+                    {/* relative: the notifications popup spans this bar on phones */}
+                    <header className="mix-dark text-newTextColor sticky top-0 z-[19] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
+                      <button
+                        className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
+                        onClick={() => setMenuOpen(true)}
+                        aria-label="Open menu"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="22"
+                          height="22"
+                          viewBox="0 0 24 24"
+                          fill="none"
                         >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                          >
-                            <path
-                              d="M3 6H21M3 12H21M3 18H21"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
-                        <div className="font-heading text-[24px] mobile:text-[20px] font-[700] tracking-[-0.02em] flex flex-1 min-w-0">
-                          <Title />
+                          <path
+                            d="M3 6H21M3 12H21M3 18H21"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                      <div className="font-heading text-[19px] mobile:text-[17px] font-[650] tracking-[-0.015em] flex flex-1 min-w-0 truncate">
+                        <Title />
+                      </div>
+                      <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">
+                        <StreakComponent />
+                        <OrganizationSelector />
+                        <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
+                          <ModeComponent />
                         </div>
-                        <div className="flex gap-[20px] mobile:gap-[14px] mobile:items-center text-textItemBlur">
-                          <StreakComponent />
-                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
-                          <OrganizationSelector />
-                          <div className="hover:text-newTextColor">
-                            <ModeComponent />
-                          </div>
-                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
-                          <LanguageComponent />
-                          <div className="contents mobile:hidden">
-                            <ChromeExtensionComponent />
-                          </div>
-                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
-                          <div className="contents mobile:hidden">
-                            <AttachToFeedbackIcon />
-                          </div>
+                        <div className="contents mobile:hidden">
+                          <ChromeExtensionComponent />
+                        </div>
+                        <div className="contents mobile:hidden">
+                          <AttachToFeedbackIcon />
+                        </div>
+                        <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
                           <NotificationComponent />
                         </div>
                       </div>
-                      <div className="flex flex-1 min-w-0 gap-[1px] mobile:flex-col">
-                        {children}
-                      </div>
-                    </div>
+                    </header>
+                    <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col mobile:pb-[72px]">
+                      {children}
+                    </main>
                   </div>
                 </>
               )}

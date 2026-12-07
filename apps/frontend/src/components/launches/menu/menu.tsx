@@ -19,15 +19,23 @@ import {
   Integrations,
   useCalendar,
 } from '@gitroom/frontend/components/launches/calendar.context';
-import { BotPicture } from '@gitroom/frontend/components/launches/bot.picture';
+// opened from the menu: the media library in it loads with it
+const BotPicture = dynamic(
+  () =>
+    import('@gitroom/frontend/components/launches/bot.picture').then(
+      (mod) => mod.BotPicture
+    ),
+  { ssr: false }
+);
 import { CustomerModal } from '@gitroom/frontend/components/launches/customer.modal';
 import { Integration } from '@prisma/client';
 import { SettingsModal } from '@gitroom/frontend/components/launches/settings.modal';
 import { CustomVariables } from '@gitroom/frontend/components/launches/add.provider.component';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 import copy from 'copy-to-clipboard';

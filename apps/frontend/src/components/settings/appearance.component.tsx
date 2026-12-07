@@ -5,13 +5,25 @@ import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useThemeMode } from '@gitroom/frontend/components/layout/mode.component';
 import { THEME_MODES, ThemeMode } from '@gitroom/frontend/components/layout/theme.mode';
+import {
+  SettingsHeader,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 // Small picture of the app in each theme: side rail, panel, content cards
 const Preview: FC<{ mode: ThemeMode }> = ({ mode }) => {
-  const rail = mode === 'light' ? 'bg-[#ffffff] border-[#e6e6ef]' : 'bg-[#0e0e10] border-[#2a2a30]';
-  const page = mode === 'dark' ? 'bg-[#17171a]' : 'bg-[#f3f4f8]';
-  const card = mode === 'dark' ? 'bg-[#232327]' : 'bg-[#ffffff]';
-  const line = mode === 'dark' ? 'bg-[#3a3a40]' : 'bg-[#e1e3ec]';
+  // the colours of each theme (colors.scss), drawn small
+  const rail =
+    mode === 'light'
+      ? 'bg-[#ffffff] border-[#e3e6ed]'
+      : mode === 'mix'
+      ? 'bg-[#171b2e] border-[#252a40]'
+      : 'bg-[#181b25] border-[#262b3a]';
+  const page =
+    mode === 'dark' ? 'bg-[#12141c]' : mode === 'mix' ? 'bg-[#e9ebf0]' : 'bg-[#f4f5f8]';
+  const card =
+    mode === 'dark' ? 'bg-[#181b25]' : mode === 'mix' ? 'bg-[#f7f8fa]' : 'bg-[#ffffff]';
+  const line = mode === 'light' ? 'bg-[#e3e6ed]' : 'bg-[#343a4d]';
   const accent = mode === 'light' ? 'bg-[#101ec5]' : 'bg-[#f5d708]';
   return (
     <div className={clsx('flex gap-[6px] p-[6px] h-[96px] rounded-[10px]', page)} aria-hidden="true">
@@ -41,12 +53,13 @@ export const AppearanceSettings = () => {
     dark: [t('theme_dark', 'Dark'), t('theme_dark_description', 'Dark everywhere. Easier on the eyes at night.')],
   };
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('appearance', 'Appearance')}</h3>
-      <div className="text-textItemBlur mt-[4px]">
-        {t('appearance_description', 'Choose how QueueUp looks on this device.')}
-      </div>
-      <div role="radiogroup" aria-label={t('theme', 'Theme')} className="mt-[16px] grid grid-cols-3 tablet:grid-cols-1 gap-[16px] max-w-[760px]">
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('appearance', 'Appearance')}
+        description={t('appearance_description', 'Choose how QueueUp looks on this device.')}
+      />
+      <SettingsSection title={t('theme', 'Theme')} bodyClassName="py-[20px]">
+      <div role="radiogroup" aria-label={t('theme', 'Theme')} className="grid grid-cols-3 tablet:grid-cols-1 gap-[12px]">
         {THEME_MODES.map((m) => (
           <button
             key={m}
@@ -55,8 +68,10 @@ export const AppearanceSettings = () => {
             aria-checked={mode === m}
             onClick={() => setMode(m)}
             className={clsx(
-              'text-start flex flex-col gap-[12px] p-[12px] rounded-[14px] border-2 transition-colors',
-              mode === m ? 'border-btnPrimary' : 'border-newBorder hover:border-textItemBlur'
+              'text-start flex flex-col gap-[10px] p-[10px] rounded-[12px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+              mode === m
+                ? 'border-btnPrimary ring-1 ring-inset ring-btnPrimary'
+                : 'border-newBorder hover:border-newSep'
             )}
           >
             <Preview mode={m} />
@@ -64,12 +79,13 @@ export const AppearanceSettings = () => {
               <span className={clsx('w-[16px] h-[16px] rounded-full border-2 flex items-center justify-center', mode === m ? 'border-btnPrimary' : 'border-textItemBlur')}>
                 {mode === m && <span className="w-[8px] h-[8px] rounded-full bg-btnPrimary" />}
               </span>
-              <span className="text-[15px] font-[600]">{copy[m][0]}</span>
+              <span className="text-[14px] font-[600]">{copy[m][0]}</span>
             </span>
-            <span className="text-[13px] text-textItemBlur">{copy[m][1]}</span>
+            <span className="text-[13px] leading-[18px] text-textItemBlur">{copy[m][1]}</span>
           </button>
         ))}
       </div>
+      </SettingsSection>
     </div>
   );
 };

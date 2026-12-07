@@ -64,13 +64,19 @@ export const AgentChat: FC = () => {
       <div
         style={
           {
-            '--copilot-kit-primary-color': 'var(--new-btn-text)',
-            '--copilot-kit-background-color': 'var(--new-bg-color)',
+            '--copilot-kit-primary-color': 'var(--new-btn-primary)',
+            '--copilot-kit-contrast-color': '#ffffff',
+            '--copilot-kit-background-color': 'var(--new-bgColor)',
+            '--copilot-kit-input-background-color': 'var(--new-bgColorInner)',
+            '--copilot-kit-secondary-color': 'var(--new-bgColorInner)',
+            '--copilot-kit-secondary-contrast-color': 'rgb(var(--new-textColor))',
+            '--copilot-kit-separator-color': 'var(--new-border)',
+            '--copilot-kit-muted-color': 'var(--new-textItemBlur)',
           } as CopilotKitCSSProperties
         }
-        className="trz agent bg-newBgColorInner flex flex-col gap-[15px] transition-all flex-1 items-center relative"
+        className="trz agent bg-newBgColor flex flex-col transition-all flex-1 items-center relative"
       >
-        <div className="absolute left-0 w-full h-full pb-[20px]">
+        <div className="absolute left-0 w-full h-full pb-[16px]">
           <CopilotChat
             className="w-full h-full"
             labels={{

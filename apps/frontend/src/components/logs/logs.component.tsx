@@ -53,7 +53,7 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
 
   if (error?.status === 403) {
     return (
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex flex-col p-[20px] mobile:p-[12px]">
+      <div className="bg-newBgColor flex-1 min-w-0 flex flex-col p-[24px] mobile:p-[16px]">
         <NoAccess />
       </div>
     );
@@ -65,14 +65,14 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
       : settings?.errorRetentionDays;
 
   return (
-    <div className="bg-newBgColorInner flex-1 min-w-0 flex flex-col gap-[16px] p-[20px] mobile:p-[12px]">
+    <div className="bg-newBgColor flex-1 min-w-0 flex flex-col gap-[20px] p-[24px] mobile:p-[16px]">
       <div className="flex flex-wrap items-center justify-between gap-[12px]">
         <div
           ref={tabsRef}
           role="tablist"
           aria-label={t('logs', 'Logs')}
           onKeyDown={onTabsKey}
-          className="inline-flex p-[4px] gap-[4px] rounded-[12px] bg-newBgColor border border-newBorder mobile:w-full"
+          className="inline-flex p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor mobile:w-full"
         >
           {tabs.map((option) => (
             <button
@@ -86,11 +86,11 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
               tabIndex={tab === option.value ? 0 : -1}
               onClick={() => changeTab(option.value)}
               className={clsx(
-                'h-[36px] px-[16px] rounded-[9px] text-[14px] font-[600] whitespace-nowrap transition-colors mobile:flex-1',
+                'h-[32px] px-[14px] rounded-[8px] text-[13px] font-[500] whitespace-nowrap transition-colors mobile:flex-1',
                 focusRing,
                 tab === option.value
-                  ? 'bg-boxFocused text-textItemFocused'
-                  : 'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+                  ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                  : 'text-textItemBlur hover:text-newTextColor'
               )}
             >
               {option.label}

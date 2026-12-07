@@ -14,6 +14,13 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { PlugsContext } from '@gitroom/frontend/components/plugs/plugs.context';
 import { Plug } from '@gitroom/frontend/components/plugs/plug';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsIcon,
+  SettingsSection,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 export const Plugs = () => {
   const fetch = useFetch();
@@ -89,33 +96,46 @@ export const Plugs = () => {
   }
 
   return (
-    <div className="flex flex-col gap-[20px]">
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('plugs', 'Plugs')}</h3>
-      </div>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('plugs', 'Plugs')}
+        description={t(
+          'plugs_description',
+          'Plugs act on your published posts for you, like reposting or replying once a post reaches a number of likes.'
+        )}
+      />
       {!sortedIntegrations.length ? (
-        <div className="bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[16px] items-start">
-          <div className="text-customColor18">
-            {t(
+        <SettingsSection>
+          <SettingsEmpty
+            icon={<SettingsIcon name="plugs" />}
+            title={t(
               'there_are_not_plugs_matching_your_channels',
               'There are not plugs matching your channels'
             )}
-            <br />
-            {t(
+            description={t(
               'you_have_to_add_x_linkedin_page_threads_or_bluesky',
               'You have to add: X, LinkedIn Page, Threads or Bluesky'
             )}
-          </div>
-          <Button onClick={() => router.push('/launches')}>
-            {t(
-              'go_to_the_calendar_to_add_channels',
-              'Go to the calendar to add channels'
-            )}
-          </Button>
-        </div>
+            action={
+              <Button
+                className={smallButton}
+                onClick={() => router.push('/launches')}
+              >
+                {t(
+                  'go_to_the_calendar_to_add_channels',
+                  'Go to the calendar to add channels'
+                )}
+              </Button>
+            }
+          />
+        </SettingsSection>
       ) : (
         <>
-          <div className="flex flex-wrap gap-[8px]">
+          <div
+            role="tablist"
+            aria-label={t('channels', 'Channels')}
+            className="flex flex-wrap gap-[8px]"
+          >
             {sortedIntegrations.map((integration, index) => (
               <div
                 key={integration.id}
@@ -133,11 +153,13 @@ export const Plugs = () => {
                   }, 10);
                   setCurrent(index);
                 }}
+                role="tab"
+                aria-selected={currentIntegration.id === integration.id}
                 className={clsx(
-                  'flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
+                  'flex gap-[10px] items-center ps-[8px] pe-[14px] h-[48px] rounded-[10px] border cursor-pointer text-[14px] font-[500] transition-colors',
                   currentIntegration.id === integration.id
-                    ? 'bg-boxHover'
-                    : 'opacity-40 hover:opacity-100'
+                    ? 'bg-boxFocused border-btnPrimary text-textItemFocused'
+                    : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
                 )}
               >
                 <div
@@ -160,12 +182,12 @@ export const Plugs = () => {
                     src={integration.picture}
                     className="rounded-[8px]"
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={32}
+                    height={32}
                   />
                   <SafeImage
                     src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-[8px] absolute z-10 bottom-[-5px] -end-[5px] border border-fifth"
+                    className="rounded-[6px] absolute z-10 bottom-[-5px] -end-[5px] border border-newBgColorInner"
                     alt={integration.identifier}
                     width={18.41}
                     height={18.41}

@@ -41,6 +41,9 @@ dayjs.extend(utc);
 @Injectable()
 export class IntegrationService {
   private storage = UploadFactory.createStorage();
+  // channels whose permissions were already looked up by this process, until
+  // when: the channels list doesn't go to Redis for them on every load
+  private _scopesChecked = new Map<string, number>();
   constructor(
     private _integrationRepository: IntegrationRepository,
     private _autopostsRepository: AutopostRepository,
@@ -185,6 +188,14 @@ export class IntegrationService {
         continue;
       }
 
+      const checkedUntil = this._scopesChecked.get(integration.id);
+      if (checkedUntil) {
+        if (checkedUntil > Date.now()) {
+          continue;
+        }
+        this._scopesChecked.delete(integration.id);
+      }
+
       try {
         if (
           !(await ioRedis.set(
@@ -195,8 +206,11 @@ export class IntegrationService {
             'NX'
           ))
         ) {
+          // checked by this or another process in the last day
+          this._scopesChecked.set(integration.id, Date.now() + 86400000);
           continue;
         }
+        this._scopesChecked.set(integration.id, Date.now() + 86400000);
 
         const full = await this._integrationRepository.getIntegrationById(
           org,

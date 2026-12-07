@@ -5,7 +5,7 @@ import { useCalendar } from '@gitroom/frontend/components/launches/calendar.cont
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { SetSelectionModal } from '@gitroom/frontend/components/launches/calendar';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 
 export const NewPost = () => {
@@ -76,26 +76,27 @@ export const NewPost = () => {
   }, [integrations, sets]);
   return (
     <button
+      type="button"
       onClick={createAPost}
-      className="text-white flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+      className="flex-1 h-[40px] px-[14px] group-[.sidebar]:px-0 rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-[filter] hover:brightness-[1.15] focus-visible:ring-[3px] focus-visible:ring-btnPrimary/30 shadow-[0_1px_2px_rgba(16,24,40,0.12)]"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="21"
-        height="20"
-        viewBox="0 0 21 20"
+        width="18"
+        height="18"
+        viewBox="0 0 20 20"
         fill="none"
-        className="min-w-[21px] min-h-[20px]"
+        className="min-w-[18px] min-h-[18px]"
       >
         <path
-          d="M10.5001 4.16699V15.8337M4.66675 10.0003H16.3334"
-          stroke="white"
-          strokeWidth="1.5"
+          d="M10 4.167v11.666M4.167 10h11.666"
+          stroke="currentColor"
+          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
-      <div className="flex-1 text-start text-[14px] group-[.sidebar]:hidden">
+      <div className="whitespace-nowrap group-[.sidebar]:hidden">
         {t('create_new_post', 'Create Post')}
       </div>
     </button>

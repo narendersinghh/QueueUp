@@ -12,7 +12,6 @@ import clsx from 'clsx';
 import useCookie from 'react-use-cookie';
 import useSWR from 'swr';
 import { orderBy } from 'lodash';
-import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import {
   isBrandMark,
@@ -46,7 +45,7 @@ export const MediaPortal: FC<{
   const t = useT();
   if (!waitForClass) return null;
   return (
-    <div className="pl-[14px] pr-[24px] whitespace-nowrap editor rm-bg">
+    <div className="w-full max-w-[800px] mx-auto px-[12px] mobile:px-[4px] whitespace-nowrap editor rm-bg">
       <MultiMediaComponent
         allData={[{ content: value }]}
         text={value}
@@ -110,116 +109,133 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
   return (
     <div
       className={clsx(
-        'trz bg-newBgColorInner flex flex-col gap-[15px] transition-all relative mobile:w-full mobile:order-1',
-        collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[260px]'
+        'trz mix-dark text-newTextColor bg-newBgColorInner flex flex-col transition-[width] duration-200 relative shrink-0 mobile:w-full mobile:order-1',
+        collapseMenu === '1' ? 'group sidebar w-[72px]' : 'w-[260px]'
       )}
     >
-      <div className="absolute top-0 start-0 w-full h-full p-[20px] mobile:p-[12px] mobile:static mobile:h-auto overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-        <div className="flex items-center mobile:hidden">
-          <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500] mb-[15px]">
-            {t('select_channels', 'Select Channels')}
-          </h2>
-          <div
+      <div className="absolute top-0 start-0 w-full h-full flex flex-col mobile:static mobile:h-auto overflow-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">
+        <div className="flex items-center gap-[8px] h-[56px] shrink-0 px-[16px] group-[.sidebar]:px-0 group-[.sidebar]:justify-center mobile:hidden">
+          <div className="group-[.sidebar]:hidden flex-1 min-w-0">
+            <h2 className="font-heading text-[16px] font-[600] truncate">
+              {t('select_channels', 'Select Channels')}
+            </h2>
+          </div>
+          {!!selected.length && (
+            <span className="group-[.sidebar]:hidden min-w-[22px] h-[20px] px-[6px] rounded-full bg-btnPrimary text-white text-[12px] font-[600] flex items-center justify-center tabular-nums">
+              {selected.length}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label={t('collapse', 'Collapse')}
             onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
-            className="-mt-3 group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+            className="group-[.sidebar]:rotate-[180deg] w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="7"
-              height="13"
-              viewBox="0 0 7 13"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
               fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <path
-                d="M6 11.5L1 6.5L6 1.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d="M15 18l-6-6 6-6" />
             </svg>
-          </div>
+          </button>
         </div>
-        <div
-          className={clsx(
-            'flex flex-col gap-[15px] mobile:flex-row mobile:gap-[12px] mobile:ps-[12px] mobile:pt-[6px]'
-          )}
-        >
-          {sortedIntegrations.map((integration, index) => (
-            <div
-              onClick={setIntegration(integration)}
-              key={integration.id}
-              className={clsx(
-                'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] hover:opacity-100 cursor-pointer mobile:shrink-0',
-                !selected.some((p) => p.id === integration.id) &&
-                  !isBrandMark(integration.identifier) &&
-                  'opacity-20'
-              )}
-            >
-              {/* a brand mark can't be dimmed with its row: the avatar and the
-                  name are instead (see isBrandMark) */}
-              <div
+        <div className="flex flex-col gap-[2px] px-[8px] pb-[16px] mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto mobile:p-[12px]">
+          {sortedIntegrations.map((integration) => {
+            const active = selected.some((p) => p.id === integration.id);
+            return (
+              <button
+                type="button"
+                onClick={setIntegration(integration)}
+                key={integration.id}
+                aria-pressed={active}
+                title={integration.name}
                 className={clsx(
-                  'relative rounded-full flex justify-center items-center gap-[6px]',
-                  !isBrandMark(integration.identifier) &&
-                    integration.disabled &&
-                    'opacity-50'
+                  'flex gap-[10px] items-center h-[40px] px-[8px] rounded-[10px] text-[14px] text-start group/profile transition-colors shrink-0 group-[.sidebar]:justify-center mobile:h-[36px] mobile:pe-[12px] mobile:rounded-full mobile:border',
+                  active
+                    ? 'bg-boxFocused text-textItemFocused font-[600] mobile:border-transparent'
+                    : 'hover:bg-boxHover mobile:border-newBorder'
                 )}
               >
-                {(integration.inBetweenSteps || integration.refreshNeeded) && (
-                  <div className="absolute start-0 top-0 w-[39px] h-[46px] cursor-pointer">
-                    <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-0 -top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
-                      !
-                    </div>
-                    <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
-                  </div>
-                )}
-                <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
-                  <SVGLine />
-                </div>
-                <ImageWithFallback
-                  fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                  src={integration.picture}
+                {/* a brand mark can't be dimmed with its row (see isBrandMark) */}
+                <div
                   className={clsx(
-                    'rounded-[8px]',
-                    isBrandMark(integration.identifier) &&
-                      (!selected.some((p) => p.id === integration.id)
-                        ? 'opacity-20 group-hover/profile:opacity-100'
-                        : integration.disabled && 'opacity-50')
-                  )}
-                  alt={integration.identifier}
-                  width={36}
-                  height={36}
-                />
-                {/* a brand mark stays above the reconnect overlay (z-[199]),
-                    it hangs a little off the corner to hide less of the
-                    picture, and in a faded row it only shows with the hover */}
-                <PlatformIcon
-                  identifier={integration.identifier}
-                  size={18.41}
-                  inactive={integration.disabled}
-                  className="absolute bottom-[5px] -end-[5px]"
-                  iconClassName="z-10 rounded-[8px] border border-fifth"
-                  markClassName={clsx(
-                    'z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner group-hover/profile:bg-boxHover',
-                    !selected.some((p) => p.id === integration.id) &&
-                      'hidden group-hover/profile:flex'
-                  )}
-                />
-              </div>
-              <div
-                className={clsx(
-                  'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden',
-                  !selected.some((p) => p.id === integration.id) &&
+                    'relative flex justify-center items-center shrink-0',
                     isBrandMark(integration.identifier)
-                    ? 'opacity-20 group-hover/profile:opacity-100'
-                    : integration.disabled && 'opacity-50'
-                )}
-              >
-                {integration.name}
-              </div>
-            </div>
-          ))}
+                      ? 'isolate'
+                      : integration.disabled && 'opacity-50'
+                  )}
+                >
+                  {(integration.inBetweenSteps ||
+                    integration.refreshNeeded) && (
+                    <div className="absolute start-0 top-0 w-[28px] h-[28px]">
+                      <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
+                        !
+                      </div>
+                      <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-full z-[199]" />
+                    </div>
+                  )}
+                  <ImageWithFallback
+                    fallbackSrc="/no-picture.jpg"
+                    src={integration.picture || '/no-picture.jpg'}
+                    className={clsx(
+                      'rounded-full min-w-[28px] min-h-[28px]',
+                      isBrandMark(integration.identifier) &&
+                        integration.disabled &&
+                        'opacity-50'
+                    )}
+                    alt={integration.identifier}
+                    width={28}
+                    height={28}
+                  />
+                  {/* a brand mark stays above the reconnect overlay (z-[199]) */}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={14}
+                    inactive={integration.disabled}
+                    className="absolute -bottom-[3px] -end-[4px]"
+                    iconClassName="z-10 rounded-full border-[1.5px] border-newBgColorInner"
+                    markClassName="z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner"
+                  />
+                </div>
+                <div
+                  className={clsx(
+                    'flex-1 min-w-0 truncate group-[.sidebar]:hidden mobile:flex-none mobile:max-w-[160px]',
+                    integration.disabled && 'opacity-50'
+                  )}
+                >
+                  {integration.name}
+                </div>
+                <span
+                  className={clsx(
+                    'w-[18px] h-[18px] rounded-[6px] border flex items-center justify-center shrink-0 transition-colors group-[.sidebar]:hidden mobile:hidden',
+                    active
+                      ? 'bg-btnPrimary border-btnPrimary text-white'
+                      : 'border-newSep text-transparent'
+                  )}
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M5 12l5 5L20 7" />
+                  </svg>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -233,7 +249,7 @@ export const Agent: FC<{ children: ReactNode }> = ({ children }) => {
   return (
     <PropertiesContext.Provider value={{ properties }}>
       <AgentList onChange={setProperties} />
-      <div className="bg-newBgColorInner flex flex-1 mobile:order-3 mobile:min-h-[500px]">
+      <div className="bg-newBgColor flex flex-1 min-w-0 mobile:order-3 mobile:min-h-[500px]">
         {children}
       </div>
       <Threads />
@@ -254,53 +270,64 @@ const Threads: FC = () => {
   const { data } = useSWR('threads', threads);
 
   return (
-    <div
-      className={clsx(
-        'trz bg-newBgColorInner flex flex-col gap-[15px] transition-all relative',
-        'w-[260px] mobile:w-full mobile:order-2'
-      )}
-    >
-      <div className="absolute top-0 start-0 w-full h-full p-[20px] mobile:p-[12px] mobile:static mobile:h-auto mobile:flex mobile:gap-[8px] mobile:items-center overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-        <div className="mb-[15px] mobile:mb-0 justify-center flex group-[.sidebar]:pb-[15px] mobile:shrink-0">
-          <Link
-            href={`/agents`}
-            className="text-white whitespace-nowrap flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+    <div className="trz bg-newBgColorInner flex flex-col relative shrink-0 w-[260px] mobile:w-full mobile:order-2">
+      <div className="absolute top-0 start-0 w-full h-full flex flex-col gap-[16px] p-[16px] mobile:p-[12px] mobile:static mobile:h-auto mobile:flex-row mobile:gap-[8px] mobile:items-center overflow-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">
+        <Link
+          href={`/agents`}
+          className="shrink-0 h-[40px] px-[14px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center gap-[8px] whitespace-nowrap outline-none hover:brightness-[1.15] transition-[filter]"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="21"
-              height="20"
-              viewBox="0 0 21 20"
-              fill="none"
-              className="min-w-[21px] min-h-[20px]"
-            >
-              <path
-                d="M10.5001 4.16699V15.8337M4.66675 10.0003H16.3334"
-                stroke="white"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <div className="flex-1 text-start text-[16px] group-[.sidebar]:hidden">
-              {t('start_a_new_chat', 'Start a new chat')}
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span className="flex-1 text-start">
+            {t('start_a_new_chat', 'Start a new chat')}
+          </span>
+        </Link>
+        {!!data?.threads?.length && (
+          <div className="flex flex-col gap-[4px] min-w-0 mobile:flex-row mobile:gap-[6px]">
+            <div className="px-[10px] pb-[4px] text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur mobile:hidden">
+              {t('recent_chats', 'Recent chats')}
             </div>
-          </Link>
-        </div>
-        <div className="flex flex-col gap-[1px] mobile:flex-row mobile:gap-[4px]">
-          {data?.threads?.map((p: any) => (
-            <Link
-              className={clsx(
-                'overflow-ellipsis overflow-hidden whitespace-nowrap hover:bg-newBgColor px-[10px] py-[6px] rounded-[10px] cursor-pointer mobile:shrink-0 mobile:max-w-[180px] mobile:border mobile:border-newTableBorder',
-                p.id === id && 'bg-newBgColor'
-              )}
-              href={`/agents/${p.id}`}
-              key={p.id}
-            >
-              {p.title}
-            </Link>
-          ))}
-        </div>
+            {data.threads.map((p: any) => (
+              <Link
+                className={clsx(
+                  'flex items-center gap-[8px] h-[36px] px-[10px] rounded-[8px] text-[14px] cursor-pointer transition-colors mobile:shrink-0 mobile:max-w-[200px] mobile:rounded-full mobile:border mobile:border-newBorder',
+                  p.id === id
+                    ? 'bg-boxFocused text-textItemFocused font-[500] mobile:border-transparent'
+                    : 'text-newTextColor hover:bg-boxHover'
+                )}
+                href={`/agents/${p.id}`}
+                key={p.id}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0 opacity-60"
+                >
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12Z" />
+                </svg>
+                <span className="truncate">{p.title}</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

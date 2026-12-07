@@ -12,6 +12,11 @@ import { Slider } from '@gitroom/react/form/slider';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import clsx from 'clsx';
+import {
+  SettingsHeader,
+  settingsCard,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 type UpdaterMode = 'commit' | 'release';
 type ImageStatus = 'ready' | 'building' | 'failed' | 'not_built' | 'unknown';
@@ -154,7 +159,7 @@ export const UpdaterSettings: FC = () => {
 
   if (isLoading) {
     return (
-      <div className="animate-pulse text-newTextColor/60">
+      <div className="animate-pulse text-textItemBlur">
         {t('loading', 'Loading...')}
       </div>
     );
@@ -162,15 +167,13 @@ export const UpdaterSettings: FC = () => {
 
   if (!access?.allowed) {
     return (
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('updater_title', 'Updates')}</h3>
-        <div className="text-newTextColor/60 mt-[4px]">
-          {t(
-            'updater_not_allowed',
-            'Only the instance admin can see and install updates.'
-          )}
-        </div>
-      </div>
+      <SettingsHeader
+        title={t('updater_title', 'Updates')}
+        description={t(
+          'updater_not_allowed',
+          'Only the instance admin can see and install updates.'
+        )}
+      />
     );
   }
 
@@ -189,17 +192,15 @@ const UpdaterPanel: FC = () => {
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('updater_title', 'Updates')}</h3>
-        <div className="text-newTextColor/60 mt-[4px]">
-          {t(
-            'updater_description',
-            'Keep QueueUp up to date with its GitHub repository. Updates replace the app container with the newer image, your data stays where it is.'
-          )}
-        </div>
-      </div>
+      <SettingsHeader
+        title={t('updater_title', 'Updates')}
+        description={t(
+          'updater_description',
+          'Keep QueueUp up to date with its GitHub repository. Updates replace the app container with the newer image, your data stays where it is.'
+        )}
+      />
       {!settings ? (
-        <div className="animate-pulse text-newTextColor/60">
+        <div className="animate-pulse text-textItemBlur">
           {t('loading', 'Loading...')}
         </div>
       ) : (
@@ -387,7 +388,7 @@ const StatusCard: FC<{
     ['not_built', 'failed', 'unknown'].includes(status.imageStatus);
 
   return (
-    <div className="mix-dark bg-newBgColorInner border border-newBorder rounded-[12px] p-[24px] mobile:p-[16px] flex flex-col gap-[20px] text-newTextColor">
+    <div className={clsx(settingsCard, 'p-[20px] mobile:p-[16px] flex flex-col gap-[20px] text-newTextColor')}>
       <div className="flex mobile:flex-col gap-[16px]">
         <VersionBlock
           label={t('updater_current_version', 'Running now')}
@@ -452,7 +453,7 @@ const StatusCard: FC<{
       <StatusLine status={status} />
 
       {status?.error && (
-        <div className="text-[14px] text-red-400" role="alert">
+        <div className="text-[14px] text-red-600 dark:text-red-400" role="alert">
           {status.error.message}
         </div>
       )}
@@ -469,13 +470,13 @@ const StatusCard: FC<{
                   href={p.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono text-newTextColor/60 hover:underline shrink-0"
+                  className="font-mono text-textItemBlur hover:underline shrink-0"
                 >
                   {shortSha(p.sha)}
                 </a>
                 <span className="break-words min-w-0">{p.title}</span>
                 {!!p.author && (
-                  <span className="text-newTextColor/50 shrink-0 mobile:hidden">
+                  <span className="text-textItemBlur shrink-0 mobile:hidden">
                     {p.author}
                   </span>
                 )}
@@ -487,7 +488,7 @@ const StatusCard: FC<{
               href={`${repoUrl}/compare/${current.commit}...${latest?.sha}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[13px] text-newTextColor/60 hover:underline"
+              className="text-[13px] text-textItemBlur hover:underline"
             >
               {t('updater_see_all', 'See all {{count}} changes on GitHub', {
                 count: status.commitsBehind || 0,
@@ -540,7 +541,7 @@ const StatusCard: FC<{
       </div>
 
       {!!status?.checkedAt && (
-        <div className="text-[12px] text-newTextColor/50">
+        <div className="text-[12px] text-textItemBlur">
           {t('updater_checked_at', 'Checked {{date}}', {
             date: formatDate(status.checkedAt),
           })}
@@ -559,8 +560,8 @@ const VersionBlock: FC<{
   detail?: string;
 }> = ({ label, title, sha, shaUrl, badge, detail }) => {
   return (
-    <div className="flex-1 min-w-0 flex flex-col gap-[4px] rounded-[8px] border border-newBorder p-[16px]">
-      <div className="text-[12px] uppercase tracking-wide text-newTextColor/50">
+    <div className="flex-1 min-w-0 flex flex-col gap-[4px] rounded-[10px] border border-newBorder bg-newBgColor p-[16px]">
+      <div className="text-[12px] uppercase tracking-[0.04em] font-[500] text-textItemBlur">
         {label}
       </div>
       <div className="flex flex-wrap items-center gap-[8px]">
@@ -573,12 +574,12 @@ const VersionBlock: FC<{
               href={shaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-[12px] text-newTextColor/60 border border-newBorder rounded-full px-[8px] hover:underline"
+              className="font-mono text-[12px] text-textItemBlur border border-newBorder rounded-full px-[8px] hover:underline"
             >
               {shortSha(sha)}
             </a>
           ) : (
-            <span className="font-mono text-[12px] text-newTextColor/60 border border-newBorder rounded-full px-[8px]">
+            <span className="font-mono text-[12px] text-textItemBlur border border-newBorder rounded-full px-[8px]">
               {shortSha(sha)}
             </span>
           ))}
@@ -589,7 +590,7 @@ const VersionBlock: FC<{
         )}
       </div>
       {!!detail && (
-        <div className="text-[12px] text-newTextColor/60 break-words">
+        <div className="text-[12px] text-textItemBlur break-words">
           {detail}
         </div>
       )}
@@ -628,7 +629,7 @@ const StatusLine: FC<{ status?: UpdaterStatus }> = ({ status }) => {
             {t('updater_update_available', 'Update available')}
           </span>
           {!!status.commitsBehind && (
-            <span className="text-[14px] text-newTextColor/80">
+            <span className="text-[14px] text-newTextColor">
               {status.commitsBehind === 1
                 ? t('updater_one_commit_behind', '1 commit behind')
                 : t('updater_commits_behind', '{{count}} commits behind', {
@@ -656,7 +657,7 @@ const StatusLine: FC<{ status?: UpdaterStatus }> = ({ status }) => {
           {t('updater_up_to_date', "You're up to date")}
         </div>
       ) : (
-        <div className="text-[14px] text-newTextColor/80">
+        <div className="text-[14px] text-newTextColor">
           {t(
             'updater_unknown',
             "Can't tell whether this is the latest version, the running build has no commit to compare."
@@ -664,7 +665,7 @@ const StatusLine: FC<{ status?: UpdaterStatus }> = ({ status }) => {
         </div>
       )}
       {status.updateAvailable !== false && !!image && (
-        <div className="text-[13px] text-newTextColor/60">
+        <div className="text-[13px] text-textItemBlur">
           {image}{' '}
           {!!status.imageRunUrl && (
             <a
@@ -696,7 +697,7 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
     return (
       <div className="flex flex-col gap-[8px] rounded-[8px] border border-newBorder p-[16px]">
         {!!update.error && (
-          <div className="text-[14px] text-red-400" role="alert">
+          <div className="text-[14px] text-red-600 dark:text-red-400" role="alert">
             {update.error}
           </div>
         )}
@@ -707,7 +708,7 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
           )}
         </div>
         <CopyCommand command={update.command} />
-        <div className="text-[12px] text-newTextColor/60">
+        <div className="text-[12px] text-textItemBlur">
           {t(
             'updater_manual_hint',
             'To update from here with one click, add the Watchtower service described in docs/QUEUEUP.md (Updates).'
@@ -747,7 +748,7 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
         <button
           type="button"
           onClick={reset}
-          className="text-[13px] text-newTextColor/60 hover:underline"
+          className="text-[13px] text-textItemBlur hover:underline"
         >
           {t('updater_dismiss', 'Dismiss')}
         </button>
@@ -860,13 +861,13 @@ const AdvancedSettings: FC<{
   );
 
   return (
-    <details className="group rounded-[12px] border border-newBorder bg-newBgColorInner">
+    <details className={clsx(settingsCard, 'group')}>
       <summary className="flex items-center justify-between gap-[12px] cursor-pointer select-none list-none p-[16px] [&::-webkit-details-marker]:hidden">
         <div className="flex flex-col">
           <div className="text-[14px] font-[600]">
             {t('updater_advanced', 'Advanced')}
           </div>
-          <div className="text-[12px] text-newTextColor/60">
+          <div className="text-[12px] text-textItemBlur">
             {t(
               'updater_advanced_description',
               'Repository, what to track, GitHub token and automatic checks'
@@ -944,7 +945,7 @@ const AdvancedSettings: FC<{
           />
         )}
 
-        <div className="text-[12px] text-newTextColor/60">
+        <div className="text-[12px] text-textItemBlur">
           {t(
             'updater_tag_hint',
             'The image in your docker-compose.yaml should use the tag :{{tag}}, Watchtower installs the newer image of that tag.',
@@ -975,7 +976,7 @@ const AdvancedSettings: FC<{
                   )
             }
           />
-          <div className="text-[12px] text-newTextColor/60">
+          <div className="text-[12px] text-textItemBlur">
             {t(
               'updater_token_description',
               'A fine-grained token with read access to Contents and Actions of the repository. Add "Actions: Read and write" to build images from here. It is stored encrypted and never shown again.'
@@ -985,7 +986,7 @@ const AdvancedSettings: FC<{
             <div>
               <button
                 type="button"
-                className="text-[13px] text-red-400 hover:underline"
+                className="text-[13px] text-red-600 dark:text-red-400 hover:underline"
                 onClick={() => save(true)}
                 disabled={saving}
               >
@@ -1027,9 +1028,9 @@ const ToggleRow: FC<{
 }> = ({ title, description, value, onChange }) => {
   return (
     <div className="flex items-center justify-between gap-[16px]">
-      <div className="flex flex-col">
-        <div className="text-[14px]">{title}</div>
-        <div className="text-[12px] text-newTextColor/60">{description}</div>
+      <div className="flex flex-col gap-[2px]">
+        <div className="text-[14px] font-[500]">{title}</div>
+        <div className="text-[13px] text-textItemBlur">{description}</div>
       </div>
       <Slider
         value={value ? 'on' : 'off'}

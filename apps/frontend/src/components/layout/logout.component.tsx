@@ -6,7 +6,10 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
+export const LogoutComponent: FC<{ isIcon?: boolean; asMenuItem?: boolean }> = ({
+  isIcon,
+  asMenuItem,
+}) => {
   const fetch = useFetch();
   const { isGeneral, isSecured } = useVariables();
   const t = useT();
@@ -31,6 +34,34 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
       window.location.href = '/';
     }
   }, []);
+  if (asMenuItem) {
+    return (
+      <button
+        type="button"
+        onClick={logout}
+        className="flex items-center gap-[10px] w-full h-[36px] px-[10px] rounded-[8px] text-[14px] font-[500] text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary mobile:h-[34px] mobile:px-[12px] mobile:gap-[8px] mobile:rounded-full mobile:border mobile:border-newBorder mobile:text-[13px]"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="shrink-0 mobile:w-[16px] mobile:h-[16px]"
+        >
+          <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+          <path d="m10 17-5-5 5-5" />
+          <path d="M5 12h11" />
+        </svg>
+        <span>{t('log_out', 'Log out')}</span>
+      </button>
+    );
+  }
+
   return (
     <>
       <div className="cursor-pointer" onClick={logout}>

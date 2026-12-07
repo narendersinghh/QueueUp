@@ -134,31 +134,31 @@ export const SelectCustomer: FC<{
         data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}
         onClick={openClose}
         className={clsx(
-          'relative z-[20] cursor-pointer h-[42px] rounded-[8px] pl-[16px] pr-[12px] gap-[8px] border flex items-center',
-          open ? 'border-[#101EC5]' : 'border-newColColor'
+          'relative z-[20] cursor-pointer h-[36px] rounded-[10px] ps-[12px] pe-[10px] gap-[8px] border flex items-center bg-newBgColorInner hover:bg-boxHover transition-colors',
+          open ? 'border-btnPrimary' : 'border-newBorder'
         )}
       >
-        <div>
+        <div className="text-textItemBlur flex items-center">
           {selected ? (
             <span className="w-[10px] h-[10px] rounded-full block" style={{ backgroundColor: clientColor(selected.customer?.id) }} />
           ) : (
-            <UserIcon />
+            <UserIcon size={18} />
           )}
         </div>
-        <div className="text-[14px] font-[500] max-w-[160px] truncate">
+        <div className="text-[13px] font-[500] max-w-[160px] truncate">
           {selected?.customer?.name ||
             (allowAll ? t('all_clients', 'All clients') : t('select_customer_tooltip', 'Select Customer'))}
         </div>
-        <div>
+        <div className="text-textItemBlur flex items-center">
           <DropdownArrowIcon rotated={open} />
         </div>
       </div>
       {open && (
         <div
           style={pos}
-          className="flex flex-col fixed pt-[12px] bg-newBgColorInner menu-shadow min-w-[250px]"
+          className="flex flex-col fixed mt-[6px] p-[6px] bg-newBgColorInner border border-newBorder menu-shadow !rounded-[12px] min-w-[240px]"
         >
-          <div className="text-[12px] font-[600] uppercase tracking-[0.06em] text-textItemBlur px-[12px] mb-[5px]">
+          <div className="text-[11px] font-[600] uppercase tracking-[0.06em] text-textItemBlur px-[8px] pt-[4px] pb-[6px]">
             {t('customers', 'Customers')}
           </div>
           {options.map((p) => (
@@ -166,8 +166,8 @@ export const SelectCustomer: FC<{
               onClick={selectCustomer(p.customer?.id)}
               key={p.customer?.id || 'all'}
               className={clsx(
-                'px-[12px] hover:bg-boxHover text-[14px] font-[500] h-[38px] flex items-center gap-[10px] cursor-pointer',
-                (customer || '') === (p.customer?.id || '') && 'font-[700]'
+                'px-[8px] rounded-[8px] hover:bg-boxHover text-[13px] font-[500] h-[34px] flex items-center gap-[10px] cursor-pointer',
+                (customer || '') === (p.customer?.id || '') && 'font-[600]'
               )}
             >
               <span

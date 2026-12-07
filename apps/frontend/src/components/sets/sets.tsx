@@ -1,7 +1,7 @@
 'use client';
 import 'reflect-metadata';
 
-import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
@@ -11,7 +11,16 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import {
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsIcon,
+  SettingsItem,
+  SettingsSection,
+  dangerButton,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 
@@ -165,48 +174,68 @@ export const Sets: FC = () => {
 
   const t = useT();
 
+  const addButton = (
+    <Button className={smallButton} onClick={addSet()}>
+      <span className="flex items-center gap-[6px]">
+        <SettingsIcon name="plus" size={16} />
+        {t('add_a_set', 'Add a set')}
+      </span>
+    </Button>
+  );
+
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">Sets ({data?.length || 0})</h3>
-      <div className="text-customColor18 mt-[4px]">
-        Manage your content sets for easy reuse across posts.
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div className="grid grid-cols-[2fr,1fr,1fr] w-full gap-y-[10px]">
-              <div>{t('name', 'Name')}</div>
-              <div>{t('edit', 'Edit')}</div>
-              <div>{t('delete', 'Delete')}</div>
-              {data?.map((p: any) => (
-                <Fragment key={p.id}>
-                  <div className="flex flex-col justify-center">{p.name}</div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={addSet(p)}>{t('edit', 'Edit')}</Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={deleteSet(p)}>
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
-          <div>
-            <Button
-              onClick={addSet()}
-              className={clsx((data?.length || 0) > 0 && 'my-[16px]')}
-            >
-              Add a set
-            </Button>
-          </div>
-        </div>
-      </div>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('sets', 'Sets')}
+        description={t(
+          'sets_description',
+          'Manage your content sets for easy reuse across posts.'
+        )}
+      />
+      <SettingsSection
+        title={t('your_sets', 'Your sets')}
+        description={t('sets_count', '{{count}} saved', {
+          count: data?.length || 0,
+        })}
+        action={!!data?.length && addButton}
+      >
+        {!data?.length ? (
+          <SettingsEmpty
+            icon={<SettingsIcon name="sets" />}
+            title={t('no_sets_yet', 'No sets yet')}
+            description={t(
+              'no_sets_description',
+              'Save channels, settings and content as a set, then start new posts from it.'
+            )}
+            action={addButton}
+          />
+        ) : (
+          data.map((p: any) => (
+            <SettingsItem
+              key={p.id}
+              title={p.name}
+              actions={
+                <>
+                  <Button
+                    secondary={true}
+                    className={smallButton}
+                    onClick={addSet(p)}
+                  >
+                    {t('edit', 'Edit')}
+                  </Button>
+                  <Button
+                    secondary={true}
+                    className={clsx(smallButton, dangerButton)}
+                    onClick={deleteSet(p)}
+                  >
+                    {t('delete', 'Delete')}
+                  </Button>
+                </>
+              }
+            />
+          ))
+        )}
+      </SettingsSection>
     </div>
   );
 };

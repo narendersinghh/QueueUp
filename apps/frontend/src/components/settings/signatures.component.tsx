@@ -13,6 +13,16 @@ import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import {
+  SettingsBadge,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsIcon,
+  SettingsItem,
+  SettingsSection,
+  dangerButton,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 export const SignaturesComponent: FC<{
   appendSignature?: (value: string) => void;
 }> = (props) => {
@@ -58,104 +68,83 @@ export const SignaturesComponent: FC<{
 
   const t = useT();
 
+  const addButton = (
+    <Button className={smallButton} onClick={addSignature()}>
+      <span className="flex items-center gap-[6px]">
+        <SettingsIcon name="plus" size={16} />
+        {t('add_a_signature', 'Add a signature')}
+      </span>
+    </Button>
+  );
+
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('signatures', 'Signatures')}</h3>
-      <div className="text-customColor18 mt-[4px]">
-        {t(
-          'you_can_add_signatures_to_your_account_to_be_used_in_your_posts',
-          'You can add signatures to your account to be used in your posts.'
-        )}
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] mobile:p-[12px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div
-              className={`grid ${
-                !!appendSignature
-                  ? 'grid-cols-[1fr,1fr,1fr,1fr,1fr]'
-                  : 'grid-cols-[1fr,1fr,1fr,1fr]'
-              } mobile:grid-cols-1 w-full gap-y-[10px] mobile:gap-y-[8px]`}
-            >
-              <div className="mobile:hidden">{t('content', 'Content')}</div>
-              <div className="text-center mobile:hidden">
-                {t('auto_add', 'Auto Add?')}
-              </div>
-              {!!appendSignature && (
-                <div className="text-center mobile:hidden">
-                  {t('actions', 'Actions')}
-                </div>
-              )}
-              <div className="text-center mobile:hidden">{t('edit', 'Edit')}</div>
-              <div className="text-center mobile:hidden">
-                {t('delete', 'Delete')}
-              </div>
-              {data?.map((p: any) => (
-                // a row of the table, a card on phones
-                <div
-                  key={p.id}
-                  className="contents mobile:flex mobile:flex-wrap mobile:gap-[8px] mobile:p-[12px] mobile:rounded-[8px] mobile:border mobile:border-newColColor"
-                >
-                  <div className="relative flex-1 me-[20px] overflow-x-hidden mobile:basis-full mobile:me-0">
-                    <div className="absolute start-0 line-clamp-1 top-[50%] -translate-y-[50%] text-ellipsis mobile:static mobile:translate-y-0">
-                      {p.content.slice(0, 15) + '...'}
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center relative me-[20px] mobile:basis-full mobile:me-0">
-                    <div className="text-center w-full absolute start-0 line-clamp-1 top-[50%] -translate-y-[50%] mobile:static mobile:translate-y-0 mobile:text-start mobile:text-[12px] mobile:text-newTextColor/60">
-                      <span className="hidden mobile:inline">
-                        {t('auto_add', 'Auto Add?')}{' '}
-                      </span>
-                      {p.autoAdd ? 'Yes' : 'No'}
-                    </div>
-                  </div>
-                  {!!appendSignature && (
-                    <div className="flex justify-center mobile:basis-full">
-                      <Button
-                        className="mobile:w-full mobile:px-[12px]"
-                        onClick={() => appendSignature(p.content)}
-                      >
-                        {t('use_signature', 'Use Signature')}
-                      </Button>
-                    </div>
-                  )}
-                  <div className="flex justify-center mobile:flex-1">
-                    <div className="mobile:w-full">
-                      <Button
-                        className="mobile:w-full mobile:px-[12px]"
-                        onClick={addSignature(p)}
-                      >
-                        {t('edit', 'Edit')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex justify-center mobile:flex-1">
-                    <div className="mobile:w-full">
-                      <Button
-                        className="mobile:w-full mobile:px-[12px]"
-                        onClick={deleteSignature(p)}
-                      >
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+    <div className="flex flex-col gap-[16px]">
+      {!appendSignature && (
+        <SettingsHeader
+          title={t('signatures', 'Signatures')}
+          description={t(
+            'you_can_add_signatures_to_your_account_to_be_used_in_your_posts',
+            'You can add signatures to your account to be used in your posts.'
           )}
-          <div>
-            <Button
-              onClick={addSignature()}
-              className={clsx(
-                (data?.length || 0) > 0 && 'my-[16px]',
-                'mobile:w-full'
-              )}
-            >
-              {t('add_a_signature', 'Add a signature')}
-            </Button>
-          </div>
-        </div>
-      </div>
+        />
+      )}
+      <SettingsSection
+        title={t('your_signatures', 'Your signatures')}
+        action={!!data?.length && addButton}
+      >
+        {!!data && !data.length && (
+          <SettingsEmpty
+            icon={<SettingsIcon name="signatures" />}
+            title={t('no_signatures_yet', 'No signatures yet')}
+            description={t(
+              'no_signatures_description',
+              'Write a sign-off once and add it to your posts, or have it added automatically.'
+            )}
+            action={addButton}
+          />
+        )}
+        {data?.map((p: any) => (
+          <SettingsItem
+            key={p.id}
+            title={
+              <span className="line-clamp-1 break-all">{p.content}</span>
+            }
+            meta={
+              !!p.autoAdd && (
+                <SettingsBadge tone="brand">
+                  {t('added_automatically', 'Added automatically')}
+                </SettingsBadge>
+              )
+            }
+            actions={
+              <>
+                {!!appendSignature && (
+                  <Button
+                    className={smallButton}
+                    onClick={() => appendSignature(p.content)}
+                  >
+                    {t('use_signature', 'Use Signature')}
+                  </Button>
+                )}
+                <Button
+                  secondary={true}
+                  className={smallButton}
+                  onClick={addSignature(p)}
+                >
+                  {t('edit', 'Edit')}
+                </Button>
+                <Button
+                  secondary={true}
+                  className={clsx(smallButton, dangerButton)}
+                  onClick={deleteSignature(p)}
+                >
+                  {t('delete', 'Delete')}
+                </Button>
+              </>
+            }
+          />
+        ))}
+      </SettingsSection>
     </div>
   );
 };
@@ -203,33 +192,13 @@ const AddOrRemoveSignature: FC<{
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(callBack)}>
-        <div className="relative flex gap-[20px] flex-col flex-1 rounded-[4px] pt-0">
-          <button
-            className="outline-none absolute end-[20px] top-[15px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
-            type="button"
-            onClick={() => modal.closeCurrent()}
-          >
-            <svg
-              viewBox="0 0 15 15"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-            >
-              <path
-                d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z"
-                fill="currentColor"
-                fillRule="evenodd"
-                clipRule="evenodd"
-              ></path>
-            </svg>
-          </button>
+        <div className="relative flex gap-[16px] flex-col flex-1 pt-0">
 
-          <div className="relative bg-customColor2">
+          <div className="relative rounded-[10px] border border-newBorder bg-newBgColorInner overflow-hidden focus-within:border-btnPrimary">
             <CopilotTextarea
               disableBranding={true}
               className={clsx(
-                '!min-h-40 !max-h-80 p-2 overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-bigStrip outline-none'
+                '!min-h-40 !max-h-80 px-[12px] py-[10px] text-[14px] overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-newBgColorInner outline-none'
               )}
               value={text}
               onChange={(e) => {

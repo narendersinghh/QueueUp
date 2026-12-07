@@ -22,7 +22,6 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
@@ -352,7 +351,7 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
   return (
     <div className="flex flex-col items-center text-center gap-[24px] py-[32px] mobile:py-[16px]">
       <div className="flex flex-col gap-[8px] max-w-[560px]">
-        <h3 className="text-[22px] font-[600]">
+        <h3 className="font-heading text-[18px] font-[600]">
           {t('automations_empty_title', 'Turn comments into conversations')}
         </h3>
         <p className="text-[14px] text-textItemBlur">
@@ -366,7 +365,7 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
         {steps.map((step, index) => (
           <li
             key={step}
-            className="flex-1 flex items-center gap-[10px] text-start p-[12px] rounded-[12px] bg-newTableHeader border border-newTableBorder"
+            className="flex-1 flex items-center gap-[10px] text-start p-[12px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
           >
             <span className="w-[24px] h-[24px] shrink-0 rounded-full bg-btnPrimary text-white text-[12px] font-[600] flex items-center justify-center">
               {index + 1}
@@ -385,7 +384,7 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
               type="button"
               key={template.id}
               onClick={() => start(template.draft)}
-              className="flex flex-col gap-[6px] text-start p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder hover:border-newTextColor/60 transition-colors"
+              className="flex flex-col gap-[6px] text-start p-[16px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-btnPrimary transition-colors"
             >
               <span className="text-[14px] font-[600]">{template.title}</span>
               <span className="text-[13px] text-textItemBlur">
@@ -450,7 +449,7 @@ const ReconnectBanner: FC<{
   return (
     <div
       role="status"
-      className="flex flex-col gap-[12px] p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder border-s-[3px] border-s-btnPrimary"
+      className="flex flex-col gap-[12px] p-[16px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] border-s-[3px] border-s-btnPrimary"
     >
       <div className="flex flex-col gap-[2px]">
         <div className="text-[14px] font-[600]">
@@ -470,7 +469,7 @@ const ReconnectBanner: FC<{
         {channels.map((channel) => (
           <div
             key={channel.id}
-            className="flex items-center gap-[8px] h-[40px] ps-[6px] pe-[4px] rounded-full bg-newBgColorInner border border-newTableBorder"
+            className="flex items-center gap-[8px] h-[40px] ps-[6px] pe-[4px] rounded-full bg-newBgColorInner border border-newBorder"
           >
             <ImageWithFallback
               src={channel.picture || '/no-picture.jpg'}
@@ -578,7 +577,7 @@ const AutomationsList: FC<{
     <div className="flex-1 flex flex-col gap-[16px] min-w-0">
       <div className="flex items-center justify-between gap-[12px] mobile:flex-col mobile:items-stretch">
         <div className="flex flex-col min-w-0">
-          <h2 className="text-[20px] font-[600] truncate">
+          <h2 className="font-heading text-[16px] font-[600] truncate">
             {type.name.split('\n')[0]}
           </h2>
           <div className="text-[13px] text-textItemBlur">
@@ -598,7 +597,7 @@ const AutomationsList: FC<{
       ) : (
         <div className="flex flex-col gap-[12px]">
           <div className="flex items-center gap-[12px] flex-wrap">
-            <div className="flex p-[4px] border border-newTableBorder rounded-[8px] text-[14px] font-[500] mobile:w-full">
+            <div className="flex p-[3px] gap-[2px] bg-newBgLineColor rounded-[10px] text-[13px] font-[500] mobile:w-full">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -606,10 +605,10 @@ const AutomationsList: FC<{
                   aria-pressed={status === tab.id}
                   onClick={() => setStatus(tab.id)}
                   className={clsx(
-                    'pt-[6px] pb-[5px] px-[12px] min-w-[80px] text-center rounded-[6px] mobile:flex-1 mobile:min-w-0',
+                    'h-[30px] px-[12px] min-w-[80px] text-center rounded-[8px] transition-colors mobile:flex-1 mobile:min-w-0',
                     status === tab.id
-                      ? 'text-textItemFocused bg-boxFocused'
-                      : 'text-textItemBlur'
+                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      : 'text-textItemBlur hover:text-newTextColor'
                   )}
                 >
                   {tab.label} <span className="tabular-nums">{tab.count}</span>
@@ -621,13 +620,13 @@ const AutomationsList: FC<{
             </div>
           </div>
           {!shown.length ? (
-            <div className="text-[14px] text-textItemBlur py-[24px] text-center">
+            <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] text-[14px] text-textItemBlur py-[40px] text-center">
               {status === 'live'
                 ? t('no_live_automations', 'No automation is live')
                 : t('no_paused_automations', 'No automation is paused')}
             </div>
           ) : (
-            <ul className="flex flex-col divide-y divide-newTableBorder rounded-[12px] border border-newTableBorder bg-newTableHeader">
+            <ul className="flex flex-col divide-y divide-newTableBorder bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               {shown.map((automation) => (
                 <AutomationRow
                   key={automation.id}
@@ -676,7 +675,7 @@ export const Automations = () => {
 
   if (typesLoading || channelsLoading || automationsLoading) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] items-center justify-center">
+      <div className="bg-newBgColor p-[24px] flex flex-1 flex-col gap-[15px] items-center justify-center">
         <LoadingComponent />
       </div>
     );
@@ -685,8 +684,13 @@ export const Automations = () => {
   // the plan has no automations, creating one would only fail
   if (billingEnabled && user && !user.tier?.automation_runs) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] items-center justify-center text-center">
-        <div className="text-[24px]">
+      <div className="bg-newBgColor p-[24px] mobile:p-[16px] flex flex-1 flex-col gap-[8px] items-center justify-center text-center">
+        <div className="w-[40px] h-[40px] mb-[8px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        </div>
+        <div className="font-heading text-[16px] font-[600] max-w-[420px] mb-[8px]">
           {t(
             'automations_need_a_plan',
             'Automations are part of the paid plans'
@@ -701,8 +705,13 @@ export const Automations = () => {
 
   if (!currentPlatform) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] items-center justify-center text-center">
-        <div className="text-[24px]">
+      <div className="bg-newBgColor p-[24px] mobile:p-[16px] flex flex-1 flex-col gap-[8px] items-center justify-center text-center">
+        <div className="w-[40px] h-[40px] mb-[8px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        </div>
+        <div className="font-heading text-[16px] font-[600] max-w-[420px] mb-[8px]">
           {t(
             'automations_need_a_channel',
             'Connect a channel that supports automations to start using them'
@@ -722,38 +731,38 @@ export const Automations = () => {
     <div className="flex flex-1 gap-[1px] mobile:flex-col">
       <div
         className={clsx(
-          'bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col gap-[15px] transition-all',
+          'mix-dark text-newTextColor bg-newBgColorInner flex flex-col shrink-0 transition-[width] duration-200',
           collapseMenu === '1'
-            ? 'group sidebar w-[100px] mobile:w-full'
+            ? 'group sidebar w-[72px] mobile:w-full'
             : 'w-[260px] mobile:w-full'
         )}
       >
-        <div className="flex items-center mobile:hidden">
-          <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
+        <div className="flex items-center gap-[8px] h-[56px] px-[16px] group-[.sidebar]:px-0 group-[.sidebar]:justify-center mobile:hidden">
+          <h2 className="group-[.sidebar]:hidden flex-1 font-heading text-[16px] font-[600]">
             {t('platforms', 'Platforms')}
           </h2>
-          <div
+          <button
+            type="button"
+            aria-label={t('collapse', 'Collapse')}
             onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
-            className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+            className="group-[.sidebar]:rotate-[180deg] w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="7"
-              height="13"
-              viewBox="0 0 7 13"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
               fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <path
-                d="M6 11.5L1 6.5L6 1.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d="M15 18l-6-6 6-6" />
             </svg>
-          </div>
+          </button>
         </div>
-        <div className="flex gap-[15px] mobile:gap-[12px] flex-col mobile:flex-row mobile:overflow-x-auto">
+        <div className="flex gap-[2px] flex-col px-[8px] pb-[16px] mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto mobile:p-[12px]">
           {platforms.map((platform, index) => {
             const count = (automations || []).filter(
               (p) => p.platform === platform.identifier
@@ -766,27 +775,27 @@ export const Automations = () => {
                 key={platform.identifier}
                 onClick={() => setCurrent(index)}
                 className={clsx(
-                  'flex gap-[8px] items-center text-start group/profile hover:bg-boxHover rounded-e-[8px] mobile:shrink-0',
-                  !selected && 'opacity-20 hover:opacity-100'
+                  'relative flex gap-[10px] items-center min-h-[48px] px-[8px] py-[6px] text-start rounded-[10px] transition-colors shrink-0 group-[.sidebar]:justify-center mobile:min-h-[36px] mobile:py-[4px] mobile:pe-[12px] mobile:rounded-full mobile:border',
+                  selected
+                    ? 'bg-boxFocused text-textItemFocused mobile:border-transparent'
+                    : 'hover:bg-boxHover mobile:border-newBorder'
                 )}
               >
-                <div className="relative flex items-center gap-[8px]">
-                  <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity mobile:hidden">
-                    <SVGLine />
-                  </div>
-                  <SafeImage
-                    src={`/icons/platforms/${platform.identifier}.png`}
-                    className="rounded-[8px]"
-                    alt={platform.identifier}
-                    width={36}
-                    height={36}
-                  />
-                </div>
-                <div className="flex-1 overflow-hidden group-[.sidebar]:hidden">
-                  <div className="whitespace-nowrap text-ellipsis overflow-hidden">
+                {selected && (
+                  <span className="absolute start-[-8px] top-[12px] bottom-[12px] w-[3px] rounded-e-[3px] bg-brand-yellow mobile:hidden" />
+                )}
+                <SafeImage
+                  src={`/icons/platforms/${platform.identifier}.png`}
+                  className="rounded-[8px] shrink-0"
+                  alt={platform.identifier}
+                  width={28}
+                  height={28}
+                />
+                <div className="flex-1 min-w-0 group-[.sidebar]:hidden">
+                  <div className="text-[14px] font-[500] truncate">
                     {platform.name.split('\n')[0]}
                   </div>
-                  <div className="text-[12px] opacity-60 whitespace-nowrap text-ellipsis overflow-hidden">
+                  <div className="text-[12px] opacity-70 truncate mobile:hidden">
                     {platform.name.split('\n')[1] || ''}
                     {!!platform.name.split('\n')[1] && !!count && ' · '}
                     {!!count &&
@@ -800,7 +809,7 @@ export const Automations = () => {
           })}
         </div>
       </div>
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex flex-col p-[20px] mobile:p-[12px]">
+      <div className="bg-newBgColor flex-1 min-w-0 flex flex-col p-[24px] mobile:p-[16px]">
         <AutomationsList
           key={currentPlatform.identifier}
           type={currentPlatform}

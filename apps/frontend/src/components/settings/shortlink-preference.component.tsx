@@ -6,6 +6,10 @@ import useSWR from 'swr';
 import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 type ShortLinkPreference = 'ASK' | 'YES' | 'NO';
 
@@ -65,31 +69,32 @@ const ShortlinkPreferenceComponent = () => {
 
   if (isLoading) {
     return (
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px]">
-        <div className="animate-pulse">{t('loading', 'Loading...')}</div>
-      </div>
+      <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+        <div className="py-[16px] flex items-center justify-between gap-[24px]" aria-busy="true">
+          <div className="flex flex-col gap-[6px] flex-1">
+            <div className="h-[12px] w-[30%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+            <div className="h-[10px] w-[55%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+          </div>
+          <div className="w-[220px] h-[40px] rounded-[10px] bg-newBgLineColor animate-pulse" />
+        </div>
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">
-        {t('shortlink_settings', 'Shortlink Settings')}
-      </div>
-      <div className="flex items-center justify-between gap-[24px]">
-        <div className="flex flex-col flex-1">
-          <div className="text-[14px]">
-            {t('shortlink_preference', 'Shortlink Preference')}
-          </div>
-          <div className="text-[12px] text-customColor18">
-            {t(
-              'shortlink_preference_description',
-              'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
-            )}
-          </div>
-        </div>
-        <div className="w-[200px]">
+    <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+      <SettingsRow
+        label={t('shortlink_preference', 'Shortlink Preference')}
+        description={t(
+          'shortlink_preference_description',
+          'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
+        )}
+        htmlFor="settings-shortlink"
+      >
+        <div className="w-[280px] mobile:w-full">
           <Select
+            id="settings-shortlink"
+            className="w-full"
             name="shortlink"
             label=""
             disableForm={true}
@@ -108,8 +113,8 @@ const ShortlinkPreferenceComponent = () => {
             </option>
           </Select>
         </div>
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

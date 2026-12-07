@@ -135,7 +135,7 @@ export const ThirdPartyListComponent: FC<{ reload: () => void }> = (props) => {
   );
 
   return (
-    <div className="grid grid-cols-4 tablet:grid-cols-3 mobile:!grid-cols-2 gap-[10px] justify-items-center justify-center">
+    <div className="grid grid-cols-3 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[12px]">
       {data?.map((p: any) => (
         <div
           onClick={
@@ -144,18 +144,26 @@ export const ThirdPartyListComponent: FC<{ reload: () => void }> = (props) => {
               : addApiKey(p.title, p.identifier)
           }
           key={p.identifier}
-          className="w-full h-full p-[20px] mobile:p-[14px] min-h-[100px] text-[14px] bg-newTableHeader hover:bg-newTableBorder rounded-[8px] transition-all text-textColor relative flex flex-col gap-[15px] cursor-pointer"
+          className="w-full h-full p-[16px] text-[14px] bg-newBgColorInner border border-newBorder hover:border-newSep shadow-[0_1px_2px_rgba(16,24,40,0.04)] rounded-[12px] transition-colors text-newTextColor relative flex flex-col gap-[10px] cursor-pointer"
         >
-          <div>
+          <div className="flex items-center gap-[12px]">
             <img
-              className="w-[32px] h-[32px]"
+              className="w-[32px] h-[32px] rounded-[8px]"
               src={`/icons/third-party/${p.identifier}.png`}
+              alt=""
             />
+            <div className="flex-1 min-w-0 text-start text-[14px] font-[600] truncate">
+              {p.title}
+            </div>
+            <Button
+              secondary={true}
+              className="!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none"
+            >
+              Add
+            </Button>
           </div>
-          <div className="whitespace-pre-wrap text-left text-lg">{p.title}</div>
-          <div className="whitespace-pre-wrap text-left">{p.description}</div>
-          <div className="w-full flex">
-            <Button className="w-full">Add</Button>
+          <div className="whitespace-pre-wrap text-start text-[13px] leading-[19px] text-textItemBlur">
+            {p.description}
           </div>
         </div>
       ))}

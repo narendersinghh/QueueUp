@@ -271,7 +271,7 @@ export const ThirdPartyMediaLibrary: FC<{
           ),
         });
       }}
-      className="cursor-pointer bg-btnSimple changeColor flex gap-[8px] h-[44px] px-[18px] justify-center items-center rounded-[8px]"
+      className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-boxHover transition-colors"
     >
       <svg
         width="14"

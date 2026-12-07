@@ -18,23 +18,10 @@ import {
   useNow,
 } from '@gitroom/frontend/components/launches/calendar.context';
 import dayjs from 'dayjs';
-import 'dayjs/locale/en';
-import 'dayjs/locale/he';
-import 'dayjs/locale/ru';
-import 'dayjs/locale/zh';
-import 'dayjs/locale/fr';
-import 'dayjs/locale/es';
-import 'dayjs/locale/pt';
-import 'dayjs/locale/de';
-import 'dayjs/locale/it';
-import 'dayjs/locale/ja';
-import 'dayjs/locale/ko';
-import 'dayjs/locale/ar';
-import 'dayjs/locale/tr';
-import 'dayjs/locale/vi';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import clsx from 'clsx';
+import dynamic from 'next/dynamic';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { ExistingDataContextProvider } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
 import { useDrag, useDrop } from 'react-dnd';
@@ -53,11 +40,23 @@ import {
 } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { extend } from 'dayjs';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
-import { StatisticsModal } from '@gitroom/frontend/components/launches/statistics';
-import { MissingReleaseModal } from '@gitroom/frontend/components/launches/missing-release.modal';
+// opened from a post: its charts load with it
+const StatisticsModal = dynamic(
+  () =>
+    import('@gitroom/frontend/components/launches/statistics').then(
+      (mod) => mod.StatisticsModal
+    ),
+  { ssr: false }
+);
+const MissingReleaseModal = dynamic(
+  () =>
+    import('@gitroom/frontend/components/launches/missing-release.modal').then(
+      (mod) => mod.MissingReleaseModal
+    ),
+  { ssr: false }
+);
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import i18next from 'i18next';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
@@ -75,23 +74,9 @@ extend(isSameOrAfter);
 extend(isSameOrBefore);
 extend(localizedFormat);
 
-// Initialize language
-const updateDayjsLocale = () => {
-  const currentLanguage = i18next.resolvedLanguage || 'en';
-  dayjs.locale(currentLanguage);
-};
-
-// Set dayjs locale whenever i18next language changes
-i18next.on('languageChanged', () => {
-  updateDayjsLocale();
-});
-
-// Initial setup
-updateDayjsLocale();
-
 const convertTimeFormatBasedOnLocality = (time: number) => {
   if (isUSCitizen()) {
-    return `${time === 12 ? 12 : time % 12}:00 ${time >= 12 ? 'PM' : 'AM'}`;
+    return `${time % 12 || 12} ${time >= 12 ? 'PM' : 'AM'}`;
   } else {
     return `${time}:00`;
   }
@@ -106,7 +91,7 @@ export const hours = Array.from(
 
 // The current time badge at the start of the now line
 const NowTime: FC<{ time: string }> = ({ time }) => (
-  <div className="rounded-[6px] bg-newTableTextFocused px-[6px] text-[12px] leading-[20px] font-[500] text-white dark:text-black whitespace-nowrap">
+  <div className="rounded-full bg-newTableTextFocused px-[6px] text-[11px] leading-[18px] font-[600] tabular-nums text-white dark:text-black whitespace-nowrap shadow-[0_1px_2px_rgba(16,24,40,0.15)]">
     {time}
   </div>
 );
@@ -130,7 +115,7 @@ const WeekNowLine: FC<{ days: dayjs.Dayjs[] }> = ({ days }) => {
         className="absolute inset-0 bg-newBgColorInner pointer-events-none"
         style={{ gridColumn: '1 / 2', gridRow }}
       >
-        <div className="absolute end-0 -translate-y-1/2" style={{ top }}>
+        <div className="absolute end-[6px] -translate-y-1/2" style={{ top }}>
           {/* same format as the hour labels */}
           <NowTime time={now.format(isUSCitizen() ? 'h:mm A' : 'H:mm')} />
         </div>
@@ -144,11 +129,11 @@ const WeekNowLine: FC<{ days: dayjs.Dayjs[] }> = ({ days }) => {
         >
           {index === todayIndex ? (
             <>
-              <div className="w-[3px] h-[12px] rounded-full bg-newTableTextFocused" />
-              <div className="flex-1 h-[3px] bg-newTableTextFocused" />
+              <div className="w-[9px] h-[9px] -ms-[5px] shrink-0 rounded-full bg-newTableTextFocused ring-2 ring-newBgColorInner" />
+              <div className="flex-1 h-[2px] bg-newTableTextFocused" />
             </>
           ) : (
-            <div className="flex-1 h-[1px] bg-newTableTextFocused opacity-40" />
+            <div className="flex-1 h-[1px] bg-newTableTextFocused opacity-30" />
           )}
         </div>
       ))}
@@ -163,13 +148,16 @@ const DayNowLine: FC<{ now: dayjs.Dayjs; className?: string }> = ({
 }) => (
   <div
     className={clsx(
-      'flex items-center h-[20px] shrink-0 pointer-events-none',
+      'flex items-center h-[12px] shrink-0 pointer-events-none',
       className
     )}
   >
     {/* same format as the slot labels */}
-    <NowTime time={now.format(isUSCitizen() ? 'hh:mm A' : 'LT')} />
-    <div className="flex-1 h-[3px] bg-newTableTextFocused" />
+    <div className="w-[64px] mobile:w-[60px] shrink-0 flex justify-end">
+      <NowTime time={now.format(isUSCitizen() ? 'h:mm A' : 'LT')} />
+    </div>
+    <div className="w-[9px] h-[9px] ms-[6px] -me-[4px] shrink-0 rounded-full bg-newTableTextFocused" />
+    <div className="flex-1 h-[2px] bg-newTableTextFocused" />
   </div>
 );
 
@@ -431,10 +419,6 @@ export const DayView = () => {
   const calendar = useCalendar();
   const { integrations, posts, postDates, startDate } = calendar;
 
-  // Set dayjs locale based on current language
-  const currentLanguage = i18next.resolvedLanguage || 'en';
-  dayjs.locale(currentLanguage);
-
   const options = useMemo(() => {
     const day = newDayjs(startDate);
     // a recurring post comes with all its occurrences, only this day's make slots
@@ -495,32 +479,34 @@ export const DayView = () => {
   }, [options, startDate, now]);
 
   return (
-    <div className="flex flex-col gap-[10px] flex-1 relative">
-      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+    <div className="flex flex-col gap-[10px] flex-1 relative text-newTextColor">
+      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor pe-[4px]">
         {options.map((option, index) => (
           <Fragment key={option[0].time}>
-            {/* sits in the 20px gap under the previous slot */}
+            {/* sits in the 12px gap under the previous slot */}
             {index === nowIndex && (
               <DayNowLine
                 now={now}
-                className={clsx(index > 0 && '-mt-[20px]')}
+                className={clsx(index > 0 && '-mt-[12px]')}
               />
             )}
-            <div className="text-center text-[14px] min-h-[21px] shrink-0">
-              {slotDate(startDate, option[0].time).format(
-                isUSCitizen() ? 'hh:mm A' : 'LT'
-              )}
-            </div>
-            <div
-              key={option[0].time}
-              className="min-h-[60px] shrink-0 rounded-[10px] flex justify-center items-center gap-[10px] mb-[20px]"
-            >
-              <DaySlotColumn option={option} startDate={startDate} />
+            <div className="flex gap-[12px] mb-[12px] shrink-0">
+              <div className="w-[64px] mobile:w-[60px] shrink-0 pt-[10px] text-end text-[12px] font-[500] tabular-nums whitespace-nowrap text-textItemBlur">
+                {slotDate(startDate, option[0].time).format(
+                  isUSCitizen() ? 'h:mm A' : 'LT'
+                )}
+              </div>
+              <div
+                key={option[0].time}
+                className="flex-1 min-w-0 min-h-[56px] rounded-[10px] border border-newTableBorder overflow-hidden flex justify-center items-stretch"
+              >
+                <DaySlotColumn option={option} startDate={startDate} />
+              </div>
             </div>
           </Fragment>
         ))}
         {nowIndex === options.length && (
-          <DayNowLine now={now} className="-mt-[20px]" />
+          <DayNowLine now={now} className="-mt-[12px]" />
         )}
       </div>
     </div>
@@ -541,11 +527,7 @@ export const WeekView = () => {
     if (row) grid.scrollTop = row.offsetTop - 66;
   }, [startDate, endDate]);
 
-  // Use dayjs to get localized day names
   const localizedDays = useMemo(() => {
-    const currentLanguage = i18next.resolvedLanguage || 'en';
-    dayjs.locale(currentLanguage);
-
     const days = [];
     const weekStart = newDayjs(startDate);
     for (let i = 0; i < 7; i++) {
@@ -554,57 +536,68 @@ export const WeekView = () => {
         name: day.format('dddd'),
         day: day.format('L'),
         date: day,
+        // the date of each hour cell, made once per week so the memoized
+        // cells keep the same props when the week view renders again
+        hours: hours.map((hour) => day.hour(hour).startOf('hour')),
       });
     }
     return days;
-  }, [i18next.resolvedLanguage, startDate]);
+  }, [startDate]);
+  const weekDays = useMemo(
+    () => localizedDays.map((day) => day.date),
+    [localizedDays]
+  );
 
   return (
-    <div className="flex flex-col text-textColor flex-1">
+    <div className="flex flex-col text-newTextColor flex-1">
       <div className="flex-1 relative">
-        <div ref={gridRef} className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-          <div className="z-10 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"></div>
-          {localizedDays.map((day, index) => (
-            <div
-              key={day.name}
-              className="p-2 text-center bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0 z-[20]"
-            >
-              <div className="text-[14px] font-[500] text-newTableText">
-                {day.name}
-              </div>
+        <div ref={gridRef} className="grid [grid-template-columns:72px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:56px_repeat(7,_minmax(104px,_1fr))] rounded-[12px] border border-newBorder bg-newBgColorInner absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+          <div className="z-[21] bg-newBgColorInner h-[64px] border-b border-newBorder sticky top-0"></div>
+          {localizedDays.map((day, index) => {
+            const isToday = day.day === newDayjs().format('L');
+            return (
               <div
-                className={clsx(
-                  'text-[14px] font-[600] flex items-center justify-center gap-[6px]',
-                  day.day === newDayjs().format('L') &&
-                    'text-newTableTextFocused'
-                )}
+                key={day.name}
+                className="bg-newBgColorInner flex justify-center items-center flex-col gap-[2px] h-[64px] border-b border-s border-newBorder sticky top-0 z-[20]"
               >
-                {day.day === newDayjs().format('L') && (
-                  <div className="w-[6px] h-[6px] bg-newTableTextFocused rounded-full" />
-                )}
-                {day.day}
+                <div
+                  className={clsx(
+                    'text-[11px] font-[600] uppercase tracking-[0.06em]',
+                    isToday ? 'text-newTableTextFocused' : 'text-textItemBlur'
+                  )}
+                >
+                  {day.date.format('ddd')}
+                </div>
+                <div
+                  className={clsx(
+                    'w-[32px] h-[32px] rounded-full flex items-center justify-center font-heading text-[18px] font-[600] tabular-nums',
+                    isToday
+                      ? 'bg-btnPrimary text-white shadow-[0_1px_2px_rgba(16,24,40,0.2)]'
+                      : 'text-newTextColor'
+                  )}
+                >
+                  {day.date.date()}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           {hours.map((hour) => (
             <Fragment key={hour}>
-              <div data-hour={hour} className="p-2 pe-4 tablet:px-[4px] text-center items-center justify-center flex text-[14px] tablet:text-[12px] tablet:whitespace-nowrap text-newTableText">
+              <div data-hour={hour} className="relative pe-[10px] tablet:pe-[6px] pt-[6px] text-end text-[12px] font-[500] tabular-nums whitespace-nowrap text-textItemBlur">
                 {convertTimeFormatBasedOnLocality(hour)}
               </div>
               {localizedDays.map((day, indexDay) => (
                 <Fragment
                   key={`${startDate}-${day.date.format('YYYY-MM-DD')}-${hour}`}
                 >
-                  <div className="relative">
-                    <CalendarColumn
-                      getDate={day.date.hour(hour).startOf('hour')}
-                    />
+                  <div className="relative border-b border-s border-newTableBorder">
+                    <CalendarColumn getDate={day.hours[hour]} />
                   </div>
                 </Fragment>
               ))}
             </Fragment>
           ))}
-          <WeekNowLine days={localizedDays.map((day) => day.date)} />
+          <WeekNowLine days={weekDays} />
         </div>
       </div>
     </div>
@@ -614,11 +607,7 @@ export const MonthView = () => {
   const { startDate } = useCalendar();
   const t = useT();
 
-  // Use dayjs to get localized day names
   const localizedDays = useMemo(() => {
-    const currentLanguage = i18next.resolvedLanguage || 'en';
-    dayjs.locale(currentLanguage);
-
     const days = [];
     // Starting from Monday (1) to Sunday (7)
     for (let i = 1; i <= 7; i++) {
@@ -628,7 +617,7 @@ export const MonthView = () => {
       });
     }
     return days;
-  }, [i18next.resolvedLanguage]);
+  }, []);
 
   const calendarDays = useMemo(() => {
     const monthStart = newDayjs(startDate);
@@ -652,6 +641,8 @@ export const MonthView = () => {
       if (currentDay.month() > currentMonth) label = 'next-month';
       calendarDays.push({
         day: currentDay,
+        // made once per month so the memoized cells keep the same props
+        end: currentDay.endOf('day'),
         label,
       });
 
@@ -662,30 +653,34 @@ export const MonthView = () => {
   }, [startDate]);
 
   return (
-    <div className="flex flex-col text-textColor flex-1">
+    <div className="flex flex-col text-newTextColor flex-1">
       <div className="flex-1 flex relative">
         {/* on phones the whole month fits the width, posts show as channel avatars */}
-        <div className="grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(100px,_1fr))] mobile:!grid-cols-7 grid-rows-[62px_auto] mobile:grid-rows-[36px_auto] gap-[4px] mobile:gap-[2px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
+        <div className="rounded-[12px] border border-newBorder bg-newBgColorInner absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
+        {/* a min height (not a fixed one) lets a busy week grow its row */}
+        <div className="grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(104px,_1fr))] mobile:!grid-cols-7 grid-rows-[36px] auto-rows-auto min-h-full">
           {localizedDays.map((day) => (
             <div
               key={day.name}
-              className="z-[20] p-2 mobile:p-0 bg-newTableHeader flex justify-center items-center flex-col h-[62px] mobile:h-[36px] rounded-[8px] sticky top-0"
+              className="z-[20] bg-newBgColorInner flex justify-center items-center h-[36px] border-b border-newBorder sticky top-0 text-[11px] font-[600] uppercase tracking-[0.06em] text-textItemBlur"
             >
-              <div className="mobile:hidden">{day.name}</div>
-              <div className="hidden mobile:block text-[13px]">{day.short}</div>
+              {day.short}
             </div>
           ))}
           {calendarDays.map((date, index) => (
             <div
               key={index}
-              className="text-center items-center justify-center flex mobile:min-w-0"
+              className={clsx(
+                'flex min-w-0 min-h-[112px] mobile:min-h-[64px] border-b border-e border-newTableBorder [&:nth-child(7n)]:border-e-0',
+                date.label === 'current-month'
+                  ? 'text-newTextColor'
+                  : 'text-newTextColor/40'
+              )}
             >
-              <CalendarColumn
-                getDate={newDayjs(date.day).endOf('day')}
-                randomHour={true}
-              />
+              <CalendarColumn getDate={date.end} randomHour={true} />
             </div>
           ))}
+        </div>
         </div>
       </div>
     </div>
@@ -723,28 +718,49 @@ export const ListView = () => {
   if (loading) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center">
-        <div className="text-textColor">{t('loading', 'Loading...')}</div>
+        <div className="text-[13px] text-textItemBlur animate-pulse">
+          {t('loading', 'Loading...')}
+        </div>
       </div>
     );
   }
 
   if (listPosts.length === 0) {
     return (
-      <div className="flex flex-col flex-1 items-center justify-center">
-        <div className="text-textColor text-[16px]">{emptyMessage}</div>
+      <div className="flex flex-col flex-1 items-center justify-center gap-[8px] text-center py-[48px]">
+        <div className="w-[40px] h-[40px] rounded-[10px] bg-newBgLineColor text-textItemBlur flex items-center justify-center mb-[4px]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </div>
+        <div className="text-[14px] font-[600] text-newTextColor">
+          {emptyMessage}
+        </div>
+        <div className="text-[13px] text-textItemBlur">
+          {t(
+            'list_empty_hint',
+            'Posts you create will show up here, grouped by day.'
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[10px] flex-1 relative">
-      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+    <div className="flex flex-col gap-[10px] flex-1 relative text-newTextColor">
+      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor rounded-[12px] border border-newBorder">
         {groupedPosts.map(([dateKey, datePosts]) => (
           <Fragment key={dateKey}>
-            <div className="text-center text-[14px] min-h-[21px] text-textColor font-[500] mt-[10px]">
-              {newDayjs(dateKey).format(isUSCitizen() ? 'dddd, MMMM D, YYYY' : 'dddd, D MMMM YYYY')}
+            <div className="sticky top-0 z-[20] h-[36px] shrink-0 px-[16px] flex items-center gap-[8px] bg-newTableHeader border-b border-newTableBorder text-[12px] font-[600] uppercase tracking-[0.04em] text-textItemBlur">
+              <span>
+                {newDayjs(dateKey).format(isUSCitizen() ? 'dddd, MMMM D, YYYY' : 'dddd, D MMMM YYYY')}
+              </span>
+              <span className="ms-auto normal-case tracking-normal font-[500] tabular-nums">
+                {datePosts.length}
+              </span>
             </div>
-            <div className="flex flex-col gap-[10px] mb-[20px] px-[10px]">
+            <div className="flex flex-col gap-[8px] p-[12px] border-b border-newTableBorder last:border-b-0">
               {datePosts.map((post) => (
                 <CalendarItem
                   key={post.id}
@@ -1026,27 +1042,22 @@ export const CalendarColumn: FC<{
   return (
     <div
       className={clsx(
-        'flex flex-col w-full min-h-full relative',
-        isBeforeNow && 'repeated-strip',
+        'flex flex-col w-full min-h-full relative transition-colors',
+        // passed cells get a faint tint instead of a pattern
+        isBeforeNow && 'bg-newTextColor/[0.025] cursor-not-allowed',
         loading && 'animate-pulse',
-        isBeforeNow
-          ? 'cursor-not-allowed'
-          : 'border border-newTextColor/5 rounded-[8px]'
+        canDrop && 'bg-boxFocused ring-2 ring-inset ring-btnPrimary'
       )}
       ref={drop as any}
     >
       {display === 'month' && (
-        <div
-          className={clsx(
-            'pt-[3px] text-[14px] mobile:pt-[2px] mobile:text-[12px] flex justify-center'
-          )}
-        >
+        <div className="pt-[6px] px-[6px] mobile:pt-[4px] mobile:px-0 flex justify-start mobile:justify-center">
           {/* every day number gets the same box so only today's is filled */}
           <div
             className={clsx(
-              'h-[24px] min-w-[24px] px-[5px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-[6px] flex items-center justify-center',
+              'h-[24px] min-w-[24px] px-[6px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-full flex items-center justify-center text-[12px] mobile:text-[11px] font-[600] tabular-nums',
               getDate.isSame(currentHour, 'day') &&
-                'bg-newTableTextFocused text-white dark:text-black font-[600]'
+                'bg-btnPrimary text-white'
             )}
           >
             {getDate.date()}
@@ -1055,14 +1066,19 @@ export const CalendarColumn: FC<{
       )}
       <div
         className={clsx(
-          'relative flex flex-col flex-1 text-white rounded-[8px] min-h-[70px]',
-          display === 'month' && 'mobile:min-h-[44px]',
-          canDrop && 'border border-[#101EC5]'
+          'relative flex flex-col grow shrink-0 text-newTextColor',
+          display === 'month'
+            ? 'min-h-[60px] mobile:min-h-[36px]'
+            : 'min-h-[64px]'
         )}
       >
         <div
           className={clsx(
-            'flex-col text-[12px] pointer w-full flex scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary',
+            'flex-col text-[12px] pointer w-full flex gap-[4px] scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary',
+            list.length > 0 &&
+              (display === 'month'
+                ? 'px-[4px] pt-[4px] mobile:px-[2px] mobile:pt-[2px]'
+                : 'px-[4px] pt-[4px]'),
             isBeforeNow ? 'flex-1' : 'cursor-pointer',
             isBeforeNow && postList.length === 0 && 'col-calendar',
             // the "Date passed" hint is wider than a phone month cell
@@ -1070,23 +1086,16 @@ export const CalendarColumn: FC<{
           )}
         >
           {loading && (
-            <div className="h-full w-full p-[5px] animate-pulse absolute left-0 top-0 z-[50]">
-              <div className="h-full w-full bg-newSettings rounded-[10px]" />
+            <div className="h-full w-full p-[4px] animate-pulse absolute left-0 top-0 z-[50]">
+              <div className="h-full w-full bg-newBgLineColor rounded-[8px]" />
             </div>
           )}
           {list.map((post) => (
             <div
               key={post.id}
-              className={clsx(
-                'text-textColor p-[2.5px] relative flex flex-col justify-center items-center'
-              )}
+              className="relative flex flex-col justify-center items-center"
             >
-              <div
-                className={clsx(
-                  'relative w-full flex flex-col items-center p-[2.5px]',
-                  display === 'month' && 'mobile:p-0'
-                )}
-              >
+              <div className="relative w-full flex flex-col items-center">
                 <CalendarItem
                   display={display as 'day' | 'week' | 'month'}
                   isBeforeNow={isBeforeNow}
@@ -1107,22 +1116,18 @@ export const CalendarColumn: FC<{
           ))}
           {!showAll && postList.length > 3 && (
             <div
-              className="text-center hover:underline py-[5px] text-textColor"
+              className="self-start px-[6px] py-[2px] rounded-[6px] text-[11px] font-[600] text-textItemBlur hover:text-newTextColor hover:bg-boxHover cursor-pointer mobile:self-center"
               onClick={showAllFunc}
             >
+              +{postList.length - 3}{' '}
               <span className={clsx(display === 'month' && 'mobile:hidden')}>
-                {t('show_more', '+ Show more')} ({postList.length - 3})
+                {t('more', 'more')}
               </span>
-              {display === 'month' && (
-                <span className="hidden mobile:inline">
-                  +{postList.length - 3}
-                </span>
-              )}
             </div>
           )}
           {showAll && postList.length > 3 && (
             <div
-              className="text-center hover:underline py-[5px]"
+              className="self-start px-[6px] py-[2px] rounded-[6px] text-[11px] font-[600] text-textItemBlur hover:text-newTextColor hover:bg-boxHover cursor-pointer mobile:self-center"
               onClick={showLessFunc}
             >
               <span className={clsx(display === 'month' && 'mobile:hidden')}>
@@ -1136,34 +1141,30 @@ export const CalendarColumn: FC<{
         </div>
         {!isBeforeNow && (
           <div
-            className="pb-[2.5px] px-[5px] flex-1 flex"
+            className="p-[4px] mobile:p-[2px] flex-1 flex"
             onClick={integrations.length ? addModal : addProvider}
           >
             <div
               className={clsx(
                 display === ('month' as any)
-                  ? 'flex-1 min-h-[40px] w-full'
+                  ? 'flex-1 min-h-[24px] w-full'
                   : !postList.length
-                  ? 'min-h-full w-full p-[5px]'
-                  : 'min-h-[40px] w-full',
-                'flex items-center justify-center cursor-pointer pb-[2.5px]'
+                  ? 'min-h-full w-full'
+                  : 'min-h-[24px] w-full',
+                'flex items-center justify-center cursor-pointer'
               )}
             >
               {display !== 'day' && (
-                <div
-                  className={clsx(
-                    'group hover:before:h-[30px] w-full h-full rounded-[10px] flex justify-center items-center text-white'
-                  )}
-                >
+                <div className="group w-full h-full flex justify-center items-center">
                   {/* z-[16]: above the now line (z-[15]), under the sticky day headers (z-[20]) */}
                   <div
-                    className={`group-hover:before:content-["+"] pb-[5px] flex justify-center items-center rounded-[8px] transition-all group-hover:bg-btnPrimary w-full h-full max-w-[40px] max-h-[40px] relative z-[16]`}
+                    className={`group-hover:before:content-["+"] flex justify-center items-center rounded-[6px] transition-colors w-full h-full min-h-[20px] text-[16px] font-[500] leading-none text-textItemFocused group-hover:bg-boxFocused relative z-[16]`}
                   />
                 </div>
               )}
               {display === 'day' && (
                 <div
-                  className={`group/day w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-seventh flex justify-center items-center gap-[20px] mobile:gap-[12px]`}
+                  className={`group/day w-full h-full rounded-[8px] px-[12px] py-[10px] flex-wrap transition-colors hover:bg-boxHover flex justify-start items-center gap-[14px] mobile:gap-[10px]`}
                 >
                   {/* the channels are faded until the slot is hovered, a brand
                       mark can't be: it only shows with the hover (see isBrandMark) */}
@@ -1172,13 +1173,13 @@ export const CalendarColumn: FC<{
                       className={clsx(
                         'relative',
                         !isBrandMark(selectedIntegrations.identifier) &&
-                          'opacity-30 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
+                          'opacity-40 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
                       )}
                       key={selectedIntegrations.id}
                     >
                       <div
                         className={clsx(
-                          'relative w-[34px] h-[34px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
+                          'relative w-[30px] h-[30px] rounded-full flex justify-center items-center filter transition-all duration-300'
                         )}
                       >
                         <SafeImage
@@ -1186,19 +1187,19 @@ export const CalendarColumn: FC<{
                             selectedIntegrations.picture || '/no-picture.jpg'
                           }
                           className={clsx(
-                            'rounded-[8px]',
+                            'rounded-full',
                             isBrandMark(selectedIntegrations.identifier) &&
-                              'opacity-30 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
+                              'opacity-40 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
                           )}
                           alt={selectedIntegrations.identifier}
-                          width={32}
-                          height={32}
+                          width={30}
+                          height={30}
                         />
                         <PlatformIcon
                           identifier={selectedIntegrations.identifier}
-                          size={20}
-                          className="absolute z-10 -bottom-[5px] -end-[5px]"
-                          iconClassName="rounded-[8px] border border-fifth"
+                          size={14}
+                          className="absolute z-10 -bottom-[3px] -end-[4px]"
+                          iconClassName="rounded-full ring-2 ring-newBgColorInner"
                           markClassName="bg-newBgColorInner hidden group-hover/day:flex"
                         />
                       </div>
@@ -1246,7 +1247,6 @@ const CalendarItem: FC<{
     state,
     display,
     deletePost,
-    showTime,
     missingRelease,
     openPost,
     integrations,
@@ -1281,43 +1281,115 @@ const CalendarItem: FC<{
     }),
     []
   );
+  const compact = display === 'month';
+  const time = fromUtc(post.publishDate).format(
+    isUSCitizen() ? 'h:mm A' : 'HH:mm'
+  );
+  const actionClass =
+    'w-[22px] h-[22px] rounded-[6px] flex items-center justify-center cursor-pointer text-textItemBlur hover:text-newTextColor hover:bg-boxHover [&_svg]:w-[13px] [&_svg]:h-[13px]';
+  // the channel avatar with its platform icon. A past post is grayed out as a
+  // whole, a brand mark can't be: its avatar, text and time are instead (see
+  // isBrandMark). It is also bigger than this avatar, so it sits next to it
+  // and not on it (above the now line, z-[15]), and the avatar-only cards of
+  // the phone month view go without it
+  const avatar = (
+    <div
+      className={clsx(
+        'relative shrink-0',
+        brandMark &&
+          (compact
+            ? 'flex items-center'
+            : 'flex flex-col items-start gap-[3px]')
+      )}
+    >
+      <img
+        className={clsx(
+          'rounded-full object-cover',
+          // a month chip is too narrow for both, the mark stands for the channel
+          compact && brandMark && 'hidden mobile:block',
+          compact
+            ? 'w-[16px] h-[16px] mobile:w-[20px] mobile:h-[20px]'
+            : 'w-[18px] h-[18px]',
+          isBeforeNow && brandMark && '!grayscale'
+        )}
+        src={post.integration.picture! || '/no-picture.jpg'}
+        alt={post.integration?.name || ''}
+      />
+      <PlatformIcon
+        identifier={post.integration?.providerIdentifier}
+        size={compact ? 9 : 10}
+        inactive={isBeforeNow}
+        className={clsx(
+          brandMark
+            ? 'relative z-[16]'
+            : 'absolute z-10 -bottom-[2px] -end-[3px]'
+        )}
+        iconClassName="rounded-full ring-[1.5px] ring-newBgColorInner"
+        markClassName={clsx('bg-newBgColorInner', compact && 'mobile:hidden')}
+      />
+    </div>
+  );
+  const status =
+    state === 'ERROR' ? (
+      <div
+        className={clsx(
+          'shrink-0 w-[14px] h-[14px] rounded-full bg-red-500 flex items-center justify-center text-white text-[9px] font-[700] cursor-pointer',
+          compact && 'mobile:hidden'
+        )}
+        data-tooltip-id="tooltip"
+        data-tooltip-class-name="!max-w-[400px] break-words"
+        data-tooltip-content={
+          post.error || 'An error occurred while publishing this post'
+        }
+      >
+        !
+      </div>
+    ) : state === 'PUBLISHED' ? (
+      <div
+        className={clsx(
+          'shrink-0 w-[14px] h-[14px] rounded-full bg-emerald-500 flex items-center justify-center text-white',
+          compact && 'mobile:hidden'
+        )}
+        data-tooltip-id="tooltip"
+        data-tooltip-content={t('published', 'Published')}
+      >
+        <svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 6.2 5 8.5l4.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+    ) : state === 'DRAFT' ? (
+      display === 'day' ? (
+        <div className="shrink-0 h-[16px] px-[5px] rounded-[4px] bg-newBgLineColor text-textItemBlur text-[10px] font-[600] leading-[16px] uppercase tracking-[0.04em]">
+          {t('draft', 'Draft')}
+        </div>
+      ) : (
+        // narrow cells: a pencil dot, the tooltip names it
+        <div
+          className={clsx(
+            'shrink-0 w-[14px] h-[14px] rounded-full bg-textItemBlur text-newBgColorInner flex items-center justify-center',
+            compact && 'mobile:hidden'
+          )}
+          data-tooltip-id="tooltip"
+          data-tooltip-content={t('draft', 'Draft')}
+        >
+          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 20h4L19 9l-4-4L4 16v4Z" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+          </svg>
+        </div>
+      )
+    ) : null;
+  const text =
+    stripHtmlValidation('none', post.content, false, true, false) ||
+    t('no_content', 'no content');
   return (
     <div
       // @ts-ignore
       ref={dragRef}
-      className={clsx(
-        'w-full flex h-full flex-1 flex-col group',
-        'relative',
-        state === 'ERROR' && 'rounded-[10px] ring-2 ring-red-500',
-        state === 'PUBLISHED' && 'rounded-[10px] ring-2 ring-green-500'
-      )}
+      className="w-full flex flex-col relative group/post"
       style={{
         opacity,
       }}
     >
-      {state === 'ERROR' && (
-        <div
-          className={clsx(
-            'absolute -top-[6px] -start-[6px] z-20 w-[18px] h-[18px] rounded-full bg-red-500 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer',
-            display === 'month' && 'mobile:hidden'
-          )}
-          data-tooltip-id="tooltip"
-          data-tooltip-class-name="!max-w-[400px] break-words"
-          data-tooltip-content={post.error || 'An error occurred while publishing this post'}
-        >
-          !
-        </div>
-      )}
-      {state === 'PUBLISHED' && (
-        <div
-          className={clsx(
-            'absolute -top-[6px] -start-[6px] z-20 w-[18px] h-[18px] rounded-full bg-green-500 flex items-center justify-center text-white text-[11px] font-bold',
-            display === 'month' && 'mobile:hidden'
-          )}
-        >
-          ✓
-        </div>
-      )}
       {showCreationMethodBadge && (
         <div className="absolute -bottom-[4px] -right-[4px] z-10">
           <CreationMethodBadge
@@ -1326,95 +1398,46 @@ const CalendarItem: FC<{
           />
         </div>
       )}
+      {/* the post actions float over the top of the card while it is hovered */}
       <div
         className={clsx(
-          'text-white text-[11px] max-h-[24px] h-[24px] min-h-[24px] w-full rounded-tr-[10px] rounded-tl-[10px] flex items-center justify-center gap-[6px] px-[5px] bg-btnPrimary',
-          display === 'month' && 'mobile:hidden'
+          'hidden group-hover/post:flex absolute -top-[13px] end-[4px] z-[19] h-[26px] items-center gap-[1px] px-[2px] rounded-[8px] bg-newBgColorInner border border-newBorder shadow-[0_4px_12px_rgba(16,24,40,0.14)]',
+          compact && 'mobile:!hidden'
         )}
-        style={{
-          backgroundColor: post?.tags?.[0]?.tag?.color,
-        }}
       >
-        <div
-          className={clsx(
-            post?.tags?.[0]?.tag?.color ? 'text-shadow-tags' : '',
-            'group-hover:hidden cursor-pointer'
-          )}
-        >
-          {post.tags.map((p) => p.tag.name).join(', ')}
-        </div>
         {copyDebugJson && (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-            )}
-            onClick={copyDebugJson}
-          >
+          <div className={actionClass} onClick={copyDebugJson}>
             <CopyDebug />
           </div>
         )}
         {(state === 'PUBLISHED' || state === 'ERROR') &&
           !post.intervalInDays &&
           post.releaseURL?.startsWith('http') && (
-            <div
-              className={clsx(
-                'hidden group-hover:block hover:underline cursor-pointer',
-                post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-              )}
-              onClick={openPost}
-            >
+            <div className={actionClass} onClick={openPost}>
               <OpenPost />
             </div>
-          )}{' '}
+          )}
         {((post.integration.providerIdentifier === 'x' && disableXAnalytics) || !post.releaseId || (state !== 'PUBLISHED' && state !== 'ERROR')) ? (
           <></>
         ) : post.releaseId === 'missing' && missingRelease ? (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-            )}
-            onClick={missingRelease}
-          >
+          <div className={actionClass} onClick={missingRelease}>
             <Statistics />
           </div>
         ) : post.releaseId !== 'missing' ? (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-            )}
-            onClick={statistics}
-          >
+          <div className={actionClass} onClick={statistics}>
             <Statistics />
           </div>
         ) : (
           <></>
-        )}{' '}
-        <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer',
-            post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-          )}
-          onClick={preview}
-        >
+        )}
+        <div className={actionClass} onClick={preview}>
           <Preview />
         </div>
-        <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer',
-            post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-          )}
-          onClick={duplicatePost}
-        >
+        <div className={actionClass} onClick={duplicatePost}>
           <Duplicate />
         </div>
         <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer text-red-500',
-            post?.tags?.[0]?.tag?.color && 'text-shadow-tags'
-          )}
+          className={clsx(actionClass, 'hover:!text-red-500')}
           onClick={deletePost}
         >
           <DeletePost />
@@ -1423,73 +1446,93 @@ const CalendarItem: FC<{
       <div
         onClick={editPost}
         title={client?.name || undefined}
-        style={accent ? { boxShadow: `inset 3px 0 0 ${accent}` } : undefined}
+        style={
+          accent
+            ? {
+                borderInlineStartColor: accent,
+                backgroundColor: `color-mix(in srgb, ${accent} 9%, var(--new-bgColorInner))`,
+              }
+            : undefined
+        }
         className={clsx(
-          'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newColColor',
-          'relative',
-          display === 'month' &&
-            'mobile:p-[4px] mobile:rounded-[10px] mobile:justify-center',
+          'relative w-full flex rounded-[8px] border bg-newBgColorInner cursor-pointer text-start transition-shadow hover:shadow-[0_2px_8px_rgba(16,24,40,0.10)]',
+          accent && 'border-s-[3px]',
+          state === 'ERROR' ? 'border-red-500/50' : 'border-newBorder',
+          compact
+            ? 'items-center gap-[5px] px-[5px] py-[3px] mobile:justify-center mobile:px-[2px] mobile:py-[2px] mobile:border-s'
+            : 'flex-col gap-[4px] px-[8px] tablet:px-[6px] py-[6px]',
           isBeforeNow && !brandMark && '!grayscale'
         )}
       >
-        {/* a past post is grayed out as a whole, a brand mark can't be: its
-            avatar, text and time are instead (see isBrandMark). It is also
-            bigger than this avatar, so it sits under it and not on it (above
-            the now line, z-[15]), and the avatar-only cards of the phone month
-            view go without it */}
-        <div
-          className={clsx(
-            'relative min-w-[20px]',
-            brandMark && 'flex flex-col items-start gap-[3px] shrink-0'
-          )}
-        >
-          <img
-            className={clsx(
-              'w-[20px] h-[20px] rounded-[8px]',
-              isBeforeNow && brandMark && '!grayscale'
-            )}
-            src={post.integration.picture! || '/no-picture.jpg'}
-          />
-          <PlatformIcon
-            identifier={post.integration?.providerIdentifier}
-            size={12}
-            inactive={isBeforeNow}
-            className={clsx(
-              brandMark ? 'relative z-[16]' : 'absolute z-10 top-[10px] end-0'
-            )}
-            iconClassName="w-[12px] h-[12px] rounded-[8px] border border-fifth"
-            markClassName={clsx(
-              'bg-newColColor',
-              display === 'month' && 'mobile:hidden'
-            )}
-          />
-        </div>
-        <div
-          className={clsx(
-            'w-full flex-1 flex flex-col min-h-[40px]',
-            display === 'month' && 'mobile:hidden',
-            isBeforeNow && brandMark && '!grayscale'
-          )}
-        >
-          <div className="text-start">
-            {state === 'DRAFT' ? t('draft', 'Draft') + ': ' : ''}
-          </div>
-            <div className="w-full relative">
-              <div className="absolute top-0 start-0 w-full text-ellipsis break-words line-clamp-1 text-start">
-                {stripHtmlValidation('none', post.content, false, true, false) ||
-                  t('no_content', 'no content')}
-              </div>
+        {compact ? (
+          <>
+            {avatar}
+            <div
+              className={clsx(
+                'flex-1 min-w-0 flex items-center gap-[5px] mobile:hidden',
+                isBeforeNow && brandMark && '!grayscale'
+              )}
+            >
+              <span className="text-[11px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap">
+                {time}
+              </span>
+              <span className="flex-1 min-w-0 truncate text-[12px] text-newTextColor">
+                {text}
+              </span>
             </div>
-        </div>
-        {showTime && (
-          <div
-            className={clsx(
-              'text-textColor/50 text-[12px] whitespace-nowrap flex items-center',
-              isBeforeNow && brandMark && '!grayscale'
+            {status}
+          </>
+        ) : (
+          <>
+            <div
+              className={clsx(
+                'flex gap-[5px] tablet:gap-[4px] min-w-0',
+                brandMark ? 'items-start' : 'items-center'
+              )}
+            >
+              {avatar}
+              <span
+                className={clsx(
+                  'min-w-0 truncate text-[11px] tablet:text-[10px] leading-[18px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap',
+                  isBeforeNow && brandMark && '!grayscale'
+                )}
+              >
+                {time}
+              </span>
+              <span className="flex-1" />
+              {display === 'week' ? (
+                // a week cell is narrow: the state sits on the corner
+                !!status && (
+                  <div className="absolute -top-[5px] -end-[5px] z-[17] flex rounded-full bg-newBgColorInner ring-2 ring-newBgColorInner">
+                    {status}
+                  </div>
+                )
+              ) : (
+                status
+              )}
+            </div>
+            <div
+              className={clsx(
+                'text-[12px] leading-[16px] text-newTextColor break-words line-clamp-2',
+                isBeforeNow && brandMark && '!grayscale'
+              )}
+            >
+              {text}
+            </div>
+            {post.tags.length > 0 && (
+              <div className="flex flex-wrap gap-[4px]">
+                {post.tags.map((p) => (
+                  <span
+                    key={p.tag.name}
+                    className="max-w-full truncate h-[16px] px-[6px] rounded-full text-[10px] font-[600] leading-[16px] text-white text-shadow-tags bg-btnPrimary"
+                    style={{ backgroundColor: p.tag.color }}
+                  >
+                    {p.tag.name}
+                  </span>
+                ))}
+              </div>
             )}
-          >
-            {fromUtc(post.publishDate).format(isUSCitizen() ? 'hh:mm A' : 'HH:mm')}
-          </div>
+          </>
         )}
       </div>
     </div>

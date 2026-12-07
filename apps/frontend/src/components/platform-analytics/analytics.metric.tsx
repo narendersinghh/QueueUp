@@ -86,13 +86,25 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
       <>
         <span
           className={clsx(
-            'inline-flex items-center gap-[2px] px-[6px] rounded-[6px] font-[600] whitespace-nowrap shrink-0',
+            'inline-flex items-center gap-[2px] h-[20px] px-[6px] rounded-full text-[12px] font-[600] whitespace-nowrap shrink-0 tabular-nums',
             change >= 0
-              ? 'text-[#32d583] bg-[#32d583]/10'
-              : 'text-[#f97066] bg-[#f97066]/10'
+              ? 'text-[#067647] bg-[#12b76a]/[0.12] dark:text-[#47cd89]'
+              : 'text-[#b42318] bg-[#f04438]/[0.12] dark:text-[#f97066]'
           )}
         >
-          {change >= 0 ? '▲' : '▼'}{' '}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={change >= 0 ? undefined : 'rotate-180'}
+          >
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
           {Math.abs(change) >= 1000 ? '>999' : Math.abs(change).toFixed(1)}%
         </span>
         <span
@@ -151,28 +163,30 @@ export const MetricTile: FC<{
   const value = metricTotal(metric);
   const className = clsx(
     extraClassName,
-    'relative flex flex-col gap-[6px] p-[16px] min-w-0 text-start bg-newTableHeader',
-    onClick && 'cursor-pointer transition-colors hover:bg-boxHover',
-    selected && 'bg-boxHover'
+    'relative flex flex-col gap-[8px] p-[16px] min-w-0 text-start bg-newBgColorInner border rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors',
+    selected
+      ? 'border-newTableTextFocused ring-[3px] ring-brand-blue/10'
+      : 'border-newBorder',
+    onClick && !selected && 'cursor-pointer hover:border-newSep'
   );
 
   const content = (
     <>
-      <div className="text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur truncate">
-        {metric.label}
+      <div className="flex items-center gap-[6px] text-[13px] font-[500] text-textItemBlur min-w-0">
+        <span className="truncate">{metric.label}</span>
+        {selected && (
+          <span className="ms-auto w-[6px] h-[6px] rounded-full bg-newTableTextFocused shrink-0" />
+        )}
       </div>
       <div
-        className="text-[26px] leading-[32px] font-[600] tabular-nums"
+        className="font-heading text-[28px] leading-[32px] font-[650] tracking-[-0.02em] tabular-nums truncate"
         title={formatMetric(value, metric, false)}
       >
         {formatMetric(value, metric)}
       </div>
-      <div className="flex items-center gap-[6px] min-h-[18px] text-[12px] text-textItemBlur min-w-0">
+      <div className="flex items-center gap-[6px] min-h-[20px] text-[12px] text-textItemBlur min-w-0">
         <TileContext metric={metric} value={value} />
       </div>
-      {selected && (
-        <div className="absolute start-0 end-0 bottom-0 h-[2px] bg-btnPrimary" />
-      )}
     </>
   );
 

@@ -12,6 +12,10 @@ import {
   browserTimezone,
   isTimezone,
 } from '@gitroom/frontend/components/layout/set.timezone';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 const dateMetrics = [
   { label: 'AM:PM', value: 'US' },
   { label: '24 hours', value: 'GLOBAL' },
@@ -57,24 +61,50 @@ const MetricComponent = () => {
     []
   );
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">Date Metrics</div>
-      <Select name="metric" disableForm={true} label="" onChange={changeMetric} value={currentMetric ? 'US' : 'GLOBAL'}>
-        {dateMetrics.map((metric) => (
-          <option
-            key={metric.value}
-            value={metric.value}
+    <SettingsSection title={t('date_and_time', 'Date & time')}>
+      <SettingsRow
+        label={t('date_metrics', 'Date Metrics')}
+        description={t(
+          'date_metrics_description',
+          'Show times in the 12-hour (AM/PM) or 24-hour clock.'
+        )}
+        htmlFor="settings-metric"
+      >
+        <div className="w-[280px] mobile:w-full">
+          <Select
+            id="settings-metric"
+            name="metric"
+            disableForm={true}
+            hideErrors={true}
+            label=""
+            className="w-full"
+            onChange={changeMetric}
+            value={currentMetric ? 'US' : 'GLOBAL'}
           >
-            {metric.label}
-          </option>
-        ))}
-      </Select>
-
-      <div className="mt-[4px]">{t('timezone', 'Timezone')}</div>
+            {dateMetrics.map((metric) => (
+              <option key={metric.value} value={metric.value}>
+                {metric.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        label={t('timezone', 'Timezone')}
+        description={t(
+          'timezone_description',
+          'Posts are scheduled and shown in this timezone.'
+        )}
+        htmlFor="settings-timezone"
+      >
+        <div className="w-[280px] mobile:w-full">
       <Select
+        id="settings-timezone"
         name="timezone"
         disableForm={true}
+        hideErrors={true}
         label=""
+        className="w-full"
         onChange={changeTimezone}
         value={timezone}
       >
@@ -90,7 +120,9 @@ const MetricComponent = () => {
           </option>
         ))}
       </Select>
-    </div>
+        </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

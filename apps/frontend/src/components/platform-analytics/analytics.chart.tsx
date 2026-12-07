@@ -51,9 +51,17 @@ export const AnalyticsChart: FC<{
       return;
     }
 
-    const dark = mode === 'dark';
-    const text = dark ? '#999999' : '#777b7f';
-    const grid = dark ? '#2b2b2b' : '#e7e9eb';
+    // the theme tokens of the card the chart sits in (Mix, Light and Dark)
+    const style = getComputedStyle(ref.current);
+    const token = (name: string, fallback: string) =>
+      style.getPropertyValue(name).trim() || fallback;
+    const line = token('--new-chart-1', '#257de0');
+    const text = token('--new-textItemBlur', '#626879');
+    const grid = token('--new-table-border', '#e6e8ee');
+    const surface = token('--new-bgColorInner', '#ffffff');
+    const title = `rgb(${token('--new-textColor', '22 25 37')
+      .split(' ')
+      .join(',')})`;
 
     const chart = new DrawChart(ref.current, {
       type: 'line',
@@ -63,30 +71,16 @@ export const AnalyticsChart: FC<{
           {
             label: metric.label,
             data: points.map((point) => point.value),
-            borderColor: '#101ec5',
+            borderColor: line,
             borderWidth: 2,
-            // the fill fades over the chart area, known once the chart is laid out
-            backgroundColor(context) {
-              const { ctx, chartArea } = context.chart;
-              if (!chartArea) {
-                return 'transparent';
-              }
-              const gradient = ctx.createLinearGradient(
-                0,
-                chartArea.top,
-                0,
-                chartArea.bottom
-              );
-              gradient.addColorStop(0, 'rgba(97, 43, 211, 0.15)');
-              gradient.addColorStop(1, 'rgba(97, 43, 211, 0)');
-              return gradient;
-            },
+            // a flat tint of the line under it
+            backgroundColor: `${line}12`,
             fill: true,
-            tension: 0.3,
+            tension: 0.35,
             pointRadius: 0,
-            pointHoverRadius: 4,
-            pointHoverBackgroundColor: '#101ec5',
-            pointHoverBorderColor: dark ? '#1e1d1d' : '#ffffff',
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: line,
+            pointHoverBorderColor: surface,
             pointHoverBorderWidth: 2,
           },
           {
@@ -109,12 +103,15 @@ export const AnalyticsChart: FC<{
           mode: 'index',
           intersect: false,
         },
+        layout: { padding: { top: 4 } },
         scales: {
           x: {
             grid: { display: false },
-            border: { display: false },
+            border: { display: true, color: grid },
             ticks: {
               color: text,
+              font: { size: 12 },
+              padding: 8,
               maxTicksLimit: 7,
               maxRotation: 0,
               callback(value) {
@@ -124,10 +121,12 @@ export const AnalyticsChart: FC<{
           },
           y: {
             beginAtZero: true,
-            grid: { color: grid },
-            border: { display: false },
+            grid: { color: grid, drawTicks: false },
+            border: { display: false, dash: [3, 3] },
             ticks: {
               color: text,
+              font: { size: 12 },
+              padding: 10,
               maxTicksLimit: 5,
               callback(value) {
                 return formatMetric(Number(value), metric);
@@ -138,13 +137,14 @@ export const AnalyticsChart: FC<{
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: dark ? '#1e1d1d' : '#ffffff',
-            titleColor: dark ? '#ffffff' : '#000000',
-            bodyColor: dark ? '#9c9c9c' : '#777b7f',
+            backgroundColor: surface,
+            titleColor: title,
+            bodyColor: text,
             borderColor: grid,
             borderWidth: 1,
             padding: 10,
-            cornerRadius: 8,
+            cornerRadius: 10,
+            titleFont: { weight: 600 },
             displayColors: false,
             callbacks: {
               title(items) {
@@ -169,9 +169,21 @@ export const AnalyticsChart: FC<{
   }, [points, average, metric, mode]);
 
   return (
-    <div className="flex flex-col gap-[12px]">
-      <div className="flex items-center justify-between gap-[12px] text-[13px]">
-        <div className="font-[600] text-[15px]">{metric.label}</div>
+    <div className="flex flex-col gap-[16px]">
+      <div className="flex items-center justify-between gap-[12px] text-[13px] flex-wrap">
+        <div className="flex items-center gap-[16px] min-w-0">
+          <div className="font-[600] text-[14px] truncate">{metric.label}</div>
+          <div className="flex items-center gap-[12px] text-[12px] text-textItemBlur mobile:hidden">
+            <span className="flex items-center gap-[6px]">
+              <span className="w-[10px] h-[2px] rounded-full bg-newChart1" />
+              {metric.label}
+            </span>
+            <span className="flex items-center gap-[6px]">
+              <span className="w-[10px] border-t border-dashed border-textItemBlur" />
+              {t('analytics_average', 'Average')}
+            </span>
+          </div>
+        </div>
         {peak && (
           <div className="text-textItemBlur">
             {t('analytics_peak', 'Peak {{value}} on {{date}}', {

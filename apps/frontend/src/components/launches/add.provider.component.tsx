@@ -48,16 +48,17 @@ export const AddProviderButton: FC<{
   const t = useT();
 
   return (
-    <div className="flex group-[.sidebar]:block gap-[8px]">
+    <div className="flex flex-1 group-[.sidebar]:flex-col gap-[6px]">
       <button
-        className="flex-1 group-[.sidebar]:w-[100%] group-[.sidebar]:flex-none text-btnText bg-btnSimple h-[44px] pt-[12px] pb-[14px] ps-[16px] pe-[20px] justify-center items-center flex rounded-[8px] gap-[8px]"
+        type="button"
+        className="flex-1 group-[.sidebar]:w-full group-[.sidebar]:flex-none h-[34px] mobile:h-[40px] group-[.sidebar]:h-[40px] px-[12px] group-[.sidebar]:px-0 text-btnText bg-btnSimple border border-newBorder hover:bg-boxHover justify-center items-center flex rounded-[8px] gap-[7px] text-[13px] font-[500] transition-colors"
         onClick={add}
       >
         <div>
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="20"
-            height="20"
+            width="16"
+            height="16"
             viewBox="0 0 20 20"
             fill="none"
           >
@@ -70,7 +71,7 @@ export const AddProviderButton: FC<{
             />
           </svg>
         </div>
-        <div className="text-start text-[14px] group-[.sidebar]:hidden">
+        <div className="text-start whitespace-nowrap group-[.sidebar]:hidden">
           {t('add_channel', 'Add Channel')}
         </div>
       </button>
@@ -81,12 +82,14 @@ export const AddProviderButton: FC<{
           'invite_link',
           'Send Invite Link to a customer to add channel'
         )}
-        className="group-[.sidebar]:hidden min-h-[44px] min-w-[44px] bg-btnSimple justify-center items-center flex rounded-[8px] cursor-pointer"
+        type="button"
+        aria-label={t('invite_link', 'Send Invite Link to a customer to add channel')}
+        className="group-[.sidebar]:hidden h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] text-textItemBlur hover:text-newTextColor bg-btnSimple border border-newBorder hover:bg-boxHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="20"
+          width="16"
+          height="16"
           viewBox="0 0 16 16"
           fill="none"
         >

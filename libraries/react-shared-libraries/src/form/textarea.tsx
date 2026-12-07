@@ -40,7 +40,7 @@ export const Textarea: FC<
         props.disabled && 'opacity-50'
       )}
     >
-      <div className={`text-[14px]`}>
+      <div className="text-[13px] leading-[18px] font-[500] text-newTextColor">
         <TranslatedLabel
           label={label}
           translationKey={translationKey}
@@ -50,12 +50,12 @@ export const Textarea: FC<
       <textarea
         {...(disableForm ? {} : form.register(props.name))}
         className={clsx(
-          'bg-input min-h-[150px] p-[16px] outline-none border-fifth border rounded-[4px] text-inputText placeholder-inputText',
+          'bg-newBgColorInner min-h-[150px] px-[12px] py-[10px] outline-none border-newBorder border rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur transition-[border-color,box-shadow] duration-150 hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30',
           className
         )}
         {...rest}
       />
-      <div className="text-red-400 text-[12px]">{err || <>&nbsp;</>}</div>
+      <div className="text-red-600 dark:text-red-400 text-[12px] leading-[16px]">{err || <>&nbsp;</>}</div>
     </div>
   );
 };

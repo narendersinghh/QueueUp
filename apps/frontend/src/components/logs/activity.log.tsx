@@ -295,7 +295,7 @@ export const ActivityLog: FC = () => {
 
       <div
         className={clsx(
-          'border border-newTableBorder rounded-[12px] bg-newBgColorInner overflow-hidden transition-opacity',
+          'border border-newBorder rounded-[12px] bg-newBgColorInner shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden transition-opacity',
           isValidating && !isLoading && 'opacity-70'
         )}
       >

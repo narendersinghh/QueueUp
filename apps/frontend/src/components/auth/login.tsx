@@ -71,11 +71,14 @@ export function Login() {
       <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="flex flex-col flex-1">
           <div>
-            <h1 className="text-[40px] font-[500] -tracking-[0.8px] text-start cursor-pointer">
+            <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor">
               {t('sign_in', 'Sign In')}
             </h1>
+            <p className="mt-[6px] text-[14px] text-textItemBlur">
+              {t('sign_in_subtitle', 'Welcome back. Sign in to your workspace.')}
+            </p>
           </div>
-          <div className="text-[14px] mt-[32px] mb-[12px]">
+          <div className="text-[13px] font-[500] text-textItemBlur mt-[28px] mb-[10px]">
             {t('continue_with', 'Continue With')}
           </div>
           <div className="flex flex-col">
@@ -91,16 +94,13 @@ export function Login() {
                 {billingEnabled && <WalletProvider />}
               </div>
             )}
-            <div className="h-[20px] mb-[24px] mt-[24px] relative">
-              <div className="absolute w-full h-[1px] bg-fifth top-[50%] -translate-y-[50%]" />
-              <div
-                className={`absolute z-[1] justify-center items-center w-full start-0 -top-[4px] flex`}
-              >
-                <div className="px-[16px]">{t('or', 'or')}</div>
-              </div>
+            <div className="flex items-center gap-[12px] my-[20px] text-[12px] font-[500] uppercase tracking-[0.06em] text-textItemBlur">
+              <div className="flex-1 h-[1px] bg-newBorder" />
+              <div>{t('or', 'or')}</div>
+              <div className="flex-1 h-[1px] bg-newBorder" />
             </div>
-            <div className="flex flex-col gap-[12px]">
-              <div className="text-textColor">
+            <div className="flex flex-col gap-[4px]">
+              <div className="text-newTextColor flex flex-col gap-[2px]">
                 <Input
                   label="Email"
                   translationKey="label_email"
@@ -119,7 +119,7 @@ export function Login() {
               </div>
               {notActivated && (
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-[10px] p-4 mb-4">
-                  <p className="text-amber-400 text-sm mb-2">
+                  <p className="text-amber-700 dark:text-amber-400 text-sm mb-2">
                     {t(
                       'account_not_activated',
                       'Your account is not activated yet. Please check your email for the activation link.'
@@ -127,34 +127,34 @@ export function Login() {
                   </p>
                   <Link
                     href="/auth/activate"
-                    className="text-amber-400 underline hover:font-bold text-sm"
+                    className="text-amber-700 dark:text-amber-400 underline hover:font-bold text-sm"
                   >
                     {t('resend_activation_email', 'Resend Activation Email')}
                   </Link>
                 </div>
               )}
-              <div className="text-center mt-6">
+              <div className="flex justify-end -mt-[4px]">
+                <Link
+                  href="/auth/forgot"
+                  className="text-[13px] text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer"
+                >
+                  {t('forgot_password', 'Forgot password')}
+                </Link>
+              </div>
+              <div className="text-center mt-[16px]">
                 <div className="w-full flex">
                   <Button
                     type="submit"
-                    className="flex-1 rounded-[10px] !h-[52px]"
+                    className="flex-1 !h-[44px]"
                     loading={loading}
                   >
                     {t('sign_in_1', 'Sign in')}
                   </Button>
                 </div>
-                <p className="mt-4 text-sm">
+                <p className="mt-[20px] text-[14px] text-textItemBlur">
                   {t('don_t_have_an_account', "Don't Have An Account?")}&nbsp;
-                  <Link href="/auth" className="underline cursor-pointer">
+                  <Link href="/auth" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
                     {t('sign_up', 'Sign Up')}
-                  </Link>
-                </p>
-                <p className="mt-4 text-sm">
-                  <Link
-                    href="/auth/forgot"
-                    className="underline hover:font-bold cursor-pointer"
-                  >
-                    {t('forgot_password', 'Forgot password')}
                   </Link>
                 </p>
               </div>

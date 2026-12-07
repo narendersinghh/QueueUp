@@ -19,6 +19,16 @@ import {
   MAX_HASHTAGS,
   normalizeHashtags,
 } from '@gitroom/helpers/utils/hashtags';
+import {
+  SettingsBadge,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsIcon,
+  SettingsItem,
+  SettingsSection,
+  dangerButton,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 export interface HashtagGroup {
   id: string;
@@ -61,7 +71,7 @@ export const HashtagChips: FC<{ hashtags: string[] }> = ({ hashtags }) => {
       {hashtags.map((tag) => (
         <div
           key={tag}
-          className="bg-newColColor rounded-[6px] px-[8px] py-[2px] text-[12px] text-newTextColor/80"
+          className="bg-newBgLineColor rounded-[6px] px-[8px] py-[2px] text-[12px] text-newTextColor/80"
         >
           {tag}
         </div>
@@ -129,18 +139,32 @@ export const HashtagGroupsComponent: FC<{
     [mutate, t]
   );
 
+  const addButton = (
+    <Button className={smallButton} onClick={addGroup()}>
+      <span className="flex items-center gap-[6px]">
+        <SettingsIcon name="plus" size={16} />
+        {t('add_a_hashtag_group', 'Add a hashtag group')}
+      </span>
+    </Button>
+  );
+
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('hashtag_groups', 'Hashtag groups')}</h3>
-      <div className="text-customColor18 mt-[4px]">
-        {t(
-          'hashtag_groups_description',
-          'Save sets of hashtags, for all your customers or for one of them, and add them to your posts in one click.'
-        )}
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] mobile:p-[12px] flex gap-[24px]">
-        <div className="flex flex-col w-full gap-[12px]">
-          {!!data?.length && (
+    <div className="flex flex-col gap-[16px]">
+      {!appendHashtags && (
+        <SettingsHeader
+          title={t('hashtag_groups', 'Hashtag groups')}
+          description={t(
+            'hashtag_groups_description',
+            'Save sets of hashtags, for all your customers or for one of them, and add them to your posts in one click.'
+          )}
+        />
+      )}
+      <SettingsSection
+        title={t('your_hashtag_groups', 'Your hashtag groups')}
+        action={!!data?.length && addButton}
+      >
+        {!!data?.length && (
+          <div className="pt-[16px] pb-[4px]">
             <Input
               label=""
               name="search"
@@ -152,66 +176,75 @@ export const HashtagGroupsComponent: FC<{
               onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
               placeholder={t('search_hashtag_groups', 'Search hashtag groups')}
             />
-          )}
-          {!!data && !list.length && !!search && (
-            <div className="text-[14px] text-newTextColor/60">
-              {t('no_hashtag_groups_found', 'No hashtag groups found')}
-            </div>
-          )}
-          {list.map((p) => {
-            const hashtags = p.hashtags.split(' ').filter((f) => f);
-            return (
-              <div
-                key={p.id}
-                className="flex mobile:flex-col gap-[12px] p-[12px] rounded-[8px] border border-newTableBorder"
-              >
-                <div className="flex flex-col flex-1 min-w-0 gap-[8px]">
-                  <div className="flex flex-wrap items-center gap-[8px]">
-                    <div className="text-[14px] font-[600] break-all">
-                      {p.name}
-                    </div>
-                    <div className="text-[12px] border border-newTableBorder rounded-full px-[8px]">
-                      {p.customer?.name ||
-                        t('all_customers', 'All customers')}
-                    </div>
-                    <div className="text-[12px] text-newTextColor/60">
-                      # {hashtags.length}
-                    </div>
-                  </div>
+          </div>
+        )}
+        {!!data && !data.length && (
+          <SettingsEmpty
+            icon={<SettingsIcon name="hashtag_groups" />}
+            title={t('no_hashtag_groups_yet', 'No hashtag groups yet')}
+            description={t(
+              'no_hashtag_groups_description',
+              'Group the hashtags you use often and add them to a post in one click.'
+            )}
+            action={addButton}
+          />
+        )}
+        {!!data && !list.length && !!search && (
+          <div className="py-[20px] text-[14px] text-textItemBlur">
+            {t('no_hashtag_groups_found', 'No hashtag groups found')}
+          </div>
+        )}
+        {list.map((p) => {
+          const hashtags = p.hashtags.split(' ').filter((f) => f);
+          return (
+            <SettingsItem
+              key={p.id}
+              title={<span className="break-all">{p.name}</span>}
+              meta={
+                <>
+                  <SettingsBadge tone={p.customer ? 'brand' : 'neutral'}>
+                    {p.customer?.name || t('all_customers', 'All customers')}
+                  </SettingsBadge>
+                  <span className="text-[12px] text-textItemBlur">
+                    {hashtags.length} {t('hashtags_count', 'Hashtags')}
+                  </span>
+                </>
+              }
+              description={
+                <div className="pt-[4px]">
                   <HashtagChips hashtags={hashtags} />
                 </div>
-                <div className="flex items-start gap-[8px] mobile:w-full">
+              }
+              actions={
+                <>
                   {!!appendHashtags && (
                     <Button
-                      className="mobile:flex-1 mobile:px-[12px]"
+                      className={smallButton}
                       onClick={() => appendHashtags(hashtags)}
                     >
                       {t('use_hashtags', 'Use hashtags')}
                     </Button>
                   )}
                   <Button
-                    className="mobile:flex-1 mobile:px-[12px]"
+                    secondary={true}
+                    className={smallButton}
                     onClick={addGroup(p)}
                   >
                     {t('edit', 'Edit')}
                   </Button>
                   <Button
-                    className="mobile:flex-1 mobile:px-[12px]"
+                    secondary={true}
+                    className={clsx(smallButton, dangerButton)}
                     onClick={deleteGroup(p)}
                   >
                     {t('delete', 'Delete')}
                   </Button>
-                </div>
-              </div>
-            );
-          })}
-          <div>
-            <Button onClick={addGroup()} className="mobile:w-full">
-              {t('add_a_hashtag_group', 'Add a hashtag group')}
-            </Button>
-          </div>
-        </div>
-      </div>
+                </>
+              }
+            />
+          );
+        })}
+      </SettingsSection>
     </div>
   );
 };
@@ -290,7 +323,7 @@ const AddOrEditHashtagGroup: FC<{
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(callBack)}>
-        <div className="relative flex gap-[12px] flex-col flex-1 rounded-[4px] pt-0">
+        <div className="relative flex gap-[4px] flex-col flex-1 pt-0">
           <Input
             label="Name"
             translationKey="label_name"
@@ -327,7 +360,7 @@ const AddOrEditHashtagGroup: FC<{
             <div
               className={clsx(
                 'text-[12px]',
-                tooMany ? 'text-[#FF3F3F]' : 'text-newTextColor/60'
+                tooMany ? 'text-red-600 dark:text-red-400' : 'text-textItemBlur'
               )}
             >
               {t('hashtags_count', 'Hashtags')}: {preview.length}/
@@ -341,7 +374,11 @@ const AddOrEditHashtagGroup: FC<{
             {!!preview.length && <HashtagChips hashtags={preview} />}
           </div>
 
-          <Button type="submit" disabled={!preview.length || tooMany}>
+          <Button
+            type="submit"
+            className="mt-[12px]"
+            disabled={!preview.length || tooMany}
+          >
             {t('save', 'Save')}
           </Button>
         </div>

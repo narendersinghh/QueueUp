@@ -84,7 +84,7 @@ const BarList: FC<{ breakdown: AnalyticsBreakdownItem }> = ({ breakdown }) => {
           className="relative flex items-center justify-between gap-[12px] h-[32px] px-[10px] text-[14px]"
         >
           <div
-            className="absolute inset-y-0 start-0 rounded-[6px] bg-[#101ec5]/15"
+            className="absolute inset-y-0 start-0 rounded-[6px] bg-newChart1 opacity-[0.16]"
             style={{ width: `${Math.max((part.total / max) * 100, 2)}%` }}
           />
           <div className="relative truncate">{part.label}</div>
@@ -108,21 +108,21 @@ const BreakdownPanel: FC<{
   const parts = breakdown.values.filter((part) => Number(part.total) > 0);
 
   return (
-    <div className="flex flex-col gap-[16px] h-full p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px] min-w-0">
+    <div className="flex flex-col gap-[16px] h-full p-[20px] mobile:p-[16px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-w-0">
       <div className="flex items-center justify-between gap-[12px] flex-wrap">
-        <div className="text-[15px] font-[600]">{label}</div>
+        <div className="text-[14px] font-[600]">{label}</div>
         {items.length > 1 && (
-          <div className="flex flex-wrap p-[2px] border border-newTableBorder rounded-[8px] text-[12px] font-[500]">
+          <div className="flex flex-wrap p-[3px] gap-[2px] bg-newBgLineColor rounded-[10px] text-[12px] font-[500]">
             {items.map((item, position) => (
               <button
                 type="button"
                 key={item.metric}
                 onClick={() => setCurrent(position)}
                 className={clsx(
-                  'px-[8px] py-[2px] rounded-[6px] transition-all',
+                  'h-[24px] px-[10px] rounded-[7px] transition-colors',
                   position === index
-                    ? 'text-textItemFocused bg-boxFocused'
-                    : 'text-textItemBlur'
+                    ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                    : 'text-textItemBlur hover:text-newTextColor'
                 )}
               >
                 {item.metric}
@@ -170,10 +170,15 @@ export const BreakdownPanels: FC<{ metrics: AnalyticsMetric[] }> = ({
 
   return (
     <div className="grid grid-cols-2 mobile:grid-cols-1 gap-[16px]">
-      {panels.map(([label, items]) => (
+      {panels.map(([label, items], index) => (
         <div
           key={label}
-          className={clsx(panels.length === 1 && 'col-span-2 mobile:col-span-1')}
+          className={clsx(
+            // a panel alone on its row takes the whole row
+            panels.length % 2 === 1 &&
+              index === panels.length - 1 &&
+              'col-span-2 mobile:col-span-1'
+          )}
         >
           <BreakdownPanel label={label} items={items} />
         </div>

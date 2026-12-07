@@ -40,14 +40,12 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PlusIcon,
-  DeleteCircleIcon,
   CloseCircleIcon,
   DragHandleIcon,
   MediaSettingsIcon,
   InsertMediaIcon,
   DesignMediaIcon,
   VerticalDividerIcon,
-  NoMediaIcon,
   TrashIcon,
 } from '@gitroom/frontend/components/ui/icons';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -124,15 +122,21 @@ export const Pagination: FC<{
     return rangeWithDots;
   }, [current, totalPages]);
 
+  const pageButton =
+    'cursor-pointer inline-flex items-center justify-center gap-[4px] h-[36px] min-w-[36px] px-[10px] rounded-[10px] text-[13px] font-[500] tabular-nums transition-colors select-none';
+
   return (
-    <ul className="flex flex-row flex-wrap items-center gap-1 justify-center mt-[15px]">
-      <li className={clsx(current === 0 && 'opacity-20 pointer-events-none')}>
+    <ul className="flex flex-row flex-wrap items-center gap-[4px] justify-center mt-[16px]">
+      <li className={clsx(current === 0 && 'opacity-40 pointer-events-none')}>
         <div
-          className="cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-10 px-4 py-2 gap-1 ps-2.5 text-gray-400 hover:text-white border-[#1F1F1F] hover:bg-forth"
+          className={clsx(
+            pageButton,
+            'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+          )}
           aria-label="Go to previous page"
           onClick={() => setPage(current - 1)}
         >
-          <ChevronLeftIcon className="lucide lucide-chevron-left h-4 w-4" />
+          <ChevronLeftIcon className="h-4 w-4" />
           <span className="mobile:hidden">{t('previous', 'Previous')}</span>
         </div>
       </li>
@@ -140,18 +144,18 @@ export const Pagination: FC<{
         // phones show "2 / 6" instead of the page numbers
         <li key={index} className="mobile:hidden">
           {item === '...' ? (
-            <span className="inline-flex items-center justify-center h-10 w-10 text-textColor select-none">
+            <span className="inline-flex items-center justify-center h-[36px] w-[28px] text-textItemBlur select-none">
               ...
             </span>
           ) : (
             <div
-              aria-current="page"
+              aria-current={current === item - 1 ? 'page' : undefined}
               onClick={() => setPage(item - 1)}
               className={clsx(
-                'cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border hover:bg-forth h-10 w-10 hover:text-white border-newBorder',
+                pageButton,
                 current === item - 1
-                  ? 'bg-forth !text-white'
-                  : 'text-textColor hover:text-white'
+                  ? 'bg-btnPrimary text-white'
+                  : 'text-newTextColor hover:bg-boxHover'
               )}
             >
               {item}
@@ -159,21 +163,24 @@ export const Pagination: FC<{
           )}
         </li>
       ))}
-      <li className="hidden mobile:flex h-10 items-center px-[8px] text-[14px] text-textColor">
+      <li className="hidden mobile:flex h-[36px] items-center px-[8px] text-[13px] text-textItemBlur tabular-nums">
         {current + 1} / {totalPages}
       </li>
       <li
         className={clsx(
-          current + 1 === totalPages && 'opacity-20 pointer-events-none'
+          current + 1 === totalPages && 'opacity-40 pointer-events-none'
         )}
       >
         <a
-          className="text-textColor hover:text-white group cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-10 px-4 py-2 gap-1 pe-2.5 text-gray-400 border-[#1F1F1F] hover:bg-forth"
+          className={clsx(
+            pageButton,
+            'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+          )}
           aria-label="Go to next page"
           onClick={() => setPage(current + 1)}
         >
           <span className="mobile:hidden">{t('next', 'Next')}</span>
-          <ChevronRightIcon className="lucide lucide-chevron-right h-4 w-4" />
+          <ChevronRightIcon className="h-4 w-4" />
         </a>
       </li>
     </ul>
@@ -455,43 +462,64 @@ export const MediaBox: FC<{
   const btn = useMemo(() => {
     return (
       <button
+        type="button"
         disabled={loading}
         onClick={() => uploaderRef?.current?.click()}
-        className="relative cursor-pointer bg-btnSimple changeColor flex gap-[8px] h-[44px] px-[18px] justify-center items-center rounded-[8px]"
+        className="relative cursor-pointer flex gap-[8px] h-[40px] px-[16px] justify-center items-center rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] whitespace-nowrap hover:brightness-[1.15] transition-[filter] disabled:cursor-default"
       >
         {loading ? (
           <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-            <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
+            <div className="animate-spin h-[18px] w-[18px] border-2 border-white border-t-transparent rounded-full" />
           </div>
         ) : (
           <PlusIcon size={14} />
         )}
-        <div className={loading ? 'invisible' : undefined}>{t('upload', 'Upload')}</div>
+        <div className={loading ? 'invisible' : undefined}>
+          {t('upload', 'Upload')}
+        </div>
       </button>
     );
   }, [t, loading]);
 
+  const isEmpty = !isLoading && !data?.results?.length;
+
   return (
-    <DropFiles disabled={loading} className="flex flex-col flex-1" onDrop={dragAndDrop}>
-      <div className="flex flex-col flex-1">
+    <DropFiles
+      disabled={loading}
+      className="flex flex-col flex-1 min-h-0"
+      onDrop={dragAndDrop}
+    >
+      <div className="flex flex-col flex-1 min-h-0">
         <div
           className={clsx(
             'flex items-center gap-[12px] mobile:flex-wrap',
-            !isLoading &&
-              !data?.results?.length &&
-              !debouncedSearch &&
-              'hidden'
+            isEmpty && !debouncedSearch && 'hidden'
           )}
         >
-          <div className="flex-1 mobile:basis-full">
+          <div className="relative flex-1 max-w-[420px] mobile:max-w-none mobile:basis-full">
+            <svg
+              className="absolute start-[12px] top-1/2 -translate-y-1/2 text-textItemBlur pointer-events-none"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('search_media_by_name', 'Search by file name')}
-              className="w-full h-[44px] px-[14px] rounded-[8px] bg-newBgColorInner border border-newColColor text-[14px] outline-none focus:border-[#101EC5]"
+              className="w-full h-[40px] ps-[36px] pe-[12px] rounded-[10px] bg-newBgColorInner border border-newBorder text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15"
             />
           </div>
+          <div className="flex-1 mobile:hidden" />
           <input
             type="file"
             ref={uploaderRef}
@@ -499,12 +527,17 @@ export const MediaBox: FC<{
             className="hidden"
             multiple={true}
           />
-          <div className={clsx('flex gap-[8px]', !standalone && 'mobile:hidden')}>
-            {btn}
+          <div
+            className={clsx(
+              'flex gap-[8px] items-center',
+              !standalone && 'mobile:hidden'
+            )}
+          >
             <ThirdPartyMediaLibrary onImported={() => mutate()} />
+            {btn}
           </div>
           {!standalone && !!data?.results?.length && (
-            <div className="hidden mobile:block basis-full text-[14px] font-[600]">
+            <div className="hidden mobile:block basis-full text-[13px] text-textItemBlur">
               {t(
                 'select_or_upload_pictures_max_1gb',
                 'Select or upload pictures (maximum 1 GB per upload).'
@@ -512,23 +545,24 @@ export const MediaBox: FC<{
             </div>
           )}
           {!!selected.length && (
-            <div
+            <button
+              type="button"
               onClick={deleteSelected}
-              className="hidden mobile:flex basis-full justify-center items-center gap-[8px] h-[24px] text-[15px] font-[600] text-[#FF3F3F] cursor-pointer select-none"
+              className="hidden mobile:flex basis-full justify-center items-center gap-[8px] h-[40px] rounded-[10px] border border-red-500/30 text-[14px] font-[600] text-red-600 dark:text-red-400 select-none"
             >
               <TrashIcon size={18} />
               {t('delete_selected', 'Delete Selected')} ({selected.length})
-            </div>
+            </button>
           )}
         </div>
         <div
           className={clsx(
-            'w-full pointer-events-none relative mt-[5px] mb-[5px]',
-            // phones only keep the upload progress while there is something to show
-            !loading && !uploadInfo && 'mobile:hidden'
+            'w-full pointer-events-none relative mt-[12px]',
+            // the upload progress only takes room while there is something to show
+            !loading && !uploadInfo && 'hidden'
           )}
         >
-          <div className="w-full h-[46px] overflow-hidden absolute left-0 bg-newBgColorInner uppyChange">
+          <div className="w-full h-[46px] overflow-hidden absolute left-0 rounded-[10px] bg-newBgColorInner uppyChange">
             <Dashboard
               height={46}
               uppy={uppy}
@@ -545,35 +579,44 @@ export const MediaBox: FC<{
         </div>
         <div
           className={clsx(
-            'flex-1 relative',
-            !isLoading &&
-              !data?.results?.length &&
-              'bg-newTextColor/[0.02] rounded-[12px]'
+            'flex-1 relative min-h-[240px]',
+            isEmpty &&
+              'bg-newBgColorInner border border-dashed border-newSep rounded-[12px]'
           )}
         >
           <div
             className={clsx(
-              'absolute -left-[3px] -top-[3px] withp3 h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner mobile:-left-[6px] mobile:-top-[6px] mobile:!w-[calc(100%+12px)] mobile:!h-[calc(100%+12px)]',
-              !isLoading &&
-                !data?.results?.length &&
-                'flex justify-center items-center gap-[20px] flex-col'
+              'absolute inset-0 overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent',
+              isEmpty && 'flex justify-center items-center'
             )}
           >
-            {!isLoading && !data?.results?.length && (
-              <>
-                <NoMediaIcon />
-                <div className="text-[20px] font-[600]">
+            {isEmpty && (
+              <div className="flex flex-col items-center text-center gap-[8px] px-[24px] py-[32px]">
+                <div className="w-[40px] h-[40px] mb-[8px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="9" cy="9" r="1.8" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
+                </div>
+                <div className="font-heading text-[16px] font-[600]">
                   {debouncedSearch
-                    ? t(
-                        'no_media_match_search',
-                        'No media matches your search'
-                      )
+                    ? t('no_media_match_search', 'No media matches your search')
                     : t(
                         'you_dont_have_any_media_yet',
                         "You don't have any media yet"
                       )}
                 </div>
-                <div className="whitespace-pre-line text-newTextColor/[0.6] text-center">
+                <div className="whitespace-pre-line text-[14px] text-textItemBlur max-w-[420px]">
                   {t(
                     'select_or_upload_pictures_max_1gb',
                     'Select or upload pictures (maximum 1 GB per upload).'
@@ -584,116 +627,125 @@ export const MediaBox: FC<{
                     'You can also drag & drop pictures.'
                   )}
                 </div>
-                <div className="forceChange flex gap-[8px] mobile:w-full mobile:max-w-[300px] mobile:child:flex-1">
-                  {btn}
+                <div className="mt-[12px] flex gap-[8px] mobile:w-full mobile:max-w-[300px] mobile:child:flex-1">
                   <ThirdPartyMediaLibrary onImported={() => mutate()} />
+                  {btn}
                 </div>
-              </>
+              </div>
             )}
-            {isLoading && (
-              <>
-                {[...new Array(16)].map((_, i) => (
-                  <div
-                    className={clsx(
-                      'px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] cursor-pointer w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square'
-                    )}
-                    key={i}
-                  >
-                    <div className="w-full h-full bg-newSep rounded-[6px] animate-pulse" />
-                  </div>
-                ))}
-              </>
-            )}
-            {data?.results
-              ?.filter((f: any) => {
-                if (type === 'video') {
-                  return hasExtension(f.path, 'mp4');
-                } else if (type === 'image') {
-                  return !hasExtension(f.path, 'mp4');
-                } else if (type === 'image-static') {
-                  return ['jpg', 'jpeg', 'png'].some((ext) =>
-                    hasExtension(f.path, ext)
-                  );
-                }
-                return true;
-              })
-              .map((media: any) => (
-                <div
-                  className={clsx(
-                    'group px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square',
-                    !standalone && 'cursor-pointer'
-                  )}
-                  key={media.id}
-                >
-                  <div
-                    className={clsx(
-                      'w-full h-full rounded-[6px] border-[4px] relative',
-                      !!selected.find((p) => p.id === media.id)
-                        ? 'border-[#101EC5]'
-                        : 'border-transparent'
-                    )}
-                    onClick={addRemoveSelected(media)}
-                  >
-                    {!!selected.find((p: any) => p.id === media.id) ? (
-                      <div className="text-white flex z-[101] justify-center items-center text-[14px] font-[500] w-[24px] h-[24px] rounded-full bg-[#101EC5] absolute -bottom-[10px] -end-[10px]">
-                        {selected.findIndex((z: any) => z.id === media.id) + 1}
-                      </div>
-                    ) : (
-                      <DeleteCircleIcon
-                        className={clsx(
-                          'cursor-pointer hidden z-[100] group-hover:block absolute -top-[5px] -end-[5px]',
-                          // the picker deletes the selected media on phones
-                          !standalone && 'mobile:!hidden'
-                        )}
-                        onClick={deleteImage(media)}
-                      />
-                    )}
-                    <div
-                      className={clsx(
-                        'absolute bottom-[10px] start-[10px] end-[10px] z-[100] truncate text-end mobile:text-[12px] rounded-[4px] px-[6px] bg-black/60 text-white',
-                        !standalone && 'mobile:hidden'
-                      )}
-                    >
-                      {media.originalName}
+            {!isEmpty && (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-[16px] pt-[16px] pb-[4px] px-[2px] mobile:grid-cols-2 mobile:gap-[10px]">
+                {isLoading &&
+                  [...new Array(12)].map((_, i) => (
+                    <div key={i} className="flex flex-col gap-[8px]">
+                      <div className="aspect-square rounded-[12px] bg-newBgLineColor animate-pulse" />
+                      <div className="h-[10px] w-[60%] rounded-[4px] bg-newBgLineColor animate-pulse" />
                     </div>
-                    <div className="w-full h-full rounded-[6px] overflow-hidden relative">
-                      <div className="absolute z-[20] left-[50%] top-[50%] -translate-x-[50%] -translate-y-[50%]">
+                  ))}
+                {data?.results
+                  ?.filter((f: any) => {
+                    if (type === 'video') {
+                      return hasExtension(f.path, 'mp4');
+                    } else if (type === 'image') {
+                      return !hasExtension(f.path, 'mp4');
+                    } else if (type === 'image-static') {
+                      return ['jpg', 'jpeg', 'png'].some((ext) =>
+                        hasExtension(f.path, ext)
+                      );
+                    }
+                    return true;
+                  })
+                  .map((media: any) => {
+                    const position = selected.findIndex(
+                      (p: any) => p.id === media.id
+                    );
+                    const isSelected = position > -1;
+                    return (
+                      <div
+                        className={clsx(
+                          'group flex flex-col gap-[8px] min-w-0',
+                          !standalone && 'cursor-pointer'
+                        )}
+                        key={media.id}
+                        onClick={addRemoveSelected(media)}
+                      >
                         <div
-                          onClick={maximize(media)}
                           className={clsx(
-                            'cursor-pointer p-[4px] bg-black/40 hidden group-hover:block hover:scale-150 transition-all',
-                            !standalone && 'mobile:!hidden'
+                            'relative aspect-square rounded-[12px] overflow-hidden bg-newBgLineColor border transition-shadow',
+                            isSelected
+                              ? 'border-newTableTextFocused ring-[3px] ring-brand-blue/25'
+                              : 'border-newBorder group-hover:shadow-[0_4px_14px_rgba(16,24,40,0.12)]'
                           )}
                         >
-                          <svg
-                            width="30"
-                            height="30"
-                            viewBox="0 0 14 14"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              d="M2 9H0V14H5V12H2V9ZM0 5H2V2H5V0H0V5ZM12 12H9V14H14V9H12V12ZM9 0V2H12V5H14V0H9Z"
-                              fill="#F1F5F9"
+                          {hasExtension(media.path, 'mp4') ? (
+                            <VideoFrame url={mediaDirectory.set(media.path)} />
+                          ) : (
+                            <img
+                              width="100%"
+                              height="100%"
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                              src={mediaDirectory.set(media.path)}
+                              alt="media"
                             />
-                          </svg>
+                          )}
+                          <div
+                            className={clsx(
+                              'absolute inset-0 bg-black/0 transition-colors',
+                              !isSelected && 'group-hover:bg-black/20'
+                            )}
+                          />
+                          {isSelected ? (
+                            <div className="absolute top-[8px] start-[8px] z-[20] flex justify-center items-center min-w-[24px] h-[24px] px-[6px] rounded-full bg-btnPrimary text-white text-[12px] font-[600] shadow-[0_0_0_2px_#fff]">
+                              {position + 1}
+                            </div>
+                          ) : (
+                            <div
+                              className={clsx(
+                                'absolute top-[8px] end-[8px] z-[20] flex gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity',
+                                standalone ? 'mobile:opacity-100' : 'mobile:!hidden'
+                              )}
+                            >
+                              <button
+                                type="button"
+                                aria-label={t('preview', 'Preview')}
+                                onClick={maximize(media)}
+                                className="w-[30px] h-[30px] rounded-[8px] flex items-center justify-center bg-black/55 text-white backdrop-blur-[2px] hover:bg-black/75"
+                              >
+                                <svg
+                                  width="15"
+                                  height="15"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={t('delete', 'Delete')}
+                                onClick={deleteImage(media)}
+                                className="w-[30px] h-[30px] rounded-[8px] flex items-center justify-center bg-black/55 text-white backdrop-blur-[2px] hover:bg-red-600"
+                              >
+                                <TrashIcon size={15} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          className="px-[2px] text-[12px] leading-[16px] text-textItemBlur truncate"
+                          title={media.originalName}
+                        >
+                          {media.originalName}
                         </div>
                       </div>
-                      {hasExtension(media.path, 'mp4') ? (
-                        <VideoFrame url={mediaDirectory.set(media.path)} />
-                      ) : (
-                        <img
-                          width="100%"
-                          height="100%"
-                          className="w-full h-full object-cover"
-                          src={mediaDirectory.set(media.path)}
-                          alt="media"
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </div>
         {(data?.pages || 0) > 1 && (
@@ -704,24 +756,31 @@ export const MediaBox: FC<{
           />
         )}
         {!standalone && (
-          <div className="flex justify-end mt-[32px] gap-[8px] mobile:flex-col mobile:mt-[16px] mobile:gap-[12px]">
+          <div className="flex justify-end items-center mt-[20px] pt-[16px] border-t border-newBorder gap-[8px] mobile:flex-col mobile:items-stretch mobile:mt-[12px] mobile:gap-[10px]">
             {!isLoading && !!data?.results?.length && (
               <div className="hidden mobile:flex gap-[8px] mobile:child:flex-1">
-                {btn}
                 <ThirdPartyMediaLibrary onImported={() => mutate()} />
+                {btn}
+              </div>
+            )}
+            {!!selected.length && (
+              <div className="me-auto text-[13px] text-textItemBlur mobile:hidden">
+                {selected.length} {t('selected', 'selected')}
               </div>
             )}
             <button
+              type="button"
               onClick={() => modals.closeCurrent()}
-              className="cursor-pointer h-[52px] px-[20px] items-center justify-center border border-newTextColor/10 flex rounded-[10px] mobile:hidden"
+              className="cursor-pointer h-[40px] px-[14px] items-center justify-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] hover:bg-boxHover flex mobile:hidden"
             >
               {t('cancel', 'Cancel')}
             </button>
             {!isLoading && !!data?.results?.length && (
               <button
+                type="button"
                 onClick={standalone ? () => {} : addMedia}
                 disabled={selected.length === 0}
-                className="cursor-pointer text-white disabled:opacity-80 disabled:cursor-not-allowed h-[52px] px-[20px] items-center justify-center bg-[#101EC5] flex rounded-[10px] mobile:h-[44px] mobile:rounded-[8px] mobile:font-[600] mobile:disabled:opacity-100 mobile:disabled:bg-btnSimple mobile:disabled:text-textItemBlur"
+                className="cursor-pointer text-white h-[40px] px-[16px] items-center justify-center bg-btnPrimary text-[14px] font-[600] flex rounded-[10px] hover:brightness-[1.15] transition-[filter] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:brightness-100"
               >
                 {t('add_selected_media', 'Add selected media')}
               </button>

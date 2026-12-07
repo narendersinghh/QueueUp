@@ -19,16 +19,25 @@ import { TopPosts } from '@gitroom/frontend/components/platform-analytics/analyt
 const MAX_TILES = 5;
 const MAX_MOBILE_TILES = 4;
 
+// one look for every card of the page
+export const analyticsCard =
+  'bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]';
+
 const Skeleton: FC = () => (
-  <div className="flex flex-col gap-[16px]">
-    <div className="grid grid-cols-4 mobile:grid-cols-2 gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder">
+  <div className="flex flex-col gap-[16px]" aria-busy="true">
+    <div className="grid grid-cols-4 mobile:grid-cols-2 gap-[12px]">
       {[0, 1, 2, 3].map((tile) => (
-        <div key={tile} className="h-[104px] bg-newTableHeader">
-          <div className="m-[16px] h-[60px] rounded-[8px] bg-newBgLineColor animate-pulse" />
+        <div
+          key={tile}
+          className={clsx(analyticsCard, 'h-[112px] p-[16px] flex flex-col gap-[12px]')}
+        >
+          <div className="h-[10px] w-[50%] rounded-[4px] bg-newBgLineColor animate-pulse" />
+          <div className="h-[26px] w-[70%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+          <div className="h-[10px] w-[40%] rounded-[4px] bg-newBgLineColor animate-pulse" />
         </div>
       ))}
     </div>
-    <div className="h-[372px] mobile:h-[272px] rounded-[12px] border border-newTableBorder bg-newTableHeader p-[16px]">
+    <div className={clsx(analyticsCard, 'h-[380px] mobile:h-[280px] p-[20px] mobile:p-[16px]')}>
       <div className="h-full rounded-[8px] bg-newBgLineColor animate-pulse" />
     </div>
   </div>
@@ -38,30 +47,40 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
   const t = useT();
 
   return (
-    <div className="flex flex-col items-center justify-center py-[48px] px-[24px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-      <div className="w-[48px] h-[48px] mb-[16px] rounded-full bg-[#101ec5]/10 flex items-center justify-center">
+    <div
+      className={clsx(
+        analyticsCard,
+        'flex flex-col items-center justify-center text-center gap-[8px] py-[56px] px-[24px]'
+      )}
+    >
+      <div className="w-[40px] h-[40px] mb-[8px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
         <svg
-          width="24"
-          height="24"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
-          className="text-[#101ec5]"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <path d="M12 8v4l2 2" />
+          <path d="M3 3v18h18" />
+          <path d="M7 15l4-4 3 3 5-6" />
         </svg>
       </div>
-      <p className="text-[15px] text-newTableText text-center mb-[12px]">
+      <div className="font-heading text-[16px] font-[600]">
+        {t('analytics_no_data_title', 'No data for this period')}
+      </div>
+      <p className="text-[14px] text-textItemBlur max-w-[420px]">
         {t(
           'no_analytics_to_show_for_this_channel',
           'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
         )}
       </p>
       <button
+        type="button"
         onClick={onRefresh}
-        className="inline-flex items-center gap-[6px] px-[16px] py-[8px] text-[14px] font-medium text-white bg-[#101ec5] hover:bg-[#5023b8] rounded-[8px] transition-colors"
+        className="mt-[12px] inline-flex items-center gap-[8px] h-[40px] px-[16px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15] transition-[filter]"
       >
         <svg
           width="16"
@@ -69,7 +88,9 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
           <path d="M23 4v6h-6M1 20v-6h6" />
           <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
@@ -160,7 +181,7 @@ export const RenderAnalytics: FC<{
     <div className="flex flex-col gap-[16px] min-w-0">
       <div
         className={clsx(
-          'grid gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder mobile:grid-cols-2',
+          'grid gap-[12px] mobile:grid-cols-2',
           [
             '',
             'grid-cols-1',
@@ -191,7 +212,7 @@ export const RenderAnalytics: FC<{
       </div>
 
       {chartMetric && (
-        <div className="p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
+        <div className={clsx(analyticsCard, 'p-[20px] mobile:p-[16px]')}>
           <AnalyticsChart metric={chartMetric} />
         </div>
       )}
@@ -201,11 +222,12 @@ export const RenderAnalytics: FC<{
       {!!rest.length && (
         <div
           className={clsx(
-            'flex flex-col gap-[12px] p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]',
+            analyticsCard,
+            'flex flex-col gap-[12px] p-[20px] mobile:p-[16px]',
             ordered.length <= MAX_TILES && 'hidden mobile:flex'
           )}
         >
-          <div className="text-[15px] font-[600]">
+          <div className="text-[14px] font-[600]">
             {t('analytics_more_metrics', 'More metrics')}
           </div>
           <div className="grid grid-cols-3 mobile:grid-cols-2 gap-x-[24px] gap-y-[4px]">
@@ -227,7 +249,7 @@ export const RenderAnalytics: FC<{
                 </>
               );
               const className = clsx(
-                'flex items-center justify-between gap-[12px] py-[8px] px-[8px] border-b border-newTableBorder text-[14px] text-start',
+                'flex items-center justify-between gap-[12px] h-[40px] px-[10px] -mx-[2px] border-b border-newTableBorder text-[14px] text-start',
                 tileOnDesktop && 'hidden mobile:flex'
               );
 
@@ -238,8 +260,9 @@ export const RenderAnalytics: FC<{
                   onClick={() => setSelected(metric.label)}
                   className={clsx(
                     className,
-                    'rounded-[6px] hover:bg-boxHover',
-                    chartMetric?.label === metric.label && 'bg-boxHover'
+                    'rounded-[8px] hover:bg-boxHover transition-colors',
+                    chartMetric?.label === metric.label &&
+                      'bg-boxFocused text-textItemFocused border-transparent'
                   )}
                 >
                   {content}

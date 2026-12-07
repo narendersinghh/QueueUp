@@ -20,6 +20,10 @@ import {
   inputClass,
   primaryButton,
 } from '@gitroom/frontend/components/logs/logs.ui';
+import {
+  SettingsHeader,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 const isValid = (value: number) =>
   Number.isInteger(value) &&
@@ -81,9 +85,11 @@ export const LogRetentionSettings: FC = () => {
   }
 
   return (
-    <div className="flex flex-col">
-      <h3 className="font-heading text-[20px]">{t('logs', 'Logs')}</h3>
-      <div className="text-textItemBlur mt-[4px]">
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('logs_retention', 'Logs & retention')}
+        description={
+          <>
         {t(
           'logs_retention_description',
           'Choose how long the activity log and the error log are kept. Older entries are removed every day.'
@@ -97,10 +103,14 @@ export const LogRetentionSettings: FC = () => {
         >
           {t('logs_open_logs', 'Open the logs')}
         </Link>
-      </div>
-      <div className="my-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] mobile:p-[12px] flex flex-col gap-[24px]">
+          </>
+        }
+      />
+      <SettingsSection
+        title={t('logs_retention_title', 'Retention')}
+      >
         {isLoading || !data ? (
-          <div className="flex flex-col gap-[16px]">
+          <div className="flex flex-col gap-[16px] py-[16px]">
             <Skeleton className="h-[40px] w-full" />
             <Skeleton className="h-[40px] w-full" />
           </div>
@@ -128,7 +138,19 @@ export const LogRetentionSettings: FC = () => {
               onChange={(errors) => setValues((p) => ({ ...p, errors }))}
               onEnter={save}
             />
-            <div className="flex items-center gap-[12px]">
+            <div className="flex items-center justify-end gap-[12px] py-[14px] mobile:flex-col-reverse mobile:items-stretch">
+              {!valid && (
+                <div
+                  className="text-[13px] text-red-600 dark:text-red-400 me-auto"
+                  role="alert"
+                >
+                  {t(
+                    'logs_retention_range',
+                    'Pick a number of days between {{min}} and {{max}}',
+                    { min: LOG_RETENTION_MIN, max: LOG_RETENTION_MAX }
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 className={primaryButton}
@@ -137,19 +159,10 @@ export const LogRetentionSettings: FC = () => {
               >
                 {t('save', 'Save')}
               </button>
-              {!valid && (
-                <div className="text-[13px] text-red-500" role="alert">
-                  {t(
-                    'logs_retention_range',
-                    'Pick a number of days between {{min}} and {{max}}',
-                    { min: LOG_RETENTION_MIN, max: LOG_RETENTION_MAX }
-                  )}
-                </div>
-              )}
             </div>
           </>
         )}
-      </div>
+      </SettingsSection>
     </div>
   );
 };
@@ -164,12 +177,17 @@ const RetentionField: FC<{
 }> = ({ id, title, description, value, onChange, onEnter }) => {
   const t = useT();
   return (
-    <div className="flex mobile:flex-col items-start mobile:items-stretch justify-between gap-[16px]">
-      <div className="flex flex-col flex-1">
-        <label htmlFor={id} className="text-[14px]">
+    <div className="flex mobile:flex-col items-start mobile:items-stretch justify-between gap-[16px] py-[16px] border-b border-newTableBorder">
+      <div className="flex flex-col gap-[2px] flex-1">
+        <label
+          htmlFor={id}
+          className="text-[14px] leading-[20px] font-[500] text-newTextColor"
+        >
           {title}
         </label>
-        <div className="text-[12px] text-textItemBlur">{description}</div>
+        <div className="text-[13px] leading-[18px] text-textItemBlur">
+          {description}
+        </div>
       </div>
       <div className="flex flex-col gap-[8px] items-end mobile:items-stretch">
         <div className="flex items-center gap-[8px]">

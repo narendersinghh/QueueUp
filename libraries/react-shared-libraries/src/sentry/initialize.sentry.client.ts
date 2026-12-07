@@ -30,7 +30,6 @@ export const initializeSentryClient = (environment: string, dsn: string) => {
     integrations: [
       // Add default integrations back
       Sentry.browserTracingIntegration(),
-      Sentry.browserProfilingIntegration(),
       // Session replays mask every text and input and block media, so a recording shows the layout of a
       // page, never the posts, names or files on it.
       Sentry.replayIntegration({
@@ -46,7 +45,5 @@ export const initializeSentryClient = (environment: string, dsn: string) => {
     ],
     replaysSessionSampleRate: 0.5,
     replaysOnErrorSampleRate: 1.0,
-
-    profilesSampleRate: 1.0,
   });
 };

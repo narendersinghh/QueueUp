@@ -19,22 +19,15 @@ import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
 import { cookies } from 'next/headers';
 import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
-import {
-  cookieName,
-  fallbackLng,
-} from '@gitroom/react/translation/i18n.config';
-import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
 import Script from 'next/script';
-import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
-  const language = cookieStore.get(cookieName)?.value || fallbackLng;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
   return (
-    <html>
+    <html lang="en" dir="ltr">
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         {!!process.env.DATAFAST_WEBSITE_ID && (
@@ -46,7 +39,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           />
         )}
       </head>
-      <ChangeDirClient />
       <body
         className={clsx(brandFonts, bodyThemeClass(cookieStore.get('mode')?.value), 'text-primary !bg-primary')}
       >
@@ -82,7 +74,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           extensionId={process.env.EXTENSION_ID || ''}
           googleAdsId={process.env.NEXT_PUBLIC_GTM_ID}
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
-          language={language}
+          language="en"
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
           automations={automationsEnabled()}
           mediaProcessing={
@@ -92,7 +84,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           }
         >
           <SentryComponent>
-            <HtmlComponent />
             <DubAnalytics />
             <FacebookComponent />
             <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />

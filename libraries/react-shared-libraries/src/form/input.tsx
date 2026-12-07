@@ -52,7 +52,7 @@ export const Input: FC<
   return (
     <div className="flex flex-col gap-[6px]">
       {!!label && (
-        <div className={`text-[14px]`}>
+        <div className="text-[13px] leading-[18px] font-[500] text-newTextColor">
           <TranslatedLabel
             label={label}
             translationKey={translationKey}
@@ -62,22 +62,26 @@ export const Input: FC<
       )}
       <div
         className={clsx(
-          'bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor placeholder-textColor flex items-center justify-center',
+          'bg-newBgColorInner h-[40px] border-newBorder border rounded-[10px] text-newTextColor flex items-center justify-center transition-[border-color,box-shadow] duration-150 hover:border-newSep focus-within:!border-btnPrimary focus-within:ring-[3px] focus-within:ring-brand-blue/15 dark:focus-within:ring-brand-blue/30',
           className
         )}
       >
-        {icon && <div className="ps-[16px]">{icon}</div>}
+        {icon && (
+          <div className="ps-[12px] text-textItemBlur flex items-center">
+            {icon}
+          </div>
+        )}
         <input
           className={clsx(
-            'h-full bg-transparent outline-none flex-1 text-[14px] text-textColor',
-            icon ? 'pl-[8px] pe-[16px]' : 'px-[16px]'
+            'h-full w-full min-w-0 bg-transparent outline-none flex-1 text-[14px] text-newTextColor placeholder:text-textItemBlur disabled:opacity-60',
+            icon ? 'ps-[8px] pe-[12px]' : 'px-[12px]'
           )}
           {...(disableForm ? {} : form.register(props.name))}
           {...rest}
         />
       </div>
       {!removeError && (
-        <div className="text-red-400 text-[12px]">{err || <>&nbsp;</>}</div>
+        <div className="text-red-600 dark:text-red-400 text-[12px] leading-[16px]">{err || <>&nbsp;</>}</div>
       )}
     </div>
   );

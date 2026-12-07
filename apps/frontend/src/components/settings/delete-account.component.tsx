@@ -10,6 +10,10 @@ import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { TrashIcon } from '@gitroom/frontend/components/ui/icons';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 interface DeleteAccountInfo {
   hasSubscription: boolean;
@@ -101,8 +105,8 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
   }, [isSecured]);
 
   const loadingOverlay = loading && (
-    <div className="text-textColor fixed start-0 top-0 bg-primary/80 z-[500] w-full h-full animate-fade flex flex-col items-center justify-center gap-[24px]">
-      <div className="w-[48px] h-[48px] border-[3px] border-forth border-t-transparent rounded-full animate-spin" />
+    <div className="text-newTextColor fixed start-0 top-0 bg-newBgColor z-[500] w-full h-full animate-fade flex flex-col items-center justify-center gap-[24px]">
+      <div className="w-[48px] h-[48px] border-[3px] border-btnPrimary border-t-transparent rounded-full animate-spin" />
       <div className="text-[20px] font-semibold">
         {t('deleting_your_account', 'Deleting your account...')}
       </div>
@@ -131,30 +135,28 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
+    <SettingsSection danger={true} title={t('danger_zone', 'Danger zone')}>
       {loadingOverlay}
-      <div className="mt-[4px]">{t('delete_account', 'Delete Account')}</div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <div className="text-[14px]">
-            {t('delete_your_account', 'Delete your account')}
-          </div>
-          <div className="text-[12px] text-textItemBlur">
-            {t(
-              'delete_account_description',
-              'Your account, organizations and channels will be deleted permanently'
-            )}
-          </div>
-        </div>
+      <SettingsRow
+        label={t('delete_your_account', 'Delete your account')}
+        description={t(
+          'delete_account_description',
+          'Your account, organizations and channels will be deleted permanently'
+        )}
+      >
         <Button
-          className="!bg-red-800"
+          secondary={true}
+          className="!text-red-600 dark:!text-red-400 hover:!bg-red-500/10 hover:!border-red-500/40 mobile:w-full"
           loading={loading}
           onClick={deleteAccount}
         >
-          {t('delete_account', 'Delete Account')}
+          <span className="flex items-center gap-[6px]">
+            <TrashIcon size={16} />
+            {t('delete_account', 'Delete Account')}
+          </span>
         </Button>
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

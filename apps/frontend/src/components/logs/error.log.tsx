@@ -476,7 +476,7 @@ export const ErrorLog: FC = () => {
 
       <div
         className={clsx(
-          'border border-newTableBorder rounded-[12px] bg-newBgColorInner transition-opacity',
+          'border border-newBorder rounded-[12px] bg-newBgColorInner shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-opacity',
           isValidating && !isLoading && 'opacity-70'
         )}
       >
@@ -719,7 +719,7 @@ const Checkbox: FC<{
       checked={checked}
       onChange={onChange}
       onClick={(e) => e.stopPropagation()}
-      className="w-[16px] h-[16px] shrink-0 cursor-pointer accent-btnPrimary rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+      className="w-[16px] h-[16px] shrink-0 cursor-pointer accent-btnPrimary rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary dark:[color-scheme:dark]"
     />
   );
 };

@@ -16,7 +16,10 @@ export const CopyClient = () => {
     copy(window.location.href.split?.('?')?.shift()!);
   }, []);
   return (
-    <Button onClick={copyToClipboard}>
+    <Button
+      onClick={copyToClipboard}
+      className="whitespace-nowrap shrink-0 mobile:h-[36px] mobile:px-[12px] mobile:text-[13px]"
+    >
       {t('share_with_a_client', 'Share with a client')}
     </Button>
   );

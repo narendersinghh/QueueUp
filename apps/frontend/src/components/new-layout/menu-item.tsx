@@ -4,31 +4,34 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 import Link from 'next/link';
 
-export const MenuItem: FC<{ label: string; icon: ReactNode; path: string; onClick?: () => void }> = ({
-  label,
-  icon,
-  path,
-  onClick,
-}) => {
+export const MenuItem: FC<{
+  label: string;
+  icon: ReactNode;
+  path: string;
+  onClick?: () => void;
+}> = ({ label, icon, path, onClick }) => {
   const currentPath = usePathname();
   const isActive = currentPath.indexOf(path) === 0;
 
   const className = clsx(
-    'group w-full min-w-0 minCustom:h-[54px] custom:h-[44px] minCustom:py-[8px] custom:py-[4px] px-0 minCustom:gap-[4px] custom:gap-[2px] flex flex-col font-[600] items-center justify-center rounded-[14px] transition-colors',
+    'group relative flex flex-col items-center justify-center gap-[4px] w-full min-w-0 h-[56px] px-[2px] rounded-[12px] font-[500] transition-colors',
     isActive
-      ? 'text-textItemFocused bg-boxFocused dark:shadow-[0_6px_18px_-8px_rgba(245,215,8,0.55)]'
+      ? 'text-textItemFocused bg-boxFocused'
       : 'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
   );
 
   const inner = (
     <>
-      <div className="custom:scale-90 transition-transform">{icon}</div>
-      {/* one line, a long label (a translation) ends with … rather than
-          widening the menu, the full name is in the title. shrink-0: the
-          truncate overflow would otherwise let flex squash it on short screens */}
-      <div className="w-full shrink-0 truncate custom:text-[9px] minCustom:text-[10px] leading-[1.1] text-center">
+      {isActive && (
+        <span className="absolute -start-[10px] top-[14px] bottom-[14px] w-[3px] rounded-e-[3px] bg-brand-yellow" />
+      )}
+      <span className="w-[20px] h-[20px] shrink-0 flex items-center justify-center [&>svg]:max-w-[20px] [&>svg]:max-h-[20px]">
+        {icon}
+      </span>
+      {/* one line: a long label ends with … rather than widening the rail */}
+      <span className="w-full truncate text-center text-[10.5px] leading-[1.15]">
         {label}
-      </div>
+      </span>
     </>
   );
 
@@ -45,7 +48,7 @@ export const MenuItem: FC<{ label: string; icon: ReactNode; path: string; onClic
       prefetch={true}
       href={path}
       title={label}
-      {...path.indexOf('http') === 0 && { target: '_blank' }}
+      {...(path.indexOf('http') === 0 && { target: '_blank' })}
       className={className}
     >
       {inner}

@@ -3,6 +3,10 @@
 import React from 'react';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 const AuthenticationComponent = () => {
   const t = useT();
@@ -43,20 +47,23 @@ const AuthenticationComponent = () => {
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">{t('authentication', 'Authentication')}</div>
-      <div className="flex items-center justify-between gap-[24px]">
-        <div className="text-[14px]">{method.label}</div>
+    <SettingsSection title={t('authentication', 'Authentication')}>
+      <SettingsRow
+        label={t('sign_in_method', 'Sign-in method')}
+        description={method.label}
+      >
         {method.showEmail && (
-          <div className="text-[14px] text-textItemBlur">{user.email}</div>
+          <div className="text-[14px] text-textItemBlur truncate max-w-[320px]">
+            {user.email}
+          </div>
         )}
         {method.showId && (
-          <div className="text-[14px] text-textItemBlur">
+          <div className="text-[14px] text-textItemBlur truncate max-w-[320px]">
             {t('user_id', 'User ID')}: {user.id}
           </div>
         )}
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

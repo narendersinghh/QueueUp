@@ -12,6 +12,11 @@ import {
   LEGAL_PAGES,
   LegalPages,
 } from '@gitroom/frontend/components/legal/legal.templates';
+import {
+  SettingsHeader,
+  SettingsItem,
+  SettingsSection,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 const EMPTY: LegalPages = {
   companyName: '',
@@ -104,10 +109,10 @@ export const LegalPagesSettings: FC = () => {
 
   if (error) {
     return (
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('legal_pages', 'Legal pages')}</h3>
-        <div className="text-textItemBlur mt-[4px]">
-          {error.message === '403'
+      <SettingsHeader
+        title={t('legal_pages', 'Legal pages')}
+        description={
+          error.message === '403'
             ? t(
                 'legal_admin_only',
                 'Only the instance admin can edit the legal pages.'
@@ -115,55 +120,65 @@ export const LegalPagesSettings: FC = () => {
             : t(
                 'legal_load_error',
                 'The legal pages could not be loaded, try again later.'
-              )}
-        </div>
-      </div>
+              )
+        }
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-[20px]">
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('legal_pages', 'Legal pages')}</h3>
-        <div className="text-textItemBlur mt-[4px] max-w-[720px]">
-          {t(
-            'legal_pages_description',
-            'Public Privacy Policy, Terms of Service and Data Deletion pages for your Meta, X, LinkedIn, YouTube and TikTok app reviews. They are filled in from the details below. Anyone can open them without signing in.'
-          )}
-        </div>
-      </div>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('legal_pages', 'Legal pages')}
+        description={t(
+          'legal_pages_description',
+          'Public Privacy Policy, Terms of Service and Data Deletion pages for your Meta, X, LinkedIn, YouTube and TikTok app reviews. They are filled in from the details below. Anyone can open them without signing in.'
+        )}
+      />
 
-      <div className="mix-dark text-newTextColor bg-newBgColorInner border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[12px]">
+      <SettingsSection title={t('legal_public_links', 'Public links')}>
         {LEGAL_PAGES.map((p) => {
           const url = `${origin}/legal/${p.key}`;
           return (
-            <div key={p.key} className="flex items-start gap-[12px] mobile:flex-col">
-              <div className="flex-1 min-w-0">
-                <div className="text-[14px] font-[600]">{p.title}</div>
-                <a href={url} target="_blank" rel="noreferrer" className="text-[13px] text-newTableTextFocused underline break-all">
-                  {url}
-                </a>
-                <div className="text-[12px] text-textItemBlur mt-[2px]">{WHERE[p.key]}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  copy(url);
-                  toaster.show(t('copied', 'Copied'), 'success');
-                }}
-                className="h-[32px] px-[12px] rounded-[8px] bg-newBgColor border border-newBorder text-[13px] font-[600] hover:bg-boxHover shrink-0"
-              >
-                {t('copy_link', 'Copy link')}
-              </button>
-            </div>
+            <SettingsItem
+              key={p.key}
+              title={p.title}
+              description={
+                <>
+                  <a href={url} target="_blank" rel="noreferrer" className="text-newTableTextFocused hover:underline underline-offset-2 break-all">
+                    {url}
+                  </a>
+                  <div className="text-[12px] mt-[2px]">{WHERE[p.key]}</div>
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() => {
+                    copy(url);
+                    toaster.show(t('copied', 'Copied'), 'success');
+                  }}
+                  className="h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder text-[13px] font-[500] hover:bg-boxHover shrink-0"
+                >
+                  {t('copy_link', 'Copy link')}
+                </button>
+              }
+            />
           );
         })}
-      </div>
+      </SettingsSection>
 
       {isLoading ? (
         <div className="text-textItemBlur">{t('loading', 'Loading...')}</div>
       ) : (
-        <div className="flex flex-col gap-[16px] max-w-[720px]">
+        <SettingsSection
+          title={t('legal_details', 'Details')}
+          description={t(
+            'legal_details_description',
+            'Used to fill in the built-in templates.'
+          )}
+          bodyClassName="py-[20px] flex flex-col gap-[16px]"
+        >
           <div className="grid grid-cols-2 mobile:grid-cols-1 gap-[16px]">
             <Input label={t('legal_company', 'Company or app owner')} name="legalCompany" disableForm={true} removeError={true} value={values.companyName} onKeyDown={noSubmit} onChange={set('companyName')} placeholder={t('legal_company_placeholder', 'Your company name')} />
             <Input label={t('legal_email', 'Contact email')} name="legalEmail" type="email" disableForm={true} removeError={true} value={values.contactEmail} onKeyDown={noSubmit} onChange={set('contactEmail')} placeholder="privacy@example.com" />
@@ -172,11 +187,11 @@ export const LegalPagesSettings: FC = () => {
           </div>
           <Input label={t('legal_address', 'Postal address')} name="legalAddress" disableForm={true} removeError={true} value={values.address || ''} onKeyDown={noSubmit} onChange={set('address')} placeholder={t('legal_address_placeholder', 'Street, city, postcode, country')} />
 
-          <details className="group rounded-[12px] border border-newBorder bg-newBgColorInner">
+          <details className="group rounded-[10px] border border-newBorder bg-newBgColor">
             <summary className="flex items-center justify-between gap-[12px] cursor-pointer select-none list-none p-[16px] [&::-webkit-details-marker]:hidden">
               <div className="flex flex-col">
                 <div className="text-[14px] font-[600]">{t('legal_custom_text', 'Use your own text')}</div>
-                <div className="text-[12px] text-newTextColor/60">
+                <div className="text-[13px] text-textItemBlur">
                   {t('legal_custom_text_description', 'Leave a page empty to use the built-in template. "## " starts a heading, "- " a list item, a blank line a new paragraph.')}
                 </div>
               </div>
@@ -194,22 +209,22 @@ export const LegalPagesSettings: FC = () => {
                     rows={8}
                     maxLength={20000}
                     placeholder={t('legal_use_template', 'Empty: the built-in template is used')}
-                    className="w-full rounded-[8px] bg-newBgColor border border-newTableBorder p-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+                    className="w-full rounded-[10px] bg-newBgColorInner border border-newBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
                   />
                 </label>
               ))}
             </div>
           </details>
 
-          <div className="flex gap-[12px] items-center">
+          <div className="flex gap-[12px] items-center justify-end">
+            <a href="/legal/privacy" target="_blank" rel="noreferrer" className="text-[14px] text-textItemBlur hover:text-newTextColor underline underline-offset-2">
+              {t('legal_preview', 'Preview pages')}
+            </a>
             <Button type="button" loading={saving} onClick={save}>
               {t('save', 'Save')}
             </Button>
-            <a href="/legal/privacy" target="_blank" rel="noreferrer" className="text-[14px] text-textItemBlur hover:text-newTextColor underline">
-              {t('legal_preview', 'Preview pages')}
-            </a>
           </div>
-        </div>
+        </SettingsSection>
       )}
     </div>
   );

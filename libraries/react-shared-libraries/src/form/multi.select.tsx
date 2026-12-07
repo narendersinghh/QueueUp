@@ -57,7 +57,7 @@ export const MultiSelect: FC<{
 
   return (
     <div className="flex flex-col gap-[6px]">
-      <div className="text-[14px]">
+      <div className="text-[13px] leading-[18px] font-[500] text-newTextColor">
         <TranslatedLabel
           label={label}
           translationKey={translationKey}
@@ -66,7 +66,7 @@ export const MultiSelect: FC<{
       </div>
       <div
         className={clsx(
-          'bg-newBgColorInner border border-newTableBorder rounded-[8px] max-h-[160px] overflow-auto p-[12px] flex flex-col gap-[8px]',
+          'bg-newBgColorInner border border-newBorder rounded-[10px] max-h-[160px] overflow-auto p-[12px] flex flex-col gap-[8px]',
           className
         )}
       >
@@ -76,6 +76,7 @@ export const MultiSelect: FC<{
             className="flex items-center gap-[8px] cursor-pointer text-[14px]"
           >
             <input
+              className="w-[16px] h-[16px] accent-btnPrimary cursor-pointer"
               type="checkbox"
               checked={isSelected(option.value)}
               onChange={() => toggle(option.value)}
@@ -85,7 +86,7 @@ export const MultiSelect: FC<{
         ))}
       </div>
       {!hideErrors && (
-        <div className="text-red-400 text-[12px]">{err || <>&nbsp;</>}</div>
+        <div className="text-red-600 dark:text-red-400 text-[12px] leading-[16px]">{err || <>&nbsp;</>}</div>
       )}
     </div>
   );

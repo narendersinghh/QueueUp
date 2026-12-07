@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { DeveloperComponent } from '@gitroom/frontend/components/developer/developer.component';
 import { ApprovedAppsComponent } from '@gitroom/frontend/components/approved-apps/approved-apps.component';
+import { SettingsHeader } from '@gitroom/frontend/components/settings/settings.ui';
 
 export const AppsComponent: FC<{ canManageApps: boolean }> = ({
   canManageApps,
@@ -14,19 +15,30 @@ export const AppsComponent: FC<{ canManageApps: boolean }> = ({
   const current = canManageApps ? subTab : 'approved_apps';
 
   return (
-    <div className="flex flex-col gap-[20px]">
-      <h3 className="text-[20px]">{t('apps', 'Apps')}</h3>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('apps', 'Apps')}
+        description={t(
+          'apps_settings_description',
+          'Build an OAuth app so other QueueUp users can connect your product, and review the apps you have authorized.'
+        )}
+      />
       {canManageApps && (
-        <div className="flex gap-[6px]">
+        <div
+          role="tablist"
+          className="inline-flex self-start p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor"
+        >
           {(['apps', 'approved_apps'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
+              role="tab"
+              aria-selected={current === tab}
               className={clsx(
-                'cursor-pointer px-[20px] h-[44px] text-[15px] font-[600] rounded-[8px] transition-colors',
+                'cursor-pointer h-[30px] px-[12px] text-[13px] font-[500] rounded-[8px] transition-colors',
                 current === tab
-                  ? 'bg-[#101EC5] text-white'
-                  : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                  ? 'bg-newBgColorInner text-newTextColor shadow-sm'
+                  : 'text-textItemBlur hover:text-newTextColor'
               )}
               onClick={() => setSubTab(tab)}
             >

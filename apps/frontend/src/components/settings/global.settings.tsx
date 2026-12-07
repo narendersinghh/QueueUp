@@ -7,6 +7,7 @@ import AuthenticationComponent from '@gitroom/frontend/components/settings/authe
 import EmailNotificationsComponent from '@gitroom/frontend/components/settings/email-notifications.component';
 import ShortlinkPreferenceComponent from '@gitroom/frontend/components/settings/shortlink-preference.component';
 import DeleteAccountComponent from '@gitroom/frontend/components/settings/delete-account.component';
+import { SettingsHeader } from '@gitroom/frontend/components/settings/settings.ui';
 
 const MetricComponent = dynamic(
   () => import('@gitroom/frontend/components/settings/metric.component'),
@@ -18,8 +19,14 @@ const MetricComponent = dynamic(
 export const GlobalSettings = () => {
   const t = useT();
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('global_settings', 'Global Settings')}</h3>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('general', 'General')}
+        description={t(
+          'general_settings_description',
+          'How you sign in, how dates and times are shown, which emails you get and how links in your posts are handled.'
+        )}
+      />
       <AuthenticationComponent />
       <MetricComponent />
       <EmailNotificationsComponent />

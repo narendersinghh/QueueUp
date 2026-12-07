@@ -43,7 +43,7 @@ export default async function Auth(
   const t = await getT();
   if (!post.length) {
     return (
-      <div className="text-newTextColor fixed start-0 top-0 w-full h-full flex justify-center items-center text-[20px]">
+      <div className="text-newTextColor bg-newBgColor fixed start-0 top-0 w-full h-full flex justify-center items-center font-heading text-[16px] font-[600]">
         {t('post_not_found', 'Post not found')}
       </div>
     );
@@ -54,69 +54,97 @@ export default async function Auth(
       postIds={post.map((p: any) => p.id)}
       organizationId={post[0].organizationId}
     >
-      <div className="mx-auto w-full max-w-[1346px] p-[12px] flex flex-col gap-[8px] text-newTextColor">
-        <div className="flex bg-newBgColorInner rounded-[12px] min-h-[80px] px-[20px] py-[12px] items-center gap-[20px] flex-wrap">
-          <Link
-            href="/"
-            className="flex items-center gap-[10px] text-textColor"
-          >
-            <div className="w-[44px]">
-              <SafeImage src={'/queueup.svg'} width={44} height={44} alt="Logo" />
-            </div>
-            <span className="font-heading text-[24px] font-[700] tracking-[-0.03em]">Queue<span className="text-brand-blue dark:text-brand-yellow">Up</span></span>
-          </Link>
-          <div className="flex-1" />
-          <div className="flex items-center gap-[20px] text-[14px] text-textItemBlur">
-            <div>
-              {t('publication_date', 'Publication Date:')}{' '}
-              <span className="text-newTextColor">
-                <RenderPreviewDateClient date={post[0].publishDate} />
+      <div className="min-h-screen w-full flex flex-col bg-newBgColor text-newTextColor">
+        <header className="sticky top-0 z-[30] bg-newBgColorInner border-b border-newBorder">
+          <div className="mx-auto w-full max-w-[1240px] min-h-[64px] px-[24px] mobile:px-[16px] mobile:py-[10px] flex items-center flex-wrap gap-x-[16px] gap-y-[8px]">
+            <Link href="/" className="flex items-center gap-[10px] shrink-0">
+              <SafeImage
+                src={'/queueup.svg'}
+                width={32}
+                height={32}
+                alt="Logo"
+              />
+              <span className="font-heading text-[19px] font-[700] tracking-[-0.03em] mobile:hidden">
+                Queue
+                <span className="text-brand-blue dark:text-brand-yellow">
+                  Up
+                </span>
               </span>
+            </Link>
+            <span className="h-[24px] px-[10px] rounded-full bg-newBgLineColor text-[12px] font-[600] text-textItemBlur flex items-center whitespace-nowrap">
+              {t('preview', 'Preview')}
+            </span>
+            <div className="flex-1" />
+            <div className="flex items-center gap-[16px] text-[13px] text-textItemBlur min-w-0 mobile:basis-full mobile:justify-between">
+              <div className="flex items-center gap-[8px] min-w-0">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                >
+                  <rect x="3" y="5" width="18" height="16" rx="3" />
+                  <path d="M16 3v4M8 3v4M3 10h18" />
+                </svg>
+                <span className="mobile:hidden">
+                  {t('publication_date', 'Publication Date:')}
+                </span>
+                <span className="text-newTextColor font-[500] truncate">
+                  <RenderPreviewDateClient date={post[0].publishDate} />
+                </span>
+              </div>
+              {!!searchParams?.share && (
+                <>
+                  <div className="w-[1px] h-[20px] bg-newBorder mobile:hidden" />
+                  <CopyClient />
+                </>
+              )}
             </div>
-            {!!searchParams?.share && (
-              <>
-                <div className="w-[1px] h-[20px] bg-blockSeparator" />
-                <CopyClient />
-              </>
-            )}
           </div>
-        </div>
+        </header>
 
-        <div className="flex flex-col lg:flex-row gap-[8px]">
-          <div className="flex-1 flex flex-col gap-[8px]">
+        <div className="mx-auto w-full max-w-[1240px] p-[24px] mobile:p-[16px] flex flex-col lg:flex-row gap-[24px] mobile:gap-[16px] items-start">
+          <div className="flex-1 min-w-0 w-full flex flex-col gap-[16px]">
             {post.map((p: any, index: number) => (
-              <div
+              <article
                 key={String(p.id)}
-                className="bg-newBgColorInner border border-newTableBorder rounded-[12px] p-[20px]"
+                className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px]"
               >
                 <div className="flex gap-[12px]">
                   <div>
                     <div className="flex shrink-0 rounded-full relative">
-                      <div className="w-[50px] h-[50px] z-[20]">
+                      <div className="w-[44px] h-[44px] z-[20]">
                         <img
-                          className="w-full h-full relative z-[20] bg-newBgColor aspect-square rounded-full"
+                          className="w-full h-full relative z-[20] bg-newBgLineColor aspect-square rounded-full object-cover"
                           alt={post[0].integration.name}
-                          src={post[0].integration.picture}
+                          src={post[0].integration.picture || '/no-picture.jpg'}
                         />
                       </div>
                       <PlatformIcon
                         identifier={post[0].integration.providerIdentifier}
-                        size={24}
+                        size={20}
                         channel={post[0].integration.profile || ''}
-                        className="absolute -end-[5px] -bottom-[5px] z-[20]"
-                        iconClassName="w-[24px] h-[24px] bg-newBgColor aspect-square rounded-full"
+                        className="absolute -end-[4px] -bottom-[4px] z-[20]"
+                        iconClassName="w-[20px] h-[20px] bg-newBgColorInner aspect-square rounded-full border-2 border-newBgColorInner"
                         markClassName="bg-newBgColorInner"
                       />
                     </div>
                   </div>
-                  <div className="flex-1 flex flex-col gap-[8px] min-w-0">
-                    <div className="flex items-center gap-[8px]">
-                      <h2 className="text-[14px] font-[600]">
-                        {post[0].integration.name}
-                      </h2>
-                      <span className="text-[14px] text-textItemBlur">
-                        @{post[0].integration.profile}
-                      </span>
+                  <div className="flex-1 flex flex-col gap-[12px] min-w-0">
+                    <div className="flex items-center gap-[8px] flex-wrap min-h-[44px]">
+                      <div className="flex flex-col min-w-0">
+                        <h2 className="text-[14px] font-[600] leading-[20px] truncate">
+                          {post[0].integration.name}
+                        </h2>
+                        <span className="text-[13px] leading-[18px] text-textItemBlur truncate">
+                          @{post[0].integration.profile}
+                        </span>
+                      </div>
                       {index === 0 && (
                         <CreationMethodBadge
                           creationMethod={p.creationMethod}
@@ -124,7 +152,7 @@ export default async function Auth(
                         />
                       )}
                     </div>
-                    <div className="flex flex-col gap-[16px]">
+                    <div className="flex flex-col gap-[16px] text-[15px] leading-[1.6]">
                       <PostContentClient
                         postId={p.id}
                         html={sanitizePostContent(p.content)}
@@ -134,7 +162,7 @@ export default async function Auth(
                           {JSON.parse(p?.image || '[]').map((p: any) => (
                             <div
                               key={p.name}
-                              className="flex-1 rounded-[10px] max-h-[500px] overflow-hidden"
+                              className="flex-1 rounded-[12px] border border-newBorder max-h-[500px] overflow-hidden"
                             >
                               <VideoOrImage
                                 isContain={true}
@@ -148,14 +176,14 @@ export default async function Auth(
                     </div>
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
-          <div className="w-full lg:w-[380px] lg:flex-shrink-0">
-            <div className="bg-newBgColorInner border border-newTableBorder rounded-[12px] p-[20px] lg:sticky lg:top-[12px]">
+          <aside className="w-full lg:w-[380px] lg:flex-shrink-0 lg:sticky lg:top-[88px]">
+            <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[20px] mobile:p-[16px]">
               <CommentsComponents previewId={id} />
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </PreviewCommentsProvider>

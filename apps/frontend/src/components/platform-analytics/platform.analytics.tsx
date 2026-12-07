@@ -17,7 +17,6 @@ import { useRouter } from 'next/navigation';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
-import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 
 // Every provider with channel analytics, for the empty state
@@ -102,7 +101,7 @@ export const PlatformAnalytics = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all items-center justify-center">
+      <div className="bg-newBgColor flex flex-1 items-center justify-center p-[24px]">
         <LoadingComponent />
       </div>
     );
@@ -110,33 +109,48 @@ export const PlatformAnalytics = () => {
 
   if (!sortedIntegrations.length && !isLoading) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all flex-1 justify-center items-center text-center">
-        <div>
-          <img src="/peoplemarketplace.svg" />
-        </div>
-        <div className="text-[48px]">
-          {t('can_t_show_analytics_yet', "Can't show analytics yet")}
-          <br />
-          {t(
-            'you_have_to_add_social_media_channels',
-            'You have to add Social Media channels'
-          )}
-        </div>
-        {!!analyticsProviders.length && (
-          <div className="text-[20px]">
-            {t('supported', 'Supported:')}
-            {uniqBy(
-              analyticsProviders.map((p: any) => p.name),
-              (p: string) => p.toLowerCase()
-            ).join(', ')}
+      <div className="bg-newBgColor flex flex-1 items-center justify-center p-[24px] mobile:p-[16px]">
+        <div className="w-full max-w-[460px] flex flex-col items-center text-center gap-[8px] px-[24px] py-[40px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div className="w-[40px] h-[40px] mb-[8px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 3v18h18" />
+              <path d="M7 15l4-4 3 3 5-6" />
+            </svg>
           </div>
-        )}
-        <Button onClick={() => router.push('/launches')}>
-          {t(
-            'go_to_the_calendar_to_add_channels',
-            'Go to the calendar to add channels'
+          <div className="font-heading text-[16px] font-[600]">
+            {t('can_t_show_analytics_yet', "Can't show analytics yet")}
+          </div>
+          <div className="text-[14px] text-textItemBlur">
+            {t(
+              'you_have_to_add_social_media_channels',
+              'You have to add Social Media channels'
+            )}
+          </div>
+          {!!analyticsProviders.length && (
+            <div className="text-[13px] text-textItemBlur">
+              {t('supported', 'Supported:')}{' '}
+              {uniqBy(
+                analyticsProviders.map((p: any) => p.name),
+                (p: string) => p.toLowerCase()
+              ).join(', ')}
+            </div>
           )}
-        </Button>
+          <Button className="mt-[12px]" onClick={() => router.push('/launches')}>
+            {t(
+              'go_to_the_calendar_to_add_channels',
+              'Go to the calendar to add channels'
+            )}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -144,40 +158,47 @@ export const PlatformAnalytics = () => {
     <>
       <div
         className={clsx(
-          'bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col gap-[15px] transition-all mobile:w-full',
-          collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[260px]'
+          'mix-dark text-newTextColor bg-newBgColorInner flex flex-col shrink-0 transition-[width] duration-200 mobile:w-full',
+          collapseMenu === '1' ? 'group sidebar w-[72px]' : 'w-[260px]'
         )}
       >
-        <div className="flex gap-[12px] flex-col">
-          <div className="flex items-center mobile:hidden">
-            <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
-              {t('channels')}
-            </h2>
-            <div
-              onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
-              className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+        <div className="flex items-center gap-[8px] h-[56px] px-[16px] group-[.sidebar]:px-0 group-[.sidebar]:justify-center mobile:hidden">
+          <h2 className="group-[.sidebar]:hidden flex-1 font-heading text-[16px] font-[600]">
+            {t('channels')}
+          </h2>
+          <span className="group-[.sidebar]:hidden min-w-[22px] h-[20px] px-[6px] rounded-full bg-newBgLineColor text-[12px] font-[600] text-textItemBlur flex items-center justify-center tabular-nums">
+            {sortedIntegrations.length}
+          </span>
+          <button
+            type="button"
+            aria-label={t('collapse', 'Collapse')}
+            onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
+            className="group-[.sidebar]:rotate-[180deg] w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="7"
-                height="13"
-                viewBox="0 0 7 13"
-                fill="none"
-              >
-                <path
-                  d="M6 11.5L1 6.5L6 1.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-          </div>
-          <div className="flex gap-[15px] mobile:gap-[12px] flex-col mobile:flex-row mobile:overflow-x-auto mobile:ps-[12px] mobile:pt-[6px] mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-            {sortedIntegrations.map((integration, index) => (
-              <div
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex flex-col gap-[2px] px-[8px] pb-[16px] overflow-y-auto mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto mobile:p-[12px] scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">
+          {sortedIntegrations.map((integration, index) => {
+            const active = currentIntegration.id === integration.id;
+            return (
+              <button
+                type="button"
                 key={integration.id}
+                aria-pressed={active}
+                title={integration.name}
                 onClick={() => {
                   if (integration.refreshNeeded) {
                     toaster.show(
@@ -193,18 +214,19 @@ export const PlatformAnalytics = () => {
                   setCurrent(index);
                 }}
                 className={clsx(
-                  'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] mobile:shrink-0',
-                  currentIntegration.id !== integration.id && 'cursor-pointer',
-                  currentIntegration.id !== integration.id &&
-                    !isBrandMark(integration.identifier) &&
-                    'opacity-20 hover:opacity-100'
+                  'relative flex gap-[10px] items-center h-[40px] px-[8px] rounded-[10px] text-[14px] text-start group/profile transition-colors shrink-0 group-[.sidebar]:justify-center mobile:h-[36px] mobile:pe-[12px] mobile:rounded-full mobile:border',
+                  active
+                    ? 'bg-boxFocused text-textItemFocused font-[600] mobile:border-transparent'
+                    : 'hover:bg-boxHover mobile:border-newBorder'
                 )}
               >
-                {/* a brand mark can't be dimmed with its row: the avatar and
-                    the name are instead (see isBrandMark) */}
+                {active && (
+                  <span className="absolute start-[-8px] top-[10px] bottom-[10px] w-[3px] rounded-e-[3px] bg-brand-yellow group-[.sidebar]:start-[-8px] mobile:hidden" />
+                )}
+                {/* a brand mark can't be dimmed with its row (see isBrandMark) */}
                 <div
                   className={clsx(
-                    'relative rounded-full flex justify-center items-center gap-[6px]',
+                    'relative flex justify-center items-center shrink-0',
                     isBrandMark(integration.identifier)
                       ? 'isolate'
                       : integration.disabled && 'opacity-50'
@@ -212,87 +234,99 @@ export const PlatformAnalytics = () => {
                 >
                   {(integration.inBetweenSteps ||
                     integration.refreshNeeded) && (
-                    <div className="absolute start-0 top-0 w-[39px] h-[46px] cursor-pointer">
-                      <div className="bg-red-500 w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
+                    <div className="absolute start-0 top-0 w-[28px] h-[28px]">
+                      <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
                         !
                       </div>
-                      <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+                      <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-full z-[199]" />
                     </div>
                   )}
-                  <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
-                    <SVGLine />
-                  </div>
                   <ImageWithFallback
-                    fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                    src={integration.picture}
+                    fallbackSrc="/no-picture.jpg"
+                    src={integration.picture || '/no-picture.jpg'}
                     className={clsx(
-                      'rounded-[8px]',
+                      'rounded-full min-w-[28px] min-h-[28px]',
                       isBrandMark(integration.identifier) &&
-                        (currentIntegration.id !== integration.id
-                          ? 'opacity-20 group-hover/profile:opacity-100'
-                          : integration.disabled && 'opacity-50')
+                        integration.disabled &&
+                        'opacity-50'
                     )}
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={28}
+                    height={28}
                   />
                   {/* a brand mark stays above the reconnect overlay (z-[199]),
-                      the wrapper is isolated so it stays under the tooltips,
-                      it hangs a little off the corner to hide less of the
-                      picture, and in a faded row it only shows with the hover */}
+                      the wrapper is isolated so it stays under the tooltips */}
                   <PlatformIcon
                     identifier={integration.identifier}
-                    size={18.41}
+                    size={14}
                     inactive={integration.disabled}
-                    className="absolute bottom-[5px] -end-[5px]"
-                    iconClassName="z-10 rounded-[8px] border border-fifth"
-                    markClassName={clsx(
-                      'z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner group-hover/profile:bg-boxHover',
-                      currentIntegration.id !== integration.id &&
-                        'hidden group-hover/profile:flex'
-                    )}
+                    className="absolute -bottom-[3px] -end-[4px]"
+                    iconClassName="z-10 rounded-full border-[1.5px] border-newBgColorInner"
+                    markClassName="z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner"
                   />
                 </div>
                 <div
                   className={clsx(
-                    'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden',
-                    currentIntegration.id !== integration.id &&
-                      isBrandMark(integration.identifier)
-                      ? 'opacity-20 group-hover/profile:opacity-100'
-                      : integration.disabled && 'opacity-50'
+                    'flex-1 min-w-0 truncate group-[.sidebar]:hidden mobile:flex-none mobile:max-w-[160px]',
+                    integration.disabled && 'opacity-50'
                   )}
                 >
                   {integration.name}
                 </div>
-              </div>
-            ))}
-          </div>
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
+      <div className="bg-newBgColor flex-1 min-w-0 flex flex-col p-[24px] mobile:p-[16px] gap-[24px] overflow-y-auto">
         {!!options.length && (
-          <div className="flex-1 flex flex-col gap-[14px]">
-            <div className="flex items-center justify-between gap-[12px] mobile:flex-col mobile:items-stretch">
-              <div className="flex flex-col min-w-0">
-                <div className="text-[18px] font-[600] truncate">
-                  {currentIntegration?.name}
+          <div className="flex-1 flex flex-col gap-[20px] max-w-[1280px] w-full mx-auto">
+            <div className="flex items-center justify-between gap-[16px] mobile:flex-col mobile:items-stretch mobile:gap-[12px]">
+              <div className="flex items-center gap-[12px] min-w-0">
+                <div className="relative shrink-0">
+                  <ImageWithFallback
+                    fallbackSrc="/no-picture.jpg"
+                    src={currentIntegration?.picture || '/no-picture.jpg'}
+                    className="rounded-full min-w-[40px] min-h-[40px]"
+                    alt={currentIntegration?.identifier}
+                    width={40}
+                    height={40}
+                  />
+                  <PlatformIcon
+                    identifier={currentIntegration?.identifier}
+                    size={18}
+                    className="absolute -bottom-[2px] -end-[4px]"
+                    iconClassName="z-10 rounded-full border-2 border-newBgColor"
+                    markClassName="z-10 bg-newBgColor"
+                  />
                 </div>
-                <div className="text-[13px] text-textItemBlur">
-                  {dayjs().subtract(keys, 'day').format('MMM D')} -{' '}
-                  {dayjs().format('MMM D, YYYY')}
+                <div className="flex flex-col min-w-0">
+                  <div className="font-heading text-[16px] leading-[22px] font-[600] truncate">
+                    {currentIntegration?.name}
+                  </div>
+                  <div className="text-[13px] text-textItemBlur tabular-nums">
+                    {dayjs().subtract(keys, 'day').format('MMM D')} -{' '}
+                    {dayjs().format('MMM D, YYYY')}
+                  </div>
                 </div>
               </div>
-              <div className="flex p-[4px] border border-newTableBorder rounded-[8px] text-[14px] font-[500]">
+              <div
+                role="radiogroup"
+                aria-label={t('date_range', 'Date range')}
+                className="inline-flex p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor shrink-0"
+              >
                 {options.map((option) => (
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={keys === option.key}
                     key={option.key}
                     onClick={() => setKey(option.key)}
                     className={clsx(
-                      'pt-[6px] pb-[5px] px-[12px] min-w-[80px] text-center rounded-[6px] mobile:flex-1 mobile:min-w-0',
+                      'h-[30px] px-[12px] min-w-[72px] rounded-[8px] text-[13px] font-[500] transition-colors mobile:flex-1 mobile:min-w-0',
                       keys === option.key
-                        ? 'text-textItemFocused bg-boxFocused'
-                        : 'text-textItemBlur'
+                        ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                        : 'text-textItemBlur hover:text-newTextColor'
                     )}
                   >
                     {option.value}

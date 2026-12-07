@@ -10,8 +10,14 @@ export const LogoMark = ({ size = 44, className = '' }: { size?: number; classNa
   </svg>
 );
 
-export const Logo = () => (
-  <div className="mt-[8px] flex flex-col items-center gap-[6px]" title="QueueUp">
-    <LogoMark size={44} />
+
+export const Logo = ({ collapsed }: { collapsed?: boolean }) => (
+  <div className="flex items-center gap-[10px] min-w-0" title="QueueUp">
+    <LogoMark size={34} className="shrink-0" />
+    {!collapsed && (
+      <span className="font-heading text-[19px] font-[700] tracking-[-0.02em] truncate">
+        Queue<span className="text-btnPrimary dark:text-brand-yellow">Up</span>
+      </span>
+    )}
   </div>
 );

@@ -1,33 +1,26 @@
 // @ts-check
 import { withSentryConfig } from '@sentry/nextjs';
 
+// Source maps are only built when they can be uploaded to Sentry (and are
+// deleted after the upload): otherwise they only make the build slower
+const sentryUpload = !!(
+  process.env.SENTRY_AUTH_TOKEN &&
+  process.env.SENTRY_ORG &&
+  process.env.SENTRY_PROJECT
+);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
     proxyTimeout: 90_000,
   },
-  // Document-Policy header for browser profiling
-  async headers() {
-    return [
-      {
-        source: '/:path*',
-        headers: [
-          {
-            key: 'Document-Policy',
-            value: 'js-profiling',
-          },
-        ],
-      },
-    ];
-  },
   reactStrictMode: false,
-  // Enable production sourcemaps for Sentry
-  productionBrowserSourceMaps: true,
+  productionBrowserSourceMaps: sentryUpload,
 
   // Custom webpack config to ensure sourcemaps are generated properly
   webpack: (config, { buildId, dev, isServer, defaultLoaders }) => {
     // Enable sourcemaps for both client and server in production
-    if (!dev) {
+    if (!dev && sentryUpload) {
       config.devtool = isServer ? 'source-map' : 'hidden-source-map';
     }
 
@@ -63,7 +56,7 @@ export default withSentryConfig(nextConfig, {
 
   // Sourcemap configuration optimized for monorepo
   sourcemaps: {
-    disable: false,
+    disable: !sentryUpload,
     // More comprehensive asset patterns for monorepo
     assets: [
       '.next/static/**/*.js',

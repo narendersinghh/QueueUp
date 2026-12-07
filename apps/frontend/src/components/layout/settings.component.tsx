@@ -41,6 +41,10 @@ import { GlobalSettings } from '@gitroom/frontend/components/settings/global.set
 import { AppsComponent } from '@gitroom/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@gitroom/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@gitroom/frontend/components/plugs/plugs';
+import {
+  SettingsIcon,
+  SettingsIconName,
+} from '@gitroom/frontend/components/settings/settings.ui';
 export const SettingsPopup: FC<{
   getRef?: Ref<any>;
 }> = (props) => {
@@ -96,25 +100,50 @@ export const SettingsPopup: FC<{
   const isInstanceAdmin = !!updaterAccess?.allowed;
   const paid = user?.tier?.current !== 'FREE';
   const groups = useMemo(() => {
-    const g: { name: string; items: { tab: string; label: string }[] }[] = [
+    const g: {
+      name: string;
+      items: { tab: string; label: string; icon: SettingsIconName }[];
+    }[] = [
       {
         name: t('settings_group_account', 'Account'),
         items: [
-          { tab: 'global_settings', label: t('general', 'General') },
-          { tab: 'appearance', label: t('appearance', 'Appearance') },
+          {
+            tab: 'global_settings',
+            label: t('general', 'General'),
+            icon: 'general',
+          },
+          {
+            tab: 'appearance',
+            label: t('appearance', 'Appearance'),
+            icon: 'appearance',
+          },
         ],
       },
       {
         name: t('settings_group_workspace', 'Workspace'),
         items: [
           ...(user?.tier?.team_members && isGeneral && user?.role !== 'USER'
-            ? [{ tab: 'teams', label: t('teams', 'Teams') }]
+            ? [
+                {
+                  tab: 'teams',
+                  label: t('teams', 'Teams'),
+                  icon: 'teams' as const,
+                },
+              ]
             : []),
           ...(paid
             ? [
-                { tab: 'signatures', label: t('signatures', 'Signatures') },
-                { tab: 'hashtag_groups', label: t('hashtag_groups', 'Hashtag groups') },
-                { tab: 'sets', label: t('sets', 'Sets') },
+                {
+                  tab: 'signatures',
+                  label: t('signatures', 'Signatures'),
+                  icon: 'signatures' as const,
+                },
+                {
+                  tab: 'hashtag_groups',
+                  label: t('hashtag_groups', 'Hashtag groups'),
+                  icon: 'hashtag_groups' as const,
+                },
+                { tab: 'sets', label: t('sets', 'Sets'), icon: 'sets' as const },
               ]
             : []),
         ],
@@ -123,21 +152,43 @@ export const SettingsPopup: FC<{
         name: t('settings_group_publishing', 'Automation'),
         items: [
           ...(user?.tier?.autoPost
-            ? [{ tab: 'autopost', label: t('auto_post', 'Auto Post') }]
+            ? [
+                {
+                  tab: 'autopost',
+                  label: t('auto_post', 'Auto Post'),
+                  icon: 'autopost' as const,
+                },
+              ]
             : []),
-          { tab: 'plugs', label: t('plugs', 'Plugs') },
+          { tab: 'plugs', label: t('plugs', 'Plugs'), icon: 'plugs' },
         ],
       },
       {
         name: t('settings_group_connections', 'Connections'),
         items: [
-          { tab: 'integrations', label: t('integrations', 'Integrations') },
+          {
+            tab: 'integrations',
+            label: t('integrations', 'Integrations'),
+            icon: 'integrations',
+          },
           ...(user?.tier?.webhooks
-            ? [{ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') }]
+            ? [
+                {
+                  tab: 'webhooks',
+                  label: t('webhooks_1', 'Webhooks'),
+                  icon: 'webhooks' as const,
+                },
+              ]
             : []),
-          { tab: 'apps', label: t('apps', 'Apps') },
+          { tab: 'apps', label: t('apps', 'Apps'), icon: 'apps' },
           ...(user?.tier?.public_api && isGeneral && showLogout
-            ? [{ tab: 'agents', label: t('agents_dev', 'Agents / Dev') }]
+            ? [
+                {
+                  tab: 'agents',
+                  label: t('agents_dev', 'Agents / Dev'),
+                  icon: 'agents' as const,
+                },
+              ]
             : []),
         ],
       },
@@ -145,12 +196,26 @@ export const SettingsPopup: FC<{
         name: t('settings_group_system', 'System'),
         items: [
           ...(isOrgAdmin
-            ? [{ tab: 'logs', label: t('logs_retention', 'Logs & retention') }]
+            ? [
+                {
+                  tab: 'logs',
+                  label: t('logs_retention', 'Logs & retention'),
+                  icon: 'logs' as const,
+                },
+              ]
             : []),
           ...(isInstanceAdmin
             ? [
-                { tab: 'legal', label: t('legal_pages', 'Legal pages') },
-                { tab: 'updates', label: t('updates', 'Updates') },
+                {
+                  tab: 'legal',
+                  label: t('legal_pages', 'Legal pages'),
+                  icon: 'legal' as const,
+                },
+                {
+                  tab: 'updates',
+                  label: t('updates', 'Updates'),
+                  icon: 'updates' as const,
+                },
               ]
             : []),
         ],
@@ -182,6 +247,13 @@ export const SettingsPopup: FC<{
     loadProfile();
   }, []);
 
+  // on phones the tabs are a scrolling row: keep the open one in view
+  useEffect(() => {
+    document
+      .querySelector(`[data-settings-tab="${tab}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
+
   // Updates is only known to be allowed once /updater/access answers
   useEffect(() => {
     const requested = url.get('tab');
@@ -194,55 +266,64 @@ export const SettingsPopup: FC<{
     <>
       <nav
         aria-label={t('settings', 'Settings')}
-        className="mix-dark text-newTextColor bg-newBgColorInner p-[16px] mobile:p-[12px] flex flex-col transition-all w-[260px] mobile:w-full"
+        className="bg-newBgColorInner text-newTextColor w-[248px] shrink-0 p-[12px] mobile:w-full mobile:px-[16px] mobile:py-[10px] flex flex-col"
       >
-        <div className="flex flex-1 flex-col gap-[18px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        <div className="flex flex-col gap-[20px] mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:overflow-x-auto mobile:-mx-[16px] mobile:px-[16px] scrollbar-none">
           {groups.map((group) => (
             <div
               key={group.name}
-              className="flex flex-col gap-[2px] mobile:flex-row mobile:gap-[8px] mobile:shrink-0"
+              role="group"
+              aria-label={group.name}
+              className="flex flex-col gap-[2px] mobile:flex-row mobile:gap-[6px] mobile:shrink-0"
             >
-              <div className="px-[12px] pb-[6px] text-[11px] font-[600] uppercase tracking-[0.08em] text-textItemBlur mobile:hidden">
+              <div className="px-[10px] pb-[6px] text-[11px] leading-[14px] font-[600] uppercase tracking-[0.07em] text-textItemBlur mobile:hidden">
                 {group.name}
               </div>
-              {group.items.map(({ tab: tabKey, label }) => (
+              {group.items.map(({ tab: tabKey, label, icon }) => (
                 <button
                   type="button"
                   key={tabKey}
+                  data-settings-tab={tabKey}
                   aria-current={tabKey === tab ? 'page' : undefined}
                   className={clsx(
-                    'text-start h-[38px] px-[12px] rounded-[10px] text-[14px] font-[500] transition-colors mobile:shrink-0 mobile:whitespace-nowrap',
+                    'group relative flex items-center gap-[10px] text-start h-[36px] px-[10px] rounded-[8px] text-[14px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+                    'mobile:shrink-0 mobile:whitespace-nowrap mobile:h-[34px] mobile:px-[12px] mobile:gap-[8px] mobile:rounded-full mobile:border mobile:text-[13px]',
                     tabKey === tab
-                      ? 'bg-boxFocused text-textItemFocused font-[600]'
-                      : 'text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
+                      ? 'bg-boxFocused text-textItemFocused mobile:border-transparent'
+                      : 'text-textItemBlur hover:bg-boxHover hover:text-newTextColor mobile:border-newBorder'
                   )}
                   onClick={() => setTab(tabKey)}
                 >
-                  {label}
+                  {tabKey === tab && (
+                    <span className="absolute start-0 top-[9px] bottom-[9px] w-[3px] rounded-e-[3px] bg-brand-yellow mobile:hidden" />
+                  )}
+                  <SettingsIcon
+                    name={icon}
+                    className={clsx(
+                      'shrink-0 mobile:w-[16px] mobile:h-[16px]',
+                      tabKey !== tab && 'opacity-80 group-hover:opacity-100'
+                    )}
+                  />
+                  <span className="truncate">{label}</span>
                 </button>
               ))}
             </div>
           ))}
-        </div>
-        <div>
           {showLogout && (
-            <div className="mt-4 mobile:mt-[8px]">
-              <LogoutComponent />
+            <div className="border-t border-newTableBorder pt-[12px] mobile:border-t-0 mobile:pt-0 mobile:shrink-0">
+              <LogoutComponent asMenuItem={true} />
             </div>
           )}
         </div>
       </nav>
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
+      <div className="bg-newBgColor flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[16px]">
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(submit)}>
             {!!getRef && (
               <button type="submit" className="hidden" ref={getRef}></button>
             )}
             <div
-              className={clsx(
-                'w-full mx-auto gap-[24px] flex flex-col relative',
-                !getRef && 'rounded-[4px]'
-              )}
+              className="w-full max-w-[960px] mx-auto gap-[24px] flex flex-col relative"
             >
               {tab === 'global_settings' && (
                 <div>
@@ -361,7 +442,7 @@ export const SettingsComponent = () => {
     }
     settings.openModal({
       children: (
-        <div className="relative flex gap-[20px] flex-col flex-1 rounded-[4px] border border-customColor6 bg-sixth p-[16px] w-[500px] mx-auto">
+        <div className="relative flex gap-[20px] flex-col flex-1 rounded-[16px] border border-newBorder bg-newBgColorInner p-[16px] w-[500px] mx-auto">
           <SettingsPopup />
         </div>
       ),

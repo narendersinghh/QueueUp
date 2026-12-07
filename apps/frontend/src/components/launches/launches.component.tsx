@@ -36,6 +36,7 @@ import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.p
 import { GeneratorComponent } from './generator/generator';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
+import { preloadAddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import useCookie from 'react-use-cookie';
@@ -266,7 +267,7 @@ export const MenuGroupComponent: FC<
           aria-expanded={isOpen}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && changeOpenClose(e)}
           className={clsx(
-            'flex items-center gap-[8px] h-[32px] px-[6px] rounded-[8px] cursor-pointer group/folder select-none',
+            'flex items-center gap-[8px] h-[32px] px-[6px] rounded-[8px] cursor-pointer group/folder select-none transition-colors',
             collapsed && 'justify-center',
             showing ? 'bg-boxHover' : 'hover:bg-boxHover'
           )}
@@ -285,13 +286,13 @@ export const MenuGroupComponent: FC<
           )}
           {group.name ? (
             <span
-              className="w-[22px] h-[22px] min-w-[22px] rounded-[6px] flex items-center justify-center text-[10px] font-[700] text-white"
+              className="w-[20px] h-[20px] min-w-[20px] rounded-[6px] flex items-center justify-center text-[9px] font-[700] tracking-[0.02em] text-white"
               style={{ backgroundColor: color }}
             >
               {clientInitials(group.name)}
             </span>
           ) : (
-            <span className="w-[22px] h-[22px] min-w-[22px] rounded-[6px] flex items-center justify-center border border-dashed border-textItemBlur text-textItemBlur text-[11px]">
+            <span className="w-[20px] h-[20px] min-w-[20px] rounded-[6px] flex items-center justify-center border border-dashed border-textItemBlur text-textItemBlur text-[11px]">
               ?
             </span>
           )}
@@ -299,8 +300,8 @@ export const MenuGroupComponent: FC<
             <>
               <span
                 className={clsx(
-                  'flex-1 min-w-0 truncate text-[13px] font-[600]',
-                  !group.name && 'text-textItemBlur font-[500]'
+                  'flex-1 min-w-0 truncate text-[13px] font-[600] text-newTextColor',
+                  !group.name && '!text-textItemBlur font-[500]'
                 )}
               >
                 {label}
@@ -339,7 +340,7 @@ export const MenuGroupComponent: FC<
                   <EditPencil />
                 </button>
               )}
-              <span className="min-w-[20px] h-[18px] px-[5px] rounded-full bg-newBgColor text-[10px] font-[600] text-textItemBlur flex items-center justify-center group-hover/folder:hidden">
+              <span className="min-w-[20px] h-[18px] px-[4px] text-[11px] font-[500] tabular-nums text-textItemBlur flex items-center justify-end group-hover/folder:hidden">
                 {group.values.length}
               </span>
             </>
@@ -348,7 +349,7 @@ export const MenuGroupComponent: FC<
       )}
       {!isOpen && !collapsed && (
         <div
-          className="flex -space-x-[5px] rtl:space-x-reverse ps-[40px] pb-[4px] cursor-pointer"
+          className="flex -space-x-[6px] rtl:space-x-reverse ps-[32px] pt-[2px] pb-[6px] cursor-pointer"
           onClick={changeOpenClose}
         >
           {group.values.slice(0, 6).map((integration) => (
@@ -358,12 +359,12 @@ export const MenuGroupComponent: FC<
               src={integration.picture || '/no-picture.jpg'}
               className="rounded-full border-2 border-newBgColorInner"
               alt={integration.name}
-              width={22}
-              height={22}
+              width={20}
+              height={20}
             />
           ))}
           {group.values.length > 6 && (
-            <span className="w-[22px] h-[22px] rounded-full bg-newBgColor border-2 border-newBgColorInner text-[9px] font-[700] flex items-center justify-center">
+            <span className="w-[20px] h-[20px] rounded-full bg-newBgLineColor border-2 border-newBgColorInner text-[9px] font-[600] text-textItemBlur flex items-center justify-center">
               +{group.values.length - 6}
             </span>
           )}
@@ -371,10 +372,8 @@ export const MenuGroupComponent: FC<
       )}
       <div
         className={clsx(
-          'gap-[2px] flex flex-col relative pt-[2px] pb-[6px]',
-          (!!group.name || showHeader) &&
-            !collapsed &&
-            'ms-[16px] ps-[6px] border-s border-newBorder',
+          'gap-[1px] flex flex-col relative pt-[2px] pb-[8px]',
+          (!!group.name || showHeader) && !collapsed && 'ms-[20px]',
           !isOpen && 'hidden'
         )}
       >
@@ -440,7 +439,7 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[10px] items-center h-[36px] px-[6px] rounded-[8px] text-[14px] bg-newBgColorInner hover:bg-boxHover group/profile transition-all',
+        'flex gap-[10px] group-[.sidebar]:gap-[2px] items-center h-[36px] px-[6px] group-[.sidebar]:px-[4px] rounded-[8px] text-[13px] font-[500] text-newTextColor bg-newBgColorInner hover:bg-boxHover group/profile transition-colors',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
@@ -464,14 +463,14 @@ export const MenuComponent: FC<
             <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
               !
             </div>
-            <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-[7px] z-[199]" />
+            <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-full z-[199]" />
           </div>
         )}
         <ImageWithFallback
           fallbackSrc={'/no-picture.jpg'}
           src={integration.picture || '/no-picture.jpg'}
           className={clsx(
-            'rounded-[7px] min-w-[28px] min-h-[28px]',
+            'rounded-full min-w-[28px] min-h-[28px] object-cover',
             isBrandMark(integration.identifier) &&
               integration.disabled &&
               'opacity-50'
@@ -493,7 +492,7 @@ export const MenuComponent: FC<
               : integration.internalId
           }
           className="absolute -bottom-[3px] -end-[4px]"
-          iconClassName="z-10 rounded-[8px] border border-fifth"
+          iconClassName="z-10 rounded-full ring-2 ring-newBgColorInner group-hover/profile:ring-boxHover"
           markClassName="z-[201] -mb-[5px] -me-[3px] transition-all bg-newBgColorInner group-hover/profile:bg-boxHover"
         />
       </div>
@@ -547,7 +546,6 @@ export const LaunchesComponent = () => {
   const [reload, setReload] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const [channelsOpen, setChannelsOpen] = useState(false);
-  const [mode] = useCookie('mode', 'mix');
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
   const totalNonDisabledChannels = useMemo(() => {
@@ -713,21 +711,35 @@ export const LaunchesComponent = () => {
       window.close();
     }
   }, []);
+  // the post editor is downloaded once the calendar is up, so opening a post
+  // doesn't wait for it
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+    const timeout = setTimeout(preloadAddEditModal, 2000);
+    return () => clearTimeout(timeout);
+  }, [isLoading]);
+
+  // the calendar's provider is mounted while the channels load too, so the
+  // posts are requested together with the channels instead of after them
   if (isLoading || reload) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all items-center justify-center">
-        <LoadingComponent />
-      </div>
+      <CalendarWeekProvider integrations={sortedIntegrations}>
+        <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all items-center justify-center">
+          <LoadingComponent />
+        </div>
+      </CalendarWeekProvider>
     );
   }
 
   // @ts-ignore
   return (
+    <CalendarWeekProvider integrations={sortedIntegrations}>
     <DNDProvider>
       <Onboarding />
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
-      <CalendarWeekProvider integrations={sortedIntegrations}>
         {channelsOpen && (
           <div
             className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[149]"
@@ -738,7 +750,7 @@ export const LaunchesComponent = () => {
           className={clsx(
             'flex relative flex-col',
             collapseMenu === '1' && !channelsOpen
-              ? 'group sidebar w-[100px]'
+              ? 'group sidebar w-[88px]'
               : 'w-[260px]',
             channelsOpen
               ? 'mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[150] mobile:w-full mobile:max-h-[80vh] mobile:rounded-t-[16px] mobile:overflow-hidden'
@@ -747,16 +759,23 @@ export const LaunchesComponent = () => {
         >
           <div
             className={clsx(
-              'mix-dark text-newTextColor bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all absolute start-0 top-0 w-full h-full mobile:static mobile:h-auto mobile:max-h-[80vh] mobile:pb-[80px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
+              'mix-dark text-newTextColor bg-newBgColorInner px-[14px] pt-[16px] pb-[12px] group-[.sidebar]:px-[12px] flex flex-col gap-[14px] transition-all absolute start-0 top-0 w-full h-full mobile:static mobile:h-auto mobile:max-h-[80vh] mobile:pb-[80px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
             )}
           >
-            <div className="flex items-center">
-              <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
-                {t('channels')}
+            <div className="flex items-center gap-[8px] min-h-[32px] group-[.sidebar]:justify-center">
+              <h2 className="group-[.sidebar]:hidden flex-1 min-w-0 flex items-center gap-[8px] font-heading text-[15px] font-[600] text-newTextColor">
+                <span className="truncate">{t('channels')}</span>
+                {sortedIntegrations.length > 0 && (
+                  <span className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-newBgLineColor text-[11px] font-[600] tabular-nums text-textItemBlur flex items-center justify-center">
+                    {sortedIntegrations.length}
+                  </span>
+                )}
               </h2>
-              <div
+              <button
+                type="button"
                 onClick={() => setChannelsOpen(false)}
-                className="hidden mobile:flex text-btnText bg-btnSimple rounded-[6px] w-[28px] h-[28px] items-center justify-center cursor-pointer select-none"
+                aria-label={t('close', 'Close')}
+                className="hidden mobile:flex w-[32px] h-[32px] rounded-[8px] items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -768,47 +787,73 @@ export const LaunchesComponent = () => {
                   <path
                     d="M1 1L11 11M11 1L1 11"
                     stroke="currentColor"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
                     strokeLinecap="round"
                   />
                 </svg>
-              </div>
-              <div
+              </button>
+              <button
+                type="button"
                 onClick={() =>
                   setCollapseMenu(collapseMenu === '1' ? '0' : '1')
                 }
-                className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto mobile:hidden text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+                aria-label={t('collapse', 'Collapse')}
+                data-tooltip-id="tooltip"
+                data-tooltip-content={
+                  collapseMenu === '1'
+                    ? t('expand', 'Expand')
+                    : t('collapse', 'Collapse')
+                }
+                className="mobile:hidden w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="7"
-                  height="13"
-                  viewBox="0 0 7 13"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
                   fill="none"
+                  className="rtl:rotate-180 group-[.sidebar]:rotate-180 transition-transform"
                 >
-                  <path
-                    d="M6 11.5L1 6.5L6 1.5"
+                  <rect
+                    x="3"
+                    y="4"
+                    width="18"
+                    height="16"
+                    rx="3"
                     stroke="currentColor"
-                    strokeWidth="1.5"
+                    strokeWidth="1.7"
+                  />
+                  <path
+                    d="M9 4v16M15.5 10l-2 2 2 2"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
-              </div>
+              </button>
             </div>
-            <div className="flex flex-col gap-[8px] group-[.sidebar]:mx-auto group-[.sidebar]:w-[44px]">
-              <AddProviderButton update={() => update(true)} />
-              <div className="flex gap-[8px] group-[.sidebar]:flex-col mobile:hidden">
-                {sortedIntegrations?.length > 0 && <NewPost />}
+            <div className="flex flex-col gap-[8px]">
+              {sortedIntegrations?.length > 0 && (
+                <div className="flex mobile:hidden">
+                  <NewPost />
+                </div>
+              )}
+              <div className="flex gap-[6px] group-[.sidebar]:flex-col">
+                <AddProviderButton update={() => update(true)} />
                 {sortedIntegrations?.length > 0 &&
                   user?.tier?.ai &&
-                  billingEnabled && <GeneratorComponent />}
+                  billingEnabled && (
+                    <div className="flex mobile:hidden">
+                      <GeneratorComponent />
+                    </div>
+                  )}
               </div>
             </div>
             {sortedIntegrations.length > 6 &&
               (collapseMenu === '0' || channelsOpen) && (
                 <div className="relative">
-                  <svg className="absolute start-[12px] top-1/2 -translate-y-1/2 text-textItemBlur pointer-events-none" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <svg className="absolute start-[11px] top-1/2 -translate-y-1/2 text-textItemBlur pointer-events-none" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
                     <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   </svg>
@@ -819,11 +864,11 @@ export const LaunchesComponent = () => {
                     onKeyDown={(e) => e.key === 'Escape' && setChannelSearch('')}
                     placeholder={t('search_channels', 'Search channels')}
                     aria-label={t('search_channels', 'Search channels')}
-                    className="w-full h-[38px] ps-[34px] pe-[12px] rounded-[10px] bg-newBgColor border border-newBorder text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+                    className="w-full h-[34px] ps-[32px] pe-[10px] rounded-[8px] bg-newBgColor border border-newBorder text-[13px] text-newTextColor placeholder:text-textItemBlur outline-none transition-colors focus-visible:border-btnPrimary focus-visible:ring-[3px] focus-visible:ring-btnPrimary/20"
                   />
                 </div>
               )}
-            <div className="gap-[6px] flex flex-col select-none flex-1">
+            <div className="gap-[4px] flex flex-col select-none flex-1">
               {!!channelSearch && menuIntegrations.length === 0 && (
                 <div className="text-[13px] text-textItemBlur text-center py-[16px]">
                   {t('no_channels_match', 'No channels match your search')}
@@ -831,22 +876,17 @@ export const LaunchesComponent = () => {
               )}
               {sortedIntegrations.length === 0 &&
                 (collapseMenu === '0' || channelsOpen) && (
-                  <div className="flex-1 max-h-[500px] justify-center items-center flex">
-                    <div className="flex flex-col gap-[12px] text-center">
-                      <img
-                        src={
-                          // the channels panel stays dark in Mix
-                          mode !== 'light'
-                            ? '/no-channels.svg'
-                            : '/no-channels-colors.svg'
-                        }
-                        alt="No channels"
-                        className="mx-auto min-w-[100%]"
-                      />
-                      <div className="font-[600] text-[20px]">
+                  <div className="flex-1 max-h-[360px] justify-center items-center flex py-[24px]">
+                    <div className="flex flex-col items-center gap-[8px] text-center max-w-[210px]">
+                      <div className="w-[40px] h-[40px] rounded-[10px] bg-newBgLineColor text-textItemBlur flex items-center justify-center mb-[4px]">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path d="M9.5 14.5 14.5 9.5M10.5 6.5l1.3-1.3a4 4 0 0 1 5.7 5.7l-1.3 1.3M13.5 17.5l-1.3 1.3a4 4 0 0 1-5.7-5.7l1.3-1.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </div>
+                      <div className="text-[14px] font-[600] text-newTextColor">
                         {t('no_channels', 'No channels yet')}
                       </div>
-                      <div className="text-[14px]">
+                      <div className="text-[13px] text-textItemBlur">
                         {t('connect_your_accounts')}
                       </div>
                     </div>
@@ -867,7 +907,7 @@ export const LaunchesComponent = () => {
                 />
               ))}
             </div>
-            <div className="mt-[5px] text-center flex flex-col mobile:hidden">
+            <div className="text-center flex flex-col text-[11px] text-textItemBlur empty:hidden mobile:hidden">
               {billingEnabled && user?.isLifetime && (
                 <div>{capitalize(user?.tier?.current || '')} tier</div>
               )}
@@ -879,18 +919,22 @@ export const LaunchesComponent = () => {
             </div>
           </div>
         </div>
-        <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px] mobile:min-h-[600px]">
+        <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex px-[24px] pt-[20px] pb-[24px] mobile:p-[16px] gap-[16px] mobile:gap-[12px] mobile:min-h-[600px]">
           <div className="hidden mobile:flex gap-[8px]">
-            <div
+            <button
+              type="button"
               onClick={() => setChannelsOpen(true)}
-              className="cursor-pointer h-[44px] px-[12px] bg-btnSimple text-btnText rounded-[8px] flex items-center gap-[8px] select-none"
+              className="h-[40px] px-[10px] bg-btnSimple text-btnText border border-newBorder rounded-[10px] flex items-center gap-[8px] select-none hover:bg-boxHover"
             >
-              <div className="flex -space-x-[10px] rtl:space-x-reverse">
+              <div className="flex -space-x-[8px] rtl:space-x-reverse">
                 {sortedIntegrations.slice(0, 3).map((integration: any) => (
                   <ImageWithFallback
                     key={integration.id}
                     fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                    src={integration.picture}
+                    src={
+                      integration.picture ||
+                      `/icons/platforms/${integration.identifier}.png`
+                    }
                     className="rounded-full border-2 border-btnSimple"
                     alt={integration.identifier}
                     width={24}
@@ -898,10 +942,10 @@ export const LaunchesComponent = () => {
                   />
                 ))}
               </div>
-              <div className="text-[14px] font-[500]">
+              <div className="text-[13px] font-[600]">
                 {sortedIntegrations.length || t('channels')}
               </div>
-            </div>
+            </button>
             {sortedIntegrations?.length > 0 ? (
               <>
                 <NewPost />
@@ -918,7 +962,7 @@ export const LaunchesComponent = () => {
             <Calendar />
           </div>
         </div>
-      </CalendarWeekProvider>
     </DNDProvider>
+    </CalendarWeekProvider>
   );
 };

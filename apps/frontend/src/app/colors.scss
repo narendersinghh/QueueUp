@@ -1,29 +1,29 @@
 :root {
   .dark,
   .mix .mix-dark {
-    --new-back-drop: #000;
-    --new-settings: #1b1b1f;
-    --new-border: #232328;
-    --new-bgColor: #050506;
-    --new-bgColorInner: #111114;
-    --new-sep: #3a3a42;
-    --new-bgLineColor: #1c1c21;
-    --new-textItemFocused: #0a0a0a;
-    --new-textItemBlur: #8f9099;
-    --new-boxFocused: #f5d708;
-    --new-textColor: 255 255 255;
-    --new-blockSeparator: #26262c;
-    --new-btn-simple: #26262c;
-    --new-btn-text: #ffffff;
+    --new-back-drop: #0b0d14;
+    --new-settings: #1d2130;
+    --new-border: #262b3a;
+    --new-bgColor: #12141c;
+    --new-bgColorInner: #181b25;
+    --new-sep: #343a4d;
+    --new-bgLineColor: #1e2230;
+    --new-textItemFocused: #ffffff;
+    --new-textItemBlur: #8b91a5;
+    --new-boxFocused: #262d66;
+    --new-textColor: 230 232 240;
+    --new-blockSeparator: #262b3a;
+    --new-btn-simple: #232838;
+    --new-btn-text: #e6e8f0;
     --new-btn-primary: #101ec5;
     --new-ai-btn: #101ec5;
-    --new-box-hover: #1a1a1f;
-    --new-table-border: #26262c;
-    --new-table-header: #16161a;
-    --new-table-text: #9a9ba3;
-    --new-table-text-focused: #f5d708;
-    --new-small-strips: #141417;
-    --new-big-strips: #121215;
+    --new-box-hover: #20242f;
+    --new-table-border: #262b3a;
+    --new-table-header: #1c2030;
+    --new-table-text: #9097aa;
+    --new-table-text-focused: #a9b0ff;
+    --new-small-strips: #161923;
+    --new-big-strips: #151822;
     /* categorical chart slots, in this order (validated on --new-table-header) */
     --new-chart-1: #338ced;
     --new-chart-2: #e76624;
@@ -31,11 +31,11 @@
     --new-chart-4: #d28e05;
     --new-chart-5: #e24d8b;
     --new-chart-6: #0aac23;
-    --new-col-color: #202025;
-    --new-menu-dots: #696868;
+    --new-col-color: #1e2230;
+    --new-menu-dots: #6f7589;
     --new-menu-hover: #fff;
-    --menu-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.5);
-    --popup-color: rgba(10, 12, 40, 0.55);
+    --menu-shadow: 0 12px 32px 0 rgba(5, 7, 15, 0.45);
+    --popup-color: rgba(8, 10, 20, 0.6);
     --border-preview: transparent;
     --preview-box-shadow: none;
     --linkedin-border: #2e3438;
@@ -52,29 +52,29 @@
     --youtube-svg-border: #A0A0A0;
   }
   .light {
-    --new-back-drop: #0a0d33;
-    --new-settings: #eceef3;
-    --new-sep: #d6d9e0;
-    --new-border: #e4e6ec;
-    --new-bgColor: #f3f4f8;
+    --new-back-drop: #141826;
+    --new-settings: #eef0f4;
+    --new-sep: #d8dce5;
+    --new-border: #e3e6ed;
+    --new-bgColor: #f4f5f8;
     --new-bgColorInner: #ffffff;
-    --new-bgLineColor: #e6e8ee;
+    --new-bgLineColor: #e9ebf0;
     --new-textItemFocused: #101ec5;
-    --new-textItemBlur: #6a6e78;
-    --new-boxFocused: #e8eafc;
-    --new-textColor: 10 10 12;
-    --new-blockSeparator: #f2f2f4;
-    --new-btn-simple: #eceef3;
-    --new-btn-text: #0a0a0c;
+    --new-textItemBlur: #626879;
+    --new-boxFocused: #e7e9fb;
+    --new-textColor: 22 25 37;
+    --new-blockSeparator: #eceef3;
+    --new-btn-simple: #eef0f4;
+    --new-btn-text: #161925;
     --new-btn-primary: #101ec5;
     --new-ai-btn: #101ec5;
-    --new-box-hover: #f3f4f8;
-    --new-table-border: #e7e9eb;
-    --new-table-header: #f5f7f9;
-    --new-table-text: #777b7f;
+    --new-box-hover: #f1f2f6;
+    --new-table-border: #e6e8ee;
+    --new-table-header: #f6f7f9;
+    --new-table-text: #6b7183;
     --new-table-text-focused: #101ec5;
     --new-small-strips: #191818;
-    --new-big-strips: #f5f7f9;
+    --new-big-strips: #f6f7f9;
     /* categorical chart slots, in this order (validated on --new-table-header) */
     --new-chart-1: #257de0;
     --new-chart-2: #f47230;
@@ -82,7 +82,7 @@
     --new-chart-4: #f2a600;
     --new-chart-5: #ee7fac;
     --new-chart-6: #008a17;
-    --new-col-color: #eff1f3;
+    --new-col-color: #eff1f5;
     --new-menu-dots: #696868;
     --new-menu-hover: #000;
     --menu-shadow: -22px 83px 24px 0 rgba(55, 52, 75, 0),
@@ -90,7 +90,7 @@
       -8px 30px 19px 0 rgba(55, 52, 75, 0.05),
       -3px 13px 14px 0 rgba(55, 52, 75, 0.09),
       -1px 3px 8px 0 rgba(55, 52, 75, 0.1);
-    --popup-color: rgba(16, 30, 197, 0.16);
+    --popup-color: rgba(20, 24, 38, 0.35);
     --border-preview: #f1f0f3;
     --preview-box-shadow: 0 386px 108px 0 rgba(38, 32, 64, 0),
       0 247px 99px 0 rgba(38, 32, 64, 0.01),
@@ -109,15 +109,49 @@
     --youtube-action-color: #F1F1F1;
     --youtube-svg-border: #1A1A1A;
   }
+  /* Mix: the content is a soft grey, not glaring white; the navigation,
+     top bar and other .mix-dark surfaces are a muted navy, not black */
+  .mix {
+    --new-settings: #e8eaef;
+    --new-sep: #d3d7e0;
+    --new-border: #dcdfe7;
+    --new-bgColor: #e9ebf0;
+    --new-bgColorInner: #f7f8fa;
+    --new-bgLineColor: #e1e4ea;
+    --new-boxFocused: #e0e3f7;
+    --new-textColor: 28 31 43;
+    --new-blockSeparator: #e4e7ed;
+    --new-btn-simple: #e6e8ee;
+    --new-box-hover: #eceef3;
+    --new-table-border: #dfe2e9;
+    --new-table-header: #eff1f5;
+    --new-col-color: #e6e9ef;
+    --new-big-strips: #eff1f5;
+  }
+  .mix .mix-dark {
+    --new-border: #252a40;
+    --new-bgColor: #131628;
+    --new-bgColorInner: #171b2e;
+    --new-bgLineColor: #1d2136;
+    --new-sep: #343a55;
+    --new-textItemBlur: #9298b2;
+    --new-boxFocused: #283070;
+    --new-textColor: 226 229 240;
+    --new-blockSeparator: #272c44;
+    --new-btn-simple: #22273f;
+    --new-box-hover: #1f2439;
+    --new-table-border: #272c44;
+    --new-table-header: #1c2035;
+  }
 }
 
 :root {
   .dark,
   .mix .mix-dark {
-    --color-primary: #050506;
-    --color-secondary: #090b13;
+    --color-primary: #12141c;
+    --color-secondary: #161923;
     --color-text: #ffffff;
-    --color-third: #080b13;
+    --color-third: #181b25;
     --color-forth: #101ec5;
     --color-fifth: var(--new-bgLineColor);
     --color-sixth: var(--new-table-header);
@@ -181,10 +215,10 @@
     --color-custom53: #7c7d86;
     --color-custom54: #afb8c1;
     --color-custom55: #1b263b;
-    --color-modalCustom: #000000;
+    --color-modalCustom: #0b0d14;
   }
   .light {
-    --color-primary: #f0f2f4;
+    --color-primary: #f4f5f8;
     --color-secondary: #fff;
     --color-text: #000;
     --color-third: white;
@@ -252,5 +286,8 @@
     --color-custom54: #afb8c1;
     --color-custom55: #d5d7e1;
     --color-modalCustom: transparent;
+  }
+  .mix {
+    --color-primary: #e9ebf0;
   }
 }

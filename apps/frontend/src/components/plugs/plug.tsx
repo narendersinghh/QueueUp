@@ -47,7 +47,7 @@ export const TextArea: FC<{
         placeholder={props.placeHolder}
         value={value}
         className={clsx(
-          '!min-h-40 !max-h-80 p-[24px] overflow-hidden bg-customColor2 outline-none rounded-[4px] border-fifth border'
+          '!min-h-40 !max-h-80 px-[12px] py-[10px] overflow-hidden bg-newBgColorInner outline-none rounded-[10px] border-newBorder border text-[14px]'
         )}
         onChange={(e) => {
           onChange({
@@ -62,7 +62,7 @@ export const TextArea: FC<{
           chatApiConfigs: {},
         }}
       />
-      <div className="text-red-400 text-[12px]">
+      <div className="text-red-600 dark:text-red-400 text-[12px]">
         {form?.formState?.errors?.[props.name]?.message as string}
       </div>
     </>
@@ -135,7 +135,9 @@ export const PlugPop: FC<{
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(submit)}>
         <div className="relative mx-auto">
-          <div className="my-[20px]">{plug.description}</div>
+          <div className="mb-[16px] text-[14px] text-textItemBlur">
+            {plug.description}
+          </div>
           <div>
             {plug.fields.map((field) => (
               <div key={field.name}>
@@ -145,7 +147,7 @@ export const PlugPop: FC<{
                   <Input
                     name={field.name}
                     label={field.description}
-                    className="w-full mt-[8px] p-[8px] border border-tableBorder rounded-md text-black"
+                    className="w-full"
                     placeholder={field.placeholder}
                     type={field.type}
                   />
@@ -198,11 +200,16 @@ export const PlugItem: FC<{
     <div
       onClick={() => addPlug(data)}
       key={plug.title}
-      className="w-full h-[300px] mobile:h-auto rounded-[8px] bg-newTableHeader hover:bg-newTableBorder"
+      className={clsx(
+        'w-full min-h-[200px] rounded-[12px] border bg-newBgColorInner cursor-pointer transition-colors hover:border-newSep shadow-[0_1px_2px_rgba(16,24,40,0.04)]',
+        activated ? 'border-btnPrimary' : 'border-newBorder'
+      )}
     >
-      <div key={plug.title} className="p-[16px] h-full flex flex-col flex-1 mobile:gap-[16px]">
-        <div className="flex">
-          <div className="text-[20px] mb-[8px] flex-1">{plug.title}</div>
+      <div key={plug.title} className="p-[20px] mobile:p-[16px] h-full flex flex-col flex-1 gap-[8px]">
+        <div className="flex items-start gap-[12px]">
+          <div className="text-[14px] leading-[20px] font-[600] flex-1">
+            {plug.title}
+          </div>
           {!!data && (
             <div onClick={(e) => e.stopPropagation()}>
               <Slider
@@ -213,8 +220,15 @@ export const PlugItem: FC<{
             </div>
           )}
         </div>
-        <div className="flex-1">{plug.description}</div>
-        <Button>{!data ? 'Set Plug' : 'Edit Plug'}</Button>
+        <div className="flex-1 text-[13px] leading-[19px] text-textItemBlur">
+          {plug.description}
+        </div>
+        <Button
+          secondary={!!data}
+          className="!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none self-start mt-[8px]"
+        >
+          {!data ? 'Set Plug' : 'Edit Plug'}
+        </Button>
       </div>
     </div>
   );
@@ -263,7 +277,7 @@ export const Plug = () => {
     return null;
   }
   return (
-    <div className="grid grid-cols-3 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[30px] mobile:gap-[16px]">
+    <div className="grid grid-cols-3 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[16px]">
       {plug.plugs.map((p) => (
         <PlugItem
           key={p.title + '-' + plug.providerId}

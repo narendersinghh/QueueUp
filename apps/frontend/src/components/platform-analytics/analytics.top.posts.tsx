@@ -78,8 +78,8 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-[12px] p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-        <div className="text-[15px] font-[600]">
+      <div className="flex flex-col gap-[12px] p-[20px] mobile:p-[16px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        <div className="text-[14px] font-[600]">
           {t('analytics_top_posts', 'Top posts')}
         </div>
         {[0, 1, 2].map((row) => (
@@ -97,11 +97,16 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
   }
 
   return (
-    <div className="flex flex-col gap-[8px] p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px] min-w-0">
-      <div className="text-[15px] font-[600] pb-[4px]">
-        {t('analytics_top_posts', 'Top posts')}
+    <div className="flex flex-col min-w-0 overflow-hidden bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex items-center justify-between gap-[12px] px-[20px] py-[16px] mobile:px-[16px]">
+        <div className="text-[14px] font-[600]">
+          {t('analytics_top_posts', 'Top posts')}
+        </div>
+        <div className="text-[12px] text-textItemBlur tabular-nums">
+          {sorted.length}
+        </div>
       </div>
-      <div className="flex items-center gap-[12px] px-[8px] text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur mobile:hidden">
+      <div className="flex items-center gap-[12px] h-[36px] px-[20px] bg-newTableHeader border-y border-newTableBorder text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur mobile:hidden">
         <div className="flex-1">{t('post', 'Post')}</div>
         <div className="w-[80px]">{t('published', 'Published')}</div>
         {columns.map((column) => (
@@ -110,7 +115,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
             key={column}
             onClick={() => setSortBy(column)}
             className={clsx(
-              'w-[110px] text-end uppercase truncate',
+              'w-[110px] text-end uppercase truncate hover:text-newTextColor transition-colors',
               column === sortColumn && 'text-newTextColor'
             )}
           >
@@ -125,10 +130,10 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
           href={post.releaseURL || undefined}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-[12px] p-[8px] min-w-0 rounded-[8px] hover:bg-boxHover mobile:flex-col mobile:items-stretch"
+          className="flex items-center gap-[12px] min-h-[60px] px-[20px] py-[10px] min-w-0 border-b border-newTableBorder last:border-b-0 hover:bg-boxHover transition-colors mobile:flex-col mobile:items-stretch mobile:px-[16px] mobile:gap-[8px]"
         >
           <div className="flex flex-1 items-center gap-[12px] min-w-0">
-            <div className="w-[40px] h-[40px] shrink-0 rounded-[6px] overflow-hidden bg-newBgLineColor flex items-center justify-center">
+            <div className="w-[40px] h-[40px] shrink-0 rounded-[8px] overflow-hidden bg-newBgLineColor flex items-center justify-center">
               {post.image && !isVideo(post.image) ? (
                 <img
                   src={mediaDirectory.set(post.image)}
@@ -142,7 +147,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.8"
                   className="text-textItemBlur"
                 >
                   {post.image ? (

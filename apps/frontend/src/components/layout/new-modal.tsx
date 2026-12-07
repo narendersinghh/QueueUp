@@ -205,9 +205,9 @@ export const Component: FC<{
             <div
               className={clsx(
                 !modal.removeLayout &&
-                  'gap-[40px] p-[32px] mobile:gap-[24px] mobile:p-[16px]',
-                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[24px] mobile:rounded-[16px] relative mobile:!max-w-full',
-                modal.destructive && 'border-2 border-red-700',
+                  'gap-[20px] p-[24px] mobile:gap-[16px] mobile:p-[16px]',
+                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[16px] relative mobile:!max-w-full border shadow-[0_24px_48px_-12px_rgba(16,24,40,0.28)]',
+                modal.destructive ? 'border-red-500/40' : 'border-newBorder',
                 modal.size ? '' : 'min-w-[600px] mobile:min-w-0 mobile:w-full',
                 modal.fullScreen && 'h-full'
               )}
@@ -220,15 +220,16 @@ export const Component: FC<{
               })}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center">
-                <div className="text-[24px] mobile:text-[20px] mobile:pe-[28px] font-[600] flex-1">
+              <div className="flex items-center min-h-[24px]">
+                <div className="font-heading text-[18px] leading-[24px] tracking-[-0.01em] font-[600] flex-1 pe-[40px]">
                   {modal.title}
                 </div>
                 {typeof modal.withCloseButton === 'undefined' ||
                 modal.withCloseButton ? (
                   <div className="cursor-pointer">
                     <button
-                      className="outline-none absolute end-[20px] top-[20px] mobile:end-[12px] mobile:top-[12px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
+                      aria-label="Close"
+                      className="outline-none absolute end-[16px] top-[16px] mobile:end-[10px] mobile:top-[10px] w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover focus-visible:ring-2 focus-visible:ring-btnPrimary transition-colors cursor-pointer z-[1]"
                       type="button"
                       onClick={closeModalFunction}
                     >
@@ -238,6 +239,7 @@ export const Component: FC<{
                         xmlns="http://www.w3.org/2000/svg"
                         width="16"
                         height="16"
+                        aria-hidden="true"
                       >
                         <path
                           d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z"
@@ -359,19 +361,13 @@ export const DecisionModal: FC<{
   const { closeCurrent } = useModals();
   return (
     <div className="flex flex-col">
-      <div className="max-w-[600px]">{description}</div>
-      <div className="flex gap-[12px] mt-[16px]">
-        <Button
-          className={destructive ? '!bg-red-800' : undefined}
-          onClick={() => {
-            resolution(true);
-            closeCurrent();
-          }}
-        >
-          {approveLabel}
-        </Button>
+      <div className="max-w-[520px] text-[14px] leading-[21px] text-textItemBlur">
+        {description}
+      </div>
+      <div className="flex justify-end gap-[8px] mt-[24px] mobile:flex-col-reverse">
         {!onlyApprove && (
           <Button
+            secondary={true}
             onClick={() => {
               resolution(false);
               closeCurrent();
@@ -380,6 +376,15 @@ export const DecisionModal: FC<{
             {cancelLabel}
           </Button>
         )}
+        <Button
+          className={destructive ? '!bg-red-600 !shadow-none' : undefined}
+          onClick={() => {
+            resolution(true);
+            closeCurrent();
+          }}
+        >
+          {approveLabel}
+        </Button>
       </div>
     </div>
   );

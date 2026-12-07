@@ -8,18 +8,18 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 // Shared bits of the two log tabs
 
 export const inputClass =
-  'h-[38px] bg-newBgColorInner border border-newTableBorder rounded-[8px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary focus-visible:ring-1 focus-visible:ring-btnPrimary';
+  'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
 
 export const focusRing =
   'outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary focus-visible:ring-offset-1 focus-visible:ring-offset-newBgColorInner';
 
 export const ghostButton = clsx(
-  'h-[36px] px-[12px] rounded-[8px] text-[13px] font-[500] flex items-center justify-center gap-[6px] border border-newTableBorder bg-newBgColorInner text-newTextColor hover:bg-boxHover disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
+  'h-[40px] px-[14px] rounded-[10px] text-[14px] font-[500] flex items-center justify-center gap-[6px] border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
   focusRing
 );
 
 export const primaryButton = clsx(
-  'h-[36px] px-[14px] rounded-[8px] text-[13px] font-[600] flex items-center justify-center gap-[6px] bg-btnPrimary text-white hover:opacity-90 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
+  'h-[40px] px-[16px] rounded-[10px] text-[14px] font-[600] flex items-center justify-center gap-[6px] bg-btnPrimary text-white hover:brightness-[1.15] transition-[filter] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
   focusRing
 );
 
@@ -43,7 +43,7 @@ export const Segmented = <T extends string>({
     role="radiogroup"
     aria-label={label}
     className={clsx(
-      'inline-flex p-[3px] gap-[2px] rounded-[10px] bg-newBgColor border border-newBorder max-w-full overflow-x-auto',
+      'inline-flex p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor max-w-full overflow-x-auto',
       className
     )}
   >
@@ -55,14 +55,14 @@ export const Segmented = <T extends string>({
         aria-checked={value === option.value}
         onClick={() => onChange(option.value)}
         className={clsx(
-          'flex items-center gap-[6px] rounded-[8px] font-[600] whitespace-nowrap transition-colors',
+          'flex items-center gap-[6px] rounded-[8px] font-[500] whitespace-nowrap transition-colors',
           size === 'sm'
-            ? 'h-[30px] px-[10px] text-[13px]'
-            : 'h-[34px] px-[14px] text-[14px]',
+            ? 'h-[28px] px-[10px] text-[13px]'
+            : 'h-[34px] px-[12px] text-[13px]',
           focusRing,
           value === option.value
-            ? 'bg-boxFocused text-textItemFocused'
-            : 'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+            ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+            : 'text-textItemBlur hover:text-newTextColor'
         )}
       >
         {option.label}
@@ -87,7 +87,7 @@ export const Chip: FC<{
       focusRing,
       active
         ? 'bg-boxFocused text-textItemFocused border-transparent'
-        : 'border-newTableBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+        : 'border-newBorder bg-newBgColorInner text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
     )}
   >
     {children}
@@ -130,7 +130,7 @@ export const SearchInput = forwardRef<
       placeholder={placeholder}
       className={clsx(inputClass, 'w-full ps-[34px] pe-[34px]')}
     />
-    <kbd className="absolute end-[10px] top-1/2 -translate-y-1/2 text-[11px] text-textItemBlur border border-newTableBorder rounded-[4px] px-[5px] leading-[16px] pointer-events-none mobile:hidden">
+    <kbd className="absolute end-[10px] top-1/2 -translate-y-1/2 text-[11px] text-textItemBlur bg-newBgLineColor rounded-[5px] px-[6px] leading-[18px] pointer-events-none mobile:hidden">
       /
     </kbd>
   </div>
@@ -169,11 +169,11 @@ export const EmptyState: FC<{
 }> = ({ icon, title, description, action }) => (
   <div className="flex flex-col items-center justify-center text-center gap-[8px] py-[56px] px-[20px]">
     {!!icon && (
-      <div className="w-[48px] h-[48px] rounded-full bg-newBgColor border border-newBorder flex items-center justify-center text-textItemBlur mb-[4px]">
+      <div className="w-[40px] h-[40px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center mb-[8px] [&_svg]:w-[20px] [&_svg]:h-[20px]">
         {icon}
       </div>
     )}
-    <div className="font-heading text-[18px] font-[600]">{title}</div>
+    <div className="font-heading text-[16px] font-[600]">{title}</div>
     {!!description && (
       <div className="text-[14px] text-textItemBlur max-w-[420px]">
         {description}

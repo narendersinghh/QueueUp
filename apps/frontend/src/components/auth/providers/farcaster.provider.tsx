@@ -32,7 +32,7 @@ export const FarcasterProvider = () => {
   return (
     <div
       onClick={open}
-      className={`cursor-pointer bg-white h-[52px] flex-1 rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
+      className={`group cursor-pointer flex-1 h-[44px] rounded-[10px] flex justify-center items-center gap-[8px] border border-newBorder bg-newBgColorInner text-newTextColor text-[14px] font-[500] hover:bg-boxHover transition-colors select-none`}
     >
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -57,7 +57,7 @@ export const FarcasterProvider = () => {
         </clipPath>
       </defs>
     </svg>
-      <div className="block xs:hidden">{t('farcaster', 'Farcaster')}</div>
+      <div className="block xs:group-[:not(:only-child)]:hidden">{t('farcaster', 'Farcaster')}</div>
     </div>
   );
 };

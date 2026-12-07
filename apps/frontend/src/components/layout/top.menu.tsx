@@ -274,7 +274,7 @@ export const TopMenu: FC = () => {
   const { isGeneral, billingEnabled } = useVariables();
   return (
     <>
-      <div className="flex flex-1 flex-col minCustom:gap-[20px] custom:gap-[8px] blurMe">
+      <div className="flex flex-1 flex-col gap-[6px] blurMe">
         {
           // @ts-ignore
           user?.orgId &&
@@ -307,7 +307,7 @@ export const TopMenu: FC = () => {
               ))
         }
       </div>
-      <div className="flex flex-col minCustom:gap-[20px] custom:gap-[8px] blurMe">
+      <div className="flex flex-col gap-[6px] pt-[12px] mt-[12px] border-t border-newBorder blurMe">
         {secondMenu
           .filter((f) => {
             if (f.hide) {

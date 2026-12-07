@@ -11,6 +11,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
 import { McpClientIcon } from '@gitroom/frontend/components/public-api/mcp.client.icons';
 import clsx from 'clsx';
+import { SettingsHeader } from '@gitroom/frontend/components/settings/settings.ui';
 
 // Remote clients can't set headers, they get a URL to paste (hint = where)
 export const remoteMcpClients = {
@@ -286,7 +287,7 @@ export const CopyButton = ({
         copy(text);
         toaster.show(`${label} copied to clipboard`, 'success');
       }}
-      className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+      className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
     >
       <svg
         width="14"
@@ -345,13 +346,13 @@ const McpSection = ({
         );
 
   return (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-      <div className="bg-newBgColorInner px-[20px] mobile:px-[14px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px] mobile:flex-col">
+    <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
         <div>
-          <div className="text-[15px] font-[600]">
+          <div className="text-[14px] font-[600]">
             {t('mcp_client_configuration', 'MCP Client Configuration')}
           </div>
-          <div className="text-[13px] text-customColor18 mt-[2px]">
+          <div className="text-[13px] text-textItemBlur mt-[2px]">
             {t(
               'connect_your_mcp_client_to_postiz_to_schedule_your_posts_faster',
               'Connect QueueUp MCP server to your client (Http streaming) to schedule your posts faster.'
@@ -362,7 +363,7 @@ const McpSection = ({
           {officialConnectors && (
             <>
               <a
-                className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
                 href={mcpConnectorUrls.Claude}
                 target="_blank"
               >
@@ -370,7 +371,7 @@ const McpSection = ({
                 {t('add_to_claude', 'Add to Claude')}
               </a>
               <a
-                className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
                 href={mcpConnectorUrls.ChatGPT}
                 target="_blank"
               >
@@ -380,7 +381,7 @@ const McpSection = ({
             </>
           )}
           <a
-            className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+            className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             href="https://docs.postiz.com/mcp/introduction"
             target="_blank"
           >
@@ -389,10 +390,10 @@ const McpSection = ({
           </a>
         </div>
       </div>
-      <div className="p-[20px] mobile:p-[14px] flex flex-col gap-[16px]">
+      <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
         {(tab === 'official' || !chatOnly) && (
           <div className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[600] text-customColor18">
+            <div className="text-[13px] font-[500] text-newTextColor">
               {t('auth_method', 'Authentication')}
             </div>
             <div className="flex flex-wrap gap-[6px]">
@@ -401,10 +402,10 @@ const McpSection = ({
                   key={m}
                   type="button"
                   className={clsx(
-                    'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+                    'cursor-pointer px-[12px] h-[32px] text-[13px] font-[500] rounded-[8px] transition-colors border',
                     tab === m
-                      ? 'bg-[#101EC5] text-white'
-                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                      ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
+                      : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
                   )}
                   onClick={() => setTab(m)}
                 >
@@ -420,7 +421,7 @@ const McpSection = ({
         )}
         {tab === 'official' ? (
           <div className="flex flex-col gap-[8px]">
-            <div className="text-[12px] text-customColor18 font-[500]">
+            <div className="text-[12px] text-textItemBlur font-[500]">
               {isSelfHosted
                 ? t(
                     'connector_self_hosted_description',
@@ -436,7 +437,7 @@ const McpSection = ({
               {officialConnectorClients.map((client) => (
                 <a
                   key={client}
-                  className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[8px]"
+                  className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[8px]"
                   href={mcpConnectorUrls[client]}
                   target="_blank"
                 >
@@ -455,7 +456,7 @@ const McpSection = ({
         ) : (
           <>
         <div className="flex flex-col gap-[6px]">
-          <div className="text-[13px] font-[600] text-customColor18">
+          <div className="text-[13px] font-[500] text-newTextColor">
             {t('mcp_client', 'Client')}
           </div>
           <div className="flex flex-wrap gap-[6px]">
@@ -470,8 +471,8 @@ const McpSection = ({
                 className={clsx(
                   'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors flex items-center gap-[8px]',
                   activeClient === client
-                    ? 'bg-[#101EC5] text-white'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                    ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
+                    : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
                 )}
                 onClick={() =>
                   setActiveClient(client as AnyMcpClient)
@@ -484,7 +485,7 @@ const McpSection = ({
           </div>
         </div>
         <div className="flex flex-col gap-[8px]">
-          <div className="text-[12px] text-customColor18 font-[500]">
+          <div className="text-[12px] text-textItemBlur font-[500]">
             {hint}
             {auth === 'oauth' &&
               !chatOnly &&
@@ -501,7 +502,7 @@ const McpSection = ({
               <button
                 type="button"
                 onClick={() => setRevealed(!revealed)}
-                className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
               >
                 <svg
                   width="14"
@@ -535,7 +536,7 @@ const McpSection = ({
             )}
             {activeClient === 'Claude' && officialConnectors && (
               <a
-                className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
                 href={mcpConnectorUrls.Claude}
                 target="_blank"
               >
@@ -545,7 +546,7 @@ const McpSection = ({
             )}
             {activeClient === 'ChatGPT' && officialConnectors && (
               <a
-                className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
                 href={mcpConnectorUrls.ChatGPT}
                 target="_blank"
               >
@@ -555,7 +556,7 @@ const McpSection = ({
             )}
             {activeClient === 'Grok Bot' && officialConnectors && (
               <a
-                className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
                 href={mcpConnectorUrls['Grok Bot']}
                 target="_blank"
               >
@@ -627,13 +628,13 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
       : steps;
 
   return (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-      <div className="bg-newBgColorInner px-[20px] mobile:px-[14px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px] mobile:flex-col">
+    <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
         <div>
-          <div className="text-[15px] font-[600]">
+          <div className="text-[14px] font-[600]">
             {t('cli_and_skills', 'CLI & AI Skills')}
           </div>
-          <div className="text-[13px] text-customColor18 mt-[2px]">
+          <div className="text-[13px] text-textItemBlur mt-[2px]">
             {t(
               'cli_description',
               'Use the Postiz CLI to automate posting from your terminal, or install the skill to let your AI agent schedule posts for you.'
@@ -642,7 +643,7 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
         </div>
         <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
           <a
-            className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+            className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             href="https://docs.postiz.com/cli/introduction"
             target="_blank"
           >
@@ -651,17 +652,17 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
           </a>
         </div>
       </div>
-      <div className="p-[20px] mobile:p-[14px] flex flex-col gap-[16px]">
+      <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
         <div className="flex gap-[6px]">
           {(['local', 'ci'] as const).map((m) => (
             <button
               key={m}
               type="button"
               className={clsx(
-                'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+                'cursor-pointer px-[12px] h-[32px] text-[13px] font-[500] rounded-[8px] transition-colors border',
                 mode === m
-                  ? 'bg-[#101EC5] text-white'
-                  : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                  ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
+                  : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
               )}
               onClick={() => setMode(m)}
             >
@@ -673,7 +674,7 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
         </div>
         {displaySteps.map((step, i) => (
           <div key={i} className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[600] text-customColor18">
+            <div className="text-[13px] font-[500] text-newTextColor">
               {i + 1}. {step.label}
             </div>
             <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[16px] text-[13px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.6]">
@@ -686,7 +687,7 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
             <button
               type="button"
               onClick={() => setRevealed(!revealed)}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             >
               <svg
                 width="14"
@@ -761,8 +762,8 @@ const PublicApiContent = () => {
   const mcpBase = mcpUrl || backendUrl;
 
   return (
-    <div className="flex flex-col gap-[40px]">
-      <div className="text-[14px] text-textColor leading-[1.7]">
+    <div className="flex flex-col gap-[16px]">
+      <div className="text-[13px] text-textItemBlur leading-[1.6]">
         {t(
           'api_auth_note_line1',
           'Use your API Key to automate your own account.'
@@ -783,13 +784,13 @@ const PublicApiContent = () => {
           'and you will receive a pos_ prefixed token that works with the API, MCP, and CLI — just like an API Key.'
         )}
       </div>
-      <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-        <div className="bg-newBgColorInner px-[20px] mobile:px-[14px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px] mobile:flex-col">
+      <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
           <div>
-            <div className="text-[15px] font-[600]">
+            <div className="text-[14px] font-[600]">
               {t('api_key', 'API Key')}
             </div>
-            <div className="text-[13px] text-customColor18 mt-[2px]">
+            <div className="text-[13px] text-textItemBlur mt-[2px]">
               {t(
                 'use_postiz_api_to_integrate_with_your_tools',
                 'Use QueueUp API to integrate with your tools.'
@@ -798,7 +799,7 @@ const PublicApiContent = () => {
           </div>
           <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
             <a
-              className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
               href="https://docs.postiz.com/public-api"
               target="_blank"
             >
@@ -806,7 +807,7 @@ const PublicApiContent = () => {
             {t('read_the_docs', 'Docs')}
             </a>
             <a
-              className="cursor-pointer px-[16px] h-[36px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
               href="https://www.npmjs.com/package/n8n-nodes-postiz"
               target="_blank"
             >
@@ -815,8 +816,8 @@ const PublicApiContent = () => {
             </a>
           </div>
         </div>
-        <div className="p-[20px] mobile:p-[14px] flex flex-col gap-[16px]">
-          <div className="bg-newBgColorInner border border-newBorder rounded-[8px] px-[16px] h-[44px] flex items-center overflow-hidden">
+        <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
+          <div className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary flex items-center overflow-hidden">
             <code className="text-[14px] flex-1 truncate">
               {reveal ? (
                 user.publicApi
@@ -834,7 +835,7 @@ const PublicApiContent = () => {
             <button
               type="button"
               onClick={() => setReveal(!reveal)}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             >
               <svg
                 width="14"
@@ -865,7 +866,7 @@ const PublicApiContent = () => {
             <button
               type="button"
               onClick={rotateKey}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             >
               <svg
                 width="14"
@@ -892,7 +893,7 @@ const PublicApiContent = () => {
               onClick={() =>
                 window.open(`${frontEndUrl}/modal/dark/all`, '_blank')
               }
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
             >
               <svg
                 width="14"
@@ -925,8 +926,14 @@ export const PublicComponent = () => {
   const t = useT();
 
   return (
-    <div className="flex flex-col gap-[20px]">
-      <h3 className="text-[20px]">{t('agents', 'Agents')}</h3>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('agents', 'Agents')}
+        description={t(
+          'agents_settings_description',
+          'Your API key, the CLI and the MCP server, to post to QueueUp from your own tools and AI agents.'
+        )}
+      />
       <PublicApiContent />
     </div>
   );

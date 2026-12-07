@@ -44,16 +44,20 @@ export const Checkbox = forwardRef<
     }
   }, [val]);
   return (
-    <div className="flex gap-[10px]">
+    <div className="flex items-center gap-[10px]">
       <div
         ref={ref}
         {...disableForm ? {} : form.register(props.name!)}
         onClick={changeStatus}
+        role="checkbox"
+        aria-checked={!!val}
         className={clsx(
-          'cursor-pointer rounded-[4px] select-none w-[24px] h-[24px] shrink-0 justify-center items-center flex text-white',
-          variant === 'default' || !variant
-            ? 'bg-forth'
-            : 'border-customColor1 border-2 bg-customColor2',
+          'cursor-pointer rounded-[6px] select-none w-[20px] h-[20px] shrink-0 justify-center items-center flex border transition-colors duration-150',
+          val
+            ? variant === 'hollow'
+              ? 'border-btnPrimary bg-newBgColorInner text-btnPrimary dark:text-white'
+              : 'border-btnPrimary bg-btnPrimary text-white'
+            : 'border-newSep bg-newBgColorInner hover:border-textItemBlur',
           className
         )}
       >
@@ -62,11 +66,11 @@ export const Checkbox = forwardRef<
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              width="14"
+              height="14"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
@@ -75,7 +79,7 @@ export const Checkbox = forwardRef<
           </div>
         )}
       </div>
-      {!!label && <div>{label}</div>}
+      {!!label && <div className="text-[14px]">{label}</div>}
     </div>
   );
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Button } from '@gitroom/react/form/button';
@@ -17,6 +17,16 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { CopilotTextarea } from '@copilotkit/react-textarea';
 import { Slider } from '@gitroom/react/form/slider';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  SettingsBadge,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsIcon,
+  SettingsItem,
+  SettingsSection,
+  dangerButton,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 export const Autopost: FC = () => {
   const fetch = useFetch();
   const t = useT();
@@ -68,63 +78,80 @@ export const Autopost: FC = () => {
     },
     [mutate]
   );
+  const addButton = (
+    <Button className={smallButton} onClick={addWebhook()}>
+      <span className="flex items-center gap-[6px]">
+        <SettingsIcon name="plus" size={16} />
+        {t('add_an_autopost', 'Add an autopost')}
+      </span>
+    </Button>
+  );
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('autopost', 'Autopost')}</h3>
-      <div className="text-customColor18 mt-[4px]">
-        {t(
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('autopost', 'Autopost')}
+        description={t(
           'autopost_creates_drafts_from_your_rss_new_items',
           'Autopost creates drafts from your RSS new items, review and schedule them from the calendar to publish them'
         )}
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div className="grid grid-cols-[1fr,1fr,1fr,1fr,1fr] w-full gap-y-[10px]">
-              <div>{t('title', 'Title')}</div>
-              <div>{t('url', 'URL')}</div>
-              <div>{t('edit', 'Edit')}</div>
-              <div>{t('delete', 'Delete')}</div>
-              <div>{t('active', 'Active')}</div>
-              {data?.map((p: any) => (
-                <Fragment key={p.id}>
-                  <div className="flex flex-col justify-center">{p.title}</div>
-                  <div className="flex flex-col justify-center">{p.url}</div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={addWebhook(p)}>
-                        {t('edit', 'Edit')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={deleteHook(p)}>
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div>
+      />
+      <SettingsSection
+        title={t('rss_feeds', 'RSS feeds')}
+        action={!!data?.length && addButton}
+      >
+        {!data?.length ? (
+          <SettingsEmpty
+            icon={<SettingsIcon name="autopost" />}
+            title={t('no_autoposts_yet', 'No feeds yet')}
+            description={t(
+              'no_autoposts_description',
+              'Add an RSS feed and new items will show up as drafts in your calendar.'
+            )}
+            action={addButton}
+          />
+        ) : (
+          data.map((p: any) => (
+            <SettingsItem
+              key={p.id}
+              title={p.title}
+              meta={
+                <SettingsBadge tone={p.active ? 'success' : 'neutral'}>
+                  {p.active
+                    ? t('active', 'Active')
+                    : t('paused', 'Paused')}
+                </SettingsBadge>
+              }
+              description={<span className="break-all">{p.url}</span>}
+              actions={
+                <>
+                  <span className="flex items-center justify-center me-[6px] mobile:!flex-none">
                     <Slider
+                      label={t('active', 'Active')}
                       value={p.active ? 'on' : 'off'}
                       onChange={changeActive(p)}
                       fill={true}
                     />
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
-          <div>
-            <Button
-              onClick={addWebhook()}
-              className={clsx((data?.length || 0) > 0 && 'my-[16px]')}
-            >
-              {t('add_an_autopost', 'Add an autopost')}
-            </Button>
-          </div>
-        </div>
-      </div>
+                  </span>
+                  <Button
+                    secondary={true}
+                    className={smallButton}
+                    onClick={addWebhook(p)}
+                  >
+                    {t('edit', 'Edit')}
+                  </Button>
+                  <Button
+                    secondary={true}
+                    className={clsx(smallButton, dangerButton)}
+                    onClick={deleteHook(p)}
+                  >
+                    {t('delete', 'Delete')}
+                  </Button>
+                </>
+              }
+            />
+          ))
+        )}
+      </SettingsSection>
     </div>
   );
 };
@@ -285,7 +312,7 @@ export const AddOrEditWebhook: FC<{
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(callBack)}>
-        <div className="relative flex gap-[20px] flex-col flex-1 rounded-[4px] border border-customColor6 pt-0">
+        <div className="relative flex gap-[20px] flex-col flex-1 pt-0">
           <div>
             <Input
               label="Title"
@@ -327,13 +354,13 @@ export const AddOrEditWebhook: FC<{
             </Select>
             {!generateContent && (
               <>
-                <div className={`text-[14px] mb-[6px]`}>
+                <div className="text-[13px] leading-[18px] font-[500] mb-[6px]">
                   {t('post_content', 'Post content')}
                 </div>
                 <CopilotTextarea
                   disableBranding={true}
                   className={clsx(
-                    '!min-h-40 !max-h-80 p-2 overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-customColor2 outline-none mb-[16px] border-fifth border rounded-[4px]'
+                    '!min-h-40 !max-h-80 px-[12px] py-[10px] overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-newBgColorInner outline-none mb-[16px] border-newBorder border rounded-[10px] text-[14px]'
                   )}
                   value={content}
                   onChange={(e) => {
