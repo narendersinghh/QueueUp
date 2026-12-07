@@ -559,6 +559,12 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
         <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5] flex-1">
           {shownCliCommands.join('\n')}
         </pre>
+        <div className="text-[12px] text-customColor18">
+          {t(
+            'cli_profile_hint',
+            'Add the two export lines to your shell profile (or to your agent or CI environment) so every new terminal uses this server. Without POSTIZ_API_URL the CLI talks to the hosted Postiz.'
+          )}
+        </div>
         <div className="flex gap-[8px]">
           <CopyButton
             text={cliCommands.join(' && ')}

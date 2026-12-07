@@ -31,6 +31,7 @@ interface RunningVersion {
 interface ServerProgress {
   startedAt: number;
   from: string;
+  host: string;
   expectedSeconds: number;
   ended?: 'nothing' | 'failed';
 }
@@ -151,7 +152,7 @@ const useUpdaterStatus = (enabled: boolean) => {
 
 // polled while the container restarts, the backend can be down for a while:
 // null when it does not answer
-const useRunningVersion = (polling: boolean) => {
+const useRunningVersion = (startedAt?: number) => {
   const fetch = useFetch();
   const load = useCallback(async () => {
     try {
@@ -163,7 +164,8 @@ const useRunningVersion = (polling: boolean) => {
   }, []);
 
   return useSWR<(RunningVersion & { update: ServerProgress | null }) | null>(
-    polling ? 'updater-version' : null,
+    // one key per update, a second one does not start from the last answer
+    startedAt ? ['updater-version', startedAt] : null,
     load,
     {
       refreshInterval: 3000,
@@ -272,7 +274,9 @@ const StatusCard: FC<{
         }
       : { state: 'idle' }
   );
-  const { data: running } = useRunningVersion(update.state === 'updating');
+  const { data: running } = useRunningVersion(
+    update.state === 'updating' ? update.startedAt : undefined
+  );
 
   const current = status?.current || settings.running;
 
@@ -290,7 +294,9 @@ const StatusCard: FC<{
       return;
     }
 
-    if (versionKey(running) !== update.from) {
+    // another version, or the same one in a new container (the server
+    // forgets the update once it runs in another container)
+    if (versionKey(running) !== update.from || !running.update) {
       setUpdate({ ...update, state: 'starting' });
       return;
     }
@@ -330,23 +336,40 @@ const StatusCard: FC<{
       return;
     }
 
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const check = async () => {
       try {
         const response = await window.fetch(window.location.href, {
           cache: 'no-store',
         });
+        if (cancelled) {
+          return;
+        }
         if (response.ok) {
           setUpdate({ state: 'done' });
-          timer = setTimeout(() => window.location.reload(), 1500);
           return;
         }
       } catch {
         // not up yet
       }
-      timer = setTimeout(check, 2000);
+      if (!cancelled) {
+        timer = setTimeout(check, 2000);
+      }
     };
     timer = setTimeout(check, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [update.state]);
+
+  useEffect(() => {
+    if (update.state !== 'done') {
+      return;
+    }
+
+    const timer = setTimeout(() => window.location.reload(), 1500);
     return () => clearTimeout(timer);
   }, [update.state]);
 

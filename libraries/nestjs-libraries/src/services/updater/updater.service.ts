@@ -1,5 +1,6 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { hostname } from 'os';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import {
   InstanceSettingsService,
@@ -57,6 +58,8 @@ export interface RunningVersion {
 export interface UpdateProgress {
   startedAt: number;
   from: string;
+  // the container that started it, Watchtower recreates it with another id
+  host: string;
   expectedSeconds: number;
   ended?: 'nothing' | 'failed';
 }
@@ -110,10 +113,15 @@ export class UpdaterService {
       }
 
       const saved: Omit<UpdateProgress, 'expectedSeconds'> = JSON.parse(raw);
-      if (saved.from !== this.versionKey(this.getRunningVersion())) {
+      if (
+        saved.from !== this.versionKey(this.getRunningVersion()) ||
+        saved.host !== hostname()
+      ) {
         await ioRedis.del(PROGRESS_KEY);
-        // the duration of this update is the estimate of the next one
-        const seconds = Math.round((Date.now() - saved.startedAt) / 1000);
+        // until this container started: the estimate of the next update
+        const seconds = Math.round(
+          (Date.now() - process.uptime() * 1000 - saved.startedAt) / 1000
+        );
         if (seconds > 0 && seconds < PROGRESS_SECONDS) {
           await ioRedis.set(DURATION_KEY, String(seconds), 'EX', 90 * 24 * 60 * 60);
         }
@@ -459,9 +467,17 @@ export class UpdaterService {
       return { ...manual, error: undefined as string | undefined };
     }
 
+    // clicked again or by another admin: Watchtower would skip it and answer
+    // at once, which reads as "nothing to pull"
+    const running = await this.getProgress();
+    if (running && !running.ended) {
+      return { started: true, finished: false, manual: false, command: MANUAL_UPDATE_COMMAND, error: undefined };
+    }
+
     const url = process.env.WATCHTOWER_URL!.replace(/\/+$/, '');
     const startedAt = Date.now();
     const from = this.versionKey(this.getRunningVersion());
+    const host = hostname();
     const request = fetch(`${url}/v1/update`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.WATCHTOWER_TOKEN}` },
@@ -474,7 +490,7 @@ export class UpdaterService {
 
     // still running: Watchtower is downloading the newer image
     if (response === null) {
-      await this.saveProgress({ startedAt, from });
+      await this.saveProgress({ startedAt, from, host });
       request
         .then((late) =>
           // this container is still here, so it was not replaced
@@ -482,6 +498,7 @@ export class UpdaterService {
             {
               startedAt,
               from,
+              host,
               ended: late instanceof Response && late.ok ? 'nothing' : 'failed',
             },
             120

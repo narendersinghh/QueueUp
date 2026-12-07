@@ -650,6 +650,12 @@ const CliSection = ({ apiKey, apiUrl }: { apiKey: string; apiUrl: string }) => {
             </pre>
           </div>
         ))}
+        <div className="text-[13px] text-textItemBlur">
+          {t(
+            'cli_profile_hint',
+            'Add the two export lines to your shell profile (or to your agent or CI environment) so every new terminal uses this server. Without POSTIZ_API_URL the CLI talks to the hosted Postiz.'
+          )}
+        </div>
         <div className="flex flex-wrap gap-[8px]">
           {!!apiKey && (
             <button

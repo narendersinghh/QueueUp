@@ -113,10 +113,10 @@ export class PublicController {
 
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
-    // the batch only links the posts in the dashboard, it stays out of the
-    // public preview
+    // the batch only links the posts in the dashboard and how a post was
+    // created is internal, they stay out of the public preview
     return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, automationId, ...p }) => ({
+      ({ childrenPost, batchId, automationId, creationMethod, ...p }) => ({
         ...p,
         ...(p.integration
           ? {
