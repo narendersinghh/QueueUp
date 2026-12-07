@@ -55,6 +55,10 @@ import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 
+// a see-through layer of a client's colour, over the surface below it
+const clientWash = (color: string, percent: number) =>
+  `linear-gradient(color-mix(in srgb, ${color} ${percent}%, transparent), color-mix(in srgb, ${color} ${percent}%, transparent))`;
+
 export const SVGLine = () => {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="5" height="52" viewBox="0 0 5 52" fill="none" className="rtl:rotate-180">
@@ -264,21 +268,18 @@ export const MenuGroupComponent: FC<
     <div
       className={clsx(
         'flex flex-col relative rounded-[12px] transition-colors',
-        // each client is its own box, edged with its colour
+        // each client is its own box, washed with its colour
         (!!group.name || showHeader) &&
           !collapsed &&
-          'border border-newBorder border-s-[3px] bg-newBgColor/40 p-[4px]',
+          'border border-newBorder bg-newBgColor/40 p-[4px]',
         collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused/60'
       )}
       style={
         (!!group.name || showHeader) && !collapsed
           ? group.name && color
-            ? {
-                borderInlineStartColor: color,
-                // a light wash of the client's colour, so boxes next to each
-                // other read as different clients
-                backgroundImage: `linear-gradient(color-mix(in srgb, ${color} 9%, transparent), color-mix(in srgb, ${color} 9%, transparent))`,
-              }
+            ? // a light wash of the client's colour, so boxes next to each
+              // other read as different clients
+              { backgroundImage: clientWash(color, 9) }
             : undefined
           : undefined
       }
@@ -296,6 +297,12 @@ export const MenuGroupComponent: FC<
             collapsed && 'justify-center',
             showing ? 'bg-boxHover' : 'hover:bg-boxHover'
           )}
+          // the client's name row is a shade deeper than its box
+          style={
+            group.name && color && !collapsed
+              ? { backgroundImage: clientWash(color, 16) }
+              : undefined
+          }
           onClick={changeOpenClose}
           {...(collapsed
             ? {
