@@ -18,9 +18,11 @@ import { InstagramProvider } from '@gitroom/nestjs-libraries/integrations/social
 import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { AutomationAction } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import {
+  AutomationAction,
+  requestedScopes,
+} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
-import { requestedScopes } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 
 const instagramProvider = new InstagramProvider();
 
@@ -418,20 +420,22 @@ export class InstagramStandaloneProvider
     requiredId: string,
     token: string
   ): Promise<Omit<AuthTokenDetails, 'refreshToken' | 'expiresIn'>> {
-    // an Instagram Login token belongs to the account itself: it is the
-    // account that logged in, as before reConnect existed
+    // an Instagram Login token belongs to the account itself: the id is the
+    // account that logged in (read at login), never the channel's, so another
+    // account can't take the channel over. The profile only refreshes the
+    // name and picture
     if (instagramGraphHost(token) === 'graph.instagram.com') {
-      const { user_id, name, username, profile_picture_url } = await (
-        await fetch(
-          `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id,username,name,profile_picture_url&access_token=${token}`
-        )
-      ).json();
+      const profile = await fetch(
+        `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=username,name,profile_picture_url&access_token=${token}`
+      )
+        .then((response) => response.json())
+        .catch((): null => null);
       return {
-        id: String(user_id || requiredId),
-        name: name || username || '',
+        id: id ? String(id) : '',
+        name: profile?.name || profile?.username || '',
         accessToken: token,
-        picture: profile_picture_url || '',
-        username: username || '',
+        picture: profile?.profile_picture_url || '',
+        username: profile?.username || '',
       };
     }
 
