@@ -10,6 +10,7 @@ import {
   mediaLibrarySize,
 } from '@gitroom/frontend/components/media/media.component';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
+import { isWebUrl } from '@gitroom/frontend/components/reports/client.report.modal';
 
 interface TestPostResult {
   published: boolean;
@@ -160,7 +161,7 @@ export const TestPostModal: FC<{
               </div>
             )}
             {!!result.warning && <div>{result.warning}</div>}
-            {!!result.releaseURL && (
+            {isWebUrl(result.releaseURL) && (
               <a
                 href={result.releaseURL}
                 target="_blank"

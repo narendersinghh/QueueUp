@@ -19,6 +19,7 @@ import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/s
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { AutomationAction } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
 const instagramProvider = new InstagramProvider();
 
@@ -33,13 +34,13 @@ export const instagramGraphHost = (token: string) =>
 // the configuration lists the permissions, these are needed to publish
 const UNIFIED_LOGIN_SCOPES = ['instagram_basic', 'instagram_content_publish'];
 // stored under the names of the same permissions in Instagram Login, which
-// the automation actions and older channels of this tile use
+// older channels of this tile use. The comment and message permissions keep
+// their own names: automations (which need them) are not offered on Unified
+// Login channels until their webhook subscription is confirmed with Meta
 const UNIFIED_SCOPE_NAMES: Record<string, string> = {
   instagram_basic: 'instagram_business_basic',
   instagram_content_publish: 'instagram_business_content_publish',
-  instagram_manage_comments: 'instagram_business_manage_comments',
   instagram_manage_insights: 'instagram_business_manage_insights',
-  instagram_manage_messages: 'instagram_business_manage_messages',
 };
 
 @Rules(
@@ -59,6 +60,7 @@ export class InstagramStandaloneProvider
   toolTip =
     'Business or Creator Instagram account, logs in with Meta. No Facebook Page needed';
   requiredEnv = ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'INSTAGRAM_CONFIG_ID'];
+  testPostSettings = { post_type: 'post' };
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
   // one login can grant several accounts: the person picks one
@@ -269,6 +271,7 @@ export class InstagramStandaloneProvider
 
   // the accounts the person shared in the Meta dialog. There is no Page:
   // the account id stands in for it so the picker keeps its shape
+  @DashboardFunction()
   async pages(token: string) {
     const [accessToken] = token.split('___');
     const accounts: { id: string; username?: string }[] = [];
@@ -303,6 +306,42 @@ export class InstagramStandaloneProvider
         };
       })
     );
+  }
+
+  // A reconnect (or a refresh of a picked channel) logs in as the business
+  // system user again: the channel's account must be among the accounts
+  // shared in the Meta dialog. Channels connected with Instagram Login
+  // before move to Unified Login here
+  async reConnect(
+    id: string,
+    requiredId: string,
+    token: string
+  ): Promise<Omit<AuthTokenDetails, 'refreshToken' | 'expiresIn'>> {
+    // a refreshed Instagram Login token belongs to the account itself, there
+    // is nothing to look up (only the token of the result is stored)
+    if (instagramGraphHost(token) === 'graph.instagram.com') {
+      return { id: String(requiredId), name: '', accessToken: token, picture: '', username: '' };
+    }
+
+    const accounts = await this.pages(token);
+    if (!accounts.some((account) => account.id === String(requiredId))) {
+      throw new Error(
+        'This Instagram account was not shared with QueueUp in the Meta dialog, reconnect and select it'
+      );
+    }
+
+    const information = await this.fetchPageInformation(token, {
+      pageId: String(requiredId),
+      id: String(requiredId),
+    });
+
+    return {
+      id: information.id,
+      name: information.name,
+      accessToken: information.access_token,
+      picture: information.picture,
+      username: information.username,
+    };
   }
 
   async fetchPageInformation(
@@ -443,14 +482,18 @@ export class InstagramStandaloneProvider
     return instagramProvider.automationEvents(payload);
   }
 
+  // Instagram Login channels only: a Unified Login token is the business
+  // system user's, whose /me is not the Instagram account, so it can't
+  // subscribe the account to the webhooks (automations aren't offered there)
   async subscribeToAutomations(integration: Integration) {
+    if (instagramGraphHost(integration.token) !== 'graph.instagram.com') {
+      return;
+    }
     return instagramProvider.subscribeToAutomations(
       integration,
-      instagramGraphHost(integration.token),
+      'graph.instagram.com',
       ['comments', 'messages'],
-      instagramGraphHost(integration.token) === 'graph.instagram.com'
-        ? process.env.INSTAGRAM_APP_ID
-        : process.env.FACEBOOK_APP_ID
+      process.env.INSTAGRAM_APP_ID
     );
   }
 

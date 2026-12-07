@@ -94,6 +94,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   isBetweenSteps = false;
   // OAuth 2.0 (X_CLIENT_ID) or the older OAuth 1.0a app (X_API_KEY)
   requiredEnv = [['X_CLIENT_ID', 'X_API_KEY']];
+  testPostSettings = { who_can_reply_post: 'everyone' };
   scopes = [] as string[];
   stripLinks = () => !!process.env.STRIP_LINKS_FROM_X_POSTS;
   // X rate limits are per user (300 posts / 3 hours), not per app, so the cap

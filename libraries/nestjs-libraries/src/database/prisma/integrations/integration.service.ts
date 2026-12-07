@@ -598,9 +598,10 @@ export class IntegrationService {
   }
 
   // Login expiry warnings (loginExpiryWarningWorkflow, once a day): one page of
-  // organizations with channels that need a person to log in again - their
-  // login expires in the next 7 days and nothing refreshes it, or they were
-  // flagged as disconnected in the last 30 days. Every channel is warned once
+  // organizations with channels that need a person to log in again: their
+  // login expires in the next 7 days and nothing refreshes it. A disconnected
+  // channel is already reported when it is flagged (informAboutRefreshError),
+  // so it is not warned again here. Every channel is warned once
   // per login (redis), with an in-app notification and an email to the admins
   // per client. Never throws for one organization. Returns the next cursor,
   // or null when there are no more organizations.
@@ -608,13 +609,11 @@ export class IntegrationService {
     const selfRefreshing =
       this._integrationManager.getSelfRefreshingSocialsIntegrations();
     const expiresBefore = dayjs().add(7, 'day').toDate();
-    const flaggedAfter = dayjs().subtract(30, 'day').toDate();
 
     const organizations =
       await this._integrationRepository.getLoginExpiryOrganizations(
         selfRefreshing,
         expiresBefore,
-        flaggedAfter,
         cursor
       );
 
@@ -623,8 +622,7 @@ export class IntegrationService {
         await this.sendLoginExpiryWarningsToOrg(
           orgId,
           selfRefreshing,
-          expiresBefore,
-          flaggedAfter
+          expiresBefore
         );
       } catch (err) {
         console.error(
@@ -642,14 +640,12 @@ export class IntegrationService {
   private async sendLoginExpiryWarningsToOrg(
     orgId: string,
     selfRefreshing: string[],
-    expiresBefore: Date,
-    flaggedAfter: Date
+    expiresBefore: Date
   ) {
     const channels = await this._integrationRepository.getLoginExpiryChannels(
       orgId,
       selfRefreshing,
-      expiresBefore,
-      flaggedAfter
+      expiresBefore
     );
     if (!channels.length) {
       return;
@@ -683,11 +679,9 @@ export class IntegrationService {
           this._integrationManager.getSocialIntegration(
             channel.providerIdentifier
           )?.name || channel.providerIdentifier,
-        status: channel.refreshNeeded
-          ? 'disconnected, it does not post until it is reconnected'
-          : `login expires on ${dayjs
-              .utc(channel.tokenExpiration)
-              .format('MMM D, YYYY')} (UTC)`,
+        status: `login expires on ${dayjs
+          .utc(channel.tokenExpiration)
+          .format('MMM D, YYYY')} (UTC)`,
       }));
 
       const subject = clientName

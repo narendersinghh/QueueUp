@@ -89,7 +89,7 @@ Meta app setup (developers.facebook.com, the same app as Facebook):
 
 Without `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` and `INSTAGRAM_CONFIG_ID` the tile is hidden (an instance admin sees it greyed out with the missing names), instead of sending people to a Meta error page. `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` are only needed for channels connected the old way (their webhooks).
 
-This was written from Meta's published flow and has not been tried against a live Meta app yet: use the *Test post* button on a channel after connecting it.
+This was written from Meta's published flow and has not been tried against a live Meta app yet: use the *Test post* button on a channel after connecting it. *Reconnect channel* works for these channels too (the account must be selected again in Meta's dialog). Comment and message automations aren't offered for channels connected this way yet; they still work for channels connected with the old Instagram Login.
 
 ## 5. Invite links: connecting client channels without their passwords
 
@@ -296,11 +296,11 @@ When `FRONTEND_URL` is not `https` (local development), Threads, TikTok (persona
 
 ### Login expiry warnings
 
-Every day the orchestrator looks for channels that will need a new login: the login expires within 7 days and the platform can't renew it on its own (for example LinkedIn apps without refresh tokens), or the channel was disconnected (*Reconnect channel* shown) in the last 30 days. Organization admins get one email and one in-app notification per client, listing each channel, its platform, client and expiry date, with a link to the calendar filtered to that client: open the channel's menu there and choose *Reconnect channel*. Each login is warned once (redis key per channel and expiry date). Needs `RUN_CRON` on the backend, `REDIS_URL` and an email provider; admins who turned off failure emails only get the in-app notification.
+Every day the orchestrator looks for channels that will need a new login: the login expires within 7 days and the platform can't renew it on its own (for example LinkedIn apps without refresh tokens). Disconnected channels aren't included: QueueUp already sends an email and an in-app notification when a channel disconnects. Organization admins get one email and one in-app notification per client, listing each channel, its platform, client and expiry date, with a link to the calendar filtered to that client: open the channel's menu there and choose *Reconnect channel*. Each login is warned once (redis key per channel and expiry date). Needs `RUN_CRON` on the backend, `REDIS_URL` and an email provider; admins who turned off failure emails only get the in-app notification.
 
 ### Send test post
 
-Each channel's menu has *Send test post*. It publishes "QueueUp test post — please ignore" with the time (and an image from the media library if you pick one) right away, without adding anything to the calendar, then deletes it where the platform allows it: X, Facebook Pages, LinkedIn and LinkedIn Pages, Bluesky, Mastodon and Telegram. On Instagram, Threads and the others the post stays up and the modal gives its link to delete it yourself. Use it to check Meta Development mode, location tags, first-comment hashtags or X credits before scheduling real posts. Platforms that need extra settings for every post (a Discord channel, a Pinterest board, a YouTube video) answer with their own error, which still shows the login works. The option is greyed out for disabled channels, channels that need reconnecting and unfinished connects.
+Each channel's menu has *Send test post*. It publishes "QueueUp test post — please ignore" with the time (and an image from the media library if you pick one) right away, without adding anything to the calendar, then deletes it where the platform allows it: X, Facebook Pages, LinkedIn and LinkedIn Pages, Bluesky, Mastodon and Telegram. On Instagram, Threads and the others the post stays up and the modal gives its link to delete it yourself. Use it to check Meta Development mode, location tags, first-comment hashtags or X credits before scheduling real posts. The test post is checked like a real post before it is sent: platforms that need settings for every post (a Discord channel, a Pinterest board, a YouTube video) are told to schedule a real post instead, and Instagram asks for an image. The option is greyed out for disabled channels, channels that need reconnecting and unfinished connects.
 
 ### Client reports
 

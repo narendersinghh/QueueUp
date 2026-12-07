@@ -346,11 +346,6 @@ export class IntegrationRepository {
     });
   }
 
-  // A connect left in the account / page picker, removed the way a page pick
-  // removes it (updateIntegration): out of the way of the account's next
-  // connect. Only while it still holds the id it was read with and never got
-  // a post or a plug. `updatedAt` is the one it was read with: a pick or a new
-  // connect in between changes it, and the row is left alone.
   // Setup check: posts sent (published or failed, both use the platform's
   // quota) per platform since a date, across the whole server
   async countSentPostsSince(providerIdentifiers: string[], since: Date) {
@@ -369,6 +364,11 @@ export class IntegrationRepository {
     return Object.fromEntries(counts) as Record<string, number>;
   }
 
+  // A connect left in the account / page picker, removed the way a page pick
+  // removes it (updateIntegration): out of the way of the account's next
+  // connect. Only while it still holds the id it was read with and never got
+  // a post or a plug. `updatedAt` is the one it was read with: a pick or a new
+  // connect in between changes it, and the row is left alone.
   async removePendingConnect(
     org: string,
     id: string,
@@ -701,48 +701,36 @@ export class IntegrationRepository {
   // refreshes by itself and the channel has no refresh token to use.
   private loginExpiryWhere(
     selfRefreshing: string[],
-    expiresBefore: Date,
-    flaggedAfter: Date
+    expiresBefore: Date
   ): Prisma.IntegrationWhereInput {
     return {
       deletedAt: null,
       disabled: false,
       inBetweenSteps: false,
+      refreshNeeded: false,
       organization: {
         deletedAt: null,
       },
-      OR: [
-        {
-          refreshNeeded: true,
-          updatedAt: {
-            gte: flaggedAfter,
-          },
-        },
-        {
-          refreshNeeded: false,
-          providerIdentifier: {
-            notIn: selfRefreshing,
-          },
-          tokenExpiration: {
-            gt: new Date(),
-            lte: expiresBefore,
-          },
-          OR: [{ refreshToken: null }, { refreshToken: '' }],
-        },
-      ],
+      providerIdentifier: {
+        notIn: selfRefreshing,
+      },
+      tokenExpiration: {
+        gt: new Date(),
+        lte: expiresBefore,
+      },
+      OR: [{ refreshToken: null }, { refreshToken: '' }],
     };
   }
 
   async getLoginExpiryOrganizations(
     selfRefreshing: string[],
     expiresBefore: Date,
-    flaggedAfter: Date,
     cursor?: string
   ) {
     const list = await this._integration.model.integration.groupBy({
       by: ['organizationId'],
       where: {
-        ...this.loginExpiryWhere(selfRefreshing, expiresBefore, flaggedAfter),
+        ...this.loginExpiryWhere(selfRefreshing, expiresBefore),
         ...(cursor ? { organizationId: { gt: cursor } } : {}),
       },
       orderBy: {
@@ -757,12 +745,11 @@ export class IntegrationRepository {
   getLoginExpiryChannels(
     orgId: string,
     selfRefreshing: string[],
-    expiresBefore: Date,
-    flaggedAfter: Date
+    expiresBefore: Date
   ) {
     return this._integration.model.integration.findMany({
       where: {
-        ...this.loginExpiryWhere(selfRefreshing, expiresBefore, flaggedAfter),
+        ...this.loginExpiryWhere(selfRefreshing, expiresBefore),
         organizationId: orgId,
       },
       select: {
@@ -771,7 +758,6 @@ export class IntegrationRepository {
         customName: true,
         providerIdentifier: true,
         tokenExpiration: true,
-        refreshNeeded: true,
         customer: {
           select: {
             id: true,

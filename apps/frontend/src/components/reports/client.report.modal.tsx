@@ -64,6 +64,11 @@ export const platformName = (identifier: string) =>
 export const isWebUrl = (url?: string | null): url is string =>
   !!url && /^https?:\/\//i.test(url);
 
+// the report is only read, never imported back: text a spreadsheet would run
+// as a formula is kept as text
+const textCell = (value: string) =>
+  /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+
 // the month is read in the timezone the dates are shown in
 const reportPath = (month: string, customer?: string) =>
   `/reports/client?${new URLSearchParams({
@@ -117,11 +122,11 @@ export const downloadReportCsv = (report: ClientReport) => {
       return [
         date.format('YYYY-MM-DD'),
         date.format('HH:mm'),
-        channel?.customer?.name || '',
-        channel?.name || '',
+        textCell(channel?.customer?.name || ''),
+        textCell(channel?.name || ''),
         channel ? platformName(channel.providerIdentifier) : '',
         post.status,
-        post.excerpt,
+        textCell(post.excerpt),
         isWebUrl(post.releaseURL) ? post.releaseURL : '',
       ];
     }),

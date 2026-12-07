@@ -521,6 +521,48 @@ export class PostsService {
     }
   }
 
+  private async testPostInvalid(
+    integration: Integration,
+    provider: SocialProvider,
+    media: MediaContent[]
+  ): Promise<string | undefined> {
+    if (provider.dto) {
+      const errors = await validate(
+        plainToInstance(provider.dto, provider.testPostSettings || {}, {
+          enableImplicitConversion: false,
+        }) as object,
+        { skipMissingProperties: false }
+      );
+      if (errors.length) {
+        return `${provider.name.replace(/\n/g, ' ')} needs settings for every post (${this.firstValidationError(
+          errors
+        )}), so it can't be tested with a plain post. Schedule a real post from the calendar instead`;
+      }
+    }
+
+    let additionalSettings: any[] = [];
+    try {
+      additionalSettings = JSON.parse(integration.additionalSettings || '[]');
+    } catch {
+      additionalSettings = [];
+    }
+
+    let valid: string | true = true;
+    try {
+      valid = await provider.checkValidity(
+        [media.map((m) => ({ path: m.path, ...(m.alt ? { alt: m.alt } : {}) }))],
+        provider.testPostSettings || {},
+        additionalSettings
+      );
+    } catch (err: any) {
+      valid = err?.message || 'Invalid media';
+    }
+
+    return valid === true
+      ? undefined
+      : `${valid}${media.length ? '' : '. Add an image to the test post'}`;
+  }
+
   private async publishTestPost(
     org: Organization,
     integration: Integration,
@@ -555,13 +597,21 @@ export class PostsService {
       );
     }
 
+    // the checks a scheduled post gets: a platform that needs settings for
+    // every post (a board, a channel, a video) or media is told so here
+    // instead of failing at the platform
+    const invalid = await this.testPostInvalid(integration, provider, media);
+    if (invalid) {
+      return { published: false, error: invalid };
+    }
+
     const details: PostDetails[] = [
       {
         id: uuidv4(),
         message: `QueueUp test post — please ignore (${dayjs
           .utc()
           .format('YYYY-MM-DD HH:mm:ss')} UTC)`,
-        settings: {},
+        settings: provider.testPostSettings || {},
         media,
       },
     ];

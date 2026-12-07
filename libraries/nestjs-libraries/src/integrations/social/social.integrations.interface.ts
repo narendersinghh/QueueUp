@@ -284,6 +284,9 @@ export interface SocialProvider
   // The redirect URL to register in the platform's developer console, when
   // it isn't <FRONTEND_URL>/integrations/social/<identifier>
   callbackUrl?(): string;
+  // The post settings a plain "Send test post" uses, the defaults the editor
+  // would fill in (e.g. a post type). Without it the test post has none
+  testPostSettings?: Record<string, unknown>;
   // Steps outside QueueUp the keys alone don't cover (an approval by the
   // platform, a second redirect URL). Setup check shows the platform as
   // needing extra setup instead of ready
