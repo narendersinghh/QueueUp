@@ -495,7 +495,7 @@ const PostCard: FC<{
         ))}
       </div>
 
-      <div className="border-t border-newBorder bg-newBgColor/40 px-[20px] mobile:px-[16px] py-[14px] flex flex-col gap-[12px]">
+      <div className="border-t border-newBorder px-[20px] mobile:px-[16px] py-[14px] flex flex-col gap-[12px]">
         <div className="flex items-center gap-[10px] flex-wrap">
           {decision ? (
             <div className="flex items-center gap-[8px] flex-wrap min-w-0 flex-1">
@@ -582,7 +582,7 @@ const PostCard: FC<{
                 'review_comment_placeholder',
                 'e.g. Use the other photo and mention the offer ends Sunday'
               )}
-              className="w-full min-h-[84px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-btnPrimary/15"
+              className="w-full min-h-[84px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
             />
             <div className="flex items-center gap-[8px] flex-wrap">
               <span className="flex-1 text-[12px] text-textItemBlur tabular-nums">
@@ -773,7 +773,7 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
                   'review_name_placeholder',
                   'So the team knows who reviewed'
                 )}
-                className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-btnPrimary/15"
+                className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
               />
             </div>
             <div className="flex items-center gap-[8px] flex-wrap text-[13px]">

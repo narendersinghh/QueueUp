@@ -10,6 +10,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { tagChipStyle } from '@gitroom/frontend/components/launches/tags.component';
 import { clientColor } from '@gitroom/frontend/components/launches/select.customer';
 import {
   CalendarContext,
@@ -1537,8 +1538,8 @@ const CalendarItem: FC<{
                 {post.tags.map((p) => (
                   <span
                     key={p.tag.name}
-                    className="max-w-full truncate h-[16px] px-[6px] rounded-full text-[10px] font-[600] leading-[16px] text-white text-shadow-tags bg-btnPrimary"
-                    style={{ backgroundColor: p.tag.color }}
+                    className="max-w-full truncate h-[16px] px-[6px] rounded-full text-[10px] font-[600] leading-[16px] bg-btnPrimary text-white"
+                    style={tagChipStyle(p.tag.color)}
                   >
                     {p.tag.name}
                   </span>

@@ -932,6 +932,9 @@ export const Editor: FC<{
       <div
         className={clsx(
           'relative flex-1 px-[12px] pt-[12px] pb-[12px] flex flex-col',
+          // the text area has no outline of its own (global.scss), the box
+          // shows where the keyboard is
+          'rounded-[12px] focus-within:ring-2 focus-within:ring-boxFocused',
           num > 0 && '!rounded-bs-[0]',
           // the composer has no cards on phones, the text lines up with the page
           flat && 'mobile:px-0 mobile:pb-0',

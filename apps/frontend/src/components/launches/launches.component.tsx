@@ -271,8 +271,8 @@ export const MenuGroupComponent: FC<
         // each client is its own box, washed with its colour
         (!!group.name || showHeader) &&
           !collapsed &&
-          'border border-newBorder bg-newBgColor/40 p-[4px]',
-        collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused/60'
+          'border border-newBorder p-[4px]',
+        collectedProps.isOver && 'bg-boxHover ring-2 ring-dashed ring-newTableTextFocused'
       )}
       style={
         (!!group.name || showHeader) && !collapsed
@@ -950,7 +950,7 @@ export const LaunchesComponent = () => {
                     onKeyDown={(e) => e.key === 'Escape' && setChannelSearch('')}
                     placeholder={t('search_channels', 'Search channels')}
                     aria-label={t('search_channels', 'Search channels')}
-                    className="w-full h-[34px] ps-[32px] pe-[10px] rounded-[8px] bg-newBgColor border border-newBorder text-[13px] text-newTextColor placeholder:text-textItemBlur outline-none transition-colors focus-visible:border-btnPrimary focus-visible:ring-[3px] focus-visible:ring-btnPrimary/20"
+                    className="w-full h-[34px] ps-[32px] pe-[10px] rounded-[8px] bg-newBgColor border border-newBorder text-[13px] text-newTextColor placeholder:text-textItemBlur outline-none transition-colors focus-visible:border-btnPrimary focus-visible:ring-[3px] focus-visible:ring-boxFocused"
                   />
                 </div>
               )}

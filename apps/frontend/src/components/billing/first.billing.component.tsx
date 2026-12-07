@@ -274,7 +274,7 @@ export const FirstBillingComponent = () => {
                     className={clsx(
                       'cursor-pointer select-none w-[266px] h-[138px] tablet:w-full tablet:h-[124px] p-[20px] tablet:p-[15px] rounded-[12px] flex flex-col gap-[4px] bg-newBgColorInner transition-colors',
                       key === tier
-                        ? 'border border-btnPrimary ring-[3px] ring-btnPrimary/15'
+                        ? 'border border-btnPrimary ring-[3px] ring-boxFocused'
                         : 'border border-newBorder hover:bg-boxHover'
                     )}
                   >

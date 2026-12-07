@@ -183,6 +183,10 @@ export const SelectCurrent: FC = () => {
                   width={26}
                   height={26}
                   onError={(e) => {
+                    // once: the placeholder failing too would loop
+                    if (e.currentTarget.src.endsWith('/no-picture.jpg')) {
+                      return;
+                    }
                     e.currentTarget.src = '/no-picture.jpg';
                     e.currentTarget.srcset = '/no-picture.jpg';
                   }}

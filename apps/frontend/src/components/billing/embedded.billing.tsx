@@ -55,7 +55,7 @@ export const EmbeddedBilling: FC<{
   }
 
   return (
-    <div className="flex flex-col w-full pt-[48px] billing-form flex-1 tablet:pt-0">
+    <div className="flex flex-col w-full pt-[48px] billing-form flex-1 tablet:pt-0 [color-scheme:normal]">
       <CheckoutProvider
         stripe={stripe}
         options={{

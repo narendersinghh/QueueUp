@@ -10,6 +10,19 @@ import { Button } from '@gitroom/react/form/button';
 import { uniqBy } from 'lodash';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useClickOutside } from '@mantine/hooks';
+
+// A tag chip in its colour, with dark text on light colours and white text on
+// dark ones (tag colours are picked freely)
+export const tagChipStyle = (color?: string) => {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(color || '')?.[1];
+  const n = hex ? parseInt(hex, 16) : 0;
+  const light =
+    !!hex &&
+    (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) /
+      255 >
+      0.62;
+  return { backgroundColor: color, color: light ? '#1c1e21' : '#ffffff' };
+};
 import clsx from 'clsx';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import {
@@ -243,8 +256,8 @@ export const TagsComponentInner: FC<{
           >
             <div className="flex-1 flex">
               <span
-                className="text-[14px] font-[600] text-[#fff] px-[12px] pt-[4px] pb-[6px] rounded-[6px] text-shadow-tags break-all"
-                style={{ backgroundColor: p.color }}
+                className="text-[14px] font-[600] px-[12px] pt-[4px] pb-[6px] rounded-[6px] break-all"
+                style={tagChipStyle(p.color)}
               >
                 {p.name}
               </span>
@@ -290,9 +303,9 @@ export const TagsComponentInner: FC<{
             <>
               <div
                 className="h-full flex justify-center items-center px-[8px] rounded-[4px]"
-                style={{ backgroundColor: tagValue[0].color }}
+                style={tagChipStyle(tagValue[0].color)}
               >
-                <span className="text-shadow-tags text-[#fff]">
+                <span>
                   {tagValue[0].name}
                 </span>
               </div>
@@ -318,8 +331,8 @@ export const TagsComponentInner: FC<{
               />
               <div className="h-full flex items-center flex-1 break-all">
                 <span
-                  className="text-[#fff] px-[8px] rounded-[8px] text-shadow-tags"
-                  style={{ backgroundColor: p.color }}
+                  className="px-[8px] rounded-[8px]"
+                  style={tagChipStyle(p.color)}
                 >
                   {p.name}
                 </span>

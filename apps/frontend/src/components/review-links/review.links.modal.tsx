@@ -44,7 +44,7 @@ export const useReviewLinks = () => {
 };
 
 const fieldClassName =
-  'h-[40px] w-full rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-btnPrimary/15';
+  'h-[40px] w-full rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused';
 
 const iconButtonClassName =
   'w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover';

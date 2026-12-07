@@ -178,7 +178,7 @@ export function withContinueProvider<TItem, TSelection>(
                     ? 'border-newBorder opacity-50 cursor-not-allowed'
                     : 'hover:bg-boxHover',
                   isSelected(item, selection)
-                    ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-btnPrimary/15'
+                    ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-boxFocused'
                     : !disabled && 'border-newBorder'
                 )}
                 onClick={disabled ? undefined : handleSelect(item)}

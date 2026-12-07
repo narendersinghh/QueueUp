@@ -97,7 +97,7 @@ export const NewPost = () => {
         'data-tooltip-id': 'tooltip',
         'data-tooltip-content': `${t('create_new_post', 'Create Post')} (C)`,
       })}
-      className="flex-1 h-[40px] px-[14px] group-[.sidebar]:px-0 rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-[filter] hover:brightness-[1.15] focus-visible:ring-[3px] focus-visible:ring-btnPrimary/30 shadow-[0_1px_2px_rgba(16,24,40,0.12)]"
+      className="flex-1 h-[40px] px-[14px] group-[.sidebar]:px-0 rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-[filter] hover:brightness-[1.15] focus-visible:ring-[3px] focus-visible:ring-boxFocused shadow-[0_1px_2px_rgba(16,24,40,0.12)]"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

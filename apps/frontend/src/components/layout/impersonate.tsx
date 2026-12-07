@@ -317,7 +317,6 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
               <Button
                 onClick={handleApply}
                 loading={applying}
-                
               >
                 {t('apply', 'Apply')}
               </Button>
@@ -543,7 +542,6 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
       <div className="flex gap-[12px] justify-end">
         <Button
           onClick={handleApplyCoupon}
-          
         >
           {t('apply_coupon', 'Apply Coupon')}
         </Button>
@@ -551,7 +549,6 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
           onClick={handleRefund}
           loading={refunding}
           disabled={!selected.size}
-         
         >
           {t('refund_selected', 'Refund Selected')}
           {selected.size > 0 && ` (${selected.size})`}
@@ -680,7 +677,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           {t('announcement_description', 'Description')}
         </label>
         <textarea
-          className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor min-h-[120px] outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-btnPrimary/15"
+          className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor min-h-[120px] outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t(
@@ -712,7 +709,6 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           onClick={handleSubmit}
           loading={saving}
           disabled={!title.trim() || !description.trim()}
-         
         >
           {t('create_announcement', 'Create Announcement')}
         </Button>
@@ -1014,7 +1010,6 @@ const GrantCreditsModal: FC = () => {
         onClick={submit}
         loading={saving}
         disabled={columns.every((p) => !toCount(p.value))}
-       
       >
         {t('add_credits', 'Add Credits')}
       </Button>
