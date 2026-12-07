@@ -92,7 +92,7 @@ export const hours = Array.from(
 
 // The current time badge at the start of the now line
 const NowTime: FC<{ time: string }> = ({ time }) => (
-  <div className="rounded-full bg-newTableTextFocused px-[6px] text-[11px] leading-[18px] font-[600] tabular-nums text-white dark:text-black whitespace-nowrap shadow-[0_1px_2px_rgba(16,24,40,0.15)]">
+  <div className="rounded-full bg-newTableTextFocused px-[6px] tablet:px-[4px] text-[11px] tablet:text-[10px] leading-[18px] font-[600] tabular-nums text-white dark:text-black whitespace-nowrap shadow-[0_1px_2px_rgba(16,24,40,0.15)]">
     {time}
   </div>
 );
@@ -116,7 +116,8 @@ const WeekNowLine: FC<{ days: dayjs.Dayjs[] }> = ({ days }) => {
         className="absolute inset-0 bg-newBgColorInner pointer-events-none"
         style={{ gridColumn: '1 / 2', gridRow }}
       >
-        <div className="absolute end-[6px] -translate-y-1/2" style={{ top }}>
+        {/* the tablet gutter is 56px, a 12h time only fits closer to the edge */}
+        <div className="absolute end-[6px] tablet:end-[3px] -translate-y-1/2" style={{ top }}>
           {/* same format as the hour labels */}
           <NowTime time={now.format(isUSCitizen() ? 'h:mm A' : 'H:mm')} />
         </div>
@@ -1317,6 +1318,11 @@ const CalendarItem: FC<{
         )}
         src={post.integration.picture! || '/no-picture.jpg'}
         alt={post.integration?.name || ''}
+        onError={(e) => {
+          if (!e.currentTarget.src.endsWith('/no-picture.jpg')) {
+            e.currentTarget.src = '/no-picture.jpg';
+          }
+        }}
       />
       <PlatformIcon
         identifier={post.integration?.providerIdentifier}
@@ -1388,7 +1394,9 @@ const CalendarItem: FC<{
     <div
       // @ts-ignore
       ref={dragRef}
-      className="w-full flex flex-col relative group/post"
+      // z-[16]: the card sits above the week now line (z-[15]), which would
+      // otherwise cross out its time, and under the sticky day headers (z-[20])
+      className="w-full flex flex-col relative z-[16] group/post"
       style={{
         opacity,
       }}

@@ -442,13 +442,13 @@ export const Menu: FC<{
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
           style={{ left: show.x, top: show.y }}
-          className={`fixed p-[12px] bg-newBgColorInner shadow-menu flex flex-col gap-[16px] z-[100] rounded-[8px] border border-tableBorder text-nowrap`}
+          className="fixed p-[6px] bg-newBgColorInner text-newTextColor shadow-menu flex flex-col gap-[2px] z-[100] rounded-[12px] border border-newBorder text-nowrap [&>div>div:first-child]:w-[18px] [&>div>div:first-child]:flex [&>div>div:first-child]:justify-center [&>div>div:first-child]:text-textItemBlur"
         >
           {canDisable &&
             !findIntegration?.refreshNeeded &&
             !findIntegration?.inBetweenSteps && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={createPost(findIntegration!)}
             >
               <div>
@@ -461,7 +461,7 @@ export const Menu: FC<{
                 >
                   <path
                     d="M21 4H11C9.14409 4.00199 7.36477 4.74012 6.05245 6.05245C4.74012 7.36477 4.00199 9.14409 4 11V21C4.00199 22.8559 4.74012 24.6352 6.05245 25.9476C7.36477 27.2599 9.14409 27.998 11 28H17C17.1075 27.9999 17.2142 27.9826 17.3162 27.9487C20.595 26.855 26.855 20.595 27.9487 17.3162C27.9826 17.2142 27.9999 17.1075 28 17V11C27.998 9.14409 27.2599 7.36477 25.9476 6.05245C24.6352 4.74012 22.8559 4.00199 21 4ZM17 25.9275V22C17 20.6739 17.5268 19.4021 18.4645 18.4645C19.4021 17.5268 20.6739 17 22 17H25.9275C24.77 19.6938 19.6938 24.77 17 25.9275Z"
-                    fill="green"
+                    fill="currentColor"
                   />
                 </svg>
               </div>
@@ -471,7 +471,7 @@ export const Menu: FC<{
             </div>
           )}
           <div
-            className="flex gap-[12px] items-center py-[8px] px-[10px]"
+            className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={copyChannelId(findIntegration)}
           >
             <div>
@@ -502,7 +502,7 @@ export const Menu: FC<{
             findIntegration?.refreshNeeded &&
             !findIntegration.customFields && (
               <div
-                className="flex gap-[12px] items-center py-[8px] px-[10px]"
+                className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
                 onClick={refreshChannel(findIntegration!)}
               >
                 <div>
@@ -526,7 +526,7 @@ export const Menu: FC<{
             )}
           {!!findIntegration?.isCustomFields && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={updateCredentials}
             >
               <div>
@@ -550,7 +550,7 @@ export const Menu: FC<{
           )}
           {findIntegration?.additionalSettings !== '[]' && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={additionalSettings}
             >
               <div>
@@ -574,7 +574,7 @@ export const Menu: FC<{
           )}
           {(canChangeProfilePicture || canChangeNickName) && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={changeBotPicture}
             >
               <div>
@@ -603,7 +603,7 @@ export const Menu: FC<{
             </div>
           )}
           <div
-            className="flex gap-[12px] items-center py-[8px] px-[10px]"
+            className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={renameChannel}
           >
             <div>
@@ -626,7 +626,7 @@ export const Menu: FC<{
           </div>
           {findIntegration?.name !== findIntegration?.originalName && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={resetChannelName}
             >
               <div>
@@ -649,7 +649,7 @@ export const Menu: FC<{
             </div>
           )}
           <div
-            className="flex gap-[12px] items-center py-[8px] px-[10px]"
+            className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={addToCustomer}
           >
             <div>
@@ -671,7 +671,7 @@ export const Menu: FC<{
             </div>
           </div>
           <div
-            className="flex gap-[12px] items-center py-[8px] px-[10px]"
+            className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={editTimeTable}
           >
             <div>
@@ -694,7 +694,7 @@ export const Menu: FC<{
           </div>
           {canEnable && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={enableChannel}
             >
               <div>
@@ -719,7 +719,7 @@ export const Menu: FC<{
 
           {canDisable && (
             <div
-              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
               onClick={disableChannel}
             >
               <div>
@@ -743,7 +743,7 @@ export const Menu: FC<{
           )}
 
           <div
-            className="flex gap-[12px] items-center py-[8px] px-[10px]"
+            className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={deleteChannel}
           >
             <div>

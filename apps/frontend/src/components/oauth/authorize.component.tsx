@@ -144,20 +144,16 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
 
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#101EC5] rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-        </div>
-        <div className="relative z-10 text-center">
+      <div className="flex flex-1 items-center justify-center px-[16px] py-[40px] text-newTextColor">
+        <div className="text-center">
           <div className="flex justify-center mb-[24px]">
             <Logo />
           </div>
-          <div className="text-[16px] text-gray-400">
+          <div className="text-[14px] text-textItemBlur">
             Please wait...
           </div>
-          <div className="mt-[32px] flex justify-center">
-            <div className="w-[48px] h-[48px] border-[3px] border-[#101EC5] border-t-transparent rounded-full animate-spin" />
+          <div className="mt-[24px] flex justify-center">
+            <div className="w-[32px] h-[32px] border-[3px] border-btnPrimary border-t-transparent rounded-full animate-spin" />
           </div>
         </div>
       </div>
@@ -166,18 +162,14 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
 
   if (error) {
     return (
-      <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#101EC5] rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-        </div>
-        <div className="relative z-10 text-center">
+      <div className="flex flex-1 items-center justify-center px-[16px] py-[40px] text-newTextColor">
+        <div className="text-center">
           <div className="flex justify-center mb-[24px]">
             <Logo />
           </div>
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
+          <div className="w-[48px] h-[48px] mx-auto mb-[16px] rounded-[12px] bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
             <svg
-              className="w-[40px] h-[40px] text-red-500"
+              className="w-[22px] h-[22px]"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -188,10 +180,10 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               />
             </svg>
           </div>
-          <div className="text-[28px] font-semibold mb-[12px]">
+          <div className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] mb-[8px]">
             Authorization Error
           </div>
-          <div className="text-[16px] text-gray-400 max-w-[400px]">
+          <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
             {error}
           </div>
         </div>
@@ -204,35 +196,30 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#101EC5] rounded-full blur-[120px]" />
-        <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-      </div>
-
-      <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px]">
-        <div className="flex justify-center mb-[32px]">
+    <div className="flex flex-1 items-center justify-center px-[16px] py-[40px] text-newTextColor">
+      <div className="w-full max-w-[480px] mx-auto">
+        <div className="flex justify-center mb-[24px]">
           <Logo />
         </div>
 
-        <div className="bg-[#1A1919] rounded-[16px] p-[32px] flex flex-col gap-[24px]">
-          <div className="flex flex-col items-center gap-[16px]">
+        <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[28px] mobile:p-[20px] flex flex-col gap-[20px]">
+          <div className="flex flex-col items-center gap-[10px]">
             {appInfo.app.picture?.path ? (
               <img
                 src={appInfo.app.picture.path}
                 alt={appInfo.app.name}
-                className="w-[64px] h-[64px] rounded-full object-cover"
+                className="w-[56px] h-[56px] rounded-full object-cover"
               />
             ) : (
-              <div className="w-[64px] h-[64px] rounded-full bg-[#2A2929] flex items-center justify-center text-[24px] text-gray-400">
+              <div className="w-[56px] h-[56px] rounded-full bg-newBgLineColor flex items-center justify-center text-[22px] font-[600] text-textItemBlur">
                 {appInfo.app.name?.[0]?.toUpperCase() || '?'}
               </div>
             )}
-            <h2 className="text-[24px] font-semibold text-center">
+            <h2 className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] text-center">
               {appInfo.app.name}
             </h2>
             {appInfo.app.description && (
-              <div className="text-gray-400 text-center text-[14px]">
+              <div className="text-textItemBlur text-center text-[14px]">
                 {appInfo.app.description}
               </div>
             )}
@@ -254,12 +241,12 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
             />
           ) : (
             <>
-              <div className="border-t border-[#2A2929] pt-[16px]">
-                <div className="text-[14px] text-gray-400 mb-[12px]">
+              <div className="border-t border-newBorder pt-[20px]">
+                <div className="text-[14px] text-textItemBlur mb-[10px]">
                   This application is requesting access to your QueueUp
                   account. It will be able to:
                 </div>
-                <ul className="text-[14px] list-disc list-inside space-y-[4px]">
+                <ul className="text-[14px] list-disc ps-[20px] space-y-[4px] marker:text-textItemBlur">
                   <li>Access your integrations and channels</li>
                   <li>Create and schedule posts on your behalf</li>
                   <li>Read your post analytics</li>
@@ -267,9 +254,9 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               </div>
 
               {logged && (
-                <div className="text-[14px] text-gray-400">
+                <div className="text-[14px] text-textItemBlur">
                   Access will be granted to the organization{' '}
-                  <span className="text-white font-semibold">
+                  <span className="text-newTextColor font-[600]">
                     {organization?.name || '...'}
                   </span>
                 </div>
@@ -280,14 +267,14 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                   <button
                     onClick={() => handleAction('approve')}
                     disabled={submitting || !organization}
-                    className="flex-1 bg-[#101EC5] hover:bg-[#0b16a0] disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+                    className="flex-1 h-[40px] px-[16px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15] disabled:opacity-50 disabled:hover:brightness-100 transition-[filter]"
                   >
                     Authorize
                   </button>
                   <button
                     onClick={() => handleAction('deny')}
                     disabled={submitting}
-                    className="flex-1 bg-[#2A2929] hover:bg-[#3A3939] disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+                    className="flex-1 h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor text-[14px] font-[600] hover:bg-boxHover disabled:opacity-50 transition-colors"
                   >
                     Deny
                   </button>
@@ -295,7 +282,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               ) : (
                 <button
                   onClick={signIn}
-                  className="bg-[#101EC5] hover:bg-[#0b16a0] text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+                  className="h-[40px] px-[16px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15] transition-[filter]"
                 >
                   Sign in to QueueUp
                 </button>
@@ -305,7 +292,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                 <button
                   onClick={() => setSelfHosted(true)}
                   disabled={submitting}
-                  className="text-[14px] text-gray-400 hover:text-white disabled:opacity-50 transition-colors"
+                  className="text-[14px] text-textItemBlur hover:text-newTextColor disabled:opacity-50 transition-colors"
                 >
                   Use self-hosted
                 </button>

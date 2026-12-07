@@ -285,7 +285,7 @@ export const SettingsPopup: FC<{
         aria-label={t('settings', 'Settings')}
         className="bg-newBgColorInner text-newTextColor w-[248px] shrink-0 p-[12px] mobile:w-full mobile:px-[16px] mobile:py-[10px] flex flex-col"
       >
-        <div className="flex flex-col gap-[20px] mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:overflow-x-auto mobile:-mx-[16px] mobile:px-[16px] scrollbar-none">
+        <div className="sticky top-[70px] max-h-[calc(100vh-76px)] overflow-y-auto -m-[6px] p-[6px] flex flex-col gap-[20px] mobile:static mobile:max-h-none mobile:overflow-y-hidden mobile:my-0 mobile:py-0 mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:overflow-x-auto mobile:-mx-[16px] mobile:px-[16px] scrollbar-none">
           {groups.map((group) => (
             <div
               key={group.name}

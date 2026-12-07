@@ -862,12 +862,12 @@ const AdvancedSettings: FC<{
 
   return (
     <details className={clsx(settingsCard, 'group')}>
-      <summary className="flex items-center justify-between gap-[12px] cursor-pointer select-none list-none p-[16px] [&::-webkit-details-marker]:hidden">
-        <div className="flex flex-col">
-          <div className="text-[14px] font-[600]">
+      <summary className="flex items-center justify-between gap-[12px] cursor-pointer select-none list-none px-[20px] py-[16px] mobile:px-[16px] rounded-[12px] group-open:rounded-b-none hover:bg-boxHover transition-colors [&::-webkit-details-marker]:hidden">
+        <div className="flex flex-col gap-[2px]">
+          <div className="text-[14px] leading-[20px] font-[600]">
             {t('updater_advanced', 'Advanced')}
           </div>
-          <div className="text-[12px] text-textItemBlur">
+          <div className="text-[13px] leading-[18px] text-textItemBlur">
             {t(
               'updater_advanced_description',
               'Repository, what to track, GitHub token and automatic checks'
@@ -890,7 +890,7 @@ const AdvancedSettings: FC<{
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </summary>
-      <div className="flex flex-col gap-[16px] p-[16px] pt-0">
+      <div className="flex flex-col gap-[16px] px-[20px] pb-[20px] pt-[4px] mobile:px-[16px] mobile:pb-[16px]">
         <Input
           label={t('updater_repository', 'GitHub repository')}
           name="updaterRepo"

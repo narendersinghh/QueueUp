@@ -128,20 +128,13 @@ export const FirstBillingComponent = () => {
   const JoinOver = () => {
     return (
       <>
-        <div className="text-[46px] font-[600] leading-[110%] tablet:text-[36px] mobile:!text-[30px] whitespace-pre-line text-balance">
-          {t('billing_join_over', 'Join Over')}{' '}
-          <span className="text-newTableTextFocused">
-            {t('billing_entrepreneurs_count', '20,000+ Entrepreneurs')}
-          </span>{' '}
-          {t('billing_who_use', 'who use')}{' '}
-          {t(
-            'billing_postiz_grow_social',
-            'QueueUp To Grow Their Social Presence'
-          )}
+        <div className="font-heading text-[40px] font-[650] tracking-[-0.02em] leading-[110%] tablet:text-[32px] mobile:!text-[26px] whitespace-pre-line text-balance">
+          {t('billing_grow_with', 'Grow your social presence with')}{' '}
+          <span className="text-newTableTextFocused">QueueUp</span>
         </div>
 
         <div className="flex" onClick={showYouTube}>
-          <div className="tablet:mb-[32px] cursor-pointer mt-[32px] flex gap-[10px] items-center underline hover:font-[700]">
+          <div className="tablet:mb-[32px] cursor-pointer mt-[32px] flex gap-[10px] items-center underline underline-offset-[3px] hover:text-newTableTextFocused">
             <PlatformIcon identifier="youtube" size={20} />
             <div>See the power of QueueUp (click here)</div>
           </div>
@@ -211,14 +204,14 @@ export const FirstBillingComponent = () => {
             <JoinOver />
           </div>
           {data?.blocked ? (
-            <div className="mt-[24px] p-[24px] rounded-[20px] border-[1.5px] border-newColColor text-[16px] font-[500]">
+            <div className="mt-[24px] p-[20px] rounded-[12px] border border-newBorder bg-newBgColorInner text-[14px] font-[500]">
               {t(
                 'billing_other_account_subscribed',
                 'Another account with this email already has an active subscription. Please log off and sign in to that account to manage your subscription.'
               )}
             </div>
           ) : stripeFailed ? (
-            <div className="mt-[24px] p-[24px] rounded-[20px] border-[1.5px] border-newColColor text-[16px] font-[500]">
+            <div className="mt-[24px] p-[20px] rounded-[12px] border border-newBorder bg-newBgColorInner text-[14px] font-[500]">
               {t(
                 'billing_stripe_load_failed',
                 'The payment form could not be loaded. Please disable ad blockers or privacy extensions for this page and reload.'
@@ -241,16 +234,16 @@ export const FirstBillingComponent = () => {
               <JoinOver />
             </div>
             <div className="flex mb-[24px] mobile:flex-col">
-              <div className="flex-1 text-[24px] font-[700]">
+              <div className="flex-1 font-heading text-[16px] font-[600] self-center mobile:self-start mobile:mb-[12px]">
                 {t('billing_choose_plan', 'Choose a Plan')}
               </div>
-              <div className="h-[44px] px-[6px] mobile:px-0 flex items-center justify-center mobile:justify-start gap-[12px] border border-newColColor rounded-[12px] select-none">
+              <div className="flex p-[3px] gap-[2px] bg-newBgLineColor rounded-[10px] text-[13px] font-[500] select-none">
                 <div
                   className={clsx(
-                    'h-[32px] mobile:flex-1 rounded-[6px] text-[16px] px-[12px] flex justify-center items-center',
+                    'h-[32px] mobile:flex-1 rounded-[8px] px-[14px] flex justify-center items-center transition-colors',
                     period === 'MONTHLY'
-                      ? 'bg-boxFocused text-textItemFocused'
-                      : 'cursor-pointer'
+                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
                   )}
                   onClick={() => setPeriod('MONTHLY')}
                 >
@@ -258,15 +251,15 @@ export const FirstBillingComponent = () => {
                 </div>
                 <div
                   className={clsx(
-                    'gap-[10px] h-[32px] mobile:flex-1 rounded-[6px] text-[16px] px-[12px] flex justify-center items-center',
+                    'gap-[8px] h-[32px] mobile:flex-1 rounded-[8px] px-[14px] flex justify-center items-center transition-colors',
                     period === 'YEARLY'
-                      ? 'bg-boxFocused text-textItemFocused'
-                      : 'cursor-pointer'
+                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
                   )}
                   onClick={() => setPeriod('YEARLY')}
                 >
                   <div>{t('billing_yearly', 'Yearly')}</div>
-                  <div className="bg-[#AA0FA4] text-[white] px-[8px] rounded-[4px] mobile:hidden">
+                  <div className="bg-brand-yellow text-brand-black text-[11px] font-[700] h-[18px] px-[6px] rounded-[6px] flex items-center mobile:hidden">
                     {t('billing_20_percent_off', '20% Off')}
                   </div>
                 </div>
@@ -279,17 +272,17 @@ export const FirstBillingComponent = () => {
                     onClick={() => setTier(key)}
                     key={key}
                     className={clsx(
-                      'cursor-pointer select-none w-[266px] h-[138px] tablet:w-full tablet:h-[124px] p-[24px] tablet:p-[15px] rounded-[20px] flex flex-col',
+                      'cursor-pointer select-none w-[266px] h-[138px] tablet:w-full tablet:h-[124px] p-[20px] tablet:p-[15px] rounded-[12px] flex flex-col gap-[4px] bg-newBgColorInner transition-colors',
                       key === tier
-                        ? 'border-[1.5px] border-[#618DFF]'
-                        : 'border-[1.5px] border-newColColor'
+                        ? 'border border-btnPrimary ring-[3px] ring-btnPrimary/15'
+                        : 'border border-newBorder hover:bg-boxHover'
                     )}
                   >
-                    <div className="text-[20px] mobile:text-[18px] font-[500]">
+                    <div className="text-[14px] font-[600]">
                       {capitalize(key)}
                     </div>
-                    <div className="text-[24px] mobile:text-[18px] font-[400]">
-                      <span className="text-[44px] mobile:text-[30px] font-[600]">
+                    <div className="text-[13px] text-textItemBlur">
+                      <span className="font-heading text-[36px] mobile:text-[28px] font-[650] tracking-[-0.02em] text-newTextColor">
                         $
                         {
                           value[
@@ -307,7 +300,7 @@ export const FirstBillingComponent = () => {
               )}
             </div>
             <div className="flex flex-col mt-[54px] gap-[24px] tablet:mt-[40px]">
-              <div className="text-[24px] font-[700]">
+              <div className="font-heading text-[16px] font-[600]">
                 {t('billing_features', 'Features')}
               </div>
               <BillingFeatures tier={tier} />

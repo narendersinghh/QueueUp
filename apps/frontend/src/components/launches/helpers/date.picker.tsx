@@ -239,21 +239,19 @@ export const DatePickerPanel: FC<{
         onChange={changeDate('date')}
         value={toPickerDate(date)}
         dayClassName={(date, modifiers) => {
-          if (modifiers.weekend) {
-            return '!text-customColor28';
+          if (modifiers.selected) {
+            return '!text-white !bg-btnPrimary !outline-none !rounded-[8px]';
           }
           if (modifiers.outside) {
-            return '!text-gray';
+            return '!text-newTextColor/30 !rounded-[8px]';
           }
-          if (modifiers.selected) {
-            return '!text-white !bg-seventh !outline-none';
-          }
-          return '!text-textColor';
+          return '!text-newTextColor !rounded-[8px]';
         }}
         classNames={{
-          day: 'hover:bg-seventh',
-          calendarHeaderControl: 'text-textColor hover:bg-third',
-          calendarHeaderLevel: 'text-textColor hover:bg-third', // cell: 'child:!text-textColor'
+          day: 'hover:bg-boxHover',
+          calendarHeaderControl: 'text-newTextColor hover:bg-boxHover !rounded-[8px]',
+          calendarHeaderLevel: 'text-newTextColor hover:bg-boxHover !rounded-[8px]',
+          weekday: '!text-textItemBlur',
         }}
       />
       <TimeInput
@@ -289,7 +287,7 @@ export const DatePicker: FC<{
   });
   return (
     <div
-      className="px-[16px] border border-newTextColor/10 mobile:border-newTextColor/[0.08] rounded-[8px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[44px] mobile:h-[34px] text-[15px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0"
+      className="px-[16px] border border-newBorder mobile:border-newTextColor/[0.08] rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-boxHover"
       onClick={onOpen || changeShow}
       ref={ref}
     >
@@ -305,7 +303,7 @@ export const DatePicker: FC<{
       {open && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="animate-fadeIn absolute bottom-[100%] mb-[16px] start-[50%] -translate-x-[50%] bg-sixth border border-tableBorder text-textColor rounded-[16px] z-[300] p-[16px] flex flex-col"
+          className="animate-fadeIn absolute bottom-[100%] mb-[12px] start-[50%] -translate-x-[50%] bg-newBgColorInner border border-newBorder text-newTextColor rounded-[12px] shadow-menu z-[300] p-[16px] flex flex-col cursor-default"
         >
           <DatePickerPanel date={date} onChange={onChange} />
           <Button className="mt-[12px]" onClick={changeShow}>

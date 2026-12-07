@@ -166,7 +166,7 @@ export const PicksSocialsComponent: FC<{
                       (p) => p.integration.id === integration.id
                     ) === -1
                       ? 'border-transparent'
-                      : 'border-[#622FF6]',
+                      : 'border-newTableTextFocused',
                     !isBrandMark(integration.identifier) &&
                       dimChannel(integration)
                   )}
@@ -180,7 +180,7 @@ export const PicksSocialsComponent: FC<{
                         (p) => p.integration.id === integration.id
                       ) === -1
                         ? 'border-transparent'
-                        : 'border-[#000]',
+                        : 'border-newBgColorInner',
                       isBrandMark(integration.identifier) &&
                         dimChannel(integration)
                     )}

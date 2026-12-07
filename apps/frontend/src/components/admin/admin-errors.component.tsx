@@ -112,7 +112,7 @@ const ErrorDetailsModal: FC<{ row: ErrorRow }> = ({ row }) => {
               .join(', ') || '—'}
           </div>
         </div>
-        <div className="col-span-2">
+        <div className="col-span-2 mobile:col-span-1">
           <div className="text-textItemBlur">Post ID</div>
           <div>{row.postId}</div>
         </div>
@@ -246,7 +246,7 @@ export const AdminErrorsComponent: FC = () => {
   const smallButton =
     'h-[32px] px-[12px] rounded-[8px] text-[13px] font-[500] border border-newBorder bg-btnSimple hover:bg-boxHover transition-colors whitespace-nowrap';
   const columns =
-    'grid grid-cols-[150px_110px_200px_minmax(240px,1fr)_140px] gap-[16px]';
+    'grid grid-cols-[170px_110px_200px_minmax(240px,1fr)_140px] gap-[16px]';
 
   return (
     <div className="flex flex-col gap-[20px] text-newTextColor w-full max-w-[1280px] mx-auto min-w-0">
@@ -347,7 +347,7 @@ export const AdminErrorsComponent: FC = () => {
         </div>
       ) : (
         <div className={`${card} overflow-x-auto`}>
-          <div className="min-w-[860px]">
+          <div className="min-w-[880px]">
             <div className={`${columns} px-[16px] h-[40px] items-center bg-newTableHeader text-[12px] uppercase tracking-[0.04em] text-textItemBlur border-b border-newTableBorder rounded-t-[12px]`}>
               <div>Created</div>
               <div>Platform</div>
@@ -385,13 +385,13 @@ export const AdminErrorsComponent: FC = () => {
                       {row.platform}
                     </span>
                   </div>
-                  <div className="break-all min-w-0">
+                  <div className="[overflow-wrap:anywhere] min-w-0">
                     <div>{emails}</div>
                     <div className="text-textItemBlur text-[12px]">
                       {row.organization?.name}
                     </div>
                   </div>
-                  <div className="break-all whitespace-pre-wrap font-mono text-[12px] leading-[18px] line-clamp-4 min-w-0">
+                  <div className="[overflow-wrap:anywhere] whitespace-pre-wrap font-mono text-[12px] leading-[18px] line-clamp-4 min-w-0">
                     {preview}
                   </div>
                   <div className="flex gap-[6px] justify-end">

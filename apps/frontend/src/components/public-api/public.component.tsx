@@ -396,16 +396,21 @@ const McpSection = ({
             <div className="text-[13px] font-[500] text-newTextColor">
               {t('auth_method', 'Authentication')}
             </div>
-            <div className="flex flex-wrap gap-[6px]">
+            <div
+              role="tablist"
+              className="inline-flex flex-wrap self-start max-w-full p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor"
+            >
               {tabs.map((m) => (
                 <button
                   key={m}
                   type="button"
+                  role="tab"
+                  aria-selected={tab === m}
                   className={clsx(
-                    'cursor-pointer px-[12px] h-[32px] text-[13px] font-[500] rounded-[8px] transition-colors border',
+                    'cursor-pointer px-[12px] h-[30px] text-[13px] font-[500] rounded-[8px] transition-colors',
                     tab === m
-                      ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
-                      : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
+                      ? 'bg-newBgColorInner text-newTextColor shadow-sm'
+                      : 'text-textItemBlur hover:text-newTextColor'
                   )}
                   onClick={() => setTab(m)}
                 >
@@ -653,16 +658,21 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
         </div>
       </div>
       <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-        <div className="flex gap-[6px]">
+        <div
+          role="tablist"
+          className="inline-flex self-start max-w-full p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor"
+        >
           {(['local', 'ci'] as const).map((m) => (
             <button
               key={m}
               type="button"
+              role="tab"
+              aria-selected={mode === m}
               className={clsx(
-                'cursor-pointer px-[12px] h-[32px] text-[13px] font-[500] rounded-[8px] transition-colors border',
+                'cursor-pointer px-[12px] h-[30px] text-[13px] font-[500] rounded-[8px] transition-colors',
                 mode === m
-                  ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
-                  : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
+                  ? 'bg-newBgColorInner text-newTextColor shadow-sm'
+                  : 'text-textItemBlur hover:text-newTextColor'
               )}
               onClick={() => setMode(m)}
             >

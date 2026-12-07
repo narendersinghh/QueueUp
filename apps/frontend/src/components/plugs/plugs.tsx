@@ -179,8 +179,8 @@ export const Plugs = () => {
                   )}
                   <ImageWithFallback
                     fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                    src={integration.picture}
-                    className="rounded-[8px]"
+                    src={integration.picture || '/no-picture.jpg'}
+                    className="rounded-full"
                     alt={integration.identifier}
                     width={32}
                     height={32}

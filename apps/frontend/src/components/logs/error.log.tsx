@@ -611,7 +611,7 @@ export const ErrorLog: FC = () => {
         <div
           role="toolbar"
           aria-label={t('logs_bulk_actions', 'Bulk actions')}
-          className="mix-dark fixed bottom-[24px] mobile:bottom-[88px] inset-x-0 mx-auto w-fit max-w-[calc(100%-32px)] z-[50] flex items-center gap-[8px] overflow-x-auto [&>*]:shrink-0 p-[8px] ps-[16px] rounded-[14px] bg-newBgColorInner text-newTextColor border border-newBorder shadow-menu animate-fadeIn"
+          className="mix-dark fixed bottom-[24px] mobile:bottom-[88px] inset-x-0 mx-auto w-fit max-w-[calc(100%-32px)] z-[50] flex items-center gap-[8px] overflow-x-auto mobile:overflow-visible mobile:flex-wrap mobile:justify-center [&>*]:shrink-0 p-[8px] ps-[16px] mobile:ps-[8px] rounded-[14px] bg-newBgColorInner text-newTextColor border border-newBorder shadow-menu animate-fadeIn"
         >
           <span className="text-[14px] font-[600] tabular-nums me-[4px] whitespace-nowrap">
             {t('logs_selected_count', '{{count}} selected', {

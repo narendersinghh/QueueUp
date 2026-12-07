@@ -30,10 +30,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <html lang="en" dir="ltr">
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
-        {!!process.env.DATAFAST_WEBSITE_ID && (
+        {!!process.env.DATAFAST_WEBSITE_ID && !!process.env.DATAFAST_DOMAIN && (
           <Script
             data-website-id={process.env.DATAFAST_WEBSITE_ID}
-            data-domain="postiz.com"
+            data-domain={process.env.DATAFAST_DOMAIN}
             src="https://datafa.st/js/script.js"
             strategy="afterInteractive"
           />

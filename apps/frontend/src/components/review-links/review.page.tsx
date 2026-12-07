@@ -294,6 +294,12 @@ const ChannelAvatar: FC<{ channel: ReviewItem['channel']; size?: number }> = ({
       className="w-full h-full rounded-full object-cover bg-newBgLineColor"
       src={channel.picture || '/no-picture.jpg'}
       alt={channel.name}
+      // an expired picture url shows the placeholder, not a broken image
+      onError={(e) => {
+        if (!e.currentTarget.src.endsWith('/no-picture.jpg')) {
+          e.currentTarget.src = '/no-picture.jpg';
+        }
+      }}
     />
     {/* a brand mark is wider than the avatar, the platform is named next to it */}
     {!isBrandMark(channel.identifier) && (

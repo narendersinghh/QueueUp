@@ -487,7 +487,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(
               'command_palette_placeholder',
-              'Search actions, pages, clients and channels'
+              'Search or jump to…'
             )}
             role="combobox"
             aria-expanded={true}

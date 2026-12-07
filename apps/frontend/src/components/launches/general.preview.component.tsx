@@ -38,14 +38,14 @@ export const GeneralPreviewComponent: FC<{
       escape(newContent.slice(start, end)).replace(
         /\[\[\[([.\s\S]*?)]]]/,
         (match, match1) => {
-          return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
+          return `<span class="font-bold" style="color: var(--new-table-text-focused)">${match1}</span>`;
         }
       ) +
       `<mark class="bg-red-500" data-tooltip-id="tooltip" data-tooltip-content="This text will be cropped">` +
       escape(newContent.slice(end)).replace(
         /\[\[\[([.\s\S]*?)]]]/,
         (match, match1) => {
-          return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
+          return `<span class="font-bold" style="color: var(--new-table-text-focused)">${match1}</span>`;
         }
       ) +
       `</mark>`;
@@ -88,7 +88,7 @@ export const GeneralPreviewComponent: FC<{
                 )}
               </div>
               {index !== topValue.length - 1 && (
-                <div className="flex-1 w-[2px] h-[calc(100%-10px)] bg-customColor25 absolute top-[10px] z-[1]" />
+                <div className="flex-1 w-[2px] h-[calc(100%-10px)] bg-newBorder absolute top-[10px] z-[1]" />
               )}
             </div>
             <div className="flex-1 flex flex-col gap-[4px]">
@@ -96,7 +96,7 @@ export const GeneralPreviewComponent: FC<{
                 <div className="h-[22px] text-[15px] font-[700]">
                   {current === 'global' ? 'Global Edit' : integration?.name}
                 </div>
-                <div className="text-[15px] text-customColor26 mt-[1px] ms-[2px]">
+                <div className="text-[15px] text-[#1d9bf0] mt-[1px] ms-[2px]">
                   <svg
                     viewBox="0 0 22 22"
                     aria-label="Verified account"
@@ -109,7 +109,7 @@ export const GeneralPreviewComponent: FC<{
                     </g>
                   </svg>
                 </div>
-                <div className="text-[15px] font-[400] text-customColor27 ms-[4px]">
+                <div className="text-[15px] font-[400] text-textItemBlur ms-[4px]">
                   {current === 'global'
                     ? ''
                     : integration?.display || '@username'}

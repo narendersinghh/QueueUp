@@ -21,11 +21,7 @@ export const BillingAfter = () => {
       </div>
       <div className="text-center mb-[20px] text-xl [@media(max-width:1024px)]:text-xl">
         <h1 className="text-3xl [@media(max-width:1024px)]:text-xl">
-          {t(
-            'join_10000_entrepreneurs_who_use_postiz',
-            'Join 10,000+ Entrepreneurs Who Use QueueUp'
-          )}
-          <br />
+
           {t(
             'to_manage_all_your_social_media_channels',
             'To Manage All Your Social Media Channels'

@@ -7,5 +7,9 @@ export const metadata: Metadata = {
   description: '',
 };
 export default async function Page() {
-  return <LifetimeDeal />;
+  return (
+    <div className="bg-newBgColor flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[16px] gap-[20px] overflow-y-auto">
+      <LifetimeDeal />
+    </div>
+  );
 }

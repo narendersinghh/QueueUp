@@ -34,11 +34,6 @@ const useConnectLink = (token: string) => {
 
 const Wrapper: FC<{ children: ReactNode }> = ({ children }) => (
   <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden">
-    {/* Background gradient decoration */}
-    <div className="absolute inset-0 opacity-30">
-      <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
-      <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-boxFocused rounded-full blur-[120px]" />
-    </div>
     {children}
   </div>
 );
@@ -51,17 +46,17 @@ const Status: FC<{
 }> = ({ success, title, children, identifier }) => (
   <Wrapper>
     <div className="relative z-10 text-center px-[20px] max-w-[460px]">
-      <div className="relative w-[80px] h-[80px] mx-auto mb-[24px]">
+      <div className="relative w-[56px] h-[56px] mx-auto mb-[20px]">
         <div
           className={
             success
-              ? 'w-full h-full rounded-full bg-green-500/20 flex items-center justify-center'
-              : 'w-full h-full rounded-full bg-red-500/20 flex items-center justify-center'
+              ? 'w-full h-full rounded-[14px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center'
+              : 'w-full h-full rounded-[14px] bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center'
           }
         >
           {success ? (
             <svg
-              className="w-[40px] h-[40px] text-green-500"
+              className="w-[26px] h-[26px]"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -73,7 +68,7 @@ const Status: FC<{
             </svg>
           ) : (
             <svg
-              className="w-[40px] h-[40px] text-red-500"
+              className="w-[26px] h-[26px]"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -86,18 +81,18 @@ const Status: FC<{
           )}
         </div>
         {!!identifier && (
-          <div className="absolute -bottom-[4px] -end-[4px] w-[32px] h-[32px] rounded-full bg-newBgColorInner border border-newBorder flex items-center justify-center">
+          <div className="absolute -bottom-[6px] -end-[6px] w-[28px] h-[28px] rounded-full bg-newBgColorInner border border-newBorder flex items-center justify-center">
             <PlatformIcon
               identifier={identifier}
-              size={22}
-              iconClassName="w-[22px] h-[22px] rounded-full"
+              size={18}
+              iconClassName="w-[18px] h-[18px] rounded-full"
               channel=""
             />
           </div>
         )}
       </div>
-      <div className="text-[28px] font-semibold mb-[12px]">{title}</div>
-      <div className="text-[16px] text-textItemBlur">{children}</div>
+      <div className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] mb-[8px]">{title}</div>
+      <div className="text-[14px] text-textItemBlur">{children}</div>
     </div>
   </Wrapper>
 );
@@ -179,7 +174,7 @@ export const ConnectLink: FC<{
     return (
       <Wrapper>
         <div className="relative z-10 flex justify-center">
-          <div className="w-[48px] h-[48px] border-[3px] border-btnPrimary border-t-transparent rounded-full animate-spin" />
+          <div className="w-[32px] h-[32px] border-[3px] border-btnPrimary border-t-transparent rounded-full animate-spin" />
         </div>
       </Wrapper>
     );
@@ -220,11 +215,9 @@ export const ConnectLink: FC<{
   return (
     <Wrapper>
       <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
-        <div className="bg-newBgColorInner border border-newBorder rounded-[16px] overflow-hidden flex flex-col">
-          <div className="relative h-[140px] bg-newBgColor overflow-hidden flex items-center justify-center">
-            <div className="absolute -top-[70px] left-[5%] w-[260px] h-[200px] bg-btnPrimary rounded-full blur-[60px] opacity-60" />
-            <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-boxFocused rounded-full blur-[70px] opacity-40" />
-            <div className="relative w-[80px] h-[80px] rounded-[20px] bg-newBgColorInner border-[2px] border-newBorder shadow-[0_8px_24px_rgba(0,0,0,0.25)] flex items-center justify-center">
+        <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden flex flex-col">
+          <div className="relative h-[120px] bg-newBgColor border-b border-newBorder flex items-center justify-center">
+            <div className="relative w-[72px] h-[72px] rounded-[16px] bg-newBgColorInner border border-newBorder shadow-[0_1px_2px_rgba(16,24,40,0.06)] flex items-center justify-center">
               <PlatformIcon
                 identifier={data.identifier}
                 size={48}
@@ -234,12 +227,12 @@ export const ConnectLink: FC<{
             </div>
           </div>
 
-          <div className="p-[32px] mobile:p-[20px] flex flex-col gap-[24px]">
+          <div className="p-[28px] mobile:p-[20px] flex flex-col gap-[24px]">
             <div className="flex flex-col gap-[8px] text-center">
               <div className="text-[14px] font-[600] text-textItemBlur">
                 {data.name}
               </div>
-              <h1 className="text-[24px] leading-[32px] font-semibold">
+              <h1 className="font-heading text-[20px] leading-[28px] font-[650] tracking-[-0.01em]">
                 {data.organizationName
                   ? t(
                       'connect_link_title_org',
@@ -263,7 +256,7 @@ export const ConnectLink: FC<{
 
             <div className="grid grid-cols-2 mobile:grid-cols-1 gap-[12px] text-[14px]">
               <div className="border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[10px]">
-                <div className="text-[12px] uppercase tracking-[0.5px] font-[600] text-textItemBlur">
+                <div className="text-[12px] uppercase tracking-[0.04em] font-[600] text-textItemBlur">
                   {t('connect_link_allows', 'This allows')}
                 </div>
                 <ul className="flex flex-col gap-[10px]">
@@ -282,7 +275,7 @@ export const ConnectLink: FC<{
                 </ul>
               </div>
               <div className="border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[10px]">
-                <div className="text-[12px] uppercase tracking-[0.5px] font-[600] text-textItemBlur">
+                <div className="text-[12px] uppercase tracking-[0.04em] font-[600] text-textItemBlur">
                   {t('connect_link_not_allows', 'This does not')}
                 </div>
                 <ul className="flex flex-col gap-[10px]">
@@ -325,7 +318,7 @@ export const ConnectLink: FC<{
               <button
                 onClick={connect}
                 disabled={submitting}
-                className="bg-btnPrimary hover:opacity-90 disabled:opacity-50 text-white rounded-[10px] h-[52px] px-[16px] text-[16px] font-semibold transition-opacity flex items-center justify-center gap-[10px]"
+                className="bg-btnPrimary hover:brightness-[1.15] disabled:opacity-50 disabled:hover:brightness-100 text-white rounded-[10px] h-[44px] px-[16px] text-[14px] font-[600] transition-[filter] flex items-center justify-center gap-[10px]"
               >
                 {submitting ? (
                   t('connect_link_connecting', 'Connecting...')

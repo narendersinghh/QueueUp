@@ -163,8 +163,8 @@ export function withContinueProvider<TItem, TSelection>(
 
     return (
       <div className="flex flex-col gap-[20px]">
-        <div>{t(titleKey, titleDefault)}</div>
-        <div className="grid grid-cols-3 justify-items-center select-none cursor-pointer gap-[10px]">
+        <div className="text-[14px] font-[600]">{t(titleKey, titleDefault)}</div>
+        <div className="grid grid-cols-3 mobile:grid-cols-2 justify-items-center select-none cursor-pointer gap-[10px]">
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
             const connected =
@@ -173,11 +173,13 @@ export function withContinueProvider<TItem, TSelection>(
               <div
                 key={getItemId(item)}
                 className={clsx(
-                  'flex flex-col w-full text-center gap-[10px] border border-input p-[10px] rounded-[8px]',
+                  'flex flex-col w-full min-w-0 text-center gap-[10px] border p-[10px] rounded-[10px] text-[14px] break-words transition-colors [&_img]:mx-auto [&_img]:rounded-[8px]',
                   disabled
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:bg-seventh',
-                  isSelected(item, selection) && 'bg-seventh border-primary'
+                    ? 'border-newBorder opacity-50 cursor-not-allowed'
+                    : 'hover:bg-boxHover',
+                  isSelected(item, selection)
+                    ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-btnPrimary/15'
+                    : !disabled && 'border-newBorder'
                 )}
                 onClick={disabled ? undefined : handleSelect(item)}
               >
@@ -186,10 +188,7 @@ export function withContinueProvider<TItem, TSelection>(
                   <div className="flex justify-center">
                     <span
                       className={clsx(
-                        'h-[22px] px-[8px] mobile:px-[5px] rounded-full text-[12px] font-[600] flex items-center gap-[4px]',
-                        isSelected(item, selection)
-                          ? 'bg-white/20 text-white'
-                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        'h-[22px] px-[8px] mobile:px-[5px] rounded-full text-[12px] font-[600] flex items-center gap-[4px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       )}
                       data-tooltip-id="tooltip"
                       data-tooltip-place="bottom"

@@ -18,6 +18,10 @@ import { useForm, FormProvider } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
 
+// the triggers of the admin bar
+const adminAction =
+  'h-[32px] px-[12px] rounded-[8px] border border-newBorder bg-btnSimple text-newTextColor text-[13px] font-[500] flex items-center cursor-pointer whitespace-nowrap hover:bg-boxHover transition-colors';
+
 interface Charge {
   id: string;
   amount: number;
@@ -249,7 +253,7 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
                 <Button
                   onClick={handleCancelCoupon}
                   loading={cancelling}
-                  className="!bg-red-700 rounded-[4px] !h-[24px] !px-[10px] text-[12px]"
+                  className="!bg-red-600 !shadow-none !h-[28px] !px-[10px] !rounded-[8px] text-[12px]"
                 >
                   {t('cancel', 'Cancel')}
                 </Button>
@@ -306,14 +310,14 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
           )}
           {!!error && <div className="text-red-400 text-[12px]">{error}</div>}
           <div className="flex gap-[12px] justify-end">
-            <Button onClick={close} className="rounded-[4px]">
+            <Button onClick={close}>
               {t('close', 'Close')}
             </Button>
             {info.supported && (
               <Button
                 onClick={handleApply}
                 loading={applying}
-                className="!bg-blue-700 rounded-[4px]"
+                
               >
                 {t('apply', 'Apply')}
               </Button>
@@ -440,7 +444,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
               {charges.map((charge) => (
                 <tr
                   key={charge.id}
-                  className="border-b border-newTableBorder hover:bg-tableBorder cursor-pointer"
+                  className="border-b border-newTableBorder hover:bg-boxHover cursor-pointer"
                   onClick={() =>
                     charge.disputed
                       ? toast.show(
@@ -509,7 +513,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-[4px] hover:bg-tableBorder transition-colors"
+                        className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-[8px] hover:bg-boxHover transition-colors"
                         title={charge.invoice_pdf ? t('download_invoice', 'Download Invoice') : t('view_receipt', 'View Receipt')}
                       >
                         <svg
@@ -539,7 +543,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
       <div className="flex gap-[12px] justify-end">
         <Button
           onClick={handleApplyCoupon}
-          className="!bg-blue-700 rounded-[4px]"
+          
         >
           {t('apply_coupon', 'Apply Coupon')}
         </Button>
@@ -547,7 +551,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
           onClick={handleRefund}
           loading={refunding}
           disabled={!selected.size}
-          className="rounded-[4px]"
+         
         >
           {t('refund_selected', 'Refund Selected')}
           {selected.size > 0 && ` (${selected.size})`}
@@ -555,7 +559,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
         <Button
           onClick={handleCancel}
           loading={cancelling}
-          className="!bg-red-700 rounded-[4px]"
+          className="!bg-red-600 !shadow-none"
         >
           {t('cancel_subscription', 'Cancel Subscription')}
         </Button>
@@ -577,7 +581,7 @@ const ManageBilling = () => {
 
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-red-700 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('manage_billing', 'Manage Billing')}
@@ -632,7 +636,7 @@ export const Subscription = () => {
   );
 };
 const colorOptions = [
-  { value: 'INFO', label: 'Info (Blue)', className: 'bg-blue-600' },
+  { value: 'INFO', label: 'Info (Blue)', className: 'bg-btnPrimary' },
   { value: 'WARNING', label: 'Warning (Amber)', className: 'bg-amber-600' },
   { value: 'ERROR', label: 'Error (Red)', className: 'bg-red-600' },
 ];
@@ -676,7 +680,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           {t('announcement_description', 'Description')}
         </label>
         <textarea
-          className="bg-input border border-tableBorder rounded-[8px] p-[10px] text-newTextColor min-h-[120px] outline-none resize-y"
+          className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor min-h-[120px] outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-btnPrimary/15"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t(
@@ -708,7 +712,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           onClick={handleSubmit}
           loading={saving}
           disabled={!title.trim() || !description.trim()}
-          className="rounded-[4px]"
+         
         >
           {t('create_announcement', 'Create Announcement')}
         </Button>
@@ -730,7 +734,7 @@ const AddAnnouncement = () => {
 
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-green-700 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('add_announcement', 'Add Announcement')}
@@ -794,7 +798,7 @@ const AddTeamMemberModal: FC<{ close: () => void }> = ({ close }) => {
             <option value="USER">{t('user', 'User')}</option>
             <option value="ADMIN">{t('admin', 'Admin')}</option>
           </Select>
-          <Button type="submit" loading={saving} className="rounded-[4px]">
+          <Button type="submit" loading={saving}>
             {t('add_team_member', 'Add Team Member')}
           </Button>
         </div>
@@ -816,7 +820,7 @@ const AddTeamMember = () => {
 
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-teal-700 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('add_team_member', 'Add Team Member')}
@@ -1010,7 +1014,7 @@ const GrantCreditsModal: FC = () => {
         onClick={submit}
         loading={saving}
         disabled={columns.every((p) => !toCount(p.value))}
-        className="rounded-[4px]"
+       
       >
         {t('add_credits', 'Add Credits')}
       </Button>
@@ -1058,7 +1062,7 @@ const GrantCredits = () => {
 
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-blue-600 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('ai_credits', 'AI Credits')}
@@ -1073,7 +1077,7 @@ const ViewErrors = () => {
   }, []);
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-blue-700 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('view_errors', 'View Errors')}
@@ -1088,7 +1092,7 @@ const ViewStats = () => {
   }, []);
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-purple-700 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('view_stats', 'View Stats')}
@@ -1110,7 +1114,7 @@ const ImportDebugPost = () => {
 
   return (
     <div
-      className="px-[10px] rounded-[4px] bg-yellow-600 text-white cursor-pointer whitespace-nowrap"
+      className={adminAction}
       onClick={handleClick}
     >
       {t('import_debug_post', 'Import Debug Post')}
@@ -1246,7 +1250,7 @@ const SwitchUser = () => {
         onClick={doSwitch}
         loading={switching}
         disabled={!selected}
-        className="rounded-[4px] whitespace-nowrap"
+        className="whitespace-nowrap"
       >
         {t('switch_user', 'Switch User')}
       </Button>
@@ -1256,12 +1260,12 @@ const SwitchUser = () => {
             className="bg-primary/80 fixed start-0 top-0 w-full h-full z-[998]"
             onClick={() => setName('')}
           />
-          <div className="absolute top-[100%] start-0 w-max min-w-full max-w-[90vw] bg-sixth border border-customColor6 text-textColor z-[999]">
+          <div className="absolute top-[100%] start-0 w-max min-w-full max-w-[90vw] bg-newBgColorInner border border-newBorder text-newTextColor rounded-[10px] shadow-[0_8px_24px_rgba(16,24,40,0.16)] overflow-hidden z-[999]">
             {mapData.map((item: any) => (
               <div
                 onClick={pick(item)}
                 key={item?.id}
-                className="p-[10px] border-b border-customColor6 hover:bg-tableBorder cursor-pointer whitespace-nowrap truncate"
+                className="px-[12px] py-[10px] text-[13px] border-b border-newTableBorder last:border-b-0 hover:bg-boxHover cursor-pointer whitespace-nowrap truncate"
               >
                 {t('user_1', 'user:')}
                 {item?.id?.split('-')?.at(-1)} -{' '}
@@ -1340,21 +1344,21 @@ export const Impersonate = () => {
   }, [data]);
   return (
     <div>
-      <div className="bg-forth h-[52px] mobile:h-auto mobile:py-[8px] mobile:px-[8px] flex justify-center items-center border-input border rounded-[8px] text-white">
+      <div className="mix-dark bg-newBgColorInner text-newTextColor border-b border-newBorder min-h-[52px] px-[16px] py-[8px] mobile:px-[12px] flex justify-center items-center text-[13px]">
         <div
           className={`relative flex flex-col ${
-            user?.impersonate ? 'w-full px-[20px] mobile:px-0' : 'w-[600px] mobile:w-full'
+            user?.impersonate ? 'w-full' : 'w-full max-w-[960px]'
           }`}
         >
           <div className="relative z-[1]">
             {user?.impersonate ? (
               <div className="text-center flex justify-center items-center gap-[10px] mobile:flex-wrap">
-                <div className="whitespace-nowrap">
+                <div className="whitespace-nowrap font-[600]">
                   {t('currently_impersonating', 'Currently Impersonating')}
                 </div>
                 <div>
                   <div
-                    className="px-[10px] rounded-[4px] bg-red-500 text-white cursor-pointer"
+                    className="h-[32px] px-[12px] rounded-[8px] bg-red-600 text-white text-[13px] font-[600] flex items-center cursor-pointer hover:bg-red-700 transition-colors"
                     onClick={stopImpersonating}
                   >
                     X
@@ -1368,7 +1372,7 @@ export const Impersonate = () => {
               </div>
             ) : (
               <div className="flex items-center gap-[10px] mobile:flex-wrap">
-                <div className="flex-1 mobile:basis-full">
+                <div className="flex-1 min-w-[220px] mobile:basis-full">
                   <Input
                     autoComplete="off"
                     placeholder="Write the user details"
@@ -1393,12 +1397,12 @@ export const Impersonate = () => {
                 className="bg-primary/80 fixed start-0 top-0 w-full h-full z-[998]"
                 onClick={() => setName('')}
               />
-              <div className="absolute top-[100%] w-max min-w-full max-w-[90vw] start-0 bg-sixth border border-customColor6 text-textColor z-[999]">
+              <div className="absolute top-[100%] w-max min-w-full max-w-[90vw] start-0 bg-newBgColorInner border border-newBorder text-newTextColor rounded-[10px] shadow-[0_8px_24px_rgba(16,24,40,0.16)] overflow-hidden z-[999]">
                 {mapData?.map((user: any) => (
                   <div
                     onClick={setUser(user?.id)}
                     key={user?.id}
-                    className="p-[10px] border-b border-customColor6 hover:bg-tableBorder cursor-pointer whitespace-nowrap truncate"
+                    className="px-[12px] py-[10px] text-[13px] border-b border-newTableBorder last:border-b-0 hover:bg-boxHover cursor-pointer whitespace-nowrap truncate"
                   >
                     {t('user_1', 'user:')}
                     {user?.id?.split('-')?.at(-1)} - {user?.name} - {user?.email}{' '}

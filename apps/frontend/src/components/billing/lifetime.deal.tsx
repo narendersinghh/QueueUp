@@ -107,8 +107,8 @@ export const LifetimeDeal = () => {
   return (
     <div className="flex gap-[16px] mobile:flex-col">
       <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px] flex flex-col gap-[20px] flex-1">
-        <div className="text-[20px] font-heading font-[600] text-newTextColor">
-          {t('current_package', 'Current Package:')}
+        <div className="text-[16px] font-heading font-[600] text-newTextColor">
+          {t('current_package', 'Current Package:')}{' '}
           {user?.totalChannels > 8 ? 'EXTRA' : user?.tier?.current}
         </div>
 
@@ -118,8 +118,8 @@ export const LifetimeDeal = () => {
               <div className="text-newTableTextFocused shrink-0">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                 >
@@ -136,8 +136,8 @@ export const LifetimeDeal = () => {
       </div>
 
       <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px] flex flex-col gap-[20px] flex-1">
-        <div className="text-[20px] font-heading font-[600] text-newTextColor">
-          {t('next_package', 'Next Package:')}
+        <div className="text-[16px] font-heading font-[600] text-newTextColor">
+          {t('next_package', 'Next Package:')}{' '}
           {user?.tier?.current === 'PRO'
             ? 'EXTRA'
             : !user?.tier?.current
@@ -156,8 +156,8 @@ export const LifetimeDeal = () => {
               <div className="text-newTableTextFocused shrink-0">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                 >

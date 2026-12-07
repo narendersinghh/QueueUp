@@ -21,7 +21,7 @@ interface Announcement {
 }
 
 const colorStyles: Record<AnnouncementColor, { bg: string; hover: string }> = {
-  INFO: { bg: 'bg-blue-600', hover: 'hover:bg-blue-500' },
+  INFO: { bg: 'bg-btnPrimary', hover: 'hover:brightness-[1.15]' },
   WARNING: { bg: 'bg-amber-600', hover: 'hover:bg-amber-500' },
   ERROR: { bg: 'bg-red-600', hover: 'hover:bg-red-500' },
 };
@@ -70,7 +70,7 @@ const AnnouncementDetailModal: FC<{
   }, [announcement.id, onDelete]);
 
   return (
-    <div className="flex flex-col gap-[16px] min-w-[500px]">
+    <div className="flex flex-col gap-[16px] w-[500px] max-w-full">
       <div className="text-newTextColor/60 text-[13px]">
         {new Date(announcement.createdAt).toLocaleDateString(undefined, {
           timeZone: getTimezone(),
@@ -84,7 +84,7 @@ const AnnouncementDetailModal: FC<{
           <Button
             onClick={handleDelete}
             loading={deleting}
-            className="!bg-red-700 rounded-[4px]"
+            className="!bg-red-600 !shadow-none"
           >
             {t('delete_announcement', 'Delete Announcement')}
           </Button>
@@ -135,12 +135,12 @@ export const AnnouncementBanner: FC = () => {
 
   return (
     <div
-      className={`${style.bg} ${style.hover} text-white px-[16px] py-[8px] text-center cursor-pointer rounded-[8px] text-[14px] font-[500] transition-colors`}
+      className={`${style.bg} ${style.hover} text-white px-[16px] py-[8px] min-h-[36px] flex items-center justify-center text-center cursor-pointer text-[13px] font-[500] transition-[filter,background-color]`}
       onClick={handleClick(latest)}
     >
       {latest.title}
       {announcements.length > 1 && (
-        <span className="ml-[8px] opacity-70">
+        <span className="ms-[8px] opacity-70 whitespace-nowrap">
           (+{announcements.length - 1} {t('more', 'more')})
         </span>
       )}

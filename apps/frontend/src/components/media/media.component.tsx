@@ -385,7 +385,7 @@ export const MediaBox: FC<{
         title: '',
         top: 10,
         children: (
-          <div className="w-full h-full p-[50px]">
+          <div className="w-full h-full p-[16px] mobile:p-0">
             {hasExtension(media.path, 'mp4') ? (
               <VideoFrame
                 autoplay={true}
@@ -395,7 +395,7 @@ export const MediaBox: FC<{
               <img
                 width="100%"
                 height="100%"
-                className="w-full h-full max-h-[100%] max-w-[100%] object-cover"
+                className="w-full h-full max-h-[80vh] max-w-[100%] object-contain rounded-[8px]"
                 src={mediaDirectory.set(media.path)}
                 alt="media"
               />
@@ -1061,13 +1061,9 @@ export const MultiMediaComponent: FC<{
                 )}
               </div>
             )}
-            {!mediaNotAvailable && (
-              <div
-                className={clsx(
-                  'text-newColColor h-full flex items-center mobile:shrink-0 mobile:px-[4px]',
-                  !toolBar && 'mobile:hidden'
-                )}
-              >
+            {/* separates the media buttons from the toolbar, nothing to separate without one */}
+            {!mediaNotAvailable && !!toolBar && (
+              <div className="text-newColColor h-full flex items-center mobile:shrink-0 mobile:px-[4px]">
                 <VerticalDividerIcon />
               </div>
             )}

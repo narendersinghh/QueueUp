@@ -49,60 +49,62 @@ export function ForgotReturn({ token }: { token: string }) {
     setLoading(false);
   };
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <div>
-          <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[20px]">
-            {t('forgot_password_1', 'Forgot Password')}
-          </h1>
-        </div>
-        {!state ? (
-          <>
-            <div className="flex flex-col gap-[2px] text-newTextColor">
-              <Input
-                label="New Password"
-                translationKey="label_new_password"
-                {...form.register('password')}
-                type="password"
-                placeholder={t('label_password', 'Password')}
-              />
-              <Input
-                label="Repeat Password"
-                translationKey="label_repeat_password"
-                {...form.register('repeatPassword')}
-                type="password"
-                placeholder={t('label_repeat_password', 'Repeat Password')}
-              />
-            </div>
-            <div className="text-center mt-[12px]">
-              <div className="w-full flex">
-                <Button type="submit" className="flex-1 !h-[44px]" loading={loading}>
-                  {t('change_password', 'Change Password')}
-                </Button>
+    <div className="flex flex-1 flex-col">
+      <FormProvider {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <div>
+            <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[20px]">
+              {t('forgot_password_1', 'Forgot Password')}
+            </h1>
+          </div>
+          {!state ? (
+            <>
+              <div className="flex flex-col gap-[2px] text-newTextColor">
+                <Input
+                  label="New Password"
+                  translationKey="label_new_password"
+                  {...form.register('password')}
+                  type="password"
+                  placeholder={t('label_password', 'Password')}
+                />
+                <Input
+                  label="Repeat Password"
+                  translationKey="label_repeat_password"
+                  {...form.register('repeatPassword')}
+                  type="password"
+                  placeholder={t('label_repeat_password', 'Repeat Password')}
+                />
+              </div>
+              <div className="text-center mt-[12px]">
+                <div className="w-full flex">
+                  <Button type="submit" className="flex-1 !h-[44px]" loading={loading}>
+                    {t('change_password', 'Change Password')}
+                  </Button>
+                </div>
+                <p className="mt-[20px] text-[14px] text-textItemBlur">
+                  <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
+                    {t('go_back_to_login', 'Go back to login')}
+                  </Link>
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-start text-[14px] text-textItemBlur">
+                {t(
+                  'we_successfully_reset_your_password_you_can_now_login_with_your',
+                  'We successfully reset your password. You can now login with your'
+                )}
               </div>
               <p className="mt-[20px] text-[14px] text-textItemBlur">
                 <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
                   {t('go_back_to_login', 'Go back to login')}
                 </Link>
               </p>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="text-start text-[14px] text-textItemBlur">
-              {t(
-                'we_successfully_reset_your_password_you_can_now_login_with_your',
-                'We successfully reset your password. You can now login with your'
-              )}
-            </div>
-            <p className="mt-[20px] text-[14px] text-textItemBlur">
-              <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
-                {t('go_back_to_login', 'Go back to login')}
-              </Link>
-            </p>
-          </>
-        )}
-      </form>
-    </FormProvider>
+            </>
+          )}
+        </form>
+      </FormProvider>
+    </div>
   );
 }

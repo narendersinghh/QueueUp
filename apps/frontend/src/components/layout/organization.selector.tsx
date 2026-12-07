@@ -71,7 +71,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
           {data?.length > 1 && (
             <div
               className={clsx(
-                'hidden py-[12px] px-[12px] group-hover:flex absolute top-[100%] end-0 w-max max-w-[400px] bg-third border-tableBorder border gap-[12px] cursor-pointer flex-col',
+                'hidden p-[4px] group-hover:flex absolute top-[100%] end-0 z-[30] w-max min-w-[200px] max-w-[400px] bg-newBgColorInner text-newTextColor border border-newBorder rounded-[12px] shadow-[0_8px_24px_rgba(16,24,40,0.16)] gap-[2px] cursor-pointer flex-col',
                 asOpenSelect ? '!flex !relative max-w-[500px] mx-auto mb-[10px]' : '',
               )}
             >
@@ -84,11 +84,11 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                   <div
                     key={org?.id}
                     onClick={changeOrg(org)}
-                    className="whitespace-nowrap truncate"
+                    className="h-[36px] px-[10px] rounded-[8px] text-[13px] leading-[36px] whitespace-nowrap truncate hover:bg-boxHover transition-colors"
                   >
                     {org?.name}
                     {!!org?.users?.[0]?.role && (
-                      <span className="text-customColor18">
+                      <span className="text-textItemBlur">
                         {' '}
                         (
                         {org?.users?.[0]?.role === 'SUPERADMIN'

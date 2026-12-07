@@ -372,7 +372,8 @@ export const ReviewLinksModal: FC<{
                     {link.customer?.name ||
                       t('review_link_all_channels', 'All channels')}
                   </div>
-                  <div className="text-[12px] text-textItemBlur truncate">
+                  {/* phones wrap it, the expiry is at its end */}
+                  <div className="text-[12px] text-textItemBlur truncate mobile:whitespace-normal">
                     {shortDate(link.from)} – {shortDate(link.to)} ·{' '}
                     {t('review_link_created_on', 'Created {{date}}', {
                       date: shortDate(link.createdAt),

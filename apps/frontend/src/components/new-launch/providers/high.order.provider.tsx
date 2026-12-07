@@ -23,7 +23,7 @@ import { AutomationSelect } from '@gitroom/frontend/components/launches/automati
 import { useAutomationTypes } from '@gitroom/frontend/components/automations/use.automations';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useMediaSettingsValues } from '@gitroom/frontend/components/new-launch/media.settings.section';
 
@@ -333,12 +333,13 @@ export const withProvider = function <T extends object>(params: {
                   {isGlobal && (
                     <div className="flex py-[20px] items-center gap-[15px]">
                       <div className="relative">
-                        <SafeImage
+                        <ImageWithFallback
                           alt={selectedIntegration?.integration.name!}
                           width={42}
                           height={42}
-                          className="min-w-[42px] min-h-[42px] w-[42px] h-[42px] rounded-full"
-                          src={selectedIntegration?.integration.picture}
+                          className="min-w-[42px] min-h-[42px] w-[42px] h-[42px] rounded-full object-cover"
+                          fallbackSrc="/no-picture.jpg"
+                          src={selectedIntegration?.integration.picture || '/no-picture.jpg'}
                         />
                         <PlatformIcon
                           identifier={selectedIntegration?.integration.identifier}
@@ -349,7 +350,7 @@ export const withProvider = function <T extends object>(params: {
                           markClassName="-mb-[4px] -me-[8px] bg-newSettings"
                         />
                       </div>
-                      <div className="text-[20px]">{selectedIntegration?.integration.name}</div>
+                      <div className="font-heading text-[16px] font-[600]">{selectedIntegration?.integration.name}</div>
                     </div>
                   )}
                   {SettingsComponent && <SettingsComponent />}

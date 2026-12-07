@@ -805,7 +805,7 @@ export const ImportCsvModal: FC<{
             )}
           </div>
           <div className="rounded-[12px] border border-newBorder overflow-hidden">
-            <div className="grid grid-cols-[150px_minmax(0,1fr)] mobile:grid-cols-[120px_minmax(0,1fr)] bg-newTableHeader text-[12px] uppercase tracking-[0.04em] text-textItemBlur px-[16px] py-[10px] gap-[12px]">
+            <div className="grid grid-cols-[180px_minmax(0,1fr)] mobile:grid-cols-[120px_minmax(0,1fr)] bg-newTableHeader text-[12px] uppercase tracking-[0.04em] text-textItemBlur px-[16px] py-[10px] gap-[12px]">
               <div>{t('csv_column', 'Column')}</div>
               <div>{t('csv_content', 'Content')}</div>
             </div>
@@ -868,14 +868,14 @@ export const ImportCsvModal: FC<{
             ].map(([name, required, help]) => (
               <div
                 key={name as string}
-                className="grid grid-cols-[150px_minmax(0,1fr)] mobile:grid-cols-[120px_minmax(0,1fr)] gap-[12px] px-[16px] py-[10px] border-t border-newTableBorder items-baseline"
+                className="grid grid-cols-[180px_minmax(0,1fr)] mobile:grid-cols-[120px_minmax(0,1fr)] gap-[12px] px-[16px] py-[10px] border-t border-newTableBorder items-baseline"
               >
                 <div className="flex items-center gap-[6px] min-w-0 mobile:flex-col mobile:items-start mobile:gap-[2px]">
                   <code className="text-[12px] font-mono px-[6px] py-[2px] rounded-[6px] bg-newBgLineColor text-newTextColor truncate">
                     {name}
                   </code>
                   {!required && (
-                    <span className="text-[11px] text-textItemBlur">
+                    <span className="shrink-0 text-[11px] text-textItemBlur">
                       {t('optional', 'optional')}
                     </span>
                   )}

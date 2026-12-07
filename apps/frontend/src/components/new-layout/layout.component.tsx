@@ -120,9 +120,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             <NewSubscription />
             <ContinueProvider />
             {user?.admin ? (
-              <div className="p-[8px] pb-0">
-                <Impersonate />
-              </div>
+              <Impersonate />
             ) : null}
             <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
               {user.tier === 'FREE' && isGeneral && billingEnabled ? (
@@ -199,8 +197,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         </div>
                       </div>
                     </header>
-                    <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col mobile:pb-[72px]">
+                    <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col">
                       {children}
+                      {/* phone: bottom breathing room in the page colour, not the divider colour */}
+                      <div className="hidden mobile:block h-[72px] shrink-0 bg-newBgColor" />
                     </main>
                   </div>
                 </>

@@ -164,7 +164,7 @@ export const SettingsItem: FC<{
         {meta}
       </div>
       {!!description && (
-        <div className="text-[13px] leading-[18px] text-textItemBlur min-w-0">
+        <div className="text-[13px] leading-[18px] text-textItemBlur min-w-0 [overflow-wrap:anywhere]">
           {description}
         </div>
       )}
