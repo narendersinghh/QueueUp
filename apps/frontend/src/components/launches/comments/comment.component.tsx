@@ -87,7 +87,10 @@ export const EditableCommentComponent: FC<{
     if (
       await deleteDialog(
         'Are you sure you want to delete this comment?',
-        'Yes, Delete'
+        'Yes, Delete',
+        undefined,
+        undefined,
+        true
       )
     ) {
       onDelete();

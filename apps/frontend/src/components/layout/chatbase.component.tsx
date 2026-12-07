@@ -117,7 +117,9 @@ const ChatBaseCode: FC<{ token: string }> = ({ token }) => {
               preview.currency || ''
             ).toUpperCase()}. Do you approve?`,
             'Yes, cancel and refund',
-            'Cancel subscription'
+            'Cancel subscription',
+            undefined,
+            true
           );
 
           if (!approved) {

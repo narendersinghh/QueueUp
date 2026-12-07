@@ -553,7 +553,8 @@ export const MainBillingComponent: FC<{
               ${messages.join(', ')}`,
               'Yes, cancel',
               'Cancel Subscription',
-              'No, keep it'
+              'No, keep it',
+              true
             ))
           ) {
             try {

@@ -47,7 +47,7 @@ export class UpdaterController {
   @Get('/version')
   async getVersion(@GetUserFromRequest() user: User) {
     await this.assertInstanceAdmin(user);
-    return this._updaterService.getRunningVersion();
+    return this._updaterService.getVersion();
   }
 
   @Get('/settings')

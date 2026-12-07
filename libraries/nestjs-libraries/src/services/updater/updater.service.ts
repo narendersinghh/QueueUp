@@ -11,6 +11,13 @@ const BUILD_WORKFLOW = 'build-image.yml';
 const CACHE_SECONDS = 600;
 const CHANGELOG_LIMIT = 20;
 export const MANUAL_UPDATE_COMMAND = 'docker compose pull && docker compose up -d';
+// in redis, it outlives the container that is replaced
+const PROGRESS_KEY = 'updater:progress';
+const DURATION_KEY = 'updater:duration';
+const PROGRESS_SECONDS = 30 * 60;
+const DEFAULT_UPDATE_SECONDS = 240;
+// Watchtower answers when it is done, unless it replaced this container first
+const WATCHTOWER_LIMIT = 20 * 60 * 1000;
 
 export type UpdaterErrorCode =
   | 'not_found'
@@ -45,6 +52,15 @@ export interface RunningVersion {
   builtAt: string | null;
 }
 
+// an update started from this page; ended is set when Watchtower answered
+// without replacing this container
+export interface UpdateProgress {
+  startedAt: number;
+  from: string;
+  expectedSeconds: number;
+  ended?: 'nothing' | 'failed';
+}
+
 export interface LatestVersion {
   sha: string;
   version: string;
@@ -77,6 +93,50 @@ export class UpdaterService {
     };
   }
 
+  versionKey(version: RunningVersion) {
+    return `${version.version}:${version.commit || ''}`;
+  }
+
+  async getVersion() {
+    return { ...this.getRunningVersion(), update: await this.getProgress() };
+  }
+
+  // the update that is running, null once this container runs another version
+  async getProgress(): Promise<UpdateProgress | null> {
+    try {
+      const raw = await ioRedis.get(PROGRESS_KEY);
+      if (!raw) {
+        return null;
+      }
+
+      const saved: Omit<UpdateProgress, 'expectedSeconds'> = JSON.parse(raw);
+      if (saved.from !== this.versionKey(this.getRunningVersion())) {
+        await ioRedis.del(PROGRESS_KEY);
+        // the duration of this update is the estimate of the next one
+        const seconds = Math.round((Date.now() - saved.startedAt) / 1000);
+        if (seconds > 0 && seconds < PROGRESS_SECONDS) {
+          await ioRedis.set(DURATION_KEY, String(seconds), 'EX', 90 * 24 * 60 * 60);
+        }
+        return null;
+      }
+
+      const expectedSeconds =
+        Number(await ioRedis.get(DURATION_KEY)) || DEFAULT_UPDATE_SECONDS;
+      return { ...saved, expectedSeconds };
+    } catch (err) {
+      this._logger.warn(`Could not read the update progress: ${(err as Error)?.message}`);
+      return null;
+    }
+  }
+
+  private async saveProgress(progress: Omit<UpdateProgress, 'expectedSeconds'>, seconds = PROGRESS_SECONDS) {
+    try {
+      await ioRedis.set(PROGRESS_KEY, JSON.stringify(progress), 'EX', seconds);
+    } catch (err) {
+      this._logger.warn(`Could not save the update progress: ${(err as Error)?.message}`);
+    }
+  }
+
   isWatchtowerConfigured() {
     return !!process.env.WATCHTOWER_URL && !!process.env.WATCHTOWER_TOKEN;
   }
@@ -93,6 +153,7 @@ export class UpdaterService {
       watchtower: this.isWatchtowerConfigured(),
       expectedTag: this.expectedTag(settings),
       running: this.getRunningVersion(),
+      update: await this.getProgress(),
     };
   }
 
@@ -384,7 +445,8 @@ export class UpdaterService {
 
   // Watchtower pulls the newer image of the tag this container runs and
   // recreates the container. It answers when it is done, so a request that
-  // is still running after a few seconds is an update in progress.
+  // is still running after a few seconds is an update in progress, saved for
+  // the page to follow it (getProgress).
   async update() {
     const manual = {
       started: false,
@@ -398,42 +460,62 @@ export class UpdaterService {
     }
 
     const url = process.env.WATCHTOWER_URL!.replace(/\/+$/, '');
-    try {
-      const response = await fetch(`${url}/v1/update`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${process.env.WATCHTOWER_TOKEN}` },
-        signal: AbortSignal.timeout(8000),
-      });
+    const startedAt = Date.now();
+    const from = this.versionKey(this.getRunningVersion());
+    const request = fetch(`${url}/v1/update`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.WATCHTOWER_TOKEN}` },
+      signal: AbortSignal.timeout(WATCHTOWER_LIMIT),
+    }).catch((err: Error) => err);
+    const response = await Promise.race([
+      request,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
+    ]);
 
-      if (response.status === 401) {
-        return {
-          ...manual,
-          error:
-            'Watchtower did not accept WATCHTOWER_TOKEN. It must be the same value as WATCHTOWER_HTTP_API_TOKEN of the watchtower service.',
-        };
-      }
+    // still running: Watchtower is downloading the newer image
+    if (response === null) {
+      await this.saveProgress({ startedAt, from });
+      request
+        .then((late) =>
+          // this container is still here, so it was not replaced
+          this.saveProgress(
+            {
+              startedAt,
+              from,
+              ended: late instanceof Response && late.ok ? 'nothing' : 'failed',
+            },
+            120
+          )
+        )
+        .catch(() => undefined);
+      return { started: true, finished: false, manual: false, command: MANUAL_UPDATE_COMMAND, error: undefined };
+    }
 
-      if (!response.ok) {
-        return {
-          ...manual,
-          error: `Watchtower answered with an error (${response.status}).`,
-        };
-      }
-
-      // done before this container was restarted: there was nothing to pull
-      return { started: true, finished: true, manual: false, command: MANUAL_UPDATE_COMMAND, error: undefined };
-    } catch (err) {
-      const name = (err as Error)?.name;
-      if (name === 'TimeoutError' || name === 'AbortError') {
-        return { started: true, finished: false, manual: false, command: MANUAL_UPDATE_COMMAND, error: undefined };
-      }
-
-      this._logger.error(`Watchtower update failed: ${(err as Error)?.message}`);
+    if (response instanceof Error) {
+      this._logger.error(`Watchtower update failed: ${response.message}`);
       return {
         ...manual,
         error: `Could not reach Watchtower at ${url}. Check that the watchtower service is running and on the same Docker network.`,
       };
     }
+
+    if (response.status === 401) {
+      return {
+        ...manual,
+        error:
+          'Watchtower did not accept WATCHTOWER_TOKEN. It must be the same value as WATCHTOWER_HTTP_API_TOKEN of the watchtower service.',
+      };
+    }
+
+    if (!response.ok) {
+      return {
+        ...manual,
+        error: `Watchtower answered with an error (${response.status}).`,
+      };
+    }
+
+    // done before this container was restarted: there was nothing to pull
+    return { started: true, finished: true, manual: false, command: MANUAL_UPDATE_COMMAND, error: undefined };
   }
 
   // runs the build workflow (workflow_dispatch) for the tracked branch or tag

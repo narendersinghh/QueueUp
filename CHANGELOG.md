@@ -9,6 +9,11 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 - **Connect flow:** a connect left in the page picker without saving is removed (on cancel, or after an hour); the pickers mark accounts that are already connected and offer *Reconnect*; X tokens saved as `token:o2` by an older patch are read as OAuth 2.0.
 - **Channels:** client boxes are tinted with the client's colour, with a deeper name row; YouTube uses the same small badge as other platforms.
 - **Logs:** "AI is not configured" answers are no longer recorded as errors.
+- **Updates:** *Update now* shows its progress: the current step, the elapsed time and a bar based on the last update's duration. Reloading the page keeps following it. Updates are faster: unchanged dependencies are no longer downloaded again, and the container no longer downloads the Prisma CLI each time it starts.
+- **404 page:** unknown addresses show a QueueUp page with a way back, in your theme.
+- **Delete confirmations** are red, so destructive actions stand out.
+- **Agents / Dev tab:** the CLI steps point the Postiz CLI at your QueueUp server (`POSTIZ_API_URL`) with your API key, instead of `postiz auth:login`, which signs in to the hosted Postiz.
+- **Public post previews** no longer show how the post was created.
 
 ## 0.1.0 (2026-12-07)
 

@@ -15,7 +15,6 @@ import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 import { CopyClient } from '@gitroom/frontend/components/preview/copy.client';
 import { getT } from '@gitroom/react/translation/get.translation.service.backend';
 import { RenderPreviewDateClient } from '@gitroom/frontend/components/preview/render.preview.date.client';
-import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
 
 dayjs.extend(utc);
 export const metadata: Metadata = {
@@ -110,7 +109,7 @@ export default async function Auth(
 
         <div className="mx-auto w-full max-w-[1240px] p-[24px] mobile:p-[16px] flex flex-col lg:flex-row gap-[24px] mobile:gap-[16px] items-start">
           <div className="flex-1 min-w-0 w-full flex flex-col gap-[16px]">
-            {post.map((p: any, index: number) => (
+            {post.map((p: any) => (
               <article
                 key={String(p.id)}
                 className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px]"
@@ -145,12 +144,6 @@ export default async function Auth(
                           @{post[0].integration.profile}
                         </span>
                       </div>
-                      {index === 0 && (
-                        <CreationMethodBadge
-                          creationMethod={p.creationMethod}
-                          size="md"
-                        />
-                      )}
                     </div>
                     <div className="flex flex-col gap-[16px] text-[15px] leading-[1.6]">
                       <PostContentClient

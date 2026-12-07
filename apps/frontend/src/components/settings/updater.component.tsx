@@ -27,6 +27,14 @@ interface RunningVersion {
   builtAt: string | null;
 }
 
+// an update that is running on the server, see UpdaterService.getProgress
+interface ServerProgress {
+  startedAt: number;
+  from: string;
+  expectedSeconds: number;
+  ended?: 'nothing' | 'failed';
+}
+
 interface UpdaterSettingsData {
   repo: string;
   mode: UpdaterMode;
@@ -37,6 +45,7 @@ interface UpdaterSettingsData {
   watchtower: boolean;
   expectedTag: string;
   running: RunningVersion;
+  update?: ServerProgress | null;
 }
 
 interface UpdaterStatus {
@@ -67,14 +76,24 @@ interface UpdaterStatus {
 }
 
 type UpdateState =
+  | {
+      state: 'updating' | 'starting';
+      from: string;
+      startedAt: number;
+      expectedSeconds: number;
+      // the container stopped answering, it is being replaced
+      restarting: boolean;
+    }
   | { state: 'idle' }
-  | { state: 'updating'; from: string; startedAt: number }
   | { state: 'done' }
   | { state: 'timeout' }
   | { state: 'nothing' }
+  | { state: 'failed' }
   | { state: 'manual'; command: string; error?: string };
 
-const UPDATE_TIMEOUT = 5 * 60 * 1000;
+const DEFAULT_UPDATE_SECONDS = 240;
+const updateTimeout = (expectedSeconds: number) =>
+  Math.max(20 * 60, expectedSeconds * 4) * 1000;
 const MANUAL_COMMAND = 'docker compose pull && docker compose up -d';
 
 const shortSha = (sha?: string | null) => (sha ? sha.slice(0, 7) : '');
@@ -130,7 +149,8 @@ const useUpdaterStatus = (enabled: boolean) => {
   });
 };
 
-// polled while the container restarts, the backend can be down for a while
+// polled while the container restarts, the backend can be down for a while:
+// null when it does not answer
 const useRunningVersion = (polling: boolean) => {
   const fetch = useFetch();
   const load = useCallback(async () => {
@@ -142,11 +162,11 @@ const useRunningVersion = (polling: boolean) => {
     }
   }, []);
 
-  return useSWR<RunningVersion | null>(
+  return useSWR<(RunningVersion & { update: ServerProgress | null }) | null>(
     polling ? 'updater-version' : null,
     load,
     {
-      refreshInterval: 5000,
+      refreshInterval: 3000,
       revalidateOnFocus: false,
       shouldRetryOnError: false,
     }
@@ -240,30 +260,95 @@ const StatusCard: FC<{
   const toaster = useToaster();
   const [checking, setChecking] = useState(false);
   const [building, setBuilding] = useState(false);
-  const [update, setUpdate] = useState<UpdateState>({ state: 'idle' });
+  // an update started before this page was opened keeps being followed
+  const [update, setUpdate] = useState<UpdateState>(() =>
+    settings.update && !settings.update.ended
+      ? {
+          state: 'updating',
+          from: settings.update.from,
+          startedAt: settings.update.startedAt,
+          expectedSeconds: settings.update.expectedSeconds,
+          restarting: false,
+        }
+      : { state: 'idle' }
+  );
   const { data: running } = useRunningVersion(update.state === 'updating');
 
   const current = status?.current || settings.running;
 
-  // the new container answers with another version: the update is done
+  // downloading while the old container answers, restarting while nothing
+  // answers, starting once the new one answers with another version
+  useEffect(() => {
+    if (update.state !== 'updating' || running === undefined) {
+      return;
+    }
+
+    if (running === null) {
+      if (!update.restarting) {
+        setUpdate({ ...update, restarting: true });
+      }
+      return;
+    }
+
+    if (versionKey(running) !== update.from) {
+      setUpdate({ ...update, state: 'starting' });
+      return;
+    }
+
+    if (running.update?.ended) {
+      setUpdate({
+        state: running.update.ended === 'nothing' ? 'nothing' : 'failed',
+      });
+      return;
+    }
+
+    if (
+      running.update &&
+      running.update.expectedSeconds !== update.expectedSeconds
+    ) {
+      setUpdate({ ...update, expectedSeconds: running.update.expectedSeconds });
+    }
+  }, [running, update]);
+
   useEffect(() => {
     if (update.state !== 'updating') {
       return;
     }
 
-    if (running && versionKey(running) !== update.from) {
-      setUpdate({ state: 'done' });
-      const timer = setTimeout(() => window.location.reload(), 3000);
-      return () => clearTimeout(timer);
-    }
-
-    const left = update.startedAt + UPDATE_TIMEOUT - Date.now();
+    const left =
+      update.startedAt + updateTimeout(update.expectedSeconds) - Date.now();
     const timer = setTimeout(
       () => setUpdate({ state: 'timeout' }),
       Math.max(0, left)
     );
     return () => clearTimeout(timer);
-  }, [running, update]);
+  }, [update]);
+
+  // the API answers before the pages do: reloads once this page loads again
+  useEffect(() => {
+    if (update.state !== 'starting') {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      try {
+        const response = await window.fetch(window.location.href, {
+          cache: 'no-store',
+        });
+        if (response.ok) {
+          setUpdate({ state: 'done' });
+          timer = setTimeout(() => window.location.reload(), 1500);
+          return;
+        }
+      } catch {
+        // not up yet
+      }
+      timer = setTimeout(check, 2000);
+    };
+    timer = setTimeout(check, 1000);
+    return () => clearTimeout(timer);
+  }, [update.state]);
 
   const checkNow = useCallback(async () => {
     setChecking(true);
@@ -289,7 +374,7 @@ const StatusCard: FC<{
       !(await deleteDialog(
         t(
           'updater_confirm',
-          'QueueUp restarts with the newer version and is unavailable for about a minute. Posts that are due meanwhile are published once it is back.'
+          'QueueUp downloads the newer version, then restarts with it and is unavailable for about a minute. Posts that are due meanwhile are published once it is back.'
         ),
         t('updater_update_now', 'Update now'),
         t('updater_confirm_title', 'Update QueueUp?'),
@@ -301,7 +386,13 @@ const StatusCard: FC<{
 
     const from = versionKey(current);
     const startUpdating = () =>
-      setUpdate({ state: 'updating', from, startedAt: Date.now() });
+      setUpdate({
+        state: 'updating',
+        from,
+        startedAt: Date.now(),
+        expectedSeconds: settings.update?.expectedSeconds || DEFAULT_UPDATE_SECONDS,
+        restarting: false,
+      });
 
     try {
       const response = await fetch('/updater/update', { method: 'POST' });
@@ -505,7 +596,7 @@ const StatusCard: FC<{
           secondary={true}
           loading={checking}
           onClick={checkNow}
-          disabled={update.state === 'updating'}
+          disabled={update.state === 'updating' || update.state === 'starting'}
           className="rounded-[8px] mobile:flex-1"
         >
           {t('updater_check_now', 'Check now')}
@@ -513,7 +604,11 @@ const StatusCard: FC<{
         {status?.updateAvailable !== false && !!latest && (
           <Button
             onClick={updateNow}
-            disabled={update.state === 'updating' || update.state === 'done'}
+            disabled={
+              update.state === 'updating' ||
+              update.state === 'starting' ||
+              update.state === 'done'
+            }
             className="rounded-[8px] mobile:flex-1"
           >
             {t('updater_update_now', 'Update now')}
@@ -718,15 +813,19 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
     );
   }
 
+  if (update.state === 'updating' || update.state === 'starting') {
+    return <UpdateSteps update={update} />;
+  }
+
   const messages = {
-    updating: t(
-      'updater_updating',
-      'Updating... QueueUp will restart in a minute and this page reloads by itself.'
-    ),
     done: t('updater_done', 'Updated! Reloading...'),
     nothing: t(
       'updater_nothing',
       'Watchtower found no newer image for the tag this container runs. If the change was just pushed, wait for the image build to finish and try again.'
+    ),
+    failed: t(
+      'updater_failed',
+      'Watchtower finished without replacing QueueUp. Check the logs on the server (docker logs watchtower), or update by hand with: docker compose pull && docker compose up -d'
     ),
     timeout: t(
       'updater_timeout',
@@ -740,11 +839,8 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
       role="status"
       aria-live="polite"
     >
-      {update.state === 'updating' && (
-        <div className="w-[16px] h-[16px] mt-[2px] shrink-0 rounded-full border-2 border-newTextColor/20 border-t-newTextColor animate-spin" />
-      )}
       <div className="flex-1">{messages[update.state]}</div>
-      {(update.state === 'nothing' || update.state === 'timeout') && (
+      {update.state !== 'done' && (
         <button
           type="button"
           onClick={reset}
@@ -753,6 +849,101 @@ const UpdateProgress: FC<{ update: UpdateState; reset: () => void }> = ({
           {t('updater_dismiss', 'Dismiss')}
         </button>
       )}
+    </div>
+  );
+};
+
+const formatElapsed = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+// Watchtower reports nothing while it downloads: the bar follows the time
+// the last update took, the steps follow what the server answers
+const UpdateSteps: FC<{
+  update: Extract<UpdateState, { state: 'updating' | 'starting' }>;
+}> = ({ update }) => {
+  const t = useT();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const elapsed = Math.max(0, Math.round((now - update.startedAt) / 1000));
+  const current =
+    update.state === 'starting' ? 2 : update.restarting ? 1 : 0;
+  const percent =
+    update.state === 'starting'
+      ? 95
+      : Math.min(90, Math.round((elapsed / update.expectedSeconds) * 90));
+  const slow = elapsed > update.expectedSeconds * 1.5;
+
+  const steps = [
+    t('updater_step_download', 'Downloading the new version'),
+    t('updater_step_restart', 'Restarting QueueUp'),
+    t('updater_step_start', 'Starting the new version'),
+  ];
+
+  return (
+    <div
+      className="flex flex-col gap-[14px] rounded-[8px] border border-newBorder p-[16px] text-[14px]"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center justify-between gap-[12px]">
+        <div className="font-[600]">{t('updater_updating_title', 'Updating QueueUp')}</div>
+        <div className="text-[13px] text-textItemBlur tabular-nums">
+          {formatElapsed(elapsed)}
+        </div>
+      </div>
+      <div
+        className="h-[6px] rounded-full bg-newBgLineColor overflow-hidden"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <div
+          className="h-full rounded-full bg-btnPrimary transition-[width] duration-1000 ease-linear"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <ol className="flex flex-col gap-[8px]">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            className={clsx(
+              'flex items-center gap-[10px]',
+              index > current && 'text-textItemBlur'
+            )}
+          >
+            {index < current ? (
+              <span className="w-[16px] h-[16px] shrink-0 rounded-full bg-btnPrimary text-white flex items-center justify-center">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              </span>
+            ) : index === current ? (
+              <span className="w-[16px] h-[16px] shrink-0 rounded-full border-2 border-newTextColor/20 border-t-newTextColor animate-spin" />
+            ) : (
+              <span className="w-[16px] h-[16px] shrink-0 rounded-full border-2 border-newBorder" />
+            )}
+            <span>{label}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="text-[13px] text-textItemBlur">
+        {slow
+          ? t(
+              'updater_slow',
+              'This is taking longer than the last update. Large updates can take a few more minutes, this page keeps following it.'
+            )
+          : t(
+              'updater_estimate',
+              'Usually about {{minutes}} min. You can leave this page, the update continues on the server and this page reloads by itself when it is done.',
+              { minutes: Math.max(1, Math.round(update.expectedSeconds / 60)) }
+            )}
+      </div>
     </div>
   );
 };

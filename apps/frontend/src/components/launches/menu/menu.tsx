@@ -183,7 +183,10 @@ export const Menu: FC<{
     if (
       !(await deleteDialog(
         t('are_you_sure_delete_channel', 'Are you sure you want to delete this channel?'),
-        t('delete_channel_title', 'Delete Channel')
+        t('delete_channel_title', 'Delete Channel'),
+        undefined,
+        undefined,
+        true
       ))
     ) {
       return;

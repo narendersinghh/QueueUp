@@ -71,7 +71,10 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
     if (
       !(await deleteDialog(
         message,
-        t('yes_delete_my_account', 'Yes, delete my account')
+        t('yes_delete_my_account', 'Yes, delete my account'),
+        undefined,
+        undefined,
+        true
       ))
     ) {
       return;

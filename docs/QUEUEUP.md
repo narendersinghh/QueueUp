@@ -153,7 +153,9 @@ A container cannot replace itself, so *Update now* asks [Watchtower](https://con
 2. The `postiz` service already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
 3. Start it: `docker compose --profile updater up -d`. The `watchtower` service runs with `--label-enable --http-api-update --cleanup`: it only touches containers with the label, it only updates when QueueUp asks (no periodic polling) and it removes the old image.
 4. Private package: Watchtower needs the registry login. Run `docker login ghcr.io` on the server (a token with `read:packages`) and uncomment the `/root/.docker/config.json:/config.json:ro` volume of the watchtower service.
-5. Open *Settings → Updates* and click *Update now*. QueueUp is down for about a minute; the page waits for the new version and reloads by itself. If nothing changes within 5 minutes, check `docker logs watchtower`.
+5. Open *Settings → Updates* and click *Update now*. The page shows the steps (downloading, restarting, starting the new version), the elapsed time and a bar based on how long the last update took, then reloads by itself. QueueUp keeps running while the image downloads and is down for about a minute while it restarts. You can leave the page or reload it: the update continues on the server and the page picks it up again. If Watchtower finishes without replacing QueueUp, or nothing happens within 20 minutes, check `docker logs watchtower`.
+
+The image installs its dependencies in a layer of their own, so an update downloads only what changed when the dependencies did not, and the container no longer downloads the Prisma CLI each time it starts.
 
 Watchtower runs `containrrr/watchtower:1.7.1` with `DOCKER_API_VERSION=1.44` (Docker Engine 25 and newer refuse its default). On an older engine, lower it.
 

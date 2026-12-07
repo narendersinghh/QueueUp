@@ -36,7 +36,7 @@ export const mcpConnectorUrls = {
 // the agent installs the CLI itself and asks you for the API key
 export const chatOnlyMcpClients = {
   'Grok Bot':
-    'Install the Postiz CLI with `npm install -g postiz`, then install the Postiz skill with `npx skills add gitroomhq/postiz-agent`. Ask me for my Postiz API key and set it as the POSTIZ_API_KEY environment variable before using the CLI.',
+    'Install the Postiz CLI with `npm install -g postiz` (it works with QueueUp), then install the skill with `npx skills add gitroomhq/postiz-agent`. Ask me for my QueueUp API URL and API key, and set them as the POSTIZ_API_URL and POSTIZ_API_KEY environment variables before using the CLI. Do not run `postiz auth:login`, it signs in to the hosted Postiz instead.',
 } as const;
 
 export const mcpClients = [
@@ -92,7 +92,7 @@ export const getMcpConfig = (
   if (isChatOnlyMcpClient(client)) {
     return {
       config: chatOnlyMcpClients[client],
-      hint: 'Paste this into the chat. The agent will ask you for your API key.',
+      hint: 'Paste this into the chat. The agent will ask you for your API URL and API key.',
     };
   }
   if (isRemoteMcpClient(client)) {
@@ -578,59 +578,41 @@ const McpSection = ({
   );
 };
 
-export const localCliSteps = [
+// QueueUp works with the open-source Postiz CLI: POSTIZ_API_URL points it at
+// this server. Its auth:login signs in to the hosted Postiz, so it is not used.
+export const cliSteps = [
   {
-    label: 'Install the CLI',
+    label: 'Install the Postiz CLI (QueueUp is built on Postiz)',
     code: 'npm install -g postiz',
   },
   {
-    label: 'Run: postiz auth:login',
-    code: 'postiz auth:login',
+    label: 'Point it at this QueueUp server',
+    code: 'export POSTIZ_API_URL="{API_URL}"',
   },
   {
-    label: 'Install the Postiz skill for your AI agent',
-    code: 'npx skills add gitroomhq/postiz-agent',
-  },
-] as const;
-
-const ciCliSteps = [
-  {
-    label: 'Install the CLI',
-    code: 'npm install -g postiz',
-  },
-  {
-    label: 'Set your API key as an environment variable',
+    label: 'Set your API key',
     code: 'export POSTIZ_API_KEY="{API_KEY}"',
   },
   {
-    label: 'Install the Postiz skill for your AI agent',
+    label: 'Install the skill for your AI agent',
     code: 'npx skills add gitroomhq/postiz-agent',
   },
 ] as const;
 
-const CliSection = ({ apiKey }: { apiKey: string }) => {
+export const getCliSteps = (apiUrl: string, apiKey: string) =>
+  cliSteps.map((step) => ({
+    label: step.label,
+    code: step.code.replace('{API_URL}', apiUrl).replace('{API_KEY}', apiKey),
+  }));
+
+const CliSection = ({ apiKey, apiUrl }: { apiKey: string; apiUrl: string }) => {
   const t = useT();
-  const [mode, setMode] = useState<'local' | 'ci'>('local');
   const [revealed, setRevealed] = useState(false);
 
-  const steps =
-    mode === 'local'
-      ? localCliSteps.map((step) => ({ ...step }))
-      : ciCliSteps.map((step) => ({
-          ...step,
-          code: step.code.replace('{API_KEY}', apiKey),
-        }));
-
-  const displaySteps =
-    mode === 'ci' && !revealed
-      ? steps.map((step) => ({
-          ...step,
-          code: step.code.replace(
-            new RegExp(apiKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
-            '*'.repeat(apiKey.length)
-          ),
-        }))
-      : steps;
+  const steps = getCliSteps(apiUrl, apiKey);
+  const displaySteps = revealed
+    ? steps
+    : getCliSteps(apiUrl, '*'.repeat(apiKey.length));
 
   return (
     <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -642,7 +624,7 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
           <div className="text-[13px] text-textItemBlur mt-[2px]">
             {t(
               'cli_description',
-              'Use the Postiz CLI to automate posting from your terminal, or install the skill to let your AI agent schedule posts for you.'
+              'QueueUp works with the open-source Postiz CLI. Use it to post from your terminal or a CI job, or install the skill to let your AI agent schedule posts for you.'
             )}
           </div>
         </div>
@@ -653,35 +635,11 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
             target="_blank"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {t('read_the_docs', 'Docs')}
+            {t('postiz_cli_docs', 'Postiz CLI docs')}
           </a>
         </div>
       </div>
       <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-        <div
-          role="tablist"
-          className="inline-flex self-start max-w-full p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor"
-        >
-          {(['local', 'ci'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              className={clsx(
-                'cursor-pointer px-[12px] h-[30px] text-[13px] font-[500] rounded-[8px] transition-colors',
-                mode === m
-                  ? 'bg-newBgColorInner text-newTextColor shadow-sm'
-                  : 'text-textItemBlur hover:text-newTextColor'
-              )}
-              onClick={() => setMode(m)}
-            >
-              {m === 'local'
-                ? t('locally', 'Locally')
-                : t('ci_remote_servers', 'CI / Remote servers')}
-            </button>
-          ))}
-        </div>
         {displaySteps.map((step, i) => (
           <div key={i} className="flex flex-col gap-[6px]">
             <div className="text-[13px] font-[500] text-newTextColor">
@@ -693,7 +651,7 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
           </div>
         ))}
         <div className="flex flex-wrap gap-[8px]">
-          {mode === 'ci' && (
+          {!!apiKey && (
             <button
               type="button"
               onClick={() => setRevealed(!revealed)}
@@ -925,7 +883,7 @@ const PublicApiContent = () => {
         </div>
       </div>
 
-      <CliSection apiKey={user.publicApi} />
+      <CliSection apiKey={user.publicApi} apiUrl={backendUrl} />
 
       <McpSection user={user} mcpBase={mcpBase} />
     </div>

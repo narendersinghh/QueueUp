@@ -13,6 +13,8 @@ const sentryUpload = !!(
 const nextConfig = {
   experimental: {
     proxyTimeout: 90_000,
+    // app/global-not-found.tsx, the route groups have their own root layouts
+    globalNotFound: true,
   },
   reactStrictMode: false,
   productionBrowserSourceMaps: sentryUpload,

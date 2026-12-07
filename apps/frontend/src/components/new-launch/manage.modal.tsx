@@ -250,7 +250,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           'are_you_sure_you_want_to_close_this_modal_all_data_will_be_lost',
           'Are you sure you want to close this modal? (all data will be lost)'
         ),
-        t('yes_close_it', 'Yes, close it!')
+        t('yes_close_it', 'Yes, close it!'),
+        undefined,
+        undefined,
+        true
       )
     ) {
       if (customClose) {
@@ -348,7 +351,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 'It is removed from QueueUp only and stays live where it was published.'
               )}`
             : ''),
-        t('yes_delete_it', 'Yes, delete it!')
+        t('yes_delete_it', 'Yes, delete it!'),
+        undefined,
+        undefined,
+        true
       ))
     ) {
       setLoading(false);

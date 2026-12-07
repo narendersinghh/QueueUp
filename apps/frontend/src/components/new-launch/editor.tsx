@@ -348,7 +348,10 @@ export const EditorWrapper: FC<{
           'are_you_sure_go_back_to_global_mode',
           'This action is irreversible. Are you sure you want to go back to global mode?'
         ),
-        t('yes_go_back_to_global_mode', 'Yes, go back to global mode')
+        t('yes_go_back_to_global_mode', 'Yes, go back to global mode'),
+        undefined,
+        undefined,
+        true
       )
     ) {
       setLoaded(false);
@@ -399,7 +402,10 @@ export const EditorWrapper: FC<{
             'are_you_sure_delete_this_post',
             'Are you sure you want to delete this post?'
           ),
-          t('yes_delete_it', 'Yes, delete it!')
+          t('yes_delete_it', 'Yes, delete it!'),
+          undefined,
+          undefined,
+          true
         ))
       ) {
         return;

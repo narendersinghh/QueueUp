@@ -21,7 +21,7 @@ import {
   getMcpConfig,
   isChatOnlyMcpClient,
   isSelfHosted,
-  localCliSteps,
+  getCliSteps,
   McpAuth,
   McpClient,
   mcpClients,
@@ -291,8 +291,6 @@ const otherAgents = mcpClients.filter(
 const apiTab = 'API' as const;
 type OnboardingTab = OnboardingAgent | typeof otherTab | typeof apiTab;
 
-const cliCommands = localCliSteps.map((step) => step.code);
-
 const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
   onBack,
   onNext,
@@ -350,6 +348,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
       : null;
 
   const maskedApiKey = revealed ? apiKey : '*'.repeat(apiKey.length);
+  const cliCommands = getCliSteps(backendUrl, apiKey).map((step) => step.code);
+  const shownCliCommands = getCliSteps(backendUrl, maskedApiKey).map(
+    (step) => step.code
+  );
 
   const chatSection = (
     <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
@@ -358,7 +360,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
         <div className="text-[13px] text-customColor18 mt-[2px]">
           {t(
             'chat_onboarding_description',
-            'No MCP or CLI settings needed. Paste this into the chat, the agent installs the Postiz CLI and asks you for your API key.'
+            'No MCP or CLI settings needed. Paste this into the chat, the agent installs the Postiz CLI (it works with QueueUp) and asks you for your API URL and API key.'
           )}
         </div>
       </div>
@@ -549,13 +551,13 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
         <div className="text-[13px] text-customColor18 mt-[2px]">
           {t(
             'cli_onboarding_description',
-            'Install the Postiz CLI and the skill that teaches your agent how to use it'
+            'Install the Postiz CLI (it works with QueueUp), point it at this server and add the skill that teaches your agent how to use it'
           )}
         </div>
       </div>
       <div className="p-[20px] flex flex-col gap-[8px] flex-1">
         <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5] flex-1">
-          {cliCommands.join('\n')}
+          {shownCliCommands.join('\n')}
         </pre>
         <div className="flex gap-[8px]">
           <CopyButton

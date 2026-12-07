@@ -96,7 +96,8 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
         ),
         t('yes_cancel_coupon', 'Yes, cancel coupon'),
         t('cancel_coupon_title', 'Cancel Coupon?'),
-        t('no_go_back', 'No, go back')
+        t('no_go_back', 'No, go back'),
+        true
       ))
     ) {
       return;
@@ -369,7 +370,8 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
         ),
         t('yes_refund', 'Yes, refund'),
         t('confirm_refund', 'Confirm Refund'),
-        t('no_cancel', 'No, cancel')
+        t('no_cancel', 'No, cancel'),
+        true
       ))
     ) {
       return;
@@ -404,7 +406,8 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
         ),
         t('yes_cancel_subscription', 'Yes, cancel subscription'),
         t('cancel_subscription_title', 'Cancel Subscription?'),
-        t('no_go_back', 'No, go back')
+        t('no_go_back', 'No, go back'),
+        true
       ))
     ) {
       return;
