@@ -3,6 +3,7 @@
 import {
   AddProviderButton,
   CustomVariables,
+  useAddProvider,
   useExtensionConnect,
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
@@ -16,6 +17,11 @@ import {
   clientInitials,
 } from '@gitroom/frontend/components/launches/select.customer';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
+import {
+  ShareForReviewButton,
+  ShareIcon,
+  useShareForReview,
+} from '@gitroom/frontend/components/review-links/review.links.modal';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import clsx from 'clsx';
@@ -36,6 +42,7 @@ import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.p
 import { GeneratorComponent } from './generator/generator';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
+import { CsvActions } from '@gitroom/frontend/components/launches/csv.actions';
 import { preloadAddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
@@ -46,6 +53,7 @@ import { HubspotInstalled } from '@gitroom/frontend/components/launches/hubspot.
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
+import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 
 export const SVGLine = () => {
   return (
@@ -222,6 +230,7 @@ export const MenuGroupComponent: FC<
     [isOpen]
   );
   const calendar = useCalendar();
+  const shareForReview = useShareForReview();
   const showing = !!group.id && calendar.customer === group.id;
   const toggleCalendar = useCallback(
     (e: any) => {
@@ -347,6 +356,21 @@ export const MenuGroupComponent: FC<
                   data-tooltip-content={t('edit_group_name', 'Edit group name')}
                 >
                   <EditPencil />
+                </button>
+              )}
+              {!!group.id && (
+                <button
+                  type="button"
+                  className="hidden group-hover/folder:flex w-[22px] h-[22px] rounded-[6px] items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-newBgColor"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    shareForReview(group.id);
+                  }}
+                  aria-label={t('share_for_review', 'Share for review')}
+                  data-tooltip-id="tooltip"
+                  data-tooltip-content={t('share_for_review', 'Share for review')}
+                >
+                  <ShareIcon size={14} />
                 </button>
               )}
               <span className="min-w-[20px] h-[18px] px-[4px] text-[11px] font-[500] tabular-nums text-textItemBlur flex items-center justify-end group-hover/folder:hidden">
@@ -651,6 +675,9 @@ export const LaunchesComponent = () => {
       setReload(false);
     }
   }, []);
+  // "Add channel" of the command palette
+  const addProvider = useAddProvider(() => update(true));
+  useCalendarCommandListener('add-channel', addProvider);
   const continueIntegration = useCallback(
     (integration: any) => async () => {
       router.push(
@@ -875,6 +902,11 @@ export const LaunchesComponent = () => {
                     </div>
                   )}
               </div>
+              {sortedIntegrations?.length > 0 && (
+                <div className="flex mobile:hidden">
+                  <CsvActions />
+                </div>
+              )}
             </div>
             {sortedIntegrations.length > 6 &&
               (collapseMenu === '0' || channelsOpen) && (
@@ -884,6 +916,7 @@ export const LaunchesComponent = () => {
                     <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   </svg>
                   <input
+                    id="channel-search"
                     type="search"
                     value={channelSearch}
                     onChange={(e) => setChannelSearch(e.target.value)}
@@ -971,6 +1004,7 @@ export const LaunchesComponent = () => {
               <>
                 <NewPost />
                 {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
+                <CsvActions iconOnly />
               </>
             ) : (
               <div className="flex-1">
@@ -978,7 +1012,12 @@ export const LaunchesComponent = () => {
               </div>
             )}
           </div>
-          <Filters />
+          <div className="flex items-start gap-[8px]">
+            <div className="flex-1 min-w-0">
+              <Filters />
+            </div>
+            {sortedIntegrations.length > 0 && <ShareForReviewButton />}
+          </div>
           <div className="flex-1 flex">
             <Calendar />
           </div>

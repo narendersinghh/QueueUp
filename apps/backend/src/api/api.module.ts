@@ -67,6 +67,10 @@ import {
   LegalController,
   PublicLegalController,
 } from '@gitroom/backend/api/routes/legal.controller';
+import {
+  PublicReviewLinksController,
+  ReviewLinksController,
+} from '@gitroom/backend/api/routes/review.links.controller';
 
 const authenticatedController = [
   UsersController,
@@ -94,6 +98,7 @@ const authenticatedController = [
   LogsController,
   UpdaterController,
   LegalController,
+  ReviewLinksController,
 ];
 @Module({
   imports: [UploadModule],
@@ -115,6 +120,7 @@ const authenticatedController = [
         NoAuthIntegrationsController,
         PublicLogsController,
         PublicLegalController,
+        PublicReviewLinksController,
         OAuthController,
         MediaWidgetController,
         ClippingWidgetController,

@@ -45,55 +45,10 @@ import {
   SettingsIcon,
   SettingsIconName,
 } from '@gitroom/frontend/components/settings/settings.ui';
-export const SettingsPopup: FC<{
-  getRef?: Ref<any>;
-}> = (props) => {
+// the settings tabs this user can open, also listed by the command palette
+export const useSettingsGroups = (showLogout: boolean) => {
   const { isGeneral } = useVariables();
-  const { getRef } = props;
-  const fetch = useFetch();
-  const toast = useToaster();
-  const swr = useSWRConfig();
   const user = useUser();
-  const resolver = useMemo(() => {
-    return classValidatorResolver(UserDetailDto);
-  }, []);
-  const form = useForm({
-    resolver,
-  });
-  const picture = form.watch('picture');
-  const modal = useModals();
-  const close = useCallback(() => {
-    return modal.closeAll();
-  }, []);
-  const url = useSearchParams();
-  const showLogout = !url.get('onboarding') || user?.tier?.current === 'FREE';
-  const loadProfile = useCallback(async () => {
-    const personal = await (await fetch('/user/personal')).json();
-    form.setValue('fullname', personal.name || '');
-    form.setValue('bio', personal.bio || '');
-    form.setValue('picture', personal.picture);
-  }, []);
-  const openMedia = useCallback(() => {
-    showMediaBox((values) => {
-      form.setValue('picture', values);
-    });
-  }, []);
-  const remove = useCallback(() => {
-    form.setValue('picture', null);
-  }, []);
-
-  const submit = useCallback(async (val: any) => {
-    await fetch('/user/personal', {
-      method: 'POST',
-      body: JSON.stringify(val),
-    });
-    if (getRef) {
-      return;
-    }
-    toast.show(t('profile_updated', 'Profile updated'));
-    close();
-  }, []);
-
   const t = useT();
   const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
   const { data: updaterAccess } = useUpdaterAccess();
@@ -223,6 +178,61 @@ export const SettingsPopup: FC<{
     ];
     return g.filter((p) => p.items.length);
   }, [user, isGeneral, showLogout, paid, isOrgAdmin, isInstanceAdmin, t]);
+  return { groups, isInstanceAdmin };
+};
+
+export const SettingsPopup: FC<{
+  getRef?: Ref<any>;
+}> = (props) => {
+  const { isGeneral } = useVariables();
+  const { getRef } = props;
+  const fetch = useFetch();
+  const toast = useToaster();
+  const swr = useSWRConfig();
+  const user = useUser();
+  const resolver = useMemo(() => {
+    return classValidatorResolver(UserDetailDto);
+  }, []);
+  const form = useForm({
+    resolver,
+  });
+  const picture = form.watch('picture');
+  const modal = useModals();
+  const close = useCallback(() => {
+    return modal.closeAll();
+  }, []);
+  const url = useSearchParams();
+  const showLogout = !url.get('onboarding') || user?.tier?.current === 'FREE';
+  const loadProfile = useCallback(async () => {
+    const personal = await (await fetch('/user/personal')).json();
+    form.setValue('fullname', personal.name || '');
+    form.setValue('bio', personal.bio || '');
+    form.setValue('picture', personal.picture);
+  }, []);
+  const openMedia = useCallback(() => {
+    showMediaBox((values) => {
+      form.setValue('picture', values);
+    });
+  }, []);
+  const remove = useCallback(() => {
+    form.setValue('picture', null);
+  }, []);
+
+  const submit = useCallback(async (val: any) => {
+    await fetch('/user/personal', {
+      method: 'POST',
+      body: JSON.stringify(val),
+    });
+    if (getRef) {
+      return;
+    }
+    toast.show(t('profile_updated', 'Profile updated'));
+    close();
+  }, []);
+
+  const t = useT();
+  const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const { groups, isInstanceAdmin } = useSettingsGroups(showLogout);
   const list = useMemo(() => groups.flatMap((p) => p.items), [groups]);
 
   const [tab, setTabState] = useState(() => {
@@ -254,13 +264,14 @@ export const SettingsPopup: FC<{
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [tab]);
 
+  // ?tab= can change while the page is open (from the command palette), and
   // Updates is only known to be allowed once /updater/access answers
+  const requestedTab = url.get('tab');
   useEffect(() => {
-    const requested = url.get('tab');
-    if (isInstanceAdmin && (requested === 'updates' || requested === 'legal')) {
-      setTabState(requested);
+    if (requestedTab && list.some((p) => p.tab === requestedTab)) {
+      setTabState(requestedTab);
     }
-  }, [isInstanceAdmin]);
+  }, [requestedTab, list]);
 
   return (
     <>

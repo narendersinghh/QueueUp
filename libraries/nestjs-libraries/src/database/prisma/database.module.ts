@@ -65,6 +65,8 @@ import { ErrorLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/
 import { InstanceSettingsRepository } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.repository';
 import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
 import { UpdaterService } from '@gitroom/nestjs-libraries/services/updater/updater.service';
+import { ReviewLinksRepository } from '@gitroom/nestjs-libraries/database/prisma/review-links/review.links.repository';
+import { ReviewLinksService } from '@gitroom/nestjs-libraries/database/prisma/review-links/review.links.service';
 
 @Global()
 @Module({
@@ -139,6 +141,8 @@ import { UpdaterService } from '@gitroom/nestjs-libraries/services/updater/updat
     InstanceSettingsRepository,
     InstanceSettingsService,
     UpdaterService,
+    ReviewLinksRepository,
+    ReviewLinksService,
   ],
   get exports() {
     return this.providers;

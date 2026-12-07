@@ -27,13 +27,14 @@ export const EmbeddedBilling: FC<{
   const [mode, setMode] = useCookie('mode', 'mix');
 
   useEffect(() => {
-    modeEmitter.on('mode', (value) => {
+    const follow = (value: string) => {
       setMode(value);
       setLoading(true);
-    });
+    };
+    modeEmitter.on('mode', follow);
 
     return () => {
-      modeEmitter.removeAllListeners();
+      modeEmitter.off('mode', follow);
     };
   }, []);
 

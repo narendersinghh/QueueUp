@@ -67,6 +67,10 @@ const useModalStore = create<State>((set) => ({
   closeAll: () => set({ modalManager: [] }),
 }));
 
+// keyboard shortcuts of a page stay quiet while a modal is over it
+export const isModalOpen = () =>
+  useModalStore.getState().modalManager.length > 0;
+
 const CurrentModalContext = createContext({ id: '' });
 
 interface ModalManagerInterface extends ModalManagerStoreInterface {

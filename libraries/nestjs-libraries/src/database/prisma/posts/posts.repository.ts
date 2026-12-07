@@ -347,14 +347,17 @@ export class PostsRepository {
         ? { state: State.DRAFT }
         : stateFilter === 'published'
         ? { state: State.PUBLISHED }
+        : stateFilter === 'failed'
+        ? { state: State.ERROR }
         : {
             state: {
               in: [State.QUEUE, State.DRAFT, State.PUBLISHED, State.ERROR],
             },
           };
 
-    const orderDirection: 'asc' | 'desc' =
-      stateFilter === 'published' ? 'desc' : 'asc';
+    // published and failed posts are past ones: the latest first
+    const pastOnly = stateFilter === 'published' || stateFilter === 'failed';
+    const orderDirection: 'asc' | 'desc' = pastOnly ? 'desc' : 'asc';
 
     const where = {
       AND: [
@@ -367,9 +370,10 @@ export class PostsRepository {
         },
       ],
       ...stateAndDate,
-      // Published posts were already posted (publishDate in the past), so fetch
-      // all of them; everything else stays upcoming. Ordering handles the rest.
-      ...(stateFilter === 'published'
+      // Published and failed posts were due already (publishDate in the past),
+      // so fetch all of them; everything else stays upcoming. Ordering handles
+      // the rest.
+      ...(pastOnly
         ? {}
         : { publishDate: { gte: dayjs.utc().toDate() } }),
       deletedAt: null as Date | null,

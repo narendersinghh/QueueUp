@@ -26,6 +26,9 @@ QueueUp is a fork of [Postiz](https://github.com/gitroomhq/postiz-app) v2.26.1. 
 | Themes | Dark or light | Mix (default: dark navigation, light content), Light and Dark |
 | Settings | One flat list | Grouped into Account, Workspace, Automation, Connections and System |
 | Policy pages | Hosted elsewhere | Settings → Legal pages publishes a privacy policy, terms of service and data-deletion page at `/legal/*`, ready to paste into Meta, X and LinkedIn app settings |
+| Client approval | None | **Share for review**: a link where a client approves posts or asks for changes, with badges on the calendar |
+| Bulk scheduling | None | CSV import with a template and a review step before anything is created; CSV export |
+| Speed of use | Mouse only | Ctrl/⌘ K command palette, calendar keyboard shortcuts, status filter and a failed-posts badge |
 | Updates | Pull the image by hand | Settings → Updates checks the GitHub repo for new commits or releases and updates through Watchtower |
 | Brand | Postiz | QueueUp: black, `#101ec5` blue, `#f5d708` yellow; Inter Tight and Inter |
 

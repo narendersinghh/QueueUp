@@ -64,6 +64,7 @@ const FirstBillingComponent = dynamic(
 import { TrialTracker } from '@gitroom/frontend/components/layout/gtm.component';
 import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
+import { CommandPalette } from '@gitroom/frontend/components/layout/command.palette';
 
 export const LayoutComponent = ({ children }: { children: ReactNode }) => {
   const fetch = useFetch();
@@ -181,6 +182,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         <Title />
                       </div>
                       <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">
+                        <CommandPalette />
                         <StreakComponent />
                         <OrganizationSelector />
                         <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">

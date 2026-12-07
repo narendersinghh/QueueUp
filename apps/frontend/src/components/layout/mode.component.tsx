@@ -31,6 +31,16 @@ export const applyThemeMode = (mode: ThemeMode) => {
 export const useThemeMode = () => {
   const [mode, setCookie] = useCookie('mode', DEFAULT_THEME);
   const current = normalizeMode(mode);
+  // follow a change made by another control (command palette, settings)
+  useEffect(() => {
+    const follow = (next: ThemeMode) => {
+      setCookie(next, { days: 365, SameSite: 'Lax' });
+    };
+    modeEmitter.on('mode', follow);
+    return () => {
+      modeEmitter.off('mode', follow);
+    };
+  }, []);
   const setMode = useCallback((next: ThemeMode) => {
     setCookie(next, { days: 365, SameSite: 'Lax' });
     applyThemeMode(next);

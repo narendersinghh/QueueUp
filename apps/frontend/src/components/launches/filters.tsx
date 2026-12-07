@@ -3,13 +3,22 @@
 import { useCalendar, ListStateFilter } from '@gitroom/frontend/components/launches/calendar.context';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
-import { useCallback, useState } from 'react';
+import { FC, useCallback, useEffect, useState } from 'react';
 import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
 import { SelectChannels } from '@gitroom/frontend/components/launches/select.channels';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { BottomSheet } from '@gitroom/frontend/components/ui/bottom.sheet.component';
 import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
+import { useClickOutside } from '@mantine/hooks';
+import { useNewPost } from '@gitroom/frontend/components/launches/new.post';
+import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
+import { isModalOpen } from '@gitroom/frontend/components/layout/new-modal';
+import { isTypingTarget } from '@gitroom/frontend/components/logs/logs.ui';
+import {
+  isTouchScreen,
+  useShortcutsHelp,
+} from '@gitroom/frontend/components/layout/command.palette';
 
 // Helper function to get start and end dates based on display type
 function getDateRange(
@@ -41,6 +50,104 @@ function getDateRange(
       };
   }
 }
+
+interface StatusOption {
+  value: ListStateFilter;
+  label: string;
+  // the colour of the state on the calendar posts
+  dot?: string;
+}
+
+// status dropdown of the calendar views (the list view has a segmented control)
+const StatusFilter: FC<{
+  value: ListStateFilter;
+  options: StatusOption[];
+  onChange: (value: ListStateFilter) => void;
+}> = ({ value, options, onChange }) => {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(() => open && setOpen(false));
+  const current = options.find((p) => p.value === value) || options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative mobile:order-2">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('status', 'Status')}
+        data-tooltip-id="tooltip"
+        data-tooltip-content={value === 'all' ? t('all_statuses', 'All statuses') : current.label}
+        onClick={() => setOpen(!open)}
+        className={clsx(
+          'h-[36px] px-[10px] tablet:px-0 tablet:w-[36px] rounded-[10px] border bg-btnSimple mobile:bg-newBgColorInner flex items-center justify-center gap-[8px] text-[13px] font-[500] transition-colors hover:bg-boxHover',
+          value !== 'all'
+            ? 'border-btnPrimary text-textItemFocused'
+            : 'border-newBorder text-newTextColor mobile:text-textItemBlur'
+        )}
+      >
+        {current.dot ? (
+          <span className={clsx('w-[8px] h-[8px] rounded-full', current.dot)} />
+        ) : (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-textItemBlur mobile:text-current">
+            <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 3" />
+          </svg>
+        )}
+        <span className="whitespace-nowrap tablet:hidden">
+          {value === 'all' ? t('all_statuses', 'All statuses') : current.label}
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-textItemBlur -ms-[2px] tablet:hidden">
+          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute end-0 top-[42px] z-[30] w-[200px] p-[6px] rounded-[12px] bg-newBgColorInner border border-newBorder shadow-menu"
+        >
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={option.value === value}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+              className={clsx(
+                'w-full h-[36px] px-[10px] rounded-[8px] flex items-center gap-[10px] text-[13px] font-[500] text-start transition-colors',
+                option.value === value
+                  ? 'bg-boxFocused text-textItemFocused'
+                  : 'text-newTextColor hover:bg-boxHover'
+              )}
+            >
+              <span
+                className={clsx(
+                  'w-[8px] h-[8px] rounded-full',
+                  option.dot || 'border border-textItemBlur'
+                )}
+              />
+              <span className="flex-1">{option.label}</span>
+              {option.value === value && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M5 12.5 10 17l9-10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const Filters = () => {
   const calendar = useCalendar();
@@ -274,11 +381,20 @@ export const Filters = () => {
     [calendar]
   );
 
-  const listStateOptions: { value: ListStateFilter; label: string }[] = [
+  const listStateOptions: StatusOption[] = [
     { value: 'all', label: t('all', 'All') },
-    { value: 'scheduled', label: t('scheduled', 'Scheduled') },
-    { value: 'draft', label: t('draft', 'Draft') },
-    { value: 'published', label: t('published', 'Published') },
+    {
+      value: 'scheduled',
+      label: t('scheduled', 'Scheduled'),
+      dot: 'bg-btnPrimary',
+    },
+    { value: 'draft', label: t('drafts', 'Drafts'), dot: 'bg-textItemBlur' },
+    {
+      value: 'published',
+      label: t('published', 'Published'),
+      dot: 'bg-emerald-500',
+    },
+    { value: 'failed', label: t('failed', 'Failed'), dot: 'bg-red-500' },
   ];
 
   const previousPage = useCallback(() => {
@@ -292,6 +408,94 @@ export const Filters = () => {
       calendar.setListPage(calendar.listPage + 1);
     }
   }, [calendar]);
+
+  const createPost = useNewPost();
+  const openShortcuts = useShortcutsHelp();
+
+  // "Today (T)" tooltips, where there is a keyboard
+  const [keyboard] = useState(() => !isTouchScreen());
+  const shortcutHint = (label: string, key: string) =>
+    keyboard
+      ? { 'data-tooltip-id': 'tooltip', 'data-tooltip-content': `${label} (${key})` }
+      : {};
+
+  // the failed posts badge: they are in the list, the latest first
+  const showFailed = useCallback(() => {
+    setList();
+    calendar.setListState('failed');
+  }, [setList, calendar]);
+
+  const goToday = isListView ? setCalendarView : setToday;
+  const goPrevious = isListView ? previousPage : previous;
+  const goNext = isListView ? nextPage : next;
+
+  // sent by the command palette
+  useCalendarCommandListener('create-post', ({ integration }) =>
+    createPost(integration)
+  );
+  useCalendarCommandListener('today', goToday);
+  useCalendarCommandListener('customer', ({ customer }) =>
+    setCustomer(customer)
+  );
+  useCalendarCommandListener('status', ({ state, list }) => {
+    if (list) {
+      setList();
+    }
+    calendar.setListState(state);
+  });
+
+  // keyboard shortcuts, quiet while typing or under a modal
+  useEffect(() => {
+    if (isTouchScreen()) {
+      return;
+    }
+    const keys: Record<string, () => void> = {
+      c: () => calendar.integrations.length && createPost(),
+      t: goToday,
+      ArrowLeft: goPrevious,
+      k: goPrevious,
+      ArrowRight: goNext,
+      j: goNext,
+      d: setDay,
+      w: setWeek,
+      m: setMonth,
+      l: setList,
+      '/': () =>
+        document.querySelector<HTMLInputElement>('#channel-search')?.focus(),
+      '?': openShortcuts,
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const action = keys[e.key];
+      if (
+        !action ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        isTypingTarget(e.target) ||
+        isModalOpen() ||
+        document.querySelector('[aria-modal="true"]')
+      ) {
+        return;
+      }
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    calendar.integrations,
+    createPost,
+    goToday,
+    goPrevious,
+    goNext,
+    setDay,
+    setWeek,
+    setMonth,
+    setList,
+    openShortcuts,
+  ]);
 
   // segmented control (Day / Week / Month, list states, calendar / list)
   const segment = (active: boolean) =>
@@ -314,6 +518,7 @@ export const Filters = () => {
           <button
             type="button"
             onClick={setToday}
+            {...shortcutHint(t('today', 'Today'), 'T')}
             className="h-[36px] px-[12px] rounded-[10px] border border-newBorder bg-btnSimple text-[13px] font-[600] text-newTextColor hover:bg-boxHover transition-colors me-[4px] mobile:me-0 mobile:ms-[4px] mobile:order-4"
           >
             {t('today', 'Today')}
@@ -322,6 +527,7 @@ export const Filters = () => {
             type="button"
             onClick={previous}
             aria-label={t('previous', 'Previous')}
+            {...shortcutHint(t('previous', 'Previous'), '←')}
             className={clsx(iconButton, 'hover:bg-boxHover hover:text-newTextColor mobile:order-1')}
           >
             <svg
@@ -344,6 +550,7 @@ export const Filters = () => {
             type="button"
             onClick={next}
             aria-label={t('next', 'Next')}
+            {...shortcutHint(t('next', 'Next'), '→')}
             className={clsx(iconButton, 'hover:bg-boxHover hover:text-newTextColor mobile:order-3')}
           >
             <svg
@@ -362,10 +569,29 @@ export const Filters = () => {
               />
             </svg>
           </button>
-          <div className="ms-[6px] mobile:ms-0 min-w-0 font-heading text-[17px] tablet:text-[16px] mobile:text-[15px] font-[600] tracking-[-0.01em] text-newTextColor truncate mobile:order-2 mobile:flex-1 mobile:text-center">
+          <div className="ms-[6px] mobile:ms-0 shrink-0 whitespace-nowrap mobile:shrink mobile:min-w-0 font-heading text-[17px] tablet:text-[16px] mobile:text-[15px] font-[600] tracking-[-0.01em] text-newTextColor mobile:truncate mobile:order-2 mobile:flex-1 mobile:text-center">
             <span className="mobile:hidden">{getDisplayText()}</span>
             <span className="hidden mobile:inline">{getDisplayText(true)}</span>
           </div>
+          {calendar.failedCount > 0 && (
+            <button
+              type="button"
+              onClick={showFailed}
+              data-tooltip-id="tooltip"
+              data-tooltip-content={t(
+                'failed_posts_hint',
+                'Posts that failed to publish in this period. Show the failed posts'
+              )}
+              className="shrink-0 h-[26px] px-[9px] mobile:px-[7px] rounded-full border border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400 text-[12px] font-[600] flex items-center gap-[5px] tabular-nums hover:bg-red-500/15 transition-colors mobile:order-5"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" />
+                <path d="M12 7.5v5M12 16.2h.01" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+              {calendar.failedCount}
+              <span className="tablet:hidden">{t('failed_lower', 'failed')}</span>
+            </button>
+          )}
         </div>
       )}
       {isListView && (
@@ -487,6 +713,13 @@ export const Filters = () => {
           )}
         </button>
       )}
+      {!isListView && (
+        <StatusFilter
+          value={calendar.listState}
+          options={listStateOptions}
+          onChange={calendar.setListState}
+        />
+      )}
       <div
         className={clsx(
           segmentGroup,
@@ -497,18 +730,21 @@ export const Filters = () => {
         <div
           className={clsx(segment(calendar.display === 'day'), 'mobile:flex-1 mobile:px-[6px]')}
           onClick={setDay}
+          {...shortcutHint(t('day', 'Day'), 'D')}
         >
           {t('day', 'Day')}
         </div>
         <div
           className={clsx(segment(calendar.display === 'week'), 'mobile:flex-1 mobile:px-[6px]')}
           onClick={setWeek}
+          {...shortcutHint(t('week', 'Week'), 'W')}
         >
           {t('week', 'Week')}
         </div>
         <div
           className={clsx(segment(calendar.display === 'month'), 'mobile:flex-1 mobile:px-[6px]')}
           onClick={setMonth}
+          {...shortcutHint(t('month', 'Month'), 'M')}
         >
           {t('month', 'Month')}
         </div>
@@ -557,8 +793,7 @@ export const Filters = () => {
         </div>
         <div
           onClick={setList}
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t('list', 'List')}
+          {...shortcutHint(t('list', 'List'), 'L')}
           className={clsx(segment(isListView), '!px-0 w-[32px]')}
         >
           {/*list*/}

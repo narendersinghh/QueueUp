@@ -21,6 +21,8 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/p/') ||
     // privacy, terms and data deletion pages, opened by platform reviewers
     nextUrl.pathname.startsWith('/legal/') ||
+    // the review links the agency sends to its clients (no account)
+    nextUrl.pathname.startsWith('/review/') ||
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors

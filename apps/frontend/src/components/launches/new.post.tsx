@@ -6,16 +6,24 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { SetSelectionModal } from '@gitroom/frontend/components/launches/calendar';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
+import { isTouchScreen } from '@gitroom/frontend/components/layout/command.palette';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 
-export const NewPost = () => {
+// opens the post editor, on the next free slot (of a channel, preselected)
+export const useNewPost = () => {
   const fetch = useFetch();
   const modal = useModals();
   const { integrations, reloadCalendarView, sets } = useCalendar();
   const t = useT();
 
-  const createAPost = useCallback(async () => {
-    const date = (await (await fetch('/posts/find-slot')).json()).date;
+  const createAPost = useCallback(async (integration?: string) => {
+    const date = (
+      await (
+        await fetch(
+          integration ? `/posts/find-slot/${integration}` : '/posts/find-slot'
+        )
+      ).json()
+    ).date;
 
     const set: any = !sets.length
       ? undefined
@@ -64,7 +72,8 @@ export const NewPost = () => {
             ...p,
           }))}
           {...(set?.content ? { set: JSON.parse(set.content) } : {})}
-          reopenModal={createAPost}
+          {...(integration ? { selectedChannels: [integration] } : {})}
+          reopenModal={() => createAPost(integration)}
           mutate={reloadCalendarView}
           integrations={integrations}
           date={fromUtc(date)}
@@ -74,10 +83,20 @@ export const NewPost = () => {
       title: ``,
     });
   }, [integrations, sets]);
+  return createAPost;
+};
+
+export const NewPost = () => {
+  const t = useT();
+  const createAPost = useNewPost();
   return (
     <button
       type="button"
-      onClick={createAPost}
+      onClick={() => createAPost()}
+      {...(!isTouchScreen() && {
+        'data-tooltip-id': 'tooltip',
+        'data-tooltip-content': `${t('create_new_post', 'Create Post')} (C)`,
+      })}
       className="flex-1 h-[40px] px-[14px] group-[.sidebar]:px-0 rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-[filter] hover:brightness-[1.15] focus-visible:ring-[3px] focus-visible:ring-btnPrimary/30 shadow-[0_1px_2px_rgba(16,24,40,0.12)]"
     >
       <svg

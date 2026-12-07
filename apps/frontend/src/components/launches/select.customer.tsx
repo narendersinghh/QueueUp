@@ -128,7 +128,8 @@ export const SelectCustomer: FC<{
   }
 
   return (
-    <div className="relative select-none z-[500]" ref={ref}>
+    // above the calendar only while open: closed, it stays under the modals
+    <div className={clsx('relative select-none', open && 'z-[500]')} ref={ref}>
       <div
         data-tooltip-id="tooltip"
         data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}

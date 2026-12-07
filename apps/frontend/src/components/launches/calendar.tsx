@@ -68,6 +68,7 @@ import {
 } from '@gitroom/frontend/components/layout/set.timezone';
 import { Button } from '@gitroom/react/form/button';
 import { ChevronUpIcon } from '@gitroom/frontend/components/ui/icons';
+import { ReviewDecisionBadge } from '@gitroom/frontend/components/review-links/review.decision.badge';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -697,6 +698,8 @@ export const ListView = () => {
       ? t('no_draft_posts', 'No draft posts')
       : listState === 'published'
       ? t('no_published_posts', 'No published posts')
+      : listState === 'failed'
+      ? t('no_failed_posts', 'No failed posts')
       : t('no_posts', 'No posts');
 
   // Use shared post actions hook
@@ -1480,6 +1483,7 @@ const CalendarItem: FC<{
                 {text}
               </span>
             </div>
+            <ReviewDecisionBadge group={post.group} className="mobile:hidden" />
             {status}
           </>
         ) : (
@@ -1499,6 +1503,7 @@ const CalendarItem: FC<{
               >
                 {time}
               </span>
+              <ReviewDecisionBadge group={post.group} />
               <span className="flex-1" />
               {display === 'week' ? (
                 // a week cell is narrow: the state sits on the corner

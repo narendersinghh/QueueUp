@@ -18,6 +18,22 @@ The first QueueUp release, built on Postiz v2.26.1 (AGPL-3.0).
 - **Hashtag groups:** saved per client, with one-click insert in the editor and a live counter.
 - **Invite client:** a shareable link lets a client connect their own channels without sharing a password.
 
+### Workflow
+
+- **Client review links:**
+  - share a link to a client's upcoming posts from the calendar, or from a client folder in the channel list;
+  - the client approves each post, or asks for changes with a comment, without an account;
+  - a green or amber badge shows the decision on the calendar card. The badge turns dashed if the post was edited after the decision;
+  - links expire and can be revoked.
+- **CSV import and export:**
+  - download a template;
+  - upload a file to schedule many posts at once. A review step checks every row against the same rules as the editor, then the good rows are created;
+  - export the posts on screen to a CSV.
+- **Search and shortcuts:**
+  - Ctrl/⌘ K opens a command palette for actions, pages, clients and channels;
+  - the calendar has keyboard shortcuts: C new post, T today, arrow keys previous/next, D/W/M/L views, / channel search, ? help.
+- **Status filter:** show only scheduled, draft, published or failed posts. A red badge counts failed posts and opens them in one click.
+
 ### Workspace
 
 - **Client folders:**

@@ -167,6 +167,25 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   'POST /posts/separate-posts': { skip: never },
   'POST /posts/generator': { skip: never },
 
+  // review links (the decisions of the clients are logged by the service)
+  'POST /review-links': {
+    category: 'post',
+    action: 'Created review link',
+    summary: (ctx) =>
+      `Created a review link for ${
+        ctx.result?.customer?.name || 'all channels'
+      }`,
+    entityType: 'review-link',
+    entityId: (ctx) =>
+      typeof ctx.result?.id === 'string' ? ctx.result.id : undefined,
+  },
+  'DELETE /review-links/:id': {
+    category: 'post',
+    action: 'Revoked review link',
+    entityType: 'review-link',
+    entityId: paramId,
+  },
+
   // channels
   'POST /integrations/social-connect/:integration': {
     category: 'channel',
@@ -323,6 +342,7 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   'POST /media/upload-server': uploaded,
   'POST /media/upload-simple': uploaded,
   'POST /media/save-media': uploaded,
+  'POST /media/upload-from-url': uploaded,
   // the multipart upload steps are progress, only the completion counts
   'POST /media/:endpoint': {
     ...uploaded,

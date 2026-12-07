@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import dayjs from 'dayjs';
@@ -29,7 +30,27 @@ import { expandPostsList, expandPosts } from '@gitroom/helpers/utils/posts.list.
 extend(isoWeek);
 extend(weekOfYear);
 
-export type ListStateFilter = 'all' | 'scheduled' | 'draft' | 'published';
+// the status filter, of the posts in the calendar and in the list
+export type ListStateFilter =
+  | 'all'
+  | 'scheduled'
+  | 'draft'
+  | 'published'
+  | 'failed';
+const LIST_STATES: ListStateFilter[] = [
+  'all',
+  'scheduled',
+  'draft',
+  'published',
+  'failed',
+];
+const POST_STATES: Record<ListStateFilter, string | null> = {
+  all: null,
+  scheduled: 'QUEUE',
+  draft: 'DRAFT',
+  published: 'PUBLISHED',
+  failed: 'ERROR',
+};
 
 export const CalendarContext = createContext({
   startDate: newDayjs().startOf('isoWeek').format('YYYY-MM-DD'),
@@ -90,6 +111,8 @@ export const CalendarContext = createContext({
   setListState: (state: ListStateFilter) => {
     /** empty **/
   },
+  // failed posts in the loaded range, whatever the status filter
+  failedCount: 0,
   selectedChannels: null as string[] | null,
   setSelectedChannels: (channels: string[] | null) => {
     /** empty **/
@@ -187,10 +210,23 @@ export const CalendarWeekProvider: FC<{
 
   // List view state
   const [listPage, setListPage] = useState(0);
-  const [listState, setListStateRaw] = useState<ListStateFilter>('all');
+  // the status filter, kept in the address bar like the other filters
+  const [listState, setListStateRaw] = useState<ListStateFilter>(() => {
+    const requested = searchParams.get('status') as ListStateFilter;
+    return LIST_STATES.includes(requested) ? requested : 'all';
+  });
+  const listStateRef = useRef(listState);
+  listStateRef.current = listState;
   const setListState = useCallback((next: ListStateFilter) => {
     setListStateRaw(next);
     setListPage(0);
+    const url = new URL(window.location.href);
+    if (next === 'all') {
+      url.searchParams.delete('status');
+    } else {
+      url.searchParams.set('status', next);
+    }
+    window.history.replaceState(null, '', url.toString());
   }, []);
 
   // Initialize with current date range based on URL params or defaults
@@ -338,6 +374,7 @@ export const CalendarWeekProvider: FC<{
         `endDate=${newFilters.endDate}`,
         `display=${newFilters.display}`,
         newFilters.customer ? `customer=${newFilters.customer}` : ``,
+        listStateRef.current !== 'all' ? `status=${listStateRef.current}` : ``,
       ].filter((f) => f);
       window.history.replaceState(null, '', `/launches?${path.join('&')}`);
     },
@@ -408,9 +445,21 @@ export const CalendarWeekProvider: FC<{
     [internalData]
   );
 
-  const visiblePosts = useMemo(
+  const channelPosts = useMemo(
     () => (calendarIsLoading ? [] : filterByChannels(internalData)),
     [calendarIsLoading, filterByChannels, internalData]
+  );
+
+  const visiblePosts = useMemo(() => {
+    const state = POST_STATES[listState];
+    return state
+      ? channelPosts.filter((p: Post) => p.state === state)
+      : channelPosts;
+  }, [channelPosts, listState]);
+
+  const failedCount = useMemo(
+    () => channelPosts.filter((p: Post) => p.state === 'ERROR').length,
+    [channelPosts]
   );
 
   // every calendar cell reads this context: a new value re-renders all of
@@ -437,6 +486,7 @@ export const CalendarWeekProvider: FC<{
       setListPage,
       listState,
       setListState,
+      failedCount,
       selectedChannels,
       setSelectedChannels,
       currentHour,
@@ -460,6 +510,7 @@ export const CalendarWeekProvider: FC<{
       setListPage,
       listState,
       setListState,
+      failedCount,
       selectedChannels,
       setSelectedChannels,
       currentHour,

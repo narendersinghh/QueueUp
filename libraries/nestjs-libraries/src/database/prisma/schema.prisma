@@ -53,6 +53,8 @@ model Organization {
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
+  reviewLinks         ReviewLink[]
+  postReviews         PostReview[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -375,6 +377,7 @@ model Customer {
   organization Organization  @relation(fields: [orgId], references: [id])
   integrations Integration[]
   hashtagGroups HashtagGroup[]
+  reviewLinks  ReviewLink[]
 
   @@unique([orgId, name, deletedAt])
 }
@@ -911,6 +914,50 @@ model ErrorLog {
   @@index([organizationId, fingerprint])
   @@index([organizationId, lastSeen])
   @@index([lastSeen])
+}
+
+// A link the agency sends to a client so they can approve the posts of a date
+// range without an account. customerId null = every channel of the
+// organization. The decisions are informational: publishing never waits for them
+model ReviewLink {
+  id             String       @id @default(uuid())
+  organizationId String
+  customerId     String?
+  token          String       @unique
+  from           DateTime
+  to             DateTime
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  reviews        PostReview[]
+
+  @@index([organizationId, createdAt])
+}
+
+// A decision of a client on a post group (Post.group), so editing the post
+// keeps it. The latest one counts, the older ones are the history
+model PostReview {
+  id             String           @id @default(uuid())
+  reviewLinkId   String
+  organizationId String
+  postGroup      String
+  status         PostReviewStatus
+  comment        String?
+  reviewerName   String?
+  createdAt      DateTime         @default(now())
+  reviewLink     ReviewLink       @relation(fields: [reviewLinkId], references: [id], onDelete: Cascade)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, postGroup])
+  @@index([reviewLinkId, postGroup])
+}
+
+enum PostReviewStatus {
+  APPROVED
+  CHANGES_REQUESTED
 }
 
 model Mentions {

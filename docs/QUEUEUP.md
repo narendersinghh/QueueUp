@@ -177,3 +177,31 @@ Where to paste them:
 - **LinkedIn** (linkedin.com/developers → your app → Settings): Privacy policy URL.
 
 The templates are a starting point, not legal advice: read them and change what doesn't match how you run your instance.
+
+## 10. Client review links
+
+**Share for review** (next to the calendar filters, or the share button on a client folder) creates a link to that client's scheduled and draft posts in a date range. Send it to the client: they see each post as it will go out and click **Approve** or **Request changes** (a comment is required). No account is needed.
+
+- The calendar card shows a green badge for approved and an amber one for changes requested, with the comment in the tooltip. If the post is edited after the decision, the badge turns dashed so you know to ask again.
+- A link only shows posts of the client it was made for (or every channel, if made without a client), in its date range, and stops working when it expires or is revoked. Revoke links under **Share for review → Links**.
+- The page shows the post text, media, channel names and pictures. It does not show tokens or internal ids.
+- Every link created or revoked, and every client decision, is in the activity log.
+
+## 11. CSV import and export
+
+**Import CSV** (under Create Post) schedules many posts at once.
+
+1. Download the template. Columns: `date` (YYYY-MM-DD), `time` (HH:mm, your timezone), `channels` (channel names or ids separated by `|`; write `platform:name` if two channels share a name), `client` (a client name posts on all of that client's channels, instead of or as well as `channels`), `text`, `media_urls` (https URLs separated by `|`), `first_comment`, `status` (`schedule`, the default, or `draft`).
+2. Upload the file. Commas, semicolons and tabs are all accepted, and so are quoted cells with line breaks.
+3. Review: every row is checked in the browser and then by the server with the same rules as the editor (length limits, media rules, required settings). Rows with errors are skipped.
+4. Import. Media is downloaded from each URL once. When the import finishes, you can download the failed rows as a CSV, fix them and import them again.
+
+Posts that need channel settings (a YouTube title, a Pinterest board) can't be completed from a CSV: create those in the editor. **Export CSV** downloads the posts the calendar shows, in the same columns.
+
+## 12. Search and keyboard shortcuts
+
+Ctrl K (⌘ K on a Mac) opens the command palette anywhere: create a post, add a channel, jump to a page, a settings section, a client or a channel, or switch the theme.
+
+On the calendar: `C` new post, `T` today, `←`/`→` (or `K`/`J`) previous/next, `D` `W` `M` `L` day, week, month and list view, `/` channel search, `?` all shortcuts. Shortcuts are ignored while you type or when a dialog is open.
+
+The status filter next to the client filter shows only scheduled, draft, published or failed posts. The red badge next to the date counts the failed posts in the visible range and opens them.
