@@ -4,6 +4,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Docs (YouTube):** uploads from an unverified Google project are no longer forced to private (Google, 2 November 2026); YouTube *Posts* tab posts can't be published yet, because Google's new `posts` API is limited to a pilot until 2027 and has no polls or quizzes; QueueUp doesn't send the paid-product-placement declaration Google stopped defaulting on 16 November 2026.
 - **Setup check** (Settings → System, admins): which platforms have their server keys, the missing variable names and the callback URL each platform needs. Platforms without keys are hidden from *Add channel* (admins see them greyed out) and can't be connected; reconnecting an existing channel always works.
 - **Instagram without a Facebook Page:** shown as its own option, with the Meta setup in the docs.
 - **Connect flow:** a connect left in the page picker without saving is removed (on cancel, or after an hour); the pickers mark accounts that are already connected and offer *Reconnect*; X tokens saved as `token:o2` by an older patch are read as OAuth 2.0.
