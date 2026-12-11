@@ -471,10 +471,16 @@ export class InstagramProvider
     }
 
     if (body.indexOf('2207018') > -1) {
+      // Meta names the account it could not load in error_user_msg
+      let detail = '';
+      try {
+        detail = JSON.parse(body)?.error?.error_user_msg || '';
+      } catch (err) {}
       return {
         type: 'bad-body' as const,
         value:
-          "One of the collaborators could not be tagged, please check the username is correct, the account is public, and that it allows collaborator invites",
+          "One of the collaborators could not be tagged, please check the username is correct, the account is public, and that it allows collaborator invites" +
+          (detail ? ` (${detail})` : ''),
       };
     }
 
@@ -702,8 +708,10 @@ export class InstagramProvider
 
   // Instagram rejects collaborator handles that carry a leading @ with
   // error_subcode 2207018, and the tag input stores whatever the user typed.
+  // Usernames are always lowercase on Instagram: a handle typed in capitals
+  // is refused the same way
   private stripHandle(handle: string) {
-    return handle.replace(/^@+/, '');
+    return handle.trim().replace(/^@+/, '').toLowerCase();
   }
 
   // Single, read-only status check of a media container - the polling loops
