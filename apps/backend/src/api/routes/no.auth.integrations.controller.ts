@@ -453,7 +453,14 @@ export class NoAuthIntegrationsController {
 
     const org = await this._organizationService.getOrgById(organization);
 
-    return this._integrationService.saveProviderPage(org.id, id, body);
+    return this._integrationService.saveProviderPage(
+      org.id,
+      id,
+      body,
+      Array.isArray(body?.pages)
+        ? await this._permissionsService.channelsLeft(org.id)
+        : 0
+    );
   }
 
   // The page of a connect link (POST /public/v1/integrations/connect), the

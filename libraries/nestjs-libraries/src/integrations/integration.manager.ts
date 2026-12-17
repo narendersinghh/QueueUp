@@ -297,6 +297,13 @@ export class IntegrationManager {
       .map((p) => p.identifier);
   }
 
+  // Providers that can check a login without publishing (checkConnection)
+  getConnectionCheckIdentifiers() {
+    return socialIntegrationList
+      .filter((p) => !!p.checkConnection)
+      .map((p) => p.identifier);
+  }
+
   // OAuth: the platform sends the person back to the callback URL
   private connectsWithRedirect(p: SocialProvider) {
     return (

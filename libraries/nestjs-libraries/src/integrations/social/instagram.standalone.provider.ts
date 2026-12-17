@@ -134,6 +134,21 @@ export class InstagramStandaloneProvider
     return true;
   }
 
+  // a read of the account: Instagram Login tokens read themselves, Unified
+  // Login tokens the account they were shared
+  async checkConnection(integration: Integration) {
+    const host = instagramGraphHost(integration.token);
+    await this.fetch(
+      host === 'graph.instagram.com'
+        ? `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id&access_token=${integration.token}`
+        : `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${integration.token}`,
+      undefined,
+      '',
+      0,
+      true
+    );
+  }
+
   public override handleErrors(
     body: string,
     status: number

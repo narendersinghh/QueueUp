@@ -106,6 +106,19 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     return true;
   }
 
+  // a read of the logged-in channel (1 unit of the daily API quota)
+  async checkConnection(integration: Integration) {
+    await this.fetch(
+      'https://www.googleapis.com/youtube/v3/channels?part=id&mine=true',
+      {
+        headers: { Authorization: `Bearer ${integration.token}` },
+      },
+      '',
+      0,
+      true
+    );
+  }
+
   override handleErrors(body: string):
     | {
         type: 'refresh-token' | 'bad-body';

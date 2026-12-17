@@ -28,6 +28,7 @@ import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorato
 import {
   FacebookProvider,
   META_GRAPH_API_VERSION,
+  metaLoginError,
 } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 import {
   AutomationAction,
@@ -141,6 +142,17 @@ export class InstagramProvider
     };
   }
 
+  // a read of the Instagram account itself
+  async checkConnection(integration: Integration) {
+    await this.fetch(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${integration.token}`,
+      undefined,
+      '',
+      0,
+      true
+    );
+  }
+
   public override handleErrors(
     body: string,
     status: number
@@ -150,6 +162,25 @@ export class InstagramProvider
         value: string;
       }
     | undefined {
+    // Meta put the account behind a checkpoint: the token is still valid, so a
+    // refresh cannot help and every post fails until the user logs in on
+    // Instagram and re-connects the channel.
+    if (
+      body.indexOf('You cannot access the app till you log in to') > -1 ||
+      body.indexOf('Session key is malformed') > -1
+    ) {
+      return {
+        type: 'disconnect' as const,
+        value:
+          'Instagram requires you to log in at instagram.com and follow its instructions before posting can resume. After that, please reconnect this channel.',
+      };
+    }
+
+    const login = metaLoginError(body);
+    if (login) {
+      return login;
+    }
+
     if (body.indexOf('An unknown error occurred') > -1) {
       return {
         type: 'retry' as const,
@@ -378,20 +409,6 @@ export class InstagramProvider
       return {
         type: 'bad-body' as const,
         value: 'Aspect ratio not supported, must be between 4:5 to 1.91:1',
-      };
-    }
-
-    // Meta put the account behind a checkpoint: the token is still valid, so a
-    // refresh cannot help and every post fails until the user logs in on
-    // Instagram and re-connects the channel.
-    if (
-      body.indexOf('You cannot access the app till you log in to') > -1 ||
-      body.indexOf('Session key is malformed') > -1
-    ) {
-      return {
-        type: 'disconnect' as const,
-        value:
-          'Instagram requires you to log in at instagram.com and follow its instructions before posting can resume. After that, please reconnect this channel.',
       };
     }
 

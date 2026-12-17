@@ -40,6 +40,7 @@ import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 import copy from 'copy-to-clipboard';
 import clsx from 'clsx';
+import dayjs from 'dayjs';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 import { TestPostModal } from '@gitroom/frontend/components/launches/test.post.modal';
@@ -436,6 +437,59 @@ export const Menu: FC<{
       ),
     });
   }, [findIntegration, testPostBlocked, id, t]);
+  // "Check connection": the platform reads the account with the channel's
+  // login, nothing is posted. A refused login gets the red mark
+  const [checking, setChecking] = useState(false);
+  const checkConnection = useCallback(async () => {
+    if (testPostBlocked || checking) {
+      return;
+    }
+    setChecking(true);
+    try {
+      const result = await (
+        await fetch(`/integrations/${id}/check-connection`, {
+          method: 'POST',
+        })
+      ).json();
+      if (result?.ok) {
+        toast.show(
+          t('connection_ok', 'The login of this channel works'),
+          'success'
+        );
+      } else {
+        toast.show(
+          result?.error ||
+            t('connection_failed', 'The connection check failed'),
+          'warning'
+        );
+      }
+      if (result?.reconnect) {
+        mutate();
+      }
+    } catch (e) {
+      toast.show(t('connection_failed', 'The connection check failed'), 'warning');
+    } finally {
+      setChecking(false);
+      setShow(false);
+    }
+  }, [testPostBlocked, checking, id, t]);
+  // when the channel's login ends, as the platform stored it
+  const loginExpiry = useMemo(() => {
+    if (findIntegration?.loginRenews) {
+      return t('login_renews', 'Login renews automatically');
+    }
+    if (!findIntegration?.loginExpiresAt) {
+      return t('login_no_end_date', 'Login has no end date');
+    }
+    const date = dayjs(findIntegration.loginExpiresAt);
+    return date.isBefore(dayjs())
+      ? t('login_expired_on', 'Login expired on {{date}}', {
+          date: date.format('D MMM YYYY'),
+        })
+      : t('login_expires_on', 'Login expires on {{date}}', {
+          date: date.format('D MMM YYYY'),
+        });
+  }, [findIntegration, t]);
   const updateCredentials = useCallback(() => {
     modal.openModal({
       title: t('custom_url', 'Custom URL'),
@@ -544,6 +598,86 @@ export const Menu: FC<{
               {t('send_test_post', 'Send test post')}
             </div>
           </div>
+          {!!findIntegration?.canCheckConnection && (
+            <div
+              className={clsx(
+                'flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors',
+                testPostBlocked || checking
+                  ? 'opacity-50 cursor-not-allowed'
+                  : 'hover:bg-boxHover'
+              )}
+              onClick={checkConnection}
+              aria-disabled={!!testPostBlocked || checking}
+              {...(testPostBlocked
+                ? {
+                    'data-tooltip-id': 'tooltip',
+                    'data-tooltip-content': testPostBlocked,
+                  }
+                : {})}
+            >
+              <div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+              </div>
+              <div className="text-[14px]">
+                {checking
+                  ? t('checking_connection', 'Checking…')
+                  : t('check_connection', 'Check connection')}
+              </div>
+            </div>
+          )}
+          {findIntegration?.type === 'social' &&
+            !findIntegration?.refreshNeeded && (
+            <div
+              className={clsx(
+                'flex gap-[10px] items-center h-[36px] px-[10px] cursor-default',
+                findIntegration?.loginExpiresAt &&
+                  dayjs(findIntegration.loginExpiresAt).isBefore(
+                    dayjs().add(7, 'day')
+                  )
+                  ? 'text-red-500'
+                  : 'text-textItemBlur'
+              )}
+              {...(findIntegration?.loginExpiresAt
+                ? {
+                    'data-tooltip-id': 'tooltip',
+                    'data-tooltip-content': t(
+                      'login_expires_hint',
+                      'The platform ends this login on that date, reconnect the channel before it to keep posting'
+                    ),
+                  }
+                : {})}
+            >
+              <div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 6v6l4 2" />
+                </svg>
+              </div>
+              <div className="text-[13px]">{loginExpiry}</div>
+            </div>
+          )}
           <div
             className="flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors hover:bg-boxHover"
             onClick={copyChannelId(findIntegration)}

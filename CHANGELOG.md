@@ -4,6 +4,12 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Check connection** in each channel's menu checks the login without posting (Facebook Pages, Instagram, LinkedIn, LinkedIn Pages, YouTube, Threads), so Instagram can be checked without a post that can't be deleted. A refused login gets the red reconnect mark. A **daily connection check** does the same for every channel of those platforms, so dead logins are flagged before a post fails.
+- **The platform's real reason for a refused login:** Meta's error code and reason (password changed, login expired, security checkpoint, app removed, …) replace "the platform rejected the login" in *Send test post*, *Check connection*, the disconnect email and *Logs*.
+- **Login expiry in the channel menu:** *Login renews automatically*, *Login expires on <date>* (red within 7 days) or *Login has no end date*.
+- **Several pages at once:** the Facebook, Instagram and LinkedIn Page pickers take more than one page; each becomes its own channel in one login.
+- **Move / add to group** lists the existing clients with *+ New client…*; a name that matches an existing client joins it instead of creating a duplicate, and deleted clients are no longer re-attached.
+- **Postiz MCP connector:** `integrationList` and `postsList` answer in the format the current Postiz connector expects (`reconnectSuggested`, nullable `note` and `integrationPicture`), which fixes "format this connection does not know".
 - **Docs (YouTube):** uploads from an unverified Google project are no longer forced to private (Google, 2 November 2026); YouTube *Posts* tab posts can't be published yet, because Google's new `posts` API is limited to a pilot until 2027 and has no polls or quizzes; QueueUp doesn't send the paid-product-placement declaration Google stopped defaulting on 16 November 2026.
 - **Setup check** (Settings → System, admins): which platforms have their server keys, the missing variable names and the callback URL each platform needs. Platforms without keys are hidden from *Add channel* (admins see them greyed out) and can't be connected; reconnecting an existing channel always works.
 - **Instagram without a Facebook Page:** shown as its own option, with the Meta setup in the docs.

@@ -264,6 +264,17 @@ export const ContinueIntegration: FC<{
           return;
         }
 
+        // several pages picked: the ones the platform refused are named,
+        // the others are channels already
+        const result = await response.json().catch((): null => null);
+        if (result?.failed?.length) {
+          setErrorMessage(
+            `${result.saved} added. ${result.failed.length} not added: ${result.failed.join('; ')}`
+          );
+          setError(true);
+          return;
+        }
+
         navigateOrShow(
           `/launches?added=${provider}&msg=Channel Added${
             twoStepState.onboarding ? '&onboarding=true' : ''

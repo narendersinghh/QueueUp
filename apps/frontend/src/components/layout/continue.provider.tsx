@@ -8,6 +8,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useToaster } from '@gitroom/react/toaster/toaster';
 export const Null: FC<{
   onSave: (data: any) => Promise<void>;
   existingId: string[];
@@ -88,13 +89,27 @@ const ModalContent: FC<{
   connected,
 }) => {
   const fetch = useFetch();
+  const toaster = useToaster();
 
   const onSave = useCallback(
     async (data: any) => {
-      await fetch(`/integrations/provider/${continueId}/connect`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      const response = await fetch(
+        `/integrations/provider/${continueId}/connect`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }
+      );
+      // several pages picked: the ones the platform refused are named
+      const result = await response.json().catch((): null => null);
+      if (result?.failed?.length) {
+        toaster.show(
+          `${result.failed.length} of ${
+            result.failed.length + result.saved
+          } pages were not added: ${result.failed.join('; ')}`,
+          'warning'
+        );
+      }
       closeModal();
     },
     [continueId, closeModal]

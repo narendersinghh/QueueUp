@@ -40,6 +40,11 @@ export class IntegrationListTool implements AgentToolInterface {
             name: z.string(),
             picture: z.string(),
             platform: z.string(),
+            reconnectSuggested: z
+              .boolean()
+              .describe(
+                'True when reconnecting the channel adds features released after it was connected'
+              ),
           })
         ),
       }),
@@ -62,6 +67,9 @@ export class IntegrationListTool implements AgentToolInterface {
               platform: p.providerIdentifier,
               display: p.profile,
               type: p.type,
+              // QueueUp has no features that need a reconnect of a working
+              // channel, a dead login is in Settings > Setup check instead
+              reconnectSuggested: false,
               customer: p.customer
                 ? {
                     id: p.customer.id,

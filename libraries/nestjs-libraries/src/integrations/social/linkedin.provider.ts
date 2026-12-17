@@ -115,6 +115,30 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     return true;
   }
 
+  // a read of the logged-in member: OpenID when granted, else /v2/me, like
+  // loadProfile (a refused login is a 401 on either, a missing scope a 403)
+  async checkConnection(integration: Integration) {
+    const options = {
+      headers: {
+        Authorization: `Bearer ${integration.token}`,
+      },
+    };
+    try {
+      await this.fetch(
+        'https://api.linkedin.com/v2/userinfo',
+        options,
+        '',
+        0,
+        true
+      );
+    } catch (err) {
+      if (!(err instanceof BadBody)) {
+        throw err;
+      }
+      await this.fetch('https://api.linkedin.com/v2/me', options, '', 0, true);
+    }
+  }
+
   override handleErrors(
     body: string
   ):

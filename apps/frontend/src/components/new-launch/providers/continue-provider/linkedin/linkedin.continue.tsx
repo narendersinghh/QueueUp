@@ -20,6 +20,7 @@ export const LinkedinContinue = withContinueProvider<
   LinkedinSelection
 >({
   endpoint: 'companies',
+  multiple: true,
   swrKey: 'load-linkedin-pages',
   titleKey: 'select_linkedin_page',
   titleDefault: 'Select Linkedin Page:',

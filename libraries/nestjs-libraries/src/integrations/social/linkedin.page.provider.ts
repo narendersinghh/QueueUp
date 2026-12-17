@@ -111,6 +111,23 @@ export class LinkedinPageProvider
     };
   }
 
+  // a read of the page, the login has to still be one of its admins
+  override async checkConnection(integration: Integration) {
+    await this.fetch(
+      `https://api.linkedin.com/rest/organizations/${integration.internalId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${integration.token}`,
+          'X-Restli-Protocol-Version': '2.0.0',
+          'LinkedIn-Version': '202601',
+        },
+      },
+      '',
+      0,
+      true
+    );
+  }
+
   @DashboardFunction()
   async companies(accessToken: string) {
     const { elements, ...all } = await (

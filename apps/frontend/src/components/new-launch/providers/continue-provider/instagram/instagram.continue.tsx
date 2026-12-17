@@ -22,6 +22,7 @@ interface InstagramSelection {
 
 const instagramPicker = {
   endpoint: 'pages',
+  multiple: true,
   titleKey: 'select_instagram_account',
   titleDefault: 'Select Instagram Account:',
   getItemId: (item: InstagramItem) => item.id,

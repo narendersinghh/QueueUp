@@ -21,7 +21,7 @@ export const useInviteCustomers = () => {
   return useSWR('/customers', load);
 };
 
-const fieldClassName =
+export const fieldClassName =
   'bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full';
 
 const secondaryButtonClassName =

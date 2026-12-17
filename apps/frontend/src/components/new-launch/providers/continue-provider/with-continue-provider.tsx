@@ -55,6 +55,8 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   renderItem: (item: TItem, isSelected: boolean) => ReactNode;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
   getItemId: (item: TItem) => string;
+  // several pages can be picked with one login, saved as { pages: [...] }
+  multiple?: boolean;
 }
 
 export function withContinueProvider<TItem, TSelection>(
@@ -72,6 +74,7 @@ export function withContinueProvider<TItem, TSelection>(
     renderItem,
     isSelected,
     getItemId,
+    multiple,
   } = config;
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
@@ -80,6 +83,15 @@ export function withContinueProvider<TItem, TSelection>(
     const call = useCustomProviderFunction();
     const t = useT();
     const [selection, setSelection] = useState<TSelection | null>(null);
+    // the picks of a multi-select picker, in the order they were picked
+    const [picked, setPicked] = useState<TSelection[]>([]);
+    const selected = useCallback(
+      (item: TItem) =>
+        multiple
+          ? picked.some((value) => isSelected(item, value))
+          : isSelected(item, selection),
+      [picked, selection]
+    );
 
     const loadData = useCallback(async () => {
       // Skip fetch if initial data was provided
@@ -103,16 +115,30 @@ export function withContinueProvider<TItem, TSelection>(
 
     const handleSelect = useCallback(
       (item: TItem) => () => {
-        setSelection(getSelectionValue(item));
+        if (!multiple) {
+          setSelection(getSelectionValue(item));
+          return;
+        }
+        setPicked((list) =>
+          list.some((value) => isSelected(item, value))
+            ? list.filter((value) => !isSelected(item, value))
+            : [...list, getSelectionValue(item)]
+        );
       },
       []
     );
 
     const handleSave = useCallback(async () => {
+      if (multiple) {
+        if (picked.length) {
+          await onSave({ pages: picked.map(transformSaveData) });
+        }
+        return;
+      }
       if (selection) {
         await onSave(transformSaveData(selection));
       }
-    }, [onSave, selection]);
+    }, [onSave, selection, picked]);
 
     const filteredData = useMemo(() => {
       return (
@@ -152,18 +178,27 @@ export function withContinueProvider<TItem, TSelection>(
       );
     }
 
-    // the picked one is already a channel: saving reconnects it
+    // the picked ones are already channels: saving reconnects them
+    const pickedItems = filteredData.filter((item) => selected(item));
     const reconnects =
-      !!selection &&
-      filteredData.some(
-        (item) =>
-          isSelected(item, selection) &&
-          !!connectedId?.includes(getItemId(item))
-      );
+      !!pickedItems.length &&
+      pickedItems.every((item) => !!connectedId?.includes(getItemId(item)));
 
     return (
       <div className="flex flex-col gap-[20px]">
-        <div className="text-[14px] font-[600]">{t(titleKey, titleDefault)}</div>
+        <div className="flex flex-col gap-[4px]">
+          <div className="text-[14px] font-[600]">
+            {t(titleKey, titleDefault)}
+          </div>
+          {multiple && (
+            <div className="text-[12px] text-textItemBlur">
+              {t(
+                'select_pages_multiple',
+                'Pick one or more, each one becomes its own channel'
+              )}
+            </div>
+          )}
+        </div>
         <div className="grid grid-cols-3 mobile:grid-cols-2 justify-items-center select-none cursor-pointer gap-[10px]">
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
@@ -177,13 +212,13 @@ export function withContinueProvider<TItem, TSelection>(
                   disabled
                     ? 'border-newBorder opacity-50 cursor-not-allowed'
                     : 'hover:bg-boxHover',
-                  isSelected(item, selection)
+                  selected(item)
                     ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-boxFocused'
                     : !disabled && 'border-newBorder'
                 )}
                 onClick={disabled ? undefined : handleSelect(item)}
               >
-                {renderItem(item, isSelected(item, selection))}
+                {renderItem(item, selected(item))}
                 {connected && (
                   <div className="flex justify-center">
                     <span
@@ -255,11 +290,12 @@ export function withContinueProvider<TItem, TSelection>(
         </div>
         <div className="flex gap-[10px]">
           <Button
-            disabled={!selection || isSaving}
+            disabled={(multiple ? !picked.length : !selection) || isSaving}
             loading={isSaving}
             onClick={handleSave}
           >
             {reconnects ? t('reconnect', 'Reconnect') : t('save', 'Save')}
+            {multiple && picked.length > 1 ? ` (${picked.length})` : ''}
           </Button>
           {!!onBack && (
             <Button type="button" secondary={true} onClick={onBack}>

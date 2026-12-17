@@ -85,6 +85,12 @@ export type TestPostResult = {
   reconnect?: boolean; // the channel has to be reconnected
 };
 
+export type ConnectionCheckResult = {
+  ok: boolean;
+  error?: string; // why the login doesn't work, or why it wasn't checked
+  reconnect?: boolean; // the channel has to be reconnected
+};
+
 type PostWithConditionals = Post & {
   integration?: Integration;
   childrenPost: Post[];
@@ -630,9 +636,7 @@ export class PostsService {
         if (!refreshed || !refreshed.accessToken) {
           return {
             published: false,
-            reconnect: true,
-            error:
-              'The platform rejected the login of this channel, reconnect the channel and try again',
+            ...this.loginRejected(org, current, err, 'Test post'),
           };
         }
 
@@ -698,6 +702,276 @@ export class PostsService {
     };
   }
 
+  // "Check connection": validates the channel's login without publishing
+  // anything (the provider's checkConnection), for platforms that can't
+  // delete a test post. A refused login is refreshed when it can be,
+  // otherwise the channel is flagged for a reconnect (the red mark)
+  async checkConnection(
+    org: Organization,
+    integrationId: string
+  ): Promise<ConnectionCheckResult> {
+    const integration = await this._integrationService.getIntegrationById(
+      org.id,
+      integrationId
+    );
+    if (!integration || integration.deletedAt || integration.type !== 'social') {
+      throw new NotFoundException('Channel not found');
+    }
+
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+    if (!provider) {
+      throw new NotFoundException('Channel not found');
+    }
+
+    if (!provider.checkConnection) {
+      return {
+        ok: false,
+        error:
+          'This platform has no connection check yet, send a test post instead',
+      };
+    }
+
+    if (integration.disabled) {
+      return {
+        ok: false,
+        error: 'This channel is disabled, enable it to check its connection',
+      };
+    }
+
+    if (integration.refreshNeeded) {
+      return {
+        ok: false,
+        reconnect: true,
+        error: 'This channel is already marked to be reconnected',
+      };
+    }
+
+    if (
+      integration.inBetweenSteps ||
+      this._integrationService.needsPageSelection(integration, provider)
+    ) {
+      return {
+        ok: false,
+        error:
+          'The connection of this channel was not finished, select its page or account first',
+      };
+    }
+
+    // one check per channel at a time (several tabs, the daily check)
+    if (
+      !(await ioRedis.set(
+        `connection-check:${integration.id}`,
+        '1',
+        'EX',
+        120,
+        'NX'
+      ))
+    ) {
+      return {
+        ok: false,
+        error: 'This channel is already being checked, try again in a minute',
+      };
+    }
+
+    try {
+      return await this.runConnectionCheck(integration, provider);
+    } finally {
+      await ioRedis.del(`connection-check:${integration.id}`).catch(() => {});
+    }
+  }
+
+  // The daily connection check (connectionCheckWorkflow): one page of live
+  // channels whose platform has a check, each checked like "Check connection"
+  // so a dead login gets its red mark before a post fails. Never throws for
+  // one channel. Returns the next cursor, or null when all were checked.
+  async checkConnections(cursor?: string) {
+    const channels = await this._integrationService.getChannelsToCheck(
+      this._integrationManager.getConnectionCheckIdentifiers(),
+      cursor
+    );
+
+    for (const channel of channels) {
+      try {
+        const integration = await this._integrationService.getIntegrationById(
+          channel.organizationId,
+          channel.id
+        );
+        const provider =
+          integration &&
+          this._integrationManager.getSocialIntegration(
+            integration.providerIdentifier
+          );
+        if (
+          !integration ||
+          !provider?.checkConnection ||
+          // an unfinished connect holds the login, not a page
+          this._integrationService.needsPageSelection(integration, provider) ||
+          !(await ioRedis.set(
+            `connection-check:${integration.id}`,
+            '1',
+            'EX',
+            120,
+            'NX'
+          ))
+        ) {
+          continue;
+        }
+
+        // a platform that doesn't answer doesn't hold up the others
+        try {
+          await Promise.race([
+            this.runConnectionCheck(integration, provider),
+            timer(20000),
+          ]);
+        } finally {
+          await ioRedis
+            .del(`connection-check:${integration.id}`)
+            .catch(() => {});
+        }
+      } catch (err) {
+        /** checked again tomorrow **/
+      }
+
+      // the platforms see one call at a time
+      await timer(500);
+    }
+
+    return channels.length ? channels[channels.length - 1].id : null;
+  }
+
+  private async runConnectionCheck(
+    integration: Integration,
+    provider: SocialProvider
+  ): Promise<ConnectionCheckResult> {
+    const org = { id: integration.organizationId } as Organization;
+    try {
+      await provider.checkConnection!(integration);
+      return { ok: true };
+    } catch (err: any) {
+      if (!(err instanceof RefreshToken)) {
+        return this.connectionCheckError(org, integration, err);
+      }
+
+      // a channel that can refresh its login gets a new token, a channel
+      // that can't is flagged by refresh() and its admins are told why
+      let refreshThrew = false;
+      const refreshed = await this._refreshIntegrationService
+        .refresh(integration, err.message || '')
+        .catch(() => {
+          refreshThrew = true;
+          return false as const;
+        });
+
+      // a refresh that threw (the page could not be found again with the new
+      // token) flagged nothing
+      if (refreshThrew) {
+        return this.connectionCheckError(org, integration, err);
+      }
+
+      if (!refreshed || !refreshed.accessToken) {
+        return {
+          ok: false,
+          ...this.loginRejected(org, integration, err, 'Connection check'),
+        };
+      }
+
+      if (provider.refreshWait) {
+        await timer(10000);
+      }
+
+      try {
+        await provider.checkConnection!({
+          ...integration,
+          token: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken || integration.refreshToken,
+        });
+        return { ok: true };
+      } catch (retryErr: any) {
+        return this.connectionCheckError(org, integration, retryErr);
+      }
+    }
+  }
+
+  private async connectionCheckError(
+    org: Organization,
+    integration: Integration,
+    err: any
+  ): Promise<ConnectionCheckResult> {
+    if (err instanceof Disconnect) {
+      await this._integrationService
+        .disconnectChannel(org.id, integration, err.message)
+        .catch(() => {});
+
+      return {
+        ok: false,
+        reconnect: true,
+        error: err.message || 'The platform disconnected this channel',
+      };
+    }
+
+    // refused again with a fresh token: only a reconnect fixes it
+    if (err instanceof RefreshToken) {
+      const flagged = await this._integrationService
+        .refreshNeeded(org.id, integration.id)
+        .catch(() => false);
+      if (flagged) {
+        await this._integrationService
+          .informAboutRefreshError(org.id, integration, err.message || '')
+          .catch(() => {});
+      }
+
+      return {
+        ok: false,
+        ...this.loginRejected(org, integration, err, 'Connection check'),
+      };
+    }
+
+    // the platform didn't answer as expected: nothing is flagged, it may be
+    // a passing outage
+    console.error(
+      `Connection check of ${integration.providerIdentifier} integration ${integration.id} failed`,
+      err?.details?.[0]?.json || err?.message || err
+    );
+
+    return {
+      ok: false,
+      error:
+        !err?.message || err.message === 'Unknown Error'
+          ? 'The platform did not answer the check, try again later'
+          : err.message,
+    };
+  }
+
+  // A login the platform refused: its reason (the provider's handleErrors,
+  // e.g. Meta's "password changed") for the user and the error log
+  private loginRejected(
+    org: Organization,
+    integration: Integration,
+    err: any,
+    check: string
+  ) {
+    const error = err?.message
+      ? `The platform rejected the login of this channel: ${err.message}`
+      : 'The platform rejected the login of this channel, reconnect the channel and try again';
+
+    this._errorLogService
+      .record({
+        source: 'integration',
+        message: `${check}: ${error}`,
+        platform: integration.providerIdentifier,
+        organizationId: org.id,
+        extra: {
+          integrationId: integration.id,
+          response: err?.details?.[0]?.json,
+        },
+      })
+      .catch(() => {});
+
+    return { reconnect: true, error };
+  }
+
   private testPostPublish(
     integration: Integration,
     provider: SocialProvider,
@@ -733,9 +1007,7 @@ export class PostsService {
     if (err instanceof RefreshToken) {
       return {
         published: false,
-        reconnect: true,
-        error:
-          'The platform rejected the login of this channel, reconnect the channel and try again',
+        ...this.loginRejected(org, integration, err, 'Test post'),
       };
     }
 

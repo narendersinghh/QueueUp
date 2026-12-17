@@ -38,6 +38,47 @@ import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 
 export const META_GRAPH_API_VERSION = 'v25.0';
 
+// Why Meta refused a login (OAuthException code 190), by its error_subcode
+const metaLoginReasons: Record<number, string> = {
+  458: 'the app was removed from the account',
+  459: 'Facebook locked the account for a security check, log in on Facebook to unlock it',
+  460: 'the password of the account was changed',
+  463: 'the login expired',
+  464: 'the account is not confirmed on Facebook',
+  467: 'the login is no longer valid, the person logged out or removed it',
+  492: 'the session is no longer valid, the account may have lost its role on the Page',
+};
+
+// A login Meta refused (code 190 or 102), with the reason in words and Meta's
+// own code and message, so the user and the error log see what happened.
+// Any other error: undefined.
+export const metaLoginError = (body: string) => {
+  let error: any;
+  try {
+    error = JSON.parse(body)?.error;
+  } catch (err) {
+    return undefined;
+  }
+  if (!error || (error.code !== 190 && error.code !== 102)) {
+    return undefined;
+  }
+
+  const reason =
+    metaLoginReasons[Number(error.error_subcode)] || 'Meta rejected the login';
+  // a security checkpoint keeps the token valid: refreshing can't help, the
+  // person logs in on Facebook / Instagram first, then reconnects
+  const checkpoint = Number(error.error_subcode) === 459;
+  const code = [error.code, error.error_subcode].filter(Boolean).join('/');
+  return {
+    type: checkpoint ? ('disconnect' as const) : ('refresh-token' as const),
+    value: `${reason.charAt(0).toUpperCase()}${reason.slice(
+      1
+    )} (Meta error ${code}${
+      error.message ? `: ${String(error.message).slice(0, 300)}` : ''
+    }). Reconnect the channel.`,
+  };
+};
+
 // Graph's reaction keys, in the order and with the names Facebook shows them
 const reactionNames = {
   like: 'Like',
@@ -143,15 +184,31 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     return true;
   }
 
+  // a read of the page itself, with the page's token
+  async checkConnection(integration: Integration) {
+    await this.fetch(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${integration.token}`,
+      undefined,
+      '',
+      0,
+      true
+    );
+  }
+
   override handleErrors(
     body: string,
     status: number
   ):
     | {
-        type: 'refresh-token' | 'bad-body' | 'retry';
+        type: 'refresh-token' | 'bad-body' | 'retry' | 'disconnect';
         value: string;
       }
     | undefined {
+    const login = metaLoginError(body);
+    if (login) {
+      return login;
+    }
+
     // Access token validation errors - require re-authentication
     if (body.indexOf('Error validating access token') > -1) {
       return {

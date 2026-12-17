@@ -284,6 +284,12 @@ export interface SocialProvider
   // The redirect URL to register in the platform's developer console, when
   // it isn't <FRONTEND_URL>/integrations/social/<identifier>
   callbackUrl?(): string;
+  // "Check connection" and the daily connection check: a cheap read of the
+  // channel's own account or page that publishes nothing, made with the
+  // provider's fetch so a refused login throws RefreshToken (or Disconnect)
+  // like a post would. It runs for every channel every day: no paid calls,
+  // at most a unit of a daily quota (YouTube)
+  checkConnection?(integration: Integration): Promise<void>;
   // The post settings a plain "Send test post" uses, the defaults the editor
   // would fill in (e.g. a post type). Without it the test post has none
   testPostSettings?: Record<string, unknown>;

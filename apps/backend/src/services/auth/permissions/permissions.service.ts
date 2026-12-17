@@ -36,6 +36,25 @@ export class PermissionsService {
     };
   }
 
+  // How many more channels the plan allows (the CHANNEL check of check()),
+  // for a save that adds several at once
+  async channelsLeft(orgId: string) {
+    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+
+    const { subscription, options } = await this.getPackageOptions(orgId);
+    const totalChannels = (
+      await this._integrationService.getIntegrationsList(orgId)
+    ).filter((f) => !f.refreshNeeded).length;
+
+    return Math.max(
+      0,
+      Math.max(options.channel || 0, subscription?.totalChannels || 0) -
+        totalChannels
+    );
+  }
+
   async check(
     orgId: string,
     created_at: Date,

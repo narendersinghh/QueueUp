@@ -396,6 +396,60 @@ export class IntegrationRepository {
     return count > 0;
   }
 
+  // Several pages picked with one login: a copy of the channel that waits for
+  // its page, for each page after the first. Tokens are copied the way they
+  // are stored; the id stays unique until the page is saved on it.
+  async copyPendingConnect(org: string, id: string) {
+    const pending = await this._integration.model.integration.findFirst({
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+      },
+    });
+
+    if (!pending) {
+      return null;
+    }
+
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      internalId,
+      ...fields
+    } = pending;
+
+    return this._integration.model.integration.create({
+      data: {
+        ...fields,
+        internalId: `${internalId}_pick_${makeId(10)}`,
+        inBetweenSteps: true,
+        refreshNeeded: false,
+      } as Prisma.IntegrationUncheckedCreateInput,
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  // a copy whose page could not be saved: it never became a channel
+  async discardPendingCopy(org: string, id: string) {
+    await this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        inBetweenSteps: true,
+        deletedAt: null,
+        posts: { none: {} },
+      },
+      data: {
+        internalId: `deleted_${id}_${makeId(10)}`,
+        deletedAt: new Date(),
+      },
+    });
+  }
+
   // The org's live channels of a provider among the given ids
   async getConnectedInternalIds(
     org: string,
@@ -772,6 +826,59 @@ export class IntegrationRepository {
     });
   }
 
+  // Daily connection check: one page of live channels of the platforms
+  // that can check a login without posting, in id order
+  getChannelsToCheck(providers: string[], cursor?: string) {
+    return this._integration.model.integration.findMany({
+      where: {
+        deletedAt: null,
+        disabled: false,
+        inBetweenSteps: false,
+        refreshNeeded: false,
+        type: 'social',
+        organization: {
+          deletedAt: null,
+        },
+        providerIdentifier: {
+          in: providers,
+        },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      select: {
+        id: true,
+        organizationId: true,
+      },
+      orderBy: {
+        id: 'asc',
+      },
+      take: 50,
+    });
+  }
+
+  // Ids of the given channels that hold a refresh token: their login renews
+  // when it expires
+  async getChannelsWithRefreshToken(org: string, ids: string[]) {
+    const list = await this._integration.model.integration.findMany({
+      where: {
+        organizationId: org,
+        id: {
+          in: ids,
+        },
+        refreshToken: {
+          not: '',
+        },
+        NOT: {
+          refreshToken: null,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return list.map((p) => p.id);
+  }
+
   async setBetweenRefreshSteps(id: string) {
     return this._integration.model.integration.update({
       select: {
@@ -864,13 +971,17 @@ export class IntegrationRepository {
     return integration?.integration;
   }
 
-  async updateOnCustomerName(org: string, id: string, name: string) {
+  async updateOnCustomerName(org: string, id: string, rawName: string) {
+    // "Acme " or "acme" is the client Acme, not a new one; a deleted client
+    // with that name stays deleted
+    const name = (rawName || '').trim();
     const customer = !name
       ? undefined
       : (await this._customers.model.customer.findFirst({
           where: {
             orgId: org,
-            name,
+            name: { equals: name, mode: 'insensitive' },
+            deletedAt: null,
           },
         })) ||
         (await this._customers.model.customer.create({

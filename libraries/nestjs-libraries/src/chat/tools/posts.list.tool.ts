@@ -67,6 +67,12 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
                 .describe(
                   'Curated failure message for errored posts, null otherwise'
                 ),
+              note: z
+                .string()
+                .nullable()
+                .describe(
+                  'Something the user should know about a published post, null otherwise'
+                ),
               content: z.string(),
               settings: z
                 .any()
@@ -75,6 +81,10 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
               integrationId: z.string(),
               platform: z.string(),
               integrationName: z.string(),
+              integrationPicture: z
+                .string()
+                .nullable()
+                .describe("The channel's profile picture URL, null when it has none"),
             })
           ),
         }),
@@ -100,12 +110,14 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
                 .format('YYYY-MM-DDTHH:mm:ss'),
               state: p.state,
               error: p.error ?? null,
+              note: p.note ?? null,
               content: p.content || '',
               settings: parseSettings(p.settings),
               group: p.group,
               integrationId: p.integration?.id,
               platform: p.integration?.providerIdentifier,
               integrationName: p.integration?.name,
+              integrationPicture: p.integration?.picture || null,
             })),
           },
         };

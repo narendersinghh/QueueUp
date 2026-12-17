@@ -326,6 +326,28 @@ Every day the orchestrator looks for channels that will need a new login: the lo
 
 Each channel's menu has *Send test post*. It publishes "QueueUp test post — please ignore" with the time (and an image from the media library if you pick one) right away, without adding anything to the calendar, then deletes it where the platform allows it: X, Facebook Pages, LinkedIn and LinkedIn Pages, Bluesky, Mastodon and Telegram. On Instagram, Threads and the others the post stays up and the modal gives its link to delete it yourself. Use it to check Meta Development mode, location tags, first-comment hashtags or X credits before scheduling real posts. The test post is checked like a real post before it is sent: platforms that need settings for every post (a Discord channel, a Pinterest board, a YouTube video) are told to schedule a real post instead, and Instagram asks for an image. The option is greyed out for disabled channels, channels that need reconnecting and unfinished connects.
 
+### Check connection and the daily connection check
+
+*Check connection* in a channel's menu asks the platform about the account with the channel's login, without posting anything, so it is the way to check Instagram, which can't delete a test post. It answers *The login of this channel works* or the platform's reason. A refused login is renewed when the channel has a refresh token; otherwise the channel gets the red *reconnect* mark and its admins are told, the same as when a post fails. Platforms with a check: Facebook Pages, Instagram (both logins), LinkedIn, LinkedIn Pages, YouTube (1 quota unit) and Threads. X has none, because every X API call is paid; use *Send test post* there.
+
+Every day the orchestrator (`connectionCheckWorkflow`, with `RUN_CRON`) runs the same check on every live channel of those platforms, 50 at a time with a short pause between calls, so a dead login is flagged before a scheduled post fails on it. A platform that doesn't answer is not flagged: it is checked again the next day.
+
+### Why a login was refused
+
+When Meta refuses a login (error 190 or 102), the message names the reason from Meta's subcode (password changed, login expired, security checkpoint, app removed, account not confirmed, logged out, lost Page role) with Meta's own code and text, for example *The password of the account was changed (Meta error 190/460: …). Reconnect the channel.* It is shown in *Send test post* and *Check connection*, recorded in *Logs* (source *integration*, with Meta's response), and sent in the disconnect email. A security checkpoint (subcode 459) disconnects the channel straight away, because a new token can't get past it: log in on Facebook or Instagram first, then reconnect.
+
+### Login expiry in the channel menu
+
+The channel menu shows when its login ends: *Login renews automatically* (a refresh token, or a platform QueueUp refreshes in the background), *Login expires on <date>* (red within 7 days; reconnect before it) or *Login has no end date* (Facebook and Instagram Page logins only end when the password changes or access is removed, which *Check connection* catches).
+
+### Picking several pages at once
+
+The page pickers of Facebook, Instagram and LinkedIn Pages take several pages: tick them and *Save (n)*. Each page becomes its own channel, with the client chosen in *Add channel*. A page that can't be saved doesn't stop the others; the picker says which ones weren't added and why. With billing on, pages beyond the plan's channel limit aren't added.
+
+### Moving a channel to a client
+
+*Move / add to group* lists the existing clients, *No client*, and *+ New client…*. A new name that matches an existing client (ignoring case) joins that client instead of creating a second one, and a deleted client is never brought back.
+
 ### Client reports
 
 *Report* in the calendar toolbar: pick a client (or all channels) and a month, then *Download CSV* or *Open printable report* (a light page with the QueueUp logo, the client, the month, totals per channel and every post; print it or choose *Save as PDF*). The month follows your timezone. It lists posts, their status and links; reach and engagement are loaded live from each platform, so they stay in Analytics.

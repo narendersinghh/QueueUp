@@ -38,6 +38,17 @@ import {
 
 dayjs.extend(utc);
 
+// a picked page in a failure message
+const pageName = (page: any) =>
+  String(page?.name || page?.username || page?.id || page?.page || 'A page');
+
+// saved pages of a picker save: a single page answers { success } only
+type SavedProviderPages = {
+  success: boolean;
+  saved?: number;
+  failed?: string[];
+};
+
 @Injectable()
 export class IntegrationService {
   private storage = UploadFactory.createStorage();
@@ -252,7 +263,12 @@ export class IntegrationService {
     );
   }
 
-  updateIntegrationGroup(org: string, id: string, group: string) {
+  // a client of this workspace (not deleted), or none
+  async updateIntegrationGroup(org: string, id: string, group: string) {
+    if (group && !(await this._integrationRepository.getCustomerById(org, group))) {
+      throw new HttpException('Client not found', HttpStatus.BAD_REQUEST);
+    }
+
     return this._integrationRepository.updateIntegrationGroup(org, id, group);
   }
 
@@ -321,7 +337,11 @@ export class IntegrationService {
       !!provider?.isBetweenSteps &&
       integration.inBetweenSteps === true &&
       !!integration.rootInternalId &&
-      integration.internalId === integration.rootInternalId &&
+      // a copy made for another page of the same pick (saveProviderPages)
+      (integration.internalId === integration.rootInternalId ||
+        integration.internalId.startsWith(
+          `${integration.rootInternalId}_pick_`
+        )) &&
       !provider.isPageId?.(integration.internalId) &&
       !!integration.createdAt &&
       !!integration.updatedAt &&
@@ -597,6 +617,46 @@ export class IntegrationService {
     );
   }
 
+  getChannelsToCheck(providers: string[], cursor?: string) {
+    return this._integrationRepository.getChannelsToCheck(providers, cursor);
+  }
+
+  // The login of each channel: renews by itself (a refresh token, or the
+  // provider refreshes in the background), or the date a person has to log
+  // in again (null when the platform gives the login no end date)
+  async loginExpiry(
+    org: string,
+    list: Pick<Integration, 'id' | 'providerIdentifier' | 'tokenExpiration'>[]
+  ) {
+    const withRefreshToken = new Set(
+      list.length
+        ? await this._integrationRepository.getChannelsWithRefreshToken(
+            org,
+            list.map((p) => p.id)
+          )
+        : []
+    );
+
+    return new Map(
+      list.map((p) => {
+        const provider = this._integrationManager.getSocialIntegration(
+          p.providerIdentifier
+        );
+        const renews = !!provider?.refreshCron || withRefreshToken.has(p.id);
+        return [
+          p.id,
+          {
+            loginRenews: renews,
+            loginExpiresAt:
+              !renews && !provider?.noRefreshBeforeCall && p.tokenExpiration
+                ? p.tokenExpiration.toISOString()
+                : null,
+          },
+        ] as const;
+      })
+    );
+  }
+
   // Login expiry warnings (loginExpiryWarningWorkflow, once a day): one page of
   // organizations with channels that need a person to log in again: their
   // login expires in the next 7 days and nothing refreshes it. A disconnected
@@ -860,7 +920,114 @@ export class IntegrationService {
     return this._integrationRepository.checkForDeletedOnceAndUpdate(org, page);
   }
 
-  async saveProviderPage(org: string, id: string, data: any) {
+  // Several pages picked with one login ({ pages: [...] }, the picker's
+  // multi-select): every page after the first gets its own copy of the
+  // channel that waits for its page, made before the first page is saved on
+  // the channel itself (saving replaces the login's token with the page's).
+  // A page that can't be saved doesn't stop the others, its reason is returned.
+  // newChannels: how many channels the plan still allows besides this one.
+  private async saveProviderPages(
+    org: string,
+    id: string,
+    data: { pages: any[] } & Record<string, unknown>,
+    newChannels: number
+  ): Promise<SavedProviderPages> {
+    const { pages, ...rest } = data;
+    const list = pages.filter((page) => page && typeof page === 'object');
+    if (!list.length || list.length > 50) {
+      throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
+    }
+
+    if (list.length === 1) {
+      return this.saveProviderPage(org, id, { ...rest, ...list[0] });
+    }
+
+    const getIntegration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+    const provider =
+      getIntegration &&
+      this._integrationManager.getSocialIntegration(
+        getIntegration.providerIdentifier
+      );
+    if (
+      !getIntegration ||
+      !provider ||
+      (!getIntegration.inBetweenSteps &&
+        !this.needsPageSelection(getIntegration, provider))
+    ) {
+      throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
+    }
+
+    // a connect link's client, for every page of the login
+    const customerId = await ioRedis
+      .get(`connectLinkCustomer:${id}`)
+      .catch((): null => null);
+
+    const failed: string[] = [];
+    for (const [index, page] of list.slice(1).entries()) {
+      if (index >= newChannels) {
+        failed.push(
+          `${pageName(page)}: your plan has no room for more channels`
+        );
+        continue;
+      }
+      const copy = await this._integrationRepository
+        .copyPendingConnect(org, id)
+        .catch((): null => null);
+      if (!copy) {
+        failed.push(`${pageName(page)}: the page could not be saved`);
+        continue;
+      }
+      if (customerId) {
+        await ioRedis
+          .set(`connectLinkCustomer:${copy.id}`, customerId, 'EX', 3600)
+          .catch(() => {});
+      }
+      try {
+        await this.saveProviderPage(org, copy.id, { ...rest, ...page });
+      } catch (err: any) {
+        failed.push(
+          `${pageName(page)}: ${err?.message || 'the page could not be saved'}`
+        );
+        await this._integrationRepository
+          .discardPendingCopy(org, copy.id)
+          .catch(() => {});
+        await ioRedis.del(`connectLinkCustomer:${copy.id}`).catch(() => {});
+      }
+    }
+
+    // the login's own row takes the first page: if it fails after copies
+    // were saved, those stay and the failure is reported like the others
+    try {
+      await this.saveProviderPage(org, id, { ...rest, ...list[0] });
+    } catch (err: any) {
+      if (failed.length === list.length - 1) {
+        throw err;
+      }
+      failed.push(
+        `${pageName(list[0])}: ${err?.message || 'the page could not be saved'}`
+      );
+    }
+
+    return {
+      success: true,
+      saved: list.length - failed.length,
+      ...(failed.length ? { failed } : {}),
+    };
+  }
+
+  async saveProviderPage(
+    org: string,
+    id: string,
+    data: any,
+    newChannels = 0
+  ): Promise<SavedProviderPages> {
+    if (Array.isArray(data?.pages)) {
+      return this.saveProviderPages(org, id, data, newChannels);
+    }
+
     const getIntegration = await this._integrationRepository.getIntegrationById(
       org,
       id

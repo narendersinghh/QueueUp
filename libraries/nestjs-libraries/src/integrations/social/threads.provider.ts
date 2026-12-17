@@ -58,6 +58,17 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     return 500;
   }
 
+  // a read of the logged-in profile
+  async checkConnection(integration: Integration) {
+    await this.fetch(
+      `https://graph.threads.net/v1.0/me?fields=id&access_token=${integration.token}`,
+      undefined,
+      '',
+      0,
+      true
+    );
+  }
+
   override handleErrors(body: string):
     | {
         type: 'refresh-token' | 'bad-body' | 'retry';

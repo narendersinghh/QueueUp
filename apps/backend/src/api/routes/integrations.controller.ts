@@ -1,3 +1,4 @@
+import { PermissionsService } from '@gitroom/backend/services/auth/permissions/permissions.service';
 import dayjs from 'dayjs';
 import {
   Body,
@@ -50,7 +51,8 @@ export class IntegrationsController {
     private _integrationService: IntegrationService,
     private _postService: PostsService,
     private _refreshIntegrationService: RefreshIntegrationService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _permissionsService: PermissionsService
   ) {}
 
   @Post('/provider/:id/connect')
@@ -60,7 +62,15 @@ export class IntegrationsController {
     @Param('id') id: string,
     @Body() body: any
   ) {
-    return this._integrationService.saveProviderPage(org.id, id, body);
+    // several pages picked at once: each one after the first is a new channel
+    return this._integrationService.saveProviderPage(
+      org.id,
+      id,
+      body,
+      Array.isArray(body?.pages)
+        ? await this._permissionsService.channelsLeft(org.id)
+        : 0
+    );
   }
 
   // The account / page picker was closed without picking one: the channel it
@@ -151,6 +161,11 @@ export class IntegrationsController {
     // the background: the next load has them
     this._integrationService.fillMissingScopes(org.id, list).catch(() => {});
 
+    const loginExpiry = await this._integrationService.loginExpiry(
+      org.id,
+      list
+    );
+
     return {
       integrations: await Promise.all(
         list.map(async (p) => {
@@ -184,6 +199,9 @@ export class IntegrationsController {
             changeNickName: !!findIntegration?.changeNickname,
             // "Send test post" deletes its post again
             canDeletePost: !!findIntegration?.deletePost,
+            // "Check connection" validates the login without posting
+            canCheckConnection: !!findIntegration?.checkConnection,
+            ...loginExpiry.get(p.id),
             analyticsDays: findIntegration?.analyticsDays?.() || [],
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
@@ -522,6 +540,16 @@ export class IntegrationsController {
     @Body() body: TestPostDto
   ) {
     return this._postService.sendTestPost(org, id, body);
+  }
+
+  // "Check connection": a read on the platform with the channel's login,
+  // nothing is posted. A refused login gets the red mark
+  @Post('/:id/check-connection')
+  checkConnection(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._postService.checkConnection(org, id);
   }
 
   @Post('/disable')
