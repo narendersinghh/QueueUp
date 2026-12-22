@@ -1436,7 +1436,7 @@
   "one_day": "1 day",
   "one_week": "1 week",
   "select_all_broken": "Select all broken",
-  "reconnect_needed": "Reconnect needed",
+  "reconnect_needed": "Reconnect",
   "reconnect_needed_tooltip": "This channel lost its login and cannot publish. Select it to reconnect it.",
   "select_pages_multiple": "Pick one or more, each one becomes its own channel"
 }

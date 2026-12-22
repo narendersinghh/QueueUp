@@ -306,7 +306,7 @@ export function withContinueProvider<TItem, TSelection>(
                       </svg>
                       <span className={clsx(!broken && 'mobile:sr-only')}>
                         {broken
-                          ? t('reconnect_needed', 'Reconnect needed')
+                          ? t('reconnect_needed', 'Reconnect')
                           : t('already_connected', 'Connected')}
                       </span>
                     </span>
