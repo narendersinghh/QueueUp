@@ -183,7 +183,7 @@ Every image is also tagged with its ref (`main`, `v1.2.0`) and `sha-<commit>`, t
 A container cannot replace itself, so *Update now* asks [Watchtower](https://containrrr.dev/watchtower/) in HTTP API mode to pull the newer image and recreate the QueueUp container. Without Watchtower, *Update now* shows the commands to run by hand: `docker compose pull && docker compose up -d`.
 
 1. Create a token: `openssl rand -hex 32`, and put it in a `.env` file next to `docker-compose.yaml`: `WATCHTOWER_TOKEN=<token>`.
-2. The `queueup` service already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
+2. The app service (`postiz`) already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
 3. Start it: `docker compose --profile updater up -d`. The `watchtower` service runs with `--label-enable --http-api-update --cleanup`: it only touches containers with the label, it only updates when QueueUp asks (no periodic polling) and it removes the old image.
 4. Private package: Watchtower needs the registry login. Run `docker login ghcr.io` on the server (a token with `read:packages`) and uncomment the `/root/.docker/config.json:/config.json:ro` volume of the watchtower service.
 5. Open *Settings → Updates* and click *Update now*. The page shows the steps (downloading, restarting, starting the new version), the elapsed time and a bar based on how long the last update took, then reloads by itself. QueueUp keeps running while the image downloads and is down for about a minute while it restarts. You can leave the page or reload it: the update continues on the server and the page picks it up again. If Watchtower finishes without replacing QueueUp, or nothing happens within 20 minutes, check `docker logs watchtower`.
@@ -194,8 +194,8 @@ Watchtower runs `containrrr/watchtower:1.7.1` with `DOCKER_API_VERSION=1.44` (Do
 
 | Variable | Where | Notes |
 |---|---|---|
-| `WATCHTOWER_URL` | queueup | `http://watchtower:8080`. Both must be set for one-click updates |
-| `WATCHTOWER_TOKEN` | queueup | The same value as `WATCHTOWER_HTTP_API_TOKEN` of the watchtower service |
+| `WATCHTOWER_URL` | app | `http://watchtower:8080`. Both must be set for one-click updates |
+| `WATCHTOWER_TOKEN` | app | The same value as `WATCHTOWER_HTTP_API_TOKEN` of the watchtower service |
 | `WATCHTOWER_HTTP_API_TOKEN` | watchtower | Watchtower does not start its API without it |
 | `QUEUEUP_COMMIT` / `QUEUEUP_VERSION` / `QUEUEUP_BUILT_AT` | image | Set by the build workflow, don't set them by hand |
 
@@ -209,7 +209,7 @@ Under *Advanced* (closed by default): the repository (`narendersinghh/QueueUp` b
 
 ### Security notes
 
-- Watchtower has the Docker socket, which is root on the server. Its API is only on the internal `queueup-network`; don't publish port 8080, and keep the token secret.
+- Watchtower has the Docker socket, which is root on the server. Its API is only on the internal `postiz-network`; don't publish port 8080, and keep the token secret.
 - `--label-enable` keeps it away from the database, Redis and Temporal: only containers with the label are updated, and only when the instance admin clicks *Update now*.
 - An update installs whatever the tracked tag points to. Anyone who can push to `main` (or create a release) can ship code to this server, so protect the branch.
 - Back up the database before updating to a version with database changes: the container runs `prisma db push` on start.

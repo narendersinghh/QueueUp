@@ -107,6 +107,23 @@ describe('LinkedIn posts', () => {
     ]);
   });
 
+  it("names the card after the site when the page can't be read", async () => {
+    const calls = stubFetch((url) =>
+      url.startsWith('https://example.com')
+        ? new Response('<title>404 Not Found</title>', { status: 404 })
+        : new Response('{}', {
+            status: 201,
+            headers: { 'x-restli-id': 'urn:li:share:1' },
+          })
+    );
+    await publish(new LinkedinProvider(), 'personal', {
+      attachment: 'link',
+      link_url: 'https://example.com/gone',
+    });
+    const body = JSON.parse(calls[calls.length - 1].options.body);
+    expect(body.content.article.title).toBe('example.com');
+  });
+
   it('adds the alt text to one image and to several', () => {
     const provider = new LinkedinProvider() as any;
     expect(

@@ -1,5 +1,7 @@
+# The service, network, volume and database names stay as they are: with new ones
+# an existing install would start a second database on the same data.
 services:
-  queueup:
+  postiz:
     image: ghcr.io/narendersinghh/queueup:edge
     container_name: queueup
     restart: always
@@ -12,8 +14,8 @@ services:
       FRONTEND_URL: 'http://localhost:4007'
       NEXT_PUBLIC_BACKEND_URL: 'http://localhost:4007/api'
       JWT_SECRET: 'random string that is unique to every install - just type random characters here!'
-      DATABASE_URL: 'postgresql://postiz-user:postiz-password@queueup-postgres:5432/postiz-db-local'
-      REDIS_URL: 'redis://queueup-redis:6379'
+      DATABASE_URL: 'postgresql://postiz-user:postiz-password@postiz-postgres:5432/postiz-db-local'
+      REDIS_URL: 'redis://postiz-redis:6379'
       BACKEND_INTERNAL_URL: 'http://localhost:3000'
       TEMPORAL_ADDRESS: 'temporal:7233'
       IS_GENERAL: 'true'
@@ -152,15 +154,15 @@ services:
     ports:
       - '4007:5000'
     networks:
-      - queueup-network
+      - postiz-network
       - temporal-network
     depends_on:
-      queueup-postgres:
+      postiz-postgres:
         condition: service_healthy
-      queueup-redis:
+      postiz-redis:
         condition: service_healthy
 
-  queueup-postgres:
+  postiz-postgres:
     image: postgres:17-alpine
     container_name: queueup-postgres
     restart: always
@@ -171,13 +173,13 @@ services:
     volumes:
       - postgres-volume:/var/lib/postgresql/data
     networks:
-      - queueup-network
+      - postiz-network
     healthcheck:
       test: pg_isready -U postiz-user -d postiz-db-local
       interval: 10s
       timeout: 3s
       retries: 3
-  queueup-redis:
+  postiz-redis:
     image: redis:7.2
     container_name: queueup-redis
     restart: always
@@ -189,7 +191,7 @@ services:
     volumes:
       - postiz-redis-data:/data
     networks:
-      - queueup-network
+      - postiz-network
 
   # In-app updates: pulls the newer image of the tag queueup runs and recreates
   # the container when QueueUp asks for it (Settings > Updates > Update now).
@@ -210,7 +212,7 @@ services:
       # private ghcr.io image: the credentials of `docker login ghcr.io` on the server
       # - /root/.docker/config.json:/config.json:ro
     networks:
-      - queueup-network
+      - postiz-network
 
   # For Application Monitoring / Debugging
   spotlight:
@@ -220,7 +222,7 @@ services:
       - 8969:8969/tcp
     image: ghcr.io/getsentry/spotlight:latest
     networks:
-      - queueup-network
+      - postiz-network
 
   # -----------------------
   # Temporal Stack
@@ -320,7 +322,7 @@ volumes:
     external: false
 
 networks:
-  queueup-network:
+  postiz-network:
     external: false
   temporal-network:
     driver: bridge

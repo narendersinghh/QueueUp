@@ -75,16 +75,19 @@ export class LinkedinDto {
   attachment?: 'none' | 'link' | 'poll';
 
   @ValidateIf((o) => o.attachment === 'link')
-  @IsUrl({}, { message: 'The link of the card must be a full URL' })
+  @IsUrl(
+    { require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'The link of the card must start with https://' }
+  )
   link_url?: string;
 
-  @IsOptional()
+  @ValidateIf((o) => o.attachment === 'link' && !!o.link_title)
   @IsString()
   @MaxLength(400)
   @JSONSchema({ description: "Empty: read from the page's own title" })
   link_title?: string;
 
-  @IsOptional()
+  @ValidateIf((o) => o.attachment === 'link' && !!o.link_description)
   @IsString()
   @MaxLength(4000)
   link_description?: string;

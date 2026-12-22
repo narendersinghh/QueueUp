@@ -1,6 +1,7 @@
 {
   "name": "@queueup/node",
   "version": "1.0.8",
+  "private": true,
   "description": "The ultimate social media scheduling tool",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

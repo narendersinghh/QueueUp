@@ -2,7 +2,7 @@
 # It is **not** intended for production use. For production, please refer to the official documentation.
 
 services:
-  queueup-postgres:
+  postiz-postgres:
     # ref: https://hub.docker.com/_/postgres
     image: postgres:17-alpine # 17.0
     container_name: queueup-postgres
@@ -17,8 +17,8 @@ services:
     ports:
       - 5432:5432
     networks:
-      - queueup-network
-  queueup-redis:
+      - postiz-network
+  postiz-redis:
     # ref: https://hub.docker.com/_/redis
     image: redis:7-alpine # 7.4.0
     container_name: queueup-redis
@@ -26,8 +26,8 @@ services:
     ports:
       - 6379:6379
     networks:
-      - queueup-network
-  queueup-pg-admin:
+      - postiz-network
+  postiz-pg-admin:
     # ref: https://hub.docker.com/r/dpage/pgadmin4/tags
     image: dpage/pgadmin4:latest
     container_name: queueup-pg-admin
@@ -38,19 +38,19 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
     networks:
-      - queueup-network
-  queueup-redisinsight:
+      - postiz-network
+  postiz-redisinsight:
     # ref: https://hub.docker.com/r/redis/redisinsight
     image: redis/redisinsight:latest
     container_name: queueup-redisinsight
     links:
-      - queueup-redis
+      - postiz-redis
     ports:
       - '5540:5540'
     volumes:
       - redisinsight:/data
     networks:
-      - queueup-network
+      - postiz-network
     restart: always
 
   temporal-elasticsearch:
@@ -140,7 +140,7 @@ volumes:
     external: false
 
 networks:
-  queueup-network:
+  postiz-network:
     external: false
   temporal-network:
     driver: bridge

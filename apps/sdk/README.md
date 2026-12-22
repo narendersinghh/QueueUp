@@ -2,11 +2,7 @@
 
 This is the NodeJS SDK for QueueUp.
 
-You can start by installing the package:
-
-```bash
-npm install @queueup/node
-```
+It is part of this repository and not published on npm. Build it with `pnpm run --filter ./apps/sdk exec tsup`.
 
 ## Usage
 ```typescript

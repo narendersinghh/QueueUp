@@ -942,6 +942,10 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
         dispatcher: getSsrfSafeDispatcher(),
         signal: AbortSignal.timeout(15000),
       });
+      // an error page is not what the link shows
+      if (!response.ok) {
+        throw new Error(`The page answered ${response.status}`);
+      }
       const { document } = new JSDOM(await response.text(), { url }).window;
       const meta = (name: string) =>
         document

@@ -764,8 +764,16 @@ export class IntegrationService {
         ? channel.refreshTokenExpiration
         : channel.tokenExpiration;
     // a reconnect stores a new expiration, so the next login is warned again
-    const keyOf = (channel: (typeof channels)[number]) =>
-      `login_expiry_warning:${channel.id}:${endOf(channel)?.getTime() || 0}`;
+    // (the end of a refresh token is counted again with every renewal and moves
+    // by seconds: its day)
+    const keyOf = (channel: (typeof channels)[number]) => {
+      const end = endOf(channel);
+      return `login_expiry_warning:${channel.id}:${
+        end && end === channel.refreshTokenExpiration
+          ? dayjs.utc(end).format('YYYY-MM-DD')
+          : end?.getTime() || 0
+      }`;
+    };
     const sent = await Promise.all(
       channels.map((channel) => ioRedis.get(keyOf(channel)))
     );

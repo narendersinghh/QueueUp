@@ -4,7 +4,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
-- **Renamed to QueueUp everywhere:** texts, translation keys, packages, internal names, environment variables and API headers. The old variable and header names still work. In `docker-compose.yaml` the services and containers are named `queueup*`; the volumes and the database keep their names, so no data moves. If you copy the new file over an old one, start it with `docker compose up -d --remove-orphans`.
+- **Renamed to QueueUp everywhere:** texts, translation keys, packages, internal names, environment variables and API headers. The old variable and header names still work. In `docker-compose.yaml` the containers are named `queueup*`; the services, network, volumes and database keep their names, so an existing install keeps its data.
 - **LinkedIn API version 202611.** One shared constant (`LINKEDIN_VERSION` in `linkedin.provider.ts`) for every call. Version 202601 ends on January 15, 2027, and comments still used 202306.
 - **LinkedIn daily limits:** Settings → System → Setup check shows today's API calls of the app and of the busiest login. Page analytics are kept 6 hours, and the last ones are shown when LinkedIn doesn't answer. A reached daily limit says so, with the time it resets, and is not retried. `LINKEDIN_PAGE_DAILY_CALLS` sets another limit than the Development tier's 500.
 - **LinkedIn login end date:** the end of the refresh token is saved, the channel menu shows "Login renews until ...", and admins are warned 7 days before. Channels connected earlier get the date with their next renewal or reconnect.
