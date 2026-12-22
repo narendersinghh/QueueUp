@@ -139,7 +139,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                   <aside
                     id="left-menu"
                     className={clsx(
-                      'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder flex flex-col shrink-0 sticky top-0 h-screen z-[20] transition-[width] duration-200 mobile:fixed mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
+                      'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder flex flex-col shrink-0 sticky top-0 h-screen z-[24] transition-[width] duration-200 mobile:fixed mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
                       'w-[84px]',
                       !menuOpen && 'mobile:hidden'
                     )}
@@ -154,8 +154,9 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                   </aside>
                   <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
                     <AnnouncementBanner />
-                    {/* relative: the notifications popup spans this bar on phones */}
-                    <header className="mix-dark text-newTextColor sticky top-0 z-[19] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
+                    {/* relative: the notifications popup spans this bar on phones.
+                        z-[23]: its menus open over the calendar, whose sticky headers go up to z-[21] */}
+                    <header className="mix-dark text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
                       <button
                         className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
                         onClick={() => setMenuOpen(true)}
