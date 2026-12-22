@@ -18,6 +18,8 @@ interface TwoStepState {
   pages: any[];
   // the offered pages / accounts that are already channels of the workspace
   connectedIds: string[];
+  // the ones of them that need to be reconnected
+  brokenIds: string[];
   returnURL?: string;
 }
 
@@ -167,6 +169,7 @@ export const ContinueIntegration: FC<{
         onboarding: resOnboarding,
         pages,
         connectedIds,
+        brokenIds,
         returnURL,
         extensionToken,
       } = await data.json();
@@ -207,6 +210,7 @@ export const ContinueIntegration: FC<{
           onboarding,
           pages: pages || [],
           connectedIds: connectedIds || [],
+          brokenIds: brokenIds || [],
           returnURL,
         });
         return;
@@ -412,6 +416,7 @@ export const ContinueIntegration: FC<{
                 onSave={onSave}
                 existingId={[]}
                 connectedId={twoStepState.connectedIds}
+                brokenId={twoStepState.brokenIds}
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
                 onBack={

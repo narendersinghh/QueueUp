@@ -395,6 +395,8 @@ model Integration {
   disabled              Boolean                @default(false)
   tokenExpiration       DateTime?
   refreshToken          String?
+  // when the refresh token itself ends, null when the platform doesn't say
+  refreshTokenExpiration DateTime?
   profile               String?
   deletedAt             DateTime?
   createdAt             DateTime               @default(now())

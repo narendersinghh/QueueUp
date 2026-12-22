@@ -4,6 +4,11 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **LinkedIn API version 202611.** One shared constant (`LINKEDIN_VERSION` in `linkedin.provider.ts`) for every call. Version 202601 ends on January 15, 2027, and comments still used 202306.
+- **LinkedIn daily limits:** Settings → System → Setup check shows today's API calls of the app and of the busiest login. Page analytics are kept 6 hours, and the last ones are shown when LinkedIn doesn't answer. A reached daily limit says so, with the time it resets, and is not retried. `LINKEDIN_PAGE_DAILY_CALLS` sets another limit than the Development tier's 500.
+- **LinkedIn login end date:** the end of the refresh token is saved, the channel menu shows "Login renews until ...", and admins are warned 7 days before. Channels connected earlier get the date with their next renewal or reconnect.
+- **LinkedIn posts:** image alt text, link cards (title, description and picture, read from the page when left empty), polls, and an audience for Page posts (location, seniority, job function).
+- **Reconnect several Pages at once:** the page picker marks the ones that need it "Reconnect needed", with a *Select all broken* button.
 - **Fixed: Instagram channels marked to be reconnected by mistake.** The connection check sent Instagram's two stored tokens as one, so the daily check marked every working Instagram channel and their posts failed. It now sends the page token only. After the update, every marked channel is checked once and the mark is removed when its stored login works; no reconnect is needed. *Check connection* also works on a marked channel and removes the mark. Posts that failed meanwhile are not sent again on their own.
 - **Fixed: the Postiz connector's `postsListTool`** answers in pages of 50 (`total`, `page`, `limit`, `hasMore`), as the connector expects.
 - **Check connection** in each channel's menu checks the login without posting (Facebook Pages, Instagram, LinkedIn, LinkedIn Pages, YouTube, Threads), so Instagram can be checked without a post that can't be deleted. A refused login gets the red reconnect mark. A **daily connection check** does the same for every channel of those platforms, so dead logins are flagged before a post fails.

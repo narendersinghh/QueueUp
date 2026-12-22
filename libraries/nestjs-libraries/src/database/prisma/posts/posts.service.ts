@@ -433,7 +433,7 @@ export class PostsService {
         'EX',
         !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
           ? 1
-          : 3600
+          : integrationProvider.analyticsCacheSeconds || 3600
       );
       return loadAnalytics;
     } catch (e) {

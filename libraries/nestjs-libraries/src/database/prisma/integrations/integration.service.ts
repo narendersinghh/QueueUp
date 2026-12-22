@@ -135,7 +135,8 @@ export class IntegrationService {
     timezone?: number,
     customInstanceDetails?: string,
     rootInternalId?: string,
-    expectedRootInternalId?: string | null
+    expectedRootInternalId?: string | null,
+    refreshExpiresIn?: number
   ) {
     const uploadedPicture = picture
       ? picture?.indexOf('imagedelivery.net') > -1
@@ -164,7 +165,8 @@ export class IntegrationService {
       timezone,
       customInstanceDetails,
       rootInternalId,
-      expectedRootInternalId
+      expectedRootInternalId,
+      refreshExpiresIn
     );
   }
 
@@ -430,14 +432,17 @@ export class IntegrationService {
   }
 
   // Which of the accounts / pages offered by the picker are already channels
-  // of the org, picking one of them reconnects that channel
+  // of the org (and which of those need it), picking one of them reconnects
+  // that channel
   connectedInternalIds(
     org: string,
     providerIdentifier: string,
     internalIds: string[]
   ) {
     if (!internalIds.length) {
-      return Promise.resolve([] as string[]);
+      return Promise.resolve(
+        [] as { internalId: string; refreshNeeded: boolean }[]
+      );
     }
 
     return this._integrationRepository.getConnectedInternalIds(
@@ -477,14 +482,14 @@ export class IntegrationService {
 
   async refreshToken(provider: SocialProvider, refresh: string) {
     try {
-      const { refreshToken, accessToken, expiresIn } =
+      const { refreshToken, accessToken, expiresIn, refreshExpiresIn } =
         await provider.refreshToken(refresh);
 
       if (!refreshToken || !accessToken || !expiresIn) {
         return false;
       }
 
-      return { refreshToken, accessToken, expiresIn };
+      return { refreshToken, accessToken, expiresIn, refreshExpiresIn };
     } catch (e) {
       return false;
     }
@@ -655,7 +660,13 @@ export class IntegrationService {
   // in again (null when the platform gives the login no end date)
   async loginExpiry(
     org: string,
-    list: Pick<Integration, 'id' | 'providerIdentifier' | 'tokenExpiration'>[]
+    list: Pick<
+      Integration,
+      | 'id'
+      | 'providerIdentifier'
+      | 'tokenExpiration'
+      | 'refreshTokenExpiration'
+    >[]
   ) {
     const withRefreshToken = new Set(
       list.length
@@ -676,6 +687,11 @@ export class IntegrationService {
           p.id,
           {
             loginRenews: renews,
+            // renewing stops on this date, null when the platform gives none
+            loginRenewsUntil:
+              renews && p.refreshTokenExpiration
+                ? p.refreshTokenExpiration.toISOString()
+                : null,
             loginExpiresAt:
               !renews && !provider?.noRefreshBeforeCall && p.tokenExpiration
                 ? p.tokenExpiration.toISOString()
@@ -740,11 +756,16 @@ export class IntegrationService {
       return;
     }
 
+    // the date nothing renews the login anymore: the end of the refresh token
+    // when there is one, else of the login itself
+    const endOf = (channel: (typeof channels)[number]) =>
+      channel.refreshTokenExpiration &&
+      channel.refreshTokenExpiration.getTime() > Date.now()
+        ? channel.refreshTokenExpiration
+        : channel.tokenExpiration;
     // a reconnect stores a new expiration, so the next login is warned again
     const keyOf = (channel: (typeof channels)[number]) =>
-      `login_expiry_warning:${channel.id}:${
-        channel.tokenExpiration?.getTime() || 0
-      }`;
+      `login_expiry_warning:${channel.id}:${endOf(channel)?.getTime() || 0}`;
     const sent = await Promise.all(
       channels.map((channel) => ioRedis.get(keyOf(channel)))
     );
@@ -769,7 +790,7 @@ export class IntegrationService {
             channel.providerIdentifier
           )?.name || channel.providerIdentifier,
         status: `login expires on ${dayjs
-          .utc(channel.tokenExpiration)
+          .utc(endOf(channel))
           .format('MMM D, YYYY')} (UTC)`,
       }));
 
@@ -836,7 +857,7 @@ export class IntegrationService {
         // kept 45 days past the expiration, longer than a flagged channel is
         // looked at (30 days); a reconnect stores a new expiration anyway
         const ttl = Math.max(
-          dayjs(channel.tokenExpiration || undefined).diff(dayjs(), 'second'),
+          dayjs(endOf(channel) || undefined).diff(dayjs(), 'second'),
           0
         );
         await ioRedis
@@ -882,7 +903,7 @@ export class IntegrationService {
         continue;
       }
 
-      const { refreshToken, accessToken, expiresIn } = data;
+      const { refreshToken, accessToken, expiresIn, refreshExpiresIn } = data;
 
       await this.createOrUpdateIntegration(
         undefined,
@@ -906,7 +927,8 @@ export class IntegrationService {
         undefined,
         undefined,
         // stored only if no reconnect moved the channel meanwhile
-        integration.rootInternalId
+        integration.rootInternalId,
+        refreshExpiresIn
       );
     }
   }
@@ -1506,12 +1528,28 @@ export class IntegrationService {
           'EX',
           !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
             ? 1
-            : 3600
+            : integrationProvider.analyticsCacheSeconds || 3600
         );
+        if (integrationProvider.analyticsCacheSeconds) {
+          await ioRedis.set(
+            `integration-last:${org.id}:${integration}:${days}`,
+            JSON.stringify(analytics),
+            'EX',
+            86400 * 7
+          );
+        }
         return analytics;
       } catch (e) {
         if (e instanceof RefreshToken) {
           return this.checkAnalytics(org, integration, date, true);
+        }
+        // a platform with few calls a day (its limit is reached): the last
+        // ones loaded
+        if (integrationProvider.analyticsCacheSeconds) {
+          const last = await ioRedis.get(
+            `integration-last:${org.id}:${integration}:${days}`
+          );
+          return last ? JSON.parse(last) : [];
         }
       }
     }

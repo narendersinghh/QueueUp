@@ -6,7 +6,10 @@ import {
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
+import {
+  LINKEDIN_VERSION,
+  LinkedinProvider,
+} from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { Plug } from '@gitroom/helpers/decorators/plug.decorator';
@@ -37,6 +40,8 @@ export class LinkedinPageProvider
   override refreshWait = true;
   // LinkedIn keeps 12 months of statistics, so the previous period loads too
   analyticsPreviousPeriod = true;
+  // the statistics are per day, and each load is 6 of the app's daily calls
+  analyticsCacheSeconds = 6 * 3600;
   override maxConcurrentJob = 2; // LinkedIn Page has professional posting limits
   // A dedicated Community Management app (LINKEDIN_PAGE_CLIENT_ID) can't have
   // the OpenID product, the profile then comes from r_basicprofile
@@ -64,6 +69,18 @@ export class LinkedinPageProvider
       process.env.LINKEDIN_PAGE_CLIENT_SECRET ||
       process.env.LINKEDIN_CLIENT_SECRET!
     );
+  }
+
+  // The Community Management API's Development tier. LinkedIn doesn't publish
+  // the Standard tier's limits: LINKEDIN_PAGE_DAILY_CALLS sets the app's own
+  // (Developer portal > Analytics), 0 for none
+  protected override dailyCalls() {
+    if (!process.env.LINKEDIN_PAGE_CLIENT_ID) {
+      return super.dailyCalls();
+    }
+    return process.env.LINKEDIN_PAGE_DAILY_CALLS
+      ? { app: +process.env.LINKEDIN_PAGE_DAILY_CALLS || null, member: null }
+      : { app: 500, member: 100 };
   }
 
   override async addComment(
@@ -119,7 +136,7 @@ export class LinkedinPageProvider
         headers: {
           Authorization: `Bearer ${integration.token}`,
           'X-Restli-Protocol-Version': '2.0.0',
-          'LinkedIn-Version': '202601',
+          'LinkedIn-Version': LINKEDIN_VERSION,
         },
       },
       '',
@@ -131,13 +148,13 @@ export class LinkedinPageProvider
   @DashboardFunction()
   async companies(accessToken: string) {
     const { elements, ...all } = await (
-      await fetch(
+      await this.request(
         'https://api.linkedin.com/v2/organizationalEntityAcls?q=roleAssignee&state=APPROVED&projection=(elements*(role,organizationalTarget~(localizedName,vanityName,logoV2(original~:playableStreams))))',
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
           },
         }
       )
@@ -186,7 +203,7 @@ export class LinkedinPageProvider
       throw new Error('Invalid LinkedIn page');
     }
     const data = await (
-      await fetch(
+      await this.request(
         `https://api.linkedin.com/v2/organizations/${pageId}?projection=(id,localizedName,vanityName,logoV2(original~:playableStreams))`,
         {
           headers: {
@@ -225,6 +242,7 @@ export class LinkedinPageProvider
       access_token: accessToken,
       expires_in: expiresIn,
       refresh_token: refreshToken,
+      refresh_token_expires_in: refreshExpiresIn,
       scope,
     } = await (
       await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
@@ -255,6 +273,7 @@ export class LinkedinPageProvider
       accessToken,
       refreshToken,
       expiresIn,
+      refreshExpiresIn,
       name,
       picture,
       username,
@@ -342,14 +361,14 @@ export class LinkedinPageProvider
     const startDate = end.subtract(date, 'days').unix() * 1000;
 
     const { elements }: { elements: Root[]; paging: any } = await (
-      await fetch(
+      await this.request(
         `https://api.linkedin.com/v2/organizationPageStatistics?q=organization&organization=${encodeURIComponent(
           `urn:li:organization:${id}`
         )}&timeIntervals=(timeRange:(start:${startDate},end:${endDate}),timeGranularityType:DAY)`,
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -357,14 +376,14 @@ export class LinkedinPageProvider
     ).json();
 
     const { elements: elements2 }: { elements: Root[]; paging: any } = await (
-      await fetch(
+      await this.request(
         `https://api.linkedin.com/v2/organizationalEntityFollowerStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(
           `urn:li:organization:${id}`
         )}&timeIntervals=(timeRange:(start:${startDate},end:${endDate}),timeGranularityType:DAY)`,
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -372,14 +391,14 @@ export class LinkedinPageProvider
     ).json();
 
     const { elements: elements3 }: { elements: Root[]; paging: any } = await (
-      await fetch(
+      await this.request(
         `https://api.linkedin.com/v2/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(
           `urn:li:organization:${id}`
         )}&timeIntervals=(timeRange:(start:${startDate},end:${endDate}),timeGranularityType:DAY)`,
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -478,10 +497,10 @@ export class LinkedinPageProvider
 
     const { elements: shareElements }: { elements: PostShareStatElement[] } =
       await (
-        await fetch(shareStatsUrl, {
+        await this.request(shareStatsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -494,10 +513,10 @@ export class LinkedinPageProvider
         postId
       )}`;
       socialActions = await (
-        await fetch(socialActionsUrl, {
+        await this.request(socialActionsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -622,7 +641,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }
@@ -651,7 +670,7 @@ export class LinkedinPageProvider
         headers: {
           'X-Restli-Protocol-Version': '2.0.0',
           'Content-Type': 'application/json',
-          'LinkedIn-Version': '202601',
+          'LinkedIn-Version': LINKEDIN_VERSION,
           Authorization: `Bearer ${integration.token}`,
         },
       });
@@ -700,7 +719,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }

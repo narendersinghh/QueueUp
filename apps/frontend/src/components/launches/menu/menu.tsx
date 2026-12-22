@@ -477,10 +477,16 @@ export const Menu: FC<{
       setShow(false);
     }
   }, [findIntegration, checkBlocked, checking, id, t]);
+  const loginEnd =
+    findIntegration?.loginExpiresAt || findIntegration?.loginRenewsUntil;
   // when the channel's login ends, as the platform stored it
   const loginExpiry = useMemo(() => {
     if (findIntegration?.loginRenews) {
-      return t('login_renews', 'Login renews automatically');
+      return findIntegration.loginRenewsUntil
+        ? t('login_renews_until', 'Login renews until {{date}}', {
+            date: dayjs(findIntegration.loginRenewsUntil).format('D MMM YYYY'),
+          })
+        : t('login_renews', 'Login renews automatically');
     }
     if (!findIntegration?.loginExpiresAt) {
       return t('login_no_end_date', 'Login has no end date');
@@ -646,14 +652,11 @@ export const Menu: FC<{
             <div
               className={clsx(
                 'flex gap-[10px] items-center h-[36px] px-[10px] cursor-default',
-                findIntegration?.loginExpiresAt &&
-                  dayjs(findIntegration.loginExpiresAt).isBefore(
-                    dayjs().add(7, 'day')
-                  )
+                loginEnd && dayjs(loginEnd).isBefore(dayjs().add(7, 'day'))
                   ? 'text-red-500'
                   : 'text-textItemBlur'
               )}
-              {...(findIntegration?.loginExpiresAt
+              {...(loginEnd
                 ? {
                     'data-tooltip-id': 'tooltip',
                     'data-tooltip-content': t(

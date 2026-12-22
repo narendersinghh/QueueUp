@@ -13,6 +13,7 @@ export const Null: FC<{
   onSave: (data: any) => Promise<void>;
   existingId: string[];
   connectedId?: string[];
+  brokenId?: string[];
 }> = () => null;
 export const ContinueProvider: FC = () => {
   const { mutate } = useSWRConfig();
@@ -68,6 +69,9 @@ export const ContinueProvider: FC = () => {
       connected={integrations
         .filter((p: any) => p.identifier === added)
         .map((p: any) => p.internalId)}
+      broken={integrations
+        .filter((p: any) => p.identifier === added && p.refreshNeeded)
+        .map((p: any) => p.internalId)}
       provider={Provider}
     />
   );
@@ -80,6 +84,7 @@ const ModalContent: FC<{
   closeModal: () => void;
   integrations: string[];
   connected: string[];
+  broken: string[];
 }> = ({
   continueId,
   added,
@@ -87,6 +92,7 @@ const ModalContent: FC<{
   closeModal,
   integrations,
   connected,
+  broken,
 }) => {
   const fetch = useFetch();
   const toaster = useToaster();
@@ -145,6 +151,7 @@ const ModalContent: FC<{
         onSave={onSave}
         existingId={integrations}
         connectedId={connected}
+        brokenId={broken}
       />
     </IntegrationContext.Provider>
   );
@@ -156,6 +163,7 @@ const ContinueModal: FC<{
   provider: any;
   integrations: string[];
   connected: string[];
+  broken: string[];
   refreshList: () => void;
 }> = (props) => {
   const modals = useModals();

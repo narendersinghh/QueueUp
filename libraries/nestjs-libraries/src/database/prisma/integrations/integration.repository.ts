@@ -223,6 +223,7 @@ export class IntegrationRepository {
         rootInternalId: true,
         refreshToken: true,
         tokenExpiration: true,
+        refreshTokenExpiration: true,
         scopes: true,
       },
     });
@@ -286,7 +287,10 @@ export class IntegrationRepository {
         // copied the way it is stored, and with the root even when empty: the
         // previous login's refresh token must not stay under the new root
         ...(fresh?.refreshToken || fresh?.rootInternalId
-          ? { refreshToken: fresh.refreshToken }
+          ? {
+              refreshToken: fresh.refreshToken,
+              refreshTokenExpiration: fresh.refreshTokenExpiration,
+            }
           : {}),
         ...(fresh?.tokenExpiration
           ? { tokenExpiration: fresh.tokenExpiration }
@@ -465,10 +469,11 @@ export class IntegrationRepository {
       },
       select: {
         internalId: true,
+        refreshNeeded: true,
       },
     });
 
-    return connected.map((p) => p.internalId);
+    return connected;
   }
 
   async getIntegrationByInternalId(org: string, internalId: string) {
@@ -561,7 +566,8 @@ export class IntegrationRepository {
     timezone?: number,
     customInstanceDetails?: string,
     rootInternalId?: string,
-    expectedRootInternalId?: string | null
+    expectedRootInternalId?: string | null,
+    refreshExpiresIn?: number
   ) {
     token = await this._encryptionService.encrypt(token);
     refreshToken = await this._encryptionService.encrypt(refreshToken);
@@ -594,6 +600,14 @@ export class IntegrationRepository {
     const rootChanges =
       !!previous && !!movesTo && previous.rootInternalId !== movesTo;
 
+    // when the refresh token itself ends: a new login states it or has none,
+    // a renewal that doesn't state it keeps the stored date
+    const refreshTokenExpiration = refreshExpiresIn
+      ? { refreshTokenExpiration: new Date(Date.now() + refreshExpiresIn * 1000) }
+      : expectedRootInternalId === undefined
+      ? { refreshTokenExpiration: null as Date | null }
+      : {};
+
     const update: Prisma.IntegrationUncheckedUpdateInput = {
       ...(additionalSettings
         ? { additionalSettings: JSON.stringify(additionalSettings) }
@@ -613,7 +627,7 @@ export class IntegrationRepository {
       // channel moves to another login: the previous login's refresh token
       // would keep renewing its tokens under the new login's root
       ...(refreshToken || rootChanges || providerChanges
-        ? { refreshToken }
+        ? { refreshToken, ...refreshTokenExpiration }
         : {}),
       ...(expiresIn
         ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
@@ -652,6 +666,7 @@ export class IntegrationRepository {
         data: {
           token,
           refreshToken,
+          ...refreshTokenExpiration,
           refreshNeeded: false,
           ...(expiresIn
             ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
@@ -705,6 +720,7 @@ export class IntegrationRepository {
         ...(picture ? { picture } : {}),
         inBetweenSteps: isBetweenSteps,
         refreshToken,
+        ...refreshTokenExpiration,
         ...(expiresIn
           ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
           : {}),
@@ -752,7 +768,8 @@ export class IntegrationRepository {
   // Login expiry warnings: active channels that need a person to log in
   // again. Either flagged recently (refreshNeeded), or their login expires in
   // the next days and nothing refreshes it: the provider is not one that
-  // refreshes by itself and the channel has no refresh token to use.
+  // refreshes by itself and the channel has no refresh token to use, or its
+  // refresh token ends too.
   private loginExpiryWhere(
     selfRefreshing: string[],
     expiresBefore: Date
@@ -768,11 +785,26 @@ export class IntegrationRepository {
       providerIdentifier: {
         notIn: selfRefreshing,
       },
-      tokenExpiration: {
-        gt: new Date(),
-        lte: expiresBefore,
-      },
-      OR: [{ refreshToken: null }, { refreshToken: '' }],
+      OR: [
+        {
+          tokenExpiration: {
+            gt: new Date(),
+            lte: expiresBefore,
+          },
+          OR: [
+            { refreshToken: null },
+            { refreshToken: '' },
+            { refreshTokenExpiration: { lte: new Date() } },
+          ],
+        },
+        // the refresh token itself ends: nothing renews the login after it
+        {
+          refreshTokenExpiration: {
+            gt: new Date(),
+            lte: expiresBefore,
+          },
+        },
+      ],
     };
   }
 
@@ -812,6 +844,7 @@ export class IntegrationRepository {
         customName: true,
         providerIdentifier: true,
         tokenExpiration: true,
+        refreshTokenExpiration: true,
         customer: {
           select: {
             id: true,
@@ -874,6 +907,10 @@ export class IntegrationRepository {
         NOT: {
           refreshToken: null,
         },
+        OR: [
+          { refreshTokenExpiration: null },
+          { refreshTokenExpiration: { gt: new Date() } },
+        ],
       },
       select: {
         id: true,

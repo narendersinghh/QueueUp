@@ -180,6 +180,8 @@ export abstract class SocialAbstract {
     | {
         type: 'refresh-token' | 'bad-body' | 'retry' | 'disconnect';
         value: string;
+        // a rate limit that a retry in a few seconds can't pass (a daily one)
+        final?: boolean;
       }
     | undefined {
     return undefined;
@@ -703,10 +705,11 @@ export abstract class SocialAbstract {
     const handleError = this.handleErrors(json || '{}', request.status);
 
     if (
-      request.status === 429 ||
-      (request.status === 500 && !handleError) ||
-      json.includes('rate_limit_exceeded') ||
-      json.includes('Rate limit')
+      !handleError?.final &&
+      (request.status === 429 ||
+        (request.status === 500 && !handleError) ||
+        json.includes('rate_limit_exceeded') ||
+        json.includes('Rate limit'))
     ) {
       await timer(5000);
       return this.fetch(

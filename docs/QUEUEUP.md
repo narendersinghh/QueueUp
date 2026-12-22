@@ -29,6 +29,7 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram without a Facebook Page | The **Instagram** App ID and secret of the Meta app (*API setup with Instagram login → Business login settings*), not its Facebook App ID. See section 4.1 |
 | `INSTAGRAM_CONFIG_ID` | Optional | Switches Instagram without a Facebook Page to Meta's Unified Login: the ID of its configuration. Then needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` instead. See section 4.1 |
 | `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back Postiz's old behaviour (personal app also asks for organization scopes). Leave it unset |
+| `LINKEDIN_PAGE_DAILY_CALLS` | Optional | The daily API call limit of the Page app, for Setup check. Unset: 500 per app and 100 per login (Development tier). Set the app's own limit (LinkedIn Developer portal → Analytics) after the Standard tier is approved |
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
 

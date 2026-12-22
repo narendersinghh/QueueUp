@@ -18,7 +18,10 @@ import { ApiTags } from '@nestjs/swagger';
 import { NotEnoughScopesFilter } from '@gitroom/nestjs-libraries/integrations/integration.missing.scopes';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { AuthTokenDetails } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { NotEnoughScopes } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import {
+  BadBody,
+  NotEnoughScopes,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import {
   AuthorizationActions,
   Sections,
@@ -111,6 +114,7 @@ export class NoAuthIntegrationsController {
       accessToken,
       expiresIn,
       refreshToken,
+      refreshExpiresIn,
       id,
       name,
       picture,
@@ -157,6 +161,7 @@ export class NoAuthIntegrationsController {
               ...newAuth,
               refreshToken: auth.refreshToken,
               expiresIn: auth.expiresIn,
+              refreshExpiresIn: auth.refreshExpiresIn,
               scopes: auth.scopes,
             });
           } catch (err: any) {
@@ -247,7 +252,8 @@ export class NoAuthIntegrationsController {
       } catch (err) {
         console.log('Failed to fetch pages:', err);
         throw new NotEnoughScopes(
-          err instanceof NotEnoughScopes
+          err instanceof NotEnoughScopes ||
+            (err instanceof BadBody && err.message !== 'Unknown Error')
             ? err.message
             : 'We could not load the pages or accounts of this channel right now, please try connecting it again in a few minutes'
         );
@@ -335,7 +341,9 @@ export class NoAuthIntegrationsController {
           (integrationProvider.oneTimeToken &&
           !(refresh && integrationProvider.reConnect)
             ? String(id)
-            : undefined)
+            : undefined),
+        undefined,
+        refreshExpiresIn
       );
 
     // a connect link made for a client adds the channel to that client
@@ -420,7 +428,7 @@ export class NoAuthIntegrationsController {
       !!(await ioRedis
         .get(`connectLinkCustomer:${createUpdate.id}`)
         .catch((): null => null));
-    const connectedIds = fromLink
+    const connected = fromLink
       ? []
       : await this._integrationService
           .connectedInternalIds(
@@ -428,13 +436,16 @@ export class NoAuthIntegrationsController {
             integration,
             pages.map((page) => String(page?.id))
           )
-          .catch((): string[] => []);
+          .catch((): { internalId: string; refreshNeeded: boolean }[] => []);
 
     return {
       ...safeIntegration,
       onboarding: onboarding === 'true',
       pages,
-      connectedIds,
+      connectedIds: connected.map((p) => p.internalId),
+      brokenIds: connected
+        .filter((p) => p.refreshNeeded)
+        .map((p) => p.internalId),
       ...(returnURL ? { returnURL } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };

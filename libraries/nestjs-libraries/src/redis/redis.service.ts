@@ -32,6 +32,17 @@ class MockRedis {
     return 1;
   }
 
+  async hincrby(key: string, field: string, by: number) {
+    const hash = this.data.get(key) || {};
+    hash[field] = String(Number(hash[field] || 0) + by);
+    this.data.set(key, hash);
+    return Number(hash[field]);
+  }
+
+  async hgetall(key: string) {
+    return this.data.get(key) || {};
+  }
+
   // Add other Redis methods as needed for your tests
 }
 

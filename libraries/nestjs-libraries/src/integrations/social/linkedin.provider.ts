@@ -1,4 +1,5 @@
 import {
+  AppUsage,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
@@ -20,11 +21,31 @@ import {
 import { Integration } from '@prisma/client';
 import { PostPlug } from '@gitroom/helpers/decorators/post.plug';
 import { LinkedinDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/linkedin.dto';
+import { JSDOM } from 'jsdom';
+import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import imageToPDF from 'image-to-pdf';
 import { Readable } from 'stream';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { createHash } from 'crypto';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
+
+// The API version (YYYYMM) of every LinkedIn call. LinkedIn shuts a version
+// down about a year after its release: 202611 ends on November 16, 2027.
+// Read the breaking changes before moving it:
+// https://learn.microsoft.com/en-us/linkedin/marketing/integrations/recent-changes
+export const LINKEDIN_VERSION = '202611';
+
+type LinkedinPoll = {
+  question: string;
+  options: { text: string }[];
+  settings: { duration: string };
+};
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost - keep it small JSON (media urns and the post content, never
@@ -36,6 +57,13 @@ type LinkedinPendingData = {
   isPdf: boolean;
   pdfTitle?: string;
   mediaIds: string[];
+  // Alt text per media, in the order of mediaIds
+  alts?: string[];
+  // The link card (its picture is the first media) or the poll of the post
+  article?: { source: string; title: string; description?: string };
+  poll_content?: LinkedinPoll;
+  // Audience of a Page post
+  target?: Record<string, string[]>;
   // Media whose processing status can be read via GET: videos for every token,
   // images/documents only for organization tokens.
   poll: { urn: string; endpoint: 'videos' | 'images' | 'documents' }[];
@@ -55,7 +83,7 @@ type LinkedinPendingData = {
 };
 
 @Rules(
-  'LinkedIn can have maximum one attachment when selecting video, when choosing a carousel on LinkedIn minimum amount of attachment must be two, and only pictures, if uploading a video, LinkedIn can have only one attachment'
+  'LinkedIn can have maximum one attachment when selecting video, when choosing a carousel on LinkedIn minimum amount of attachment must be two, and only pictures, if uploading a video, LinkedIn can have only one attachment. A poll has no attachments, a link card has at most one image'
 )
 export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   identifier = 'linkedin';
@@ -94,6 +122,17 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     vals: any
   ): Promise<string | true> {
     const [firstPost, ...restPosts] = posts ?? [];
+
+    if (vals?.attachment === 'poll' && firstPost?.length) {
+      return 'A LinkedIn poll cannot have images or videos.';
+    }
+    if (
+      vals?.attachment === 'link' &&
+      ((firstPost?.length ?? 0) > 1 ||
+        firstPost?.some((p) => (p?.path?.indexOf?.('mp4') ?? -1) > -1))
+    ) {
+      return 'A LinkedIn link card can have one image and no video.';
+    }
 
     if (
       this.assetBoolean(vals?.post_as_images_carousel) &&
@@ -139,11 +178,134 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  // LinkedIn's daily limits of the app and of one login (a person), null when
+  // LinkedIn doesn't publish them
+  protected dailyCalls(): { app: number | null; member: number | null } {
+    return { app: 100000, member: 150 };
+  }
+
+  private usageKey() {
+    return `linkedin_calls:${this.clientId}:${dayjs
+      .utc()
+      .format('YYYY-MM-DD')}`;
+  }
+
+  // LinkedIn has no endpoint for the usage of an app, so its calls are counted
+  // here, per app and login, until midnight UTC when LinkedIn resets them.
+  // Never fails or delays a call.
+  private countCall(url: string, options: RequestInit) {
+    if (!url.startsWith('https://api.linkedin.com/')) {
+      return;
+    }
+    const login = createHash('sha256')
+      .update(String((options.headers as any)?.Authorization || ''))
+      .digest('hex')
+      .slice(0, 16);
+    const key = this.usageKey();
+    Promise.all([
+      ioRedis.hincrby(key, 'app', 1),
+      ioRedis.hincrby(key, login, 1),
+      ioRedis.expire(key, 86400 * 2),
+    ]).catch(() => {});
+  }
+
+  // every retry goes through here again, so it is counted too
+  override async fetch(
+    ...args: Parameters<SocialAbstract['fetch']>
+  ): Promise<Response> {
+    this.countCall(args[0], args[1] || {});
+    return super.fetch(...args);
+  }
+
+  // A plain call without the retries of this.fetch: the caller reads the
+  // answer whatever its status, except for a reached daily limit
+  protected async request(url: string, options: RequestInit) {
+    this.countCall(url, options);
+    const response = await fetch(url, options);
+    if (response.status === 429) {
+      const body = await response.text();
+      throw new BadBody(
+        this.identifier,
+        body,
+        '{}',
+        this.handleErrors(body, 429)?.value || 'LinkedIn rate limit reached'
+      );
+    }
+    return response;
+  }
+
+  // Settings > Setup check
+  async appUsage(): Promise<AppUsage[]> {
+    const { app: appLimit, member: memberLimit } = this.dailyCalls();
+    const { app, ...logins } = await ioRedis.hgetall(this.usageKey());
+    const line = (
+      label: string,
+      count: number,
+      limit: number | null,
+      note?: string
+    ): AppUsage => ({
+      label,
+      value: limit ? `${count} of ${limit}` : String(count),
+      ...(limit
+        ? {
+            level:
+              count >= limit
+                ? 'danger'
+                : count >= limit * 0.75
+                ? 'warning'
+                : 'ok',
+          }
+        : {}),
+      ...(note ? { note } : {}),
+    });
+
+    return [
+      line(
+        'API calls today, whole app',
+        Number(app || 0),
+        appLimit,
+        'Counted by QueueUp since midnight UTC, when LinkedIn resets its limits. Calls made with the same app outside QueueUp are not included'
+      ),
+      line(
+        'API calls today, busiest login',
+        Math.max(0, ...Object.values(logins).map(Number)),
+        memberLimit
+      ),
+    ];
+  }
+
   override handleErrors(
-    body: string
+    body: string,
+    status = 0
   ):
-    | { type: 'refresh-token' | 'bad-body' | 'retry'; value: string }
+    | {
+        type: 'refresh-token' | 'bad-body' | 'retry';
+        value: string;
+        final?: boolean;
+      }
     | undefined {
+    // "Resource level throttle APPLICATION_AND_MEMBER DAY limit for calls to
+    // this resource is reached": it lasts until midnight UTC, a retry only
+    // uses more calls
+    if (status === 429 && /\bDAY\b|daily/i.test(body)) {
+      return {
+        type: 'bad-body',
+        value: `LinkedIn's daily limit of API calls is reached${
+          /APPLICATION(?!_AND_MEMBER)/.test(body)
+            ? ' for the whole app'
+            : ' for this login'
+        }. It resets at midnight UTC, please try again after that`,
+        final: true,
+      };
+    }
+
+    if (status === 429) {
+      return {
+        type: 'bad-body',
+        value: 'LinkedIn is limiting the calls right now, please try again later',
+      };
+    }
+
     if (body.indexOf('Unable to obtain activity') > -1) {
       return {
         type: 'retry',
@@ -173,16 +335,14 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   // OpenID profile when granted, else /v2/me (r_basicprofile) - a Community
   // Management only app has no OpenID. A missing scope never fails the connect.
   protected async loadProfile(accessToken: string) {
-    const headers = { Authorization: `Bearer ${accessToken}` };
-    const userinfo = await (
-      await fetch('https://api.linkedin.com/v2/userinfo', { headers })
-    )
-      .json()
-      .catch(() => ({}));
-
-    const me = await (await fetch('https://api.linkedin.com/v2/me', { headers }))
-      .json()
-      .catch(() => ({}));
+    // the token is good at this point: a refused read (also a reached daily
+    // limit) must not fail the login or its renewal
+    const read = (url: string) =>
+      this.request(url, { headers: { Authorization: `Bearer ${accessToken}` } })
+        .then((response) => response.json())
+        .catch((): any => ({}));
+    const userinfo = await read('https://api.linkedin.com/v2/userinfo');
+    const me = await read('https://api.linkedin.com/v2/me');
 
     return {
       id: (userinfo?.sub || me?.id) as string,
@@ -202,6 +362,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       access_token: accessToken,
       refresh_token: refreshToken,
       expires_in,
+      refresh_token_expires_in: refreshExpiresIn,
       error_description,
     } = await (
       await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
@@ -236,6 +397,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       // LinkedIn keeps the same refresh token (its own expiry doesn't move)
       refreshToken: refreshToken || refresh_token,
       expiresIn: expires_in,
+      refreshExpiresIn,
       name,
       picture: picture || '',
       username,
@@ -278,6 +440,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       access_token: accessToken,
       expires_in: expiresIn,
       refresh_token: refreshToken,
+      refresh_token_expires_in: refreshExpiresIn,
       scope,
     } = await (
       await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
@@ -300,6 +463,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       accessToken,
       refreshToken,
       expiresIn,
+      refreshExpiresIn,
       name,
       picture,
       username,
@@ -317,14 +481,14 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     }
 
     const { elements } = await (
-      await fetch(
+      await this.request(
         `https://api.linkedin.com/v2/organizations?q=vanityName&vanityName=${getCompanyVanity[1]}`,
         {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             Authorization: `Bearer ${token}`,
           },
         }
@@ -381,7 +545,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
           headers: {
             'Content-Type': 'application/json',
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             Authorization: `Bearer ${accessToken}`,
           },
           body: JSON.stringify({
@@ -429,7 +593,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
             method: 'PUT',
             headers: {
               'X-Restli-Protocol-Version': '2.0.0',
-              'LinkedIn-Version': '202601',
+              'LinkedIn-Version': LINKEDIN_VERSION,
               Authorization: `Bearer ${accessToken}`,
               'Content-Type': 'application/octet-stream',
             },
@@ -453,7 +617,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
           method: 'PUT',
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             Authorization: `Bearer ${accessToken}`,
             ...(isPdf ? { 'Content-Type': 'application/pdf' } : {}),
           },
@@ -481,7 +645,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
           }),
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'Content-Type': 'application/json',
             Authorization: `Bearer ${accessToken}`,
           },
@@ -534,7 +698,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
           method: 'GET',
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_VERSION,
             'Content-Type': 'application/json',
             Authorization: `Bearer ${accessToken}`,
           },
@@ -769,17 +933,129 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     return await (keepFormat ? pipeline : pipeline.toFormat('jpeg')).toBuffer();
   }
 
-  private buildPostContent(isPdf: boolean, mediaIds: string[], pdfTitle?: string) {
+  // Title, description and picture of a page, for the link card: LinkedIn does
+  // not read them itself. A page that can't be read gives none.
+  private async loadLinkPreview(url: string) {
+    try {
+      const response = await fetch(url, {
+        // @ts-ignore - undici-only option; blocks SSRF to internal IPs
+        dispatcher: getSsrfSafeDispatcher(),
+        signal: AbortSignal.timeout(15000),
+      });
+      const { document } = new JSDOM(await response.text(), { url }).window;
+      const meta = (name: string) =>
+        document
+          .querySelector(`meta[property="${name}"],meta[name="${name}"]`)
+          ?.getAttribute('content')
+          ?.trim() || '';
+      const image = meta('og:image') || meta('twitter:image');
+      return {
+        title: meta('og:title') || document.title?.trim() || '',
+        description: meta('og:description') || meta('description'),
+        image: image ? new URL(image, url).toString() : '',
+      };
+    } catch (err) {
+      return { title: '', description: '', image: '' };
+    }
+  }
+
+  // The link card, and the first post with the picture of the card as its
+  // media: the attached image, else the one of the page
+  private async prepareLinkCard(post: PostDetails<LinkedinDto>) {
+    const { link_url, link_title, link_description } = post.settings;
+    const source = link_url!;
+    const preview =
+      link_title && link_description && post.media?.length
+        ? { title: '', description: '', image: '' }
+        : await this.loadLinkPreview(source);
+
+    let media = post.media || [];
+    if (!media.length && preview.image) {
+      const buffer = await this.prepareMediaBuffer(preview.image).catch(
+        (): null => null
+      );
+      media = buffer
+        ? [{ type: 'image' as const, path: 'link.jpg', buffer } as any]
+        : [];
+    }
+
+    const description = link_description || preview.description;
+    return {
+      post: { ...post, media },
+      article: {
+        source,
+        title: (link_title || preview.title || new URL(source).hostname).slice(
+          0,
+          400
+        ),
+        ...(description ? { description: description.slice(0, 4000) } : {}),
+      },
+    };
+  }
+
+  // Only a Page can target its post
+  private buildTarget(
+    settings: LinkedinDto | undefined,
+    type: 'company' | 'personal'
+  ) {
+    if (type !== 'company') {
+      return undefined;
+    }
+    const target = {
+      geoLocations: (settings?.target_locations || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => `urn:li:geo:${p}`),
+      seniorities: (settings?.target_seniorities || []).map(
+        (p) => `urn:li:seniority:${p}`
+      ),
+      jobFunctions: (settings?.target_functions || []).map(
+        (p) => `urn:li:function:${p}`
+      ),
+    };
+    const used = Object.entries(target).filter(([, urns]) => urns.length);
+    return used.length ? Object.fromEntries(used) : undefined;
+  }
+
+  private buildPostContent({
+    isPdf,
+    mediaIds,
+    pdfTitle,
+    alts,
+    article,
+    poll_content,
+  }: LinkedinPendingData) {
+    if (poll_content) {
+      return { content: { poll: poll_content } };
+    }
+
+    if (article) {
+      return {
+        content: {
+          article: {
+            ...article,
+            ...(mediaIds[0] ? { thumbnail: mediaIds[0] } : {}),
+          },
+        },
+      };
+    }
+
     if (mediaIds.length === 0) {
       return {};
     }
+
+    const image = (id: string, index: number) => ({
+      id,
+      ...(alts?.[index] ? { altText: alts[index] } : {}),
+    });
 
     if (mediaIds.length === 1) {
       return {
         content: {
           media: {
             ...(isPdf ? { title: pdfTitle || 'slides' } : {}),
-            id: mediaIds[0],
+            ...image(mediaIds[0], 0),
           },
         },
       };
@@ -788,60 +1064,43 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     return {
       content: {
         multiImage: {
-          images: mediaIds.map((id) => ({ id })),
+          images: mediaIds.map(image),
         },
       },
     };
   }
 
-  private createLinkedInPostPayload(
-    id: string,
-    type: 'company' | 'personal',
-    message: string,
-    mediaIds: string[],
-    isPdf: boolean,
-    pdfTitle?: string
-  ) {
+  private createLinkedInPostPayload(data: LinkedinPendingData) {
     const author =
-      type === 'personal' ? `urn:li:person:${id}` : `urn:li:organization:${id}`;
+      data.postType === 'personal'
+        ? `urn:li:person:${data.authorId}`
+        : `urn:li:organization:${data.authorId}`;
 
     return {
       author,
-      commentary: this.fixText(message),
+      commentary: this.fixText(data.message),
       visibility: 'PUBLIC',
       distribution: {
         feedDistribution: 'MAIN_FEED',
-        targetEntities: [] as string[],
+        targetEntities: data.target ? [data.target] : [],
         thirdPartyDistributionChannels: [] as string[],
       },
-      ...this.buildPostContent(isPdf, mediaIds, pdfTitle),
+      ...this.buildPostContent(data),
       lifecycleState: 'PUBLISHED',
       isReshareDisabledByAuthor: false,
     };
   }
 
   private async createMainPost(
-    authorId: string,
     accessToken: string,
-    message: string,
-    mediaIds: string[],
-    type: 'company' | 'personal',
-    isPdf: boolean,
-    pdfTitle?: string
+    data: LinkedinPendingData
   ): Promise<string> {
-    const postPayload = this.createLinkedInPostPayload(
-      authorId,
-      type,
-      message,
-      mediaIds,
-      isPdf,
-      pdfTitle
-    );
+    const postPayload = this.createLinkedInPostPayload(data);
 
     const response = await this.fetch(`https://api.linkedin.com/rest/posts`, {
       method: 'POST',
       headers: {
-        'LinkedIn-Version': '202601',
+        'LinkedIn-Version': LINKEDIN_VERSION,
         'X-Restli-Protocol-Version': '2.0.0',
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
@@ -878,9 +1137,9 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       {
         method: 'POST',
         headers: {
-        'LinkedIn-Version': '202306',
-        'X-Restli-Protocol-Version': '2.0.0',
-        'Content-Type': 'application/json',
+          'LinkedIn-Version': LINKEDIN_VERSION,
+          'X-Restli-Protocol-Version': '2.0.0',
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
@@ -893,8 +1152,9 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       }
     );
 
+    // the thread the comment is on, not every version answers it
     const { object } = await response.json();
-    return object;
+    return object || parentPostId;
   }
 
   private createPostResponse(
@@ -933,7 +1193,14 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       );
     }
 
-    const [processedFirstPost] = processedPostDetails;
+    const link =
+      firstPost.settings?.attachment === 'link'
+        ? await this.prepareLinkCard(firstPost)
+        : undefined;
+    const isPoll = firstPost.settings?.attachment === 'poll';
+    const target = this.buildTarget(firstPost.settings, type);
+
+    const processedFirstPost = link?.post || processedPostDetails[0];
 
     // Upload the media now; the asynchronous processing wait moves to
     // checkPostStatus and the post itself is only created by finalizePost, so
@@ -960,6 +1227,31 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
             ? { pdfTitle: firstPost.settings?.carousel_name || 'slides' }
             : {}),
           mediaIds: (mediaUploads[processedFirstPost.id] || []).filter(Boolean),
+          // images only: a video and the PDF of a carousel have none
+          ...(!isPdf && processedFirstPost.media?.some((p) => p.alt)
+            ? {
+                alts: processedFirstPost.media.map((p) =>
+                  hasExtension(p.path, 'mp4')
+                    ? ''
+                    : (p.alt || '').slice(0, 4086)
+                ),
+              }
+            : {}),
+          ...(link ? { article: link.article } : {}),
+          ...(isPoll
+            ? {
+                poll_content: {
+                  question: firstPost.settings.poll_question!,
+                  options: (firstPost.settings.poll_options || []).map(
+                    (text) => ({ text })
+                  ),
+                  settings: {
+                    duration: firstPost.settings.poll_duration || 'THREE_DAYS',
+                  },
+                },
+              }
+            : {}),
+          ...(target ? { target } : {}),
           poll,
           graceChecks,
         } as LinkedinPendingData,
@@ -1102,15 +1394,10 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       };
     }
 
-    const mainPostId = await this.createMainPost(
-      pendingData.authorId,
-      accessToken,
-      pendingData.message,
-      (pendingData.mediaIds || []).filter(Boolean),
-      pendingData.postType,
-      pendingData.isPdf,
-      pendingData.pdfTitle
-    );
+    const mainPostId = await this.createMainPost(accessToken, {
+      ...pendingData,
+      mediaIds: (pendingData.mediaIds || []).filter(Boolean),
+    });
 
     return {
       status: 'completed',
@@ -1212,12 +1499,12 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     accessToken: string,
     postId: string
   ): Promise<boolean> {
-    const response = await fetch(
+    const response = await this.request(
       `https://api.linkedin.com/rest/posts/${encodeURIComponent(postId)}`,
       {
         method: 'DELETE',
         headers: {
-          'LinkedIn-Version': '202601',
+          'LinkedIn-Version': LINKEDIN_VERSION,
           'X-Restli-Protocol-Version': '2.0.0',
           'X-RestLi-Method': 'DELETE',
           Authorization: `Bearer ${accessToken}`,
@@ -1305,7 +1592,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
       headers: {
         'X-Restli-Protocol-Version': '2.0.0',
         'Content-Type': 'application/json',
-        'LinkedIn-Version': '202601',
+        'LinkedIn-Version': LINKEDIN_VERSION,
         Authorization: `Bearer ${integration.token}`,
       },
     });
@@ -1330,7 +1617,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
             headers: {
               'X-Restli-Protocol-Version': '2.0.0',
               'Content-Type': 'application/json',
-              'LinkedIn-Version': '202601',
+              'LinkedIn-Version': LINKEDIN_VERSION,
               Authorization: `Bearer ${token}`,
             },
           }

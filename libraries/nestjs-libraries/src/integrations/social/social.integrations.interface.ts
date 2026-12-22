@@ -111,6 +111,7 @@ export type AuthTokenDetails = {
   accessToken: string; // The obtained access token
   refreshToken?: string; // The refresh token, if applicable
   expiresIn?: number; // The duration in seconds for which the access token is valid
+  refreshExpiresIn?: number; // Seconds until the refresh token itself ends, when the platform reports it
   picture?: string;
   username: string;
   scopes?: string[]; // The permissions the user granted, when the platform reports them
@@ -304,6 +305,10 @@ export interface SocialProvider
   // A daily limit of the server's app the platform doesn't report: Setup
   // check counts the posts sent to the platform in the last 24 hours
   dailyPostQuota?: { limit: number; note: string };
+  // How long analytics are kept before the platform is asked again (default
+  // one hour), for platforms with few calls a day. The last ones are shown
+  // when a load fails
+  analyticsCacheSeconds?: number;
   oneTimeToken?: boolean;
   isBetweenSteps: boolean;
   pageRequiredToPost?: boolean;

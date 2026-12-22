@@ -50,7 +50,8 @@ export class RefreshIntegrationService {
       undefined,
       undefined,
       // stored only if no reconnect moved the channel meanwhile
-      integration.rootInternalId
+      integration.rootInternalId,
+      refresh.refreshExpiresIn
     );
 
     return refresh;
@@ -130,6 +131,14 @@ export class RefreshIntegrationService {
             expiresIn: Math.floor(
               (stored.tokenExpiration.getTime() - Date.now()) / 1000
             ),
+            ...(stored.refreshTokenExpiration
+              ? {
+                  refreshExpiresIn: Math.floor(
+                    (stored.refreshTokenExpiration.getTime() - Date.now()) /
+                      1000
+                  ),
+                }
+              : {}),
           };
         }
         if (attempt < 2) {

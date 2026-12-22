@@ -24,6 +24,8 @@ export interface ContinueProviderProps {
   // already channels of this provider: shown as connected, picking one
   // reconnects that channel instead of adding another
   connectedId?: string[];
+  // the connected ones that lost their login
+  brokenId?: string[];
   initialData?: any[];
   isSaving?: boolean;
   // Shows a "Back to Postiz" button in the empty state — used by the
@@ -78,8 +80,15 @@ export function withContinueProvider<TItem, TSelection>(
   } = config;
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
-    const { onSave, existingId, connectedId, initialData, isSaving, onBack } =
-      props;
+    const {
+      onSave,
+      existingId,
+      connectedId,
+      brokenId,
+      initialData,
+      isSaving,
+      onBack,
+    } = props;
     const call = useCustomProviderFunction();
     const t = useT();
     const [selection, setSelection] = useState<TSelection | null>(null);
@@ -148,6 +157,25 @@ export function withContinueProvider<TItem, TSelection>(
       );
     }, [resolvedData, existingId]);
 
+    const brokenItems = useMemo(
+      () =>
+        filteredData.filter(
+          (item) =>
+            !getDisabledMessage?.(item) && !!brokenId?.includes(getItemId(item))
+        ),
+      [filteredData, brokenId]
+    );
+
+    // adds the broken channels to what is already picked
+    const selectBroken = useCallback(() => {
+      setPicked((list) => [
+        ...list,
+        ...brokenItems
+          .filter((item) => !list.some((value) => isSelected(item, value)))
+          .map(getSelectionValue),
+      ]);
+    }, [brokenItems]);
+
     const hasDisabled = useMemo(
       () => filteredData.some((item) => !!getDisabledMessage?.(item)),
       [filteredData]
@@ -198,12 +226,29 @@ export function withContinueProvider<TItem, TSelection>(
               )}
             </div>
           )}
+          {multiple && !!brokenItems.length && (
+            <div className="mt-[8px]">
+              <Button
+                type="button"
+                secondary={true}
+                disabled={
+                  isSaving || brokenItems.every((item) => selected(item))
+                }
+                onClick={selectBroken}
+              >
+                {`${t('select_all_broken', 'Select all broken')} (${
+                  brokenItems.length
+                })`}
+              </Button>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-3 mobile:grid-cols-2 justify-items-center select-none cursor-pointer gap-[10px]">
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
             const connected =
               !disabled && !!connectedId?.includes(getItemId(item));
+            const broken = connected && !!brokenId?.includes(getItemId(item));
             return (
               <div
                 key={getItemId(item)}
@@ -223,14 +268,24 @@ export function withContinueProvider<TItem, TSelection>(
                   <div className="flex justify-center">
                     <span
                       className={clsx(
-                        'h-[22px] px-[8px] mobile:px-[5px] rounded-full text-[12px] font-[600] flex items-center gap-[4px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        'h-[22px] px-[8px] mobile:px-[5px] rounded-full text-[12px] font-[600] flex items-center gap-[4px]',
+                        broken
+                          ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       )}
                       data-tooltip-id="tooltip"
                       data-tooltip-place="bottom"
-                      data-tooltip-content={t(
-                        'already_connected_tooltip',
-                        'Already a channel in this workspace. Selecting it reconnects that channel instead of adding a new one.'
-                      )}
+                      data-tooltip-content={
+                        broken
+                          ? t(
+                              'reconnect_needed_tooltip',
+                              'This channel lost its login and cannot publish. Select it to reconnect it.'
+                            )
+                          : t(
+                              'already_connected_tooltip',
+                              'Already a channel in this workspace. Selecting it reconnects that channel instead of adding a new one.'
+                            )
+                      }
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -243,10 +298,16 @@ export function withContinueProvider<TItem, TSelection>(
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <polyline points="20 6 9 17 4 12" />
+                        {broken ? (
+                          <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                        ) : (
+                          <polyline points="20 6 9 17 4 12" />
+                        )}
                       </svg>
-                      <span className="mobile:sr-only">
-                        {t('already_connected', 'Connected')}
+                      <span className={clsx(!broken && 'mobile:sr-only')}>
+                        {broken
+                          ? t('reconnect_needed', 'Reconnect needed')
+                          : t('already_connected', 'Connected')}
                       </span>
                     </span>
                   </div>
