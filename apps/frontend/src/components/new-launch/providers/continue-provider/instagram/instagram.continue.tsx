@@ -71,11 +71,11 @@ export const InstagramContinue = withContinueProvider<
     item.disabledReason === 'not_granted'
       ? {
           caption: {
-            key: 'not_selectable_page_not_granted_to_postiz',
+            key: 'not_selectable_page_not_granted_to_queueup',
             text: 'Not selectable: page not granted to QueueUp',
           },
           tooltip: {
-            key: 'you_did_not_grant_postiz_access_to_this_page',
+            key: 'you_did_not_grant_queueup_access_to_this_page',
             text: 'You did not grant QueueUp access to this Page in the Facebook dialog.\nReconnect the channel, click Edit settings on the Facebook screen, choose to opt in to current Pages only, and tick this Page together with your other connected Pages.',
           },
         }

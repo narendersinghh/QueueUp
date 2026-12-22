@@ -60,8 +60,8 @@ export class LoadToolsService {
   async agent() {
     const tools = await this.loadTools();
     return new Agent({
-      id: 'postiz',
-      name: 'postiz',
+      id: 'queueup',
+      name: 'queueup',
       description:
         'Agent that helps schedule and list social media posts for users',
       instructions: ({ requestContext }) => {

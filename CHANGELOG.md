@@ -4,19 +4,20 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Renamed to QueueUp everywhere:** texts, translation keys, packages, internal names, environment variables and API headers. The old variable and header names still work. In `docker-compose.yaml` the services and containers are named `queueup*`; the volumes and the database keep their names, so no data moves. If you copy the new file over an old one, start it with `docker compose up -d --remove-orphans`.
 - **LinkedIn API version 202611.** One shared constant (`LINKEDIN_VERSION` in `linkedin.provider.ts`) for every call. Version 202601 ends on January 15, 2027, and comments still used 202306.
 - **LinkedIn daily limits:** Settings → System → Setup check shows today's API calls of the app and of the busiest login. Page analytics are kept 6 hours, and the last ones are shown when LinkedIn doesn't answer. A reached daily limit says so, with the time it resets, and is not retried. `LINKEDIN_PAGE_DAILY_CALLS` sets another limit than the Development tier's 500.
 - **LinkedIn login end date:** the end of the refresh token is saved, the channel menu shows "Login renews until ...", and admins are warned 7 days before. Channels connected earlier get the date with their next renewal or reconnect.
 - **LinkedIn posts:** image alt text, link cards (title, description and picture, read from the page when left empty), polls, and an audience for Page posts (location, seniority, job function).
 - **Reconnect several Pages at once:** the page picker marks the ones that need it "Reconnect needed", with a *Select all broken* button.
 - **Fixed: Instagram channels marked to be reconnected by mistake.** The connection check sent Instagram's two stored tokens as one, so the daily check marked every working Instagram channel and their posts failed. It now sends the page token only. After the update, every marked channel is checked once and the mark is removed when its stored login works; no reconnect is needed. *Check connection* also works on a marked channel and removes the mark. Posts that failed meanwhile are not sent again on their own.
-- **Fixed: the Postiz connector's `postsListTool`** answers in pages of 50 (`total`, `page`, `limit`, `hasMore`), as the connector expects.
+- **Fixed: the MCP connector's `postsListTool`** answers in pages of 50 (`total`, `page`, `limit`, `hasMore`), as the connector expects.
 - **Check connection** in each channel's menu checks the login without posting (Facebook Pages, Instagram, LinkedIn, LinkedIn Pages, YouTube, Threads), so Instagram can be checked without a post that can't be deleted. A refused login gets the red reconnect mark. A **daily connection check** does the same for every channel of those platforms, so dead logins are flagged before a post fails.
 - **The platform's real reason for a refused login:** Meta's error code and reason (password changed, login expired, security checkpoint, app removed, …) replace "the platform rejected the login" in *Send test post*, *Check connection*, the disconnect email and *Logs*.
 - **Login expiry in the channel menu:** *Login renews automatically*, *Login expires on <date>* (red within 7 days) or *Login has no end date*.
 - **Several pages at once:** the Facebook, Instagram and LinkedIn Page pickers take more than one page; each becomes its own channel in one login.
 - **Move / add to group** lists the existing clients with *+ New client…*; a name that matches an existing client joins it instead of creating a duplicate, and deleted clients are no longer re-attached.
-- **Postiz MCP connector:** `integrationList` and `postsList` answer in the format the current Postiz connector expects (`reconnectSuggested`, nullable `note` and `integrationPicture`), which fixes "format this connection does not know".
+- **MCP connector:** `integrationList` and `postsList` answer in the format the current connector expects (`reconnectSuggested`, nullable `note` and `integrationPicture`), which fixes "format this connection does not know".
 - **Docs (YouTube):** uploads from an unverified Google project are no longer forced to private (Google, 2 November 2026); YouTube *Posts* tab posts can't be published yet, because Google's new `posts` API is limited to a pilot until 2027 and has no polls or quizzes; QueueUp doesn't send the paid-product-placement declaration Google stopped defaulting on 16 November 2026.
 - **Setup check** (Settings → System, admins): which platforms have their server keys, the missing variable names and the callback URL each platform needs. Platforms without keys are hidden from *Add channel* (admins see them greyed out) and can't be connected; reconnecting an existing channel always works.
 - **Instagram without a Facebook Page:** shown as its own option, with the Meta setup in the docs.
@@ -26,7 +27,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 - **Updates:** *Update now* shows its progress: the current step, the elapsed time and a bar based on the last update's duration. Reloading the page keeps following it. Updates are faster: unchanged dependencies are no longer downloaded again, and the container no longer downloads the Prisma CLI each time it starts.
 - **404 page:** unknown addresses show a QueueUp page with a way back, in your theme.
 - **Delete confirmations** are red, so destructive actions stand out.
-- **Agents / Dev tab:** the CLI steps point the Postiz CLI at your QueueUp server (`POSTIZ_API_URL`) with your API key, instead of `postiz auth:login`, which signs in to the hosted Postiz.
+- **Agents / Dev tab:** the CLI steps point the CLI at your QueueUp server (`POSTIZ_API_URL`) with your API key.
 - **Public post previews** no longer show how the post was created.
 - **Instagram without a Facebook Page:** keeps Instagram Login by default. Meta's docs show it still works for new apps; "Invalid platform app" means `INSTAGRAM_APP_ID` held the Facebook App ID instead of the Instagram App ID (see docs/QUEUEUP.md 4.1). Setting `INSTAGRAM_CONFIG_ID` switches the tile to Meta's Unified Login (log in with Instagram or Facebook, a business system-user token, publishing through `graph.facebook.com`), with `prompt=login` so the Instagram option always shows. Channels keep the login they were connected with. Not tried against a live Meta app yet.
 - **Setup check:** Google My Business shows *Needs extra setup* with the steps (its own callback in the Google OAuth client, Business Profile API approval) instead of *Ready*. The two TikTok platforms are named *TikTok (personal)* and *TikTok Business*. A new *Credits, rate limits and quotas* section shows the X API credit balance, the Meta app's hourly rate-limit use and YouTube uploads in the last 24 hours against Google's default of 100 uploads a day.
@@ -38,12 +39,12 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 - **Channels panel:** channels no longer have their own background inside a client box; client boxes have more padding and more space between them.
 - **Billing can be switched off** with `DISABLE_BILLING=true`, even when Stripe keys are set: no billing pages, menu item, upgrade or trial prompts, every feature unlocked, and the Stripe routes answer 404. Self-hosted installs no longer get "not available in trial mode" or "upgrade" errors for AI video and clipping.
 - **Sentry** stays off unless you set your own `NEXT_PUBLIC_SENTRY_DSN` (checked: nothing was sent before either).
-- **Branding:** the remaining English "Postiz" texts are renamed (FAQ, MCP server name in the client configurations, user agents, browser extension), except the Postiz CLI, which really is Postiz's.
+- **Branding:** the remaining English texts are renamed (FAQ, MCP server name in the client configurations, user agents, browser extension).
 - **Tests:** unit tests (`pnpm test:unit`, run on every push) cover each platform's login link and callback address, the Setup check's missing-key logic and quotas, old X `:o2` tokens and the cleanup of abandoned connects.
 
 ## 0.1.0 (2026-12-07)
 
-The first QueueUp release, built on Postiz v2.26.1 (AGPL-3.0).
+The first QueueUp release, AGPL-3.0.
 
 ### Channels and publishing
 

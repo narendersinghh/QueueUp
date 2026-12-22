@@ -475,7 +475,7 @@ export class NoAuthIntegrationsController {
   }
 
   // The page of a connect link (POST /public/v1/integrations/connect), the
-  // person who opens it may have no Postiz account
+  // person who opens it may have no QueueUp account
   @Get('/public/connect/:token')
   async getConnectLink(@Param('token') token: string) {
     const link = await this._integrationService.getConnectLink(token);

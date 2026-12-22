@@ -1,6 +1,6 @@
 import { ProcessorFailure } from './clipping.processor.interface';
 
-// Contract of the slideshow job of the media service (postiz-uploader
+// Contract of the slideshow job of the media service (its
 // schema/v1, README 4.6): N (image, audio) pairs in, one crossfaded and
 // subtitled mp4 out. Same envelope and failure block as the other jobs.
 export interface SlideshowJob {

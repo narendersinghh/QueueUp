@@ -1,10 +1,10 @@
 # QueueUp setup notes
 
-This covers what changed from Postiz v2.26.1, the new environment variables, and how to move an existing Postiz deployment over.
+This covers the environment variables, the setup of each platform, and how to move an existing deployment over.
 
-## 1. Moving an existing Postiz deployment to QueueUp
+## 1. Moving an existing deployment to QueueUp
 
-QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Postiz deployment works around these with startup patches (a custom compose `command:` that edits files with `sed`, a mounted patch volume, a helper container), those can go away.
+QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your deployment works around these with startup patches (a custom compose `command:` that edits files with `sed`, a mounted patch volume, a helper container), those can go away.
 
 1. Get the image. Pushing to `main` or a `v*` tag runs `.github/workflows/build-image.yml`, which publishes `ghcr.io/<owner>/queueup` (`:edge` from `main`, `:latest` and `:vX.Y.Z` from tags). You can also run it by hand from the Actions tab (workflow_dispatch). If your fork or its package is private, run `docker login ghcr.io` on the server with a GitHub token that has `read:packages`.
 2. Back up the database: `docker exec <postgres container> pg_dump -U <user> <db> > backup.sql`.
@@ -28,8 +28,10 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your Po
 | `LINKEDIN_PAGE_CLIENT_ID` / `LINKEDIN_PAGE_CLIENT_SECRET` | LinkedIn company Pages | A second LinkedIn app with only the *Community Management API* product. Redirect URL: `<FRONTEND_URL>/integrations/social/linkedin-page`. Required to connect a Page: without them *LinkedIn Page* is hidden from *Add channel* (the personal app can't be granted the organization scopes, so LinkedIn would refuse the login). Pages connected through `LINKEDIN_CLIENT_ID` before keep refreshing with it while these are unset |
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram without a Facebook Page | The **Instagram** App ID and secret of the Meta app (*API setup with Instagram login → Business login settings*), not its Facebook App ID. See section 4.1 |
 | `INSTAGRAM_CONFIG_ID` | Optional | Switches Instagram without a Facebook Page to Meta's Unified Login: the ID of its configuration. Then needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` instead. See section 4.1 |
-| `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back Postiz's old behaviour (personal app also asks for organization scopes). Leave it unset |
+| `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back the old behaviour (personal app also asks for organization scopes). Leave it unset |
 | `LINKEDIN_PAGE_DAILY_CALLS` | Optional | The daily API call limit of the Page app, for Setup check. Unset: 500 per app and 100 per login (Development tier). Set the app's own limit (LinkedIn Developer portal → Analytics) after the Standard tier is approved |
+
+The single sign-on variables are named `QUEUEUP_GENERIC_OAUTH`, `QUEUEUP_OAUTH_*` and `NEXT_PUBLIC_QUEUEUP_OAUTH_*`, and the API headers `x-queueup-org` and `x-queueup-include-deleted`. The names from before the rename still work.
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
 
@@ -181,7 +183,7 @@ Every image is also tagged with its ref (`main`, `v1.2.0`) and `sha-<commit>`, t
 A container cannot replace itself, so *Update now* asks [Watchtower](https://containrrr.dev/watchtower/) in HTTP API mode to pull the newer image and recreate the QueueUp container. Without Watchtower, *Update now* shows the commands to run by hand: `docker compose pull && docker compose up -d`.
 
 1. Create a token: `openssl rand -hex 32`, and put it in a `.env` file next to `docker-compose.yaml`: `WATCHTOWER_TOKEN=<token>`.
-2. The `postiz` service already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
+2. The `queueup` service already has `WATCHTOWER_URL: 'http://watchtower:8080'`, `WATCHTOWER_TOKEN: '${WATCHTOWER_TOKEN:-}'` and the label `com.centurylinklabs.watchtower.enable: 'true'`. In an older compose file, add the three.
 3. Start it: `docker compose --profile updater up -d`. The `watchtower` service runs with `--label-enable --http-api-update --cleanup`: it only touches containers with the label, it only updates when QueueUp asks (no periodic polling) and it removes the old image.
 4. Private package: Watchtower needs the registry login. Run `docker login ghcr.io` on the server (a token with `read:packages`) and uncomment the `/root/.docker/config.json:/config.json:ro` volume of the watchtower service.
 5. Open *Settings → Updates* and click *Update now*. The page shows the steps (downloading, restarting, starting the new version), the elapsed time and a bar based on how long the last update took, then reloads by itself. QueueUp keeps running while the image downloads and is down for about a minute while it restarts. You can leave the page or reload it: the update continues on the server and the page picks it up again. If Watchtower finishes without replacing QueueUp, or nothing happens within 20 minutes, check `docker logs watchtower`.
@@ -192,8 +194,8 @@ Watchtower runs `containrrr/watchtower:1.7.1` with `DOCKER_API_VERSION=1.44` (Do
 
 | Variable | Where | Notes |
 |---|---|---|
-| `WATCHTOWER_URL` | postiz | `http://watchtower:8080`. Both must be set for one-click updates |
-| `WATCHTOWER_TOKEN` | postiz | The same value as `WATCHTOWER_HTTP_API_TOKEN` of the watchtower service |
+| `WATCHTOWER_URL` | queueup | `http://watchtower:8080`. Both must be set for one-click updates |
+| `WATCHTOWER_TOKEN` | queueup | The same value as `WATCHTOWER_HTTP_API_TOKEN` of the watchtower service |
 | `WATCHTOWER_HTTP_API_TOKEN` | watchtower | Watchtower does not start its API without it |
 | `QUEUEUP_COMMIT` / `QUEUEUP_VERSION` / `QUEUEUP_BUILT_AT` | image | Set by the build workflow, don't set them by hand |
 
@@ -207,7 +209,7 @@ Under *Advanced* (closed by default): the repository (`narendersinghh/QueueUp` b
 
 ### Security notes
 
-- Watchtower has the Docker socket, which is root on the server. Its API is only on the internal `postiz-network`; don't publish port 8080, and keep the token secret.
+- Watchtower has the Docker socket, which is root on the server. Its API is only on the internal `queueup-network`; don't publish port 8080, and keep the token secret.
 - `--label-enable` keeps it away from the database, Redis and Temporal: only containers with the label are updated, and only when the instance admin clicks *Update now*.
 - An update installs whatever the tracked tag points to. Anyone who can push to `main` (or create a release) can ship code to this server, so protect the branch.
 - Back up the database before updating to a version with database changes: the container runs `prisma db push` on start.

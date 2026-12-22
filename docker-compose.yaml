@@ -1,7 +1,7 @@
 services:
-  postiz:
+  queueup:
     image: ghcr.io/narendersinghh/queueup:edge
-    container_name: postiz
+    container_name: queueup
     restart: always
     labels:
       # lets the watchtower service below update this container (and only it)
@@ -12,8 +12,8 @@ services:
       FRONTEND_URL: 'http://localhost:4007'
       NEXT_PUBLIC_BACKEND_URL: 'http://localhost:4007/api'
       JWT_SECRET: 'random string that is unique to every install - just type random characters here!'
-      DATABASE_URL: 'postgresql://postiz-user:postiz-password@postiz-postgres:5432/postiz-db-local'
-      REDIS_URL: 'redis://postiz-redis:6379'
+      DATABASE_URL: 'postgresql://postiz-user:postiz-password@queueup-postgres:5432/postiz-db-local'
+      REDIS_URL: 'redis://queueup-redis:6379'
       BACKEND_INTERNAL_URL: 'http://localhost:3000'
       TEMPORAL_ADDRESS: 'temporal:7233'
       IS_GENERAL: 'true'
@@ -87,16 +87,16 @@ services:
       MASTODON_CLIENT_SECRET: ''
 
       # === OAuth & Authentik Settings
-      # NEXT_PUBLIC_POSTIZ_OAUTH_DISPLAY_NAME: 'Authentik'
-      # NEXT_PUBLIC_POSTIZ_OAUTH_LOGO_URL: 'https://raw.githubusercontent.com/walkxcode/dashboard-icons/master/png/authentik.png'
-      # POSTIZ_GENERIC_OAUTH: 'false'
-      # POSTIZ_OAUTH_URL: 'https://auth.example.com'
-      # POSTIZ_OAUTH_AUTH_URL: 'https://auth.example.com/application/o/authorize'
-      # POSTIZ_OAUTH_TOKEN_URL: 'https://auth.example.com/application/o/token'
-      # POSTIZ_OAUTH_USERINFO_URL: 'https://authentik.example.com/application/o/userinfo'
-      # POSTIZ_OAUTH_CLIENT_ID: ''
-      # POSTIZ_OAUTH_CLIENT_SECRET: ''
-      # POSTIZ_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
+      # NEXT_PUBLIC_QUEUEUP_OAUTH_DISPLAY_NAME: 'Authentik'
+      # NEXT_PUBLIC_QUEUEUP_OAUTH_LOGO_URL: 'https://raw.githubusercontent.com/walkxcode/dashboard-icons/master/png/authentik.png'
+      # QUEUEUP_GENERIC_OAUTH: 'false'
+      # QUEUEUP_OAUTH_URL: 'https://auth.example.com'
+      # QUEUEUP_OAUTH_AUTH_URL: 'https://auth.example.com/application/o/authorize'
+      # QUEUEUP_OAUTH_TOKEN_URL: 'https://auth.example.com/application/o/token'
+      # QUEUEUP_OAUTH_USERINFO_URL: 'https://authentik.example.com/application/o/userinfo'
+      # QUEUEUP_OAUTH_CLIENT_ID: ''
+      # QUEUEUP_OAUTH_CLIENT_SECRET: ''
+      # QUEUEUP_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
 
       # === Sentry
 
@@ -152,17 +152,17 @@ services:
     ports:
       - '4007:5000'
     networks:
-      - postiz-network
+      - queueup-network
       - temporal-network
     depends_on:
-      postiz-postgres:
+      queueup-postgres:
         condition: service_healthy
-      postiz-redis:
+      queueup-redis:
         condition: service_healthy
 
-  postiz-postgres:
+  queueup-postgres:
     image: postgres:17-alpine
-    container_name: postiz-postgres
+    container_name: queueup-postgres
     restart: always
     environment:
       POSTGRES_PASSWORD: postiz-password
@@ -171,15 +171,15 @@ services:
     volumes:
       - postgres-volume:/var/lib/postgresql/data
     networks:
-      - postiz-network
+      - queueup-network
     healthcheck:
       test: pg_isready -U postiz-user -d postiz-db-local
       interval: 10s
       timeout: 3s
       retries: 3
-  postiz-redis:
+  queueup-redis:
     image: redis:7.2
-    container_name: postiz-redis
+    container_name: queueup-redis
     restart: always
     healthcheck:
       test: redis-cli ping
@@ -189,9 +189,9 @@ services:
     volumes:
       - postiz-redis-data:/data
     networks:
-      - postiz-network
+      - queueup-network
 
-  # In-app updates: pulls the newer image of the tag postiz runs and recreates
+  # In-app updates: pulls the newer image of the tag queueup runs and recreates
   # the container when QueueUp asks for it (Settings > Updates > Update now).
   # Optional, started with: docker compose --profile updater up -d
   watchtower:
@@ -201,7 +201,7 @@ services:
     profiles: ['updater']
     command: --label-enable --http-api-update --cleanup
     environment:
-      # the same value as WATCHTOWER_TOKEN of postiz, watchtower does not start without it
+      # the same value as WATCHTOWER_TOKEN of queueup, watchtower does not start without it
       WATCHTOWER_HTTP_API_TOKEN: '${WATCHTOWER_TOKEN:-}'
       # Docker Engine 25+ refuses watchtower's default API version, lower it for older engines
       DOCKER_API_VERSION: '1.44'
@@ -210,7 +210,7 @@ services:
       # private ghcr.io image: the credentials of `docker login ghcr.io` on the server
       # - /root/.docker/config.json:/config.json:ro
     networks:
-      - postiz-network
+      - queueup-network
 
   # For Application Monitoring / Debugging
   spotlight:
@@ -220,7 +220,7 @@ services:
       - 8969:8969/tcp
     image: ghcr.io/getsentry/spotlight:latest
     networks:
-      - postiz-network
+      - queueup-network
 
   # -----------------------
   # Temporal Stack
@@ -320,7 +320,7 @@ volumes:
     external: false
 
 networks:
-  postiz-network:
+  queueup-network:
     external: false
   temporal-network:
     driver: bridge

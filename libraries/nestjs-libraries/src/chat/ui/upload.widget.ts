@@ -318,7 +318,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
   });
 
   request('ui/initialize', {
-    appInfo: { name: 'postiz-upload', version: '1.0.0' },
+    appInfo: { name: 'queueup-upload', version: '1.0.0' },
     appCapabilities: {},
     protocolVersion: '2026-01-26',
   }).then(

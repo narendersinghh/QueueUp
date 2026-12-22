@@ -81,7 +81,7 @@ export const Webhooks: FC = () => {
       <SettingsHeader
         title={t('webhooks', 'Webhooks')}
         description={t(
-          'webhooks_are_a_way_to_get_notified_when_something_happens_in_postiz_via_an_http_request',
+          'webhooks_are_a_way_to_get_notified_when_something_happens_in_queueup_via_an_http_request',
           'Webhooks are a way to get notified when something happens in QueueUp via\n        an HTTP request.'
         )}
       />

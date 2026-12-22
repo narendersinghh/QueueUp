@@ -38,7 +38,7 @@ export class OAuthController {
     private _mcpRelayService: McpRelayService
   ) {}
 
-  // Dynamic Client Registration (RFC 7591), used by MCP clients like Claude
+  // Dynamic Client Registration (RFC 7591), used by MCP clients like Cursor
   @Post('/register')
   @HttpCode(201)
   async register(@Body() body: RegisterClientDto) {

@@ -33,6 +33,9 @@ async function start() {
         'auth',
         'showorg',
         'impersonate',
+        'x-queueup-org',
+        'x-queueup-include-deleted',
+        // the names before the rename, still accepted
         'x-postiz-org',
         'x-postiz-include-deleted',
         'x-copilotkit-runtime-client-gql-version',

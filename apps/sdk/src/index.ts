@@ -15,7 +15,7 @@ function toQueryString(obj: Record<string, any>): string {
 export default class QueueUp {
   constructor(
     private _apiKey: string,
-    private _path = 'https://api.postiz.com'
+    private _path: string
   ) {}
 
   async post(posts: CreatePostDto) {

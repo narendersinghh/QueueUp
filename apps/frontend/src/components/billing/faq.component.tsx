@@ -15,11 +15,11 @@ const useFaqList = () => {
       ? [
           {
             title: t(
-              'faq_am_i_going_to_be_charged_by_postiz',
+              'faq_am_i_going_to_be_charged_by_queueup',
               'Am I going to be charged by QueueUp?'
             ),
             description: t(
-              'faq_to_confirm_credit_card_information_postiz_will_hold',
+              'faq_to_confirm_credit_card_information_queueup_will_hold',
               'To confirm credit card information QueueUp will hold $2 and release it immediately, you can cancel your subscription anytime from settings without talking to a person'
             ),
           },
@@ -27,11 +27,11 @@ const useFaqList = () => {
       : []),
     {
       title: t(
-        'faq_can_i_trust_postiz_gitroom',
+        'faq_can_i_trust_queueup_gitroom',
         `Can I trust ${isGeneral ? 'QueueUp' : 'Gitroom'}?`
       ),
       description: t(
-        'faq_postiz_gitroom_is_proudly_open_source',
+        'faq_queueup_gitroom_is_proudly_open_source',
         `${
           isGeneral ? 'QueueUp' : 'Gitroom'
         } is built on open-source software and runs on your own server, so your data and your clients' logins stay with you. To view the open-source project it is based on, <a href="https://github.com/gitroomhq/postiz-app" target="_blank" style="text-decoration: underline;">click here</a>.`
@@ -40,7 +40,7 @@ const useFaqList = () => {
     {
       title: t('faq_what_are_channels', 'What are channels?'),
       description: t(
-        'faq_postiz_gitroom_allows_you_to_schedule_posts',
+        'faq_queueup_gitroom_allows_you_to_schedule_posts',
         `${
           isGeneral ? 'QueueUp' : 'Gitroom'
         } allows you to schedule your posts between different channels.

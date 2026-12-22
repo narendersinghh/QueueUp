@@ -1,5 +1,5 @@
-// Contract of the media normalization service (postiz-uploader schema/v1).
-// The service knows nothing about Postiz: URLs in, metadata out.
+// Contract of the media normalization service (its schema/v1).
+// The service knows nothing about QueueUp: URLs in, metadata out.
 export interface MediaProcessorJob {
   version: 1;
   type: 'video' | 'image';

@@ -1,6 +1,6 @@
 {
 	"name": "QueueUp Dev Container",
-	"image": "localhost/postiz-devcontainer",
+	"image": "localhost/queueup-devcontainer",
 	"features": {},
 	"customizations": {
 		"vscode": {

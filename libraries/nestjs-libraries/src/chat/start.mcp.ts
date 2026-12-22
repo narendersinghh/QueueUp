@@ -63,12 +63,12 @@ export const startMcp = async (app: INestApplication) => {
     return organizationService.getOrgByApiKey(token);
   };
 
-  // psh_ tokens: a self-hosted Postiz this server relays to (McpRelayService)
+  // psh_ tokens: a self-hosted instance this server relays to (McpRelayService)
   const resolveSelfHosted = (token: string) =>
     oauthService.getSelfHostedByAccessToken(token);
 
   const mastra = await mastraService.mastra();
-  const agent = mastra.getAgent('postiz');
+  const agent = mastra.getAgent('queueup');
   const agentTools = await agent.listTools();
   const tools = {
     ...agentTools,
@@ -76,10 +76,10 @@ export const startMcp = async (app: INestApplication) => {
     ...(await loadToolsService.loadTools(true)),
   };
 
-  // The Claude connector directory does not accept AI media generation tools,
+  // Connector directories do not accept AI media generation tools,
   // so the directory-facing endpoint hides them. Direct connections
   // (/mcp, /mcp/:id, /sse/:id) and the ChatGPT app keep the full toolset.
-  const claudeHiddenTools = [
+  const directoryHiddenTools = [
     'generateImageTool',
     'generateVideoTool',
     'videoStatusTool',
@@ -90,11 +90,11 @@ export const startMcp = async (app: INestApplication) => {
     'clippingStatusTool',
     'clippingWidgetTicketTool',
   ];
-  const withoutClaudeHidden = <T extends Record<string, unknown>>(source: T) =>
+  const withoutDirectoryHidden = <T extends Record<string, unknown>>(source: T) =>
     Object.fromEntries(
-      Object.entries(source).filter(([name]) => !claudeHiddenTools.includes(name))
+      Object.entries(source).filter(([name]) => !directoryHiddenTools.includes(name))
     ) as T;
-  const claudeTools = withoutClaudeHidden(tools);
+  const directoryTools = withoutDirectoryHidden(tools);
 
   const backendUrl = process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
   // this runs before the backend listens: a bucket url that doesn't parse only
@@ -143,15 +143,15 @@ export const startMcp = async (app: INestApplication) => {
     name: 'QueueUp MCP',
     version: '1.0.0',
     tools,
-    agents: { postiz: agent },
+    agents: { queueup: agent },
     appResources,
   };
 
   const server = new MCPServer({ ...serverConfig, protocolVersion: '2026-07-28' });
 
   // The directory-facing servers don't register the agent - it would be
-  // exposed as an annotation-less catch-all ask_postiz tool, which the
-  // ChatGPT and Claude directory reviews reject
+  // exposed as an annotation-less catch-all ask_queueup tool, which the
+  // directory reviews reject
   const oauthServer = new MCPServer({
     name: 'QueueUp MCP',
     version: '1.0.0',
@@ -161,20 +161,20 @@ export const startMcp = async (app: INestApplication) => {
   });
 
   // a widget of a hidden tool is hidden with it
-  const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...claudeAppResources } = appResources as Record<string, (typeof appResources)[typeof UPLOAD_WIDGET_URI]>;
+  const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...directoryAppResources } = appResources as Record<string, (typeof appResources)[typeof UPLOAD_WIDGET_URI]>;
 
-  const claudeOauthServer = new MCPServer({
+  const directoryOauthServer = new MCPServer({
     name: 'QueueUp MCP',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: claudeTools,
-    appResources: claudeAppResources,
+    tools: directoryTools,
+    appResources: directoryAppResources,
   });
 
   // Self-hosted connections, built from the agent tools so the ui:// widgets
   // (which upload to this server) are left out
   let selfHostedServer: MCPServer | undefined;
-  let claudeSelfHostedServer: MCPServer | undefined;
+  let directorySelfHostedServer: MCPServer | undefined;
   if (selfHostedRelayEnabled()) {
     const selfHostedTools = mcpRelayService.tools(agentTools);
     selfHostedServer = new MCPServer({
@@ -183,11 +183,11 @@ export const startMcp = async (app: INestApplication) => {
       protocolVersion: '2026-07-28',
       tools: selfHostedTools,
     });
-    claudeSelfHostedServer = new MCPServer({
+    directorySelfHostedServer = new MCPServer({
       name: 'QueueUp MCP',
       version: '1.0.0',
       protocolVersion: '2026-07-28',
-      tools: withoutClaudeHidden(selfHostedTools),
+      tools: withoutDirectoryHidden(selfHostedTools),
     });
   }
 
@@ -196,7 +196,7 @@ export const startMcp = async (app: INestApplication) => {
   // not advertise a registration_endpoint, so the OpenAI builder defaults to
   // the pre-defined client credentials instead of DCR (a fresh path, because
   // OpenAI kept serving its cached copy of the old /mcp-oauth metadata).
-  // /mcp-oauth-dynamic keeps DCR for Claude, Cursor and every other
+  // /mcp-oauth-dynamic keeps DCR for Cursor and every other
   // self-registering client.
   // HubSpot agents follow the 2025-03-26 MCP authorization spec: they read the
   // metadata from the domain root of the MCP url (no path issuer), connect with
@@ -279,8 +279,8 @@ export const startMcp = async (app: INestApplication) => {
     '/mcp-oauth-chatgpt': { middleware: createResourceMiddleware('/mcp-oauth-chatgpt', '/mcp-oauth-chatgpt'), mcpServer: oauthServer, selfHostedServer },
     // Former ChatGPT path, kept for connectors that were created against it
     '/mcp-oauth': { middleware: createResourceMiddleware('/mcp-oauth', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
-    // Claude connector directory submission
-    '/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeOauthServer, selfHostedServer: claudeSelfHostedServer },
+    // connector directory submission
+    '/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: directoryOauthServer, selfHostedServer: directorySelfHostedServer },
     // Clients that register themselves through DCR (/oauth/register) - not
     // directory-reviewed, so they get the full toolset (media generation included)
     '/mcp-oauth-dynamic': { middleware: createResourceMiddleware('/mcp-oauth-dynamic', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
@@ -374,7 +374,7 @@ export const startMcp = async (app: INestApplication) => {
       return;
     }
 
-    // baseUrl is the mount path that matched, e.g. /mcp-oauth-claude
+    // baseUrl is the mount path that matched, e.g. /mcp-oauth-dynamic
     const { middleware, mcpServer, selfHostedServer } = oauthResources[req.baseUrl];
     const url = new URL(req.baseUrl, process.env.NEXT_PUBLIC_BACKEND_URL);
 

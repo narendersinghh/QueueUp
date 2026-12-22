@@ -19,7 +19,7 @@ import { IsString } from 'class-validator';
 import { JSONSchema } from 'class-validator-jsonschema';
 const limit = pLimit(2);
 
-// How the media processor lays the slides out (postiz-uploader README 4.6): a
+// How the media processor lays the slides out (its README 4.6): a
 // slide lasts its voice track plus the tail, the voice starts after the delay,
 // and consecutive slides overlap by the transition
 const AUDIO_DELAY_SECONDS = 0.5;

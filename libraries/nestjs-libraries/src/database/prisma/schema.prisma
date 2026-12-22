@@ -704,7 +704,7 @@ model AutomationRun {
   // also when its channel is deleted and added again
   platform       String
   accountId      String
-  // the Postiz post, empty for a post published outside Postiz
+  // the QueueUp post, empty for a post published outside QueueUp
   postId         String?
   // the platform's id of the commented post
   releaseId      String

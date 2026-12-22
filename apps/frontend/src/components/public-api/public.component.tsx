@@ -58,7 +58,7 @@ export type ChatOnlyMcpClient = keyof typeof chatOnlyMcpClients;
 export type McpClient = (typeof mcpClients)[number];
 export type AnyMcpClient = RemoteMcpClient | ChatOnlyMcpClient | McpClient;
 
-// oauth: no API key, the client registers itself (DCR) and the user signs in to Postiz
+// oauth: no API key, the client registers itself (DCR) and the user signs in to QueueUp
 // apikey: the organization API key, as a Bearer header (or inside the URL for remote clients)
 export type McpAuth = 'oauth' | 'apikey';
 
@@ -354,7 +354,7 @@ const McpSection = ({
           </div>
           <div className="text-[13px] text-textItemBlur mt-[2px]">
             {t(
-              'connect_your_mcp_client_to_postiz_to_schedule_your_posts_faster',
+              'connect_your_mcp_client_to_queueup_to_schedule_your_posts_faster',
               'Connect QueueUp MCP server to your client (Http streaming) to schedule your posts faster.'
             )}
           </div>
@@ -635,7 +635,7 @@ const CliSection = ({ apiKey, apiUrl }: { apiKey: string; apiUrl: string }) => {
             target="_blank"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {t('postiz_cli_docs', 'Postiz CLI docs')}
+            {t('queueup_cli_docs', 'Postiz CLI docs')}
           </a>
         </div>
       </div>
@@ -766,7 +766,7 @@ const PublicApiContent = () => {
             </div>
             <div className="text-[13px] text-textItemBlur mt-[2px]">
               {t(
-                'use_postiz_api_to_integrate_with_your_tools',
+                'use_queueup_api_to_integrate_with_your_tools',
                 'Use QueueUp API to integrate with your tools.'
               )}
             </div>
