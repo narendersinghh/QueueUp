@@ -41,4 +41,10 @@ export class IntegrationsActivity {
   async checkConnections({ cursor }: { cursor?: string }) {
     return this._postsService.checkConnections(cursor);
   }
+
+  // One page of channels, the cursor of the next one or null
+  @ActivityMethod()
+  async recheckMarkedChannels({ cursor }: { cursor?: string }) {
+    return this._postsService.recheckMarkedChannels(cursor);
+  }
 }

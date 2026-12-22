@@ -621,6 +621,35 @@ export class IntegrationService {
     return this._integrationRepository.getChannelsToCheck(providers, cursor);
   }
 
+  // the channels marked to be reconnected
+  getMarkedChannels(providers: string[], cursor?: string) {
+    return this._integrationRepository.getChannelsToCheck(
+      providers,
+      cursor,
+      true
+    );
+  }
+
+  async clearRefreshNeeded(org: string, id: string) {
+    await this._integrationRepository.clearRefreshNeeded(org, id);
+
+    // the background refresh stopped when the channel was marked
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+    const provider =
+      integration &&
+      this._integrationManager.getSocialIntegration(
+        integration.providerIdentifier
+      );
+    if (provider) {
+      await this._refreshIntegrationService
+        .startRefreshWorkflow(org, id, provider)
+        .catch(() => {});
+    }
+  }
+
   // The login of each channel: renews by itself (a refresh token, or the
   // provider refreshes in the background), or the date a person has to log
   // in again (null when the platform gives the login no end date)

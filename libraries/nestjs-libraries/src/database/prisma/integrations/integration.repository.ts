@@ -828,13 +828,17 @@ export class IntegrationRepository {
 
   // Daily connection check: one page of live channels of the platforms
   // that can check a login without posting, in id order
-  getChannelsToCheck(providers: string[], cursor?: string) {
+  getChannelsToCheck(
+    providers: string[],
+    cursor?: string,
+    refreshNeeded = false
+  ) {
     return this._integration.model.integration.findMany({
       where: {
         deletedAt: null,
         disabled: false,
         inBetweenSteps: false,
-        refreshNeeded: false,
+        refreshNeeded,
         type: 'social',
         organization: {
           deletedAt: null,
@@ -907,6 +911,19 @@ export class IntegrationRepository {
     });
 
     return count === 1;
+  }
+
+  async clearRefreshNeeded(org: string, id: string) {
+    await this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        refreshNeeded: true,
+      },
+      data: {
+        refreshNeeded: false,
+      },
+    });
   }
 
   updateNameAndUrl(id: string, name: string, url: string) {

@@ -24,3 +24,4 @@ export * from './automation.workflow';
 export * from './automation.cleanup.workflow';
 export * from './login.expiry.warning.workflow';
 export * from './connection.check.workflow';
+export * from './connection.recheck.workflow';

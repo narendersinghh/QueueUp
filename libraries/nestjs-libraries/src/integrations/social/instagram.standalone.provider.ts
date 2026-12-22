@@ -137,11 +137,13 @@ export class InstagramStandaloneProvider
   // a read of the account: Instagram Login tokens read themselves, Unified
   // Login tokens the account they were shared
   async checkConnection(integration: Integration) {
-    const host = instagramGraphHost(integration.token);
+    // some logins store "pageToken___userToken"
+    const [accessToken] = integration.token.split('___');
+    const host = instagramGraphHost(accessToken);
     await this.fetch(
       host === 'graph.instagram.com'
-        ? `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id&access_token=${integration.token}`
-        : `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${integration.token}`,
+        ? `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=user_id&access_token=${accessToken}`
+        : `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${accessToken}`,
       undefined,
       '',
       0,

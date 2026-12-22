@@ -4,6 +4,8 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Fixed: Instagram channels marked to be reconnected by mistake.** The connection check sent Instagram's two stored tokens as one, so the daily check marked every working Instagram channel and their posts failed. It now sends the page token only. After the update, every marked channel is checked once and the mark is removed when its stored login works; no reconnect is needed. *Check connection* also works on a marked channel and removes the mark. Posts that failed meanwhile are not sent again on their own.
+- **Fixed: the Postiz connector's `postsListTool`** answers in pages of 50 (`total`, `page`, `limit`, `hasMore`), as the connector expects.
 - **Check connection** in each channel's menu checks the login without posting (Facebook Pages, Instagram, LinkedIn, LinkedIn Pages, YouTube, Threads), so Instagram can be checked without a post that can't be deleted. A refused login gets the red reconnect mark. A **daily connection check** does the same for every channel of those platforms, so dead logins are flagged before a post fails.
 - **The platform's real reason for a refused login:** Meta's error code and reason (password changed, login expired, security checkpoint, app removed, …) replace "the platform rejected the login" in *Send test post*, *Check connection*, the disconnect email and *Logs*.
 - **Login expiry in the channel menu:** *Login renews automatically*, *Login expires on <date>* (red within 7 days) or *Login has no end date*.

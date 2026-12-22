@@ -440,8 +440,11 @@ export const Menu: FC<{
   // "Check connection": the platform reads the account with the channel's
   // login, nothing is posted. A refused login gets the red mark
   const [checking, setChecking] = useState(false);
+  // a channel marked to be reconnected can be checked: a login that works
+  // loses the mark
+  const checkBlocked = findIntegration?.refreshNeeded ? '' : testPostBlocked;
   const checkConnection = useCallback(async () => {
-    if (testPostBlocked || checking) {
+    if (checkBlocked || checking) {
       return;
     }
     setChecking(true);
@@ -463,7 +466,8 @@ export const Menu: FC<{
           'warning'
         );
       }
-      if (result?.reconnect) {
+      // the reconnect mark was set or removed
+      if (result?.reconnect || findIntegration?.refreshNeeded) {
         mutate();
       }
     } catch (e) {
@@ -472,7 +476,7 @@ export const Menu: FC<{
       setChecking(false);
       setShow(false);
     }
-  }, [testPostBlocked, checking, id, t]);
+  }, [findIntegration, checkBlocked, checking, id, t]);
   // when the channel's login ends, as the platform stored it
   const loginExpiry = useMemo(() => {
     if (findIntegration?.loginRenews) {
@@ -602,16 +606,16 @@ export const Menu: FC<{
             <div
               className={clsx(
                 'flex gap-[10px] items-center h-[36px] px-[10px] rounded-[8px] transition-colors',
-                testPostBlocked || checking
+                checkBlocked || checking
                   ? 'opacity-50 cursor-not-allowed'
                   : 'hover:bg-boxHover'
               )}
               onClick={checkConnection}
-              aria-disabled={!!testPostBlocked || checking}
-              {...(testPostBlocked
+              aria-disabled={!!checkBlocked || checking}
+              {...(checkBlocked
                 ? {
                     'data-tooltip-id': 'tooltip',
-                    'data-tooltip-content': testPostBlocked,
+                    'data-tooltip-content': checkBlocked,
                   }
                 : {})}
             >

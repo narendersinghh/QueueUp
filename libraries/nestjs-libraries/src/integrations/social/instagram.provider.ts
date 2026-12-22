@@ -142,10 +142,12 @@ export class InstagramProvider
     };
   }
 
-  // a read of the Instagram account itself
+  // a read of the Instagram account itself, with the page's token (the
+  // channel stores "pageToken___userToken")
   async checkConnection(integration: Integration) {
+    const [accessToken] = integration.token.split('___');
     await this.fetch(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${integration.token}`,
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}?fields=id&access_token=${accessToken}`,
       undefined,
       '',
       0,

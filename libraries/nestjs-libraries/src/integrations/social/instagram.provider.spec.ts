@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InstagramProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.provider';
+import { InstagramStandaloneProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.standalone.provider';
 import { metaLoginError } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 
 // Collaborators and people tags: the handles as typed in the editor
@@ -64,5 +65,29 @@ describe('Meta login errors', () => {
   it('leaves other errors to the provider', () => {
     expect(metaLoginError(JSON.stringify({ error: { code: 100 } }))).toBeUndefined();
     expect(metaLoginError('not json')).toBeUndefined();
+  });
+});
+
+// The channel stores "pageToken___userToken": sent whole, Meta answers
+// "Malformed access token" (190) and a working channel is marked to reconnect
+describe('Instagram connection check', () => {
+  const tokenSent = async (provider: any, token: string) => {
+    const fetch = vi.spyOn(provider, 'fetch').mockResolvedValue({} as any);
+    await provider.checkConnection({ internalId: '17841', token });
+    return new URL(fetch.mock.calls[0][0] as string).searchParams.get(
+      'access_token'
+    );
+  };
+
+  it('sends only the page token', async () => {
+    const instagram = new InstagramProvider();
+    expect(await tokenSent(instagram, 'EAApage___EAAuser')).toBe('EAApage');
+    expect(await tokenSent(new InstagramProvider(), 'EAApage')).toBe('EAApage');
+  });
+
+  it('sends only the first token of an Instagram login', async () => {
+    const standalone = () => new InstagramStandaloneProvider();
+    expect(await tokenSent(standalone(), 'EAApage___EAAuser')).toBe('EAApage');
+    expect(await tokenSent(standalone(), 'IGAAtoken')).toBe('IGAAtoken');
   });
 });

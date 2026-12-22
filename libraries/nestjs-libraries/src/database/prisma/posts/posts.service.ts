@@ -740,14 +740,6 @@ export class PostsService {
       };
     }
 
-    if (integration.refreshNeeded) {
-      return {
-        ok: false,
-        reconnect: true,
-        error: 'This channel is already marked to be reconnected',
-      };
-    }
-
     if (
       integration.inBetweenSteps ||
       this._integrationService.needsPageSelection(integration, provider)
@@ -776,7 +768,15 @@ export class PostsService {
     }
 
     try {
-      return await this.runConnectionCheck(integration, provider);
+      const result = await this.runConnectionCheck(integration, provider);
+      // the login works again, or was marked by mistake: the mark goes away
+      if (result.ok && integration.refreshNeeded) {
+        await this._integrationService.clearRefreshNeeded(
+          org.id,
+          integration.id
+        );
+      }
+      return result;
     } finally {
       await ioRedis.del(`connection-check:${integration.id}`).catch(() => {});
     }
@@ -835,6 +835,63 @@ export class PostsService {
       }
 
       // the platforms see one call at a time
+      await timer(500);
+    }
+
+    return channels.length ? channels[channels.length - 1].id : null;
+  }
+
+  // Once per installation (connectionRecheckWorkflow): the first version of the
+  // daily check sent Instagram's two stored tokens as one and marked working
+  // channels to be reconnected. Every marked channel whose platform accepts
+  // its stored login gets the mark removed, the others keep it. Nothing is
+  // refreshed, marked or sent. Returns the next cursor, or null at the end.
+  async recheckMarkedChannels(cursor?: string) {
+    const channels = await this._integrationService.getMarkedChannels(
+      this._integrationManager.getConnectionCheckIdentifiers(),
+      cursor
+    );
+
+    for (const channel of channels) {
+      try {
+        const integration = await this._integrationService.getIntegrationById(
+          channel.organizationId,
+          channel.id
+        );
+        const provider =
+          integration &&
+          this._integrationManager.getSocialIntegration(
+            integration.providerIdentifier
+          );
+        if (
+          !integration?.refreshNeeded ||
+          !provider?.checkConnection ||
+          this._integrationService.needsPageSelection(integration, provider) ||
+          // about to expire: a reconnect is needed anyway
+          (!provider.noRefreshBeforeCall &&
+            integration.tokenExpiration &&
+            dayjs(integration.tokenExpiration).isBefore(dayjs().add(1, 'day')))
+        ) {
+          continue;
+        }
+
+        const works = await Promise.race([
+          provider.checkConnection(integration).then(() => true),
+          timer(20000).then(() => false),
+        ]);
+        if (works) {
+          await this._integrationService.clearRefreshNeeded(
+            channel.organizationId,
+            channel.id
+          );
+          console.log(
+            `The login of ${integration.providerIdentifier} integration ${integration.id} works, its reconnect mark was removed`
+          );
+        }
+      } catch (err) {
+        /** the login is refused: the mark is right **/
+      }
+
       await timer(500);
     }
 
