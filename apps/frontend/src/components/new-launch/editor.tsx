@@ -586,11 +586,13 @@ export const EditorWrapper: FC<{
                 )}
               >
                 <div className="mobile:hidden">
-                  <UpDownArrow
-                    isUp={index !== 0}
-                    isDown={index !== items.length - 1}
-                    onChange={changeOrder(index)}
-                  />
+                  {items.length > 1 && (
+                    <UpDownArrow
+                      isUp={index !== 0}
+                      isDown={index !== items.length - 1}
+                      onChange={changeOrder(index)}
+                    />
+                  )}
                 </div>
                 {items.length > 1 && (
                   <TrashIcon

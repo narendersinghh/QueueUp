@@ -1,6 +1,12 @@
 'use client';
 
-import React, { ReactNode, useCallback, useEffect, useState } from 'react';
+import React, {
+  FC,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import { Logo } from '@gitroom/frontend/components/new-layout/logo';
 import { brandFonts } from '@gitroom/frontend/fonts/brand.font';
 const ModeComponent = dynamic(
@@ -14,7 +20,7 @@ import clsx from 'clsx';
 import dynamic from 'next/dynamic';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
 import { CheckPayment } from '@gitroom/frontend/components/layout/check.payment';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
@@ -66,14 +72,36 @@ import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
 import { CommandPalette } from '@gitroom/frontend/components/layout/command.palette';
 
+// the assistant, which designers and content creators can't use
+const Copilot: FC<{ enabled: boolean; children: ReactNode }> = ({
+  enabled,
+  children,
+}) => {
+  const { backendUrl } = useVariables();
+  if (!enabled) {
+    return <>{children}</>;
+  }
+  return (
+    <CopilotKit
+      credentials="include"
+      runtimeUrl={backendUrl + '/copilot/chat'}
+      useSingleEndpoint={true}
+      showDevConsole={false}
+    >
+      {children}
+    </CopilotKit>
+  );
+};
+
 export const LayoutComponent = ({ children }: { children: ReactNode }) => {
   const fetch = useFetch();
 
-  const { backendUrl, billingEnabled, isGeneral } = useVariables();
+  const { billingEnabled, isGeneral } = useVariables();
 
   // Feedback icon component attaches Sentry feedback to a top-bar icon when DSN is present
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     setMenuOpen(false);
@@ -97,16 +125,21 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     );
   }, [user]);
 
+  // graphic designers and content creators only have Creatives and Settings
+  const creativeOnly = !!user?.creativeOnly;
+  const elsewhere =
+    creativeOnly && !/^\/(creatives|settings)(\/|$)/.test(pathname);
+  useEffect(() => {
+    if (elsewhere) {
+      router.replace('/creatives');
+    }
+  }, [elsewhere]);
+
   if (!user) return null;
 
   return (
     <ContextWrapper user={user}>
-      <CopilotKit
-        credentials="include"
-        runtimeUrl={backendUrl + '/copilot/chat'}
-        useSingleEndpoint={true}
-        showDevConsole={false}
-      >
+      <Copilot enabled={!creativeOnly}>
         <MantineWrapper>
           <ToolTip />
           <Toaster />
@@ -118,12 +151,15 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             <ShowPostSelector />
             <PreConditionComponent />
             <NewSubscription />
-            <ContinueProvider />
+            {!creativeOnly && <ContinueProvider />}
             {user?.admin ? (
               <Impersonate />
             ) : null}
             <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
-              {user.tier === 'FREE' && isGeneral && billingEnabled ? (
+              {user.tier === 'FREE' &&
+              isGeneral &&
+              billingEnabled &&
+              !creativeOnly ? (
                 <div className="flex-1 p-[12px]">
                   <FirstBillingComponent />
                 </div>
@@ -153,7 +189,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                     </nav>
                   </aside>
                   <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
-                    <AnnouncementBanner />
+                    {!creativeOnly && <AnnouncementBanner />}
                     {/* relative: the notifications popup spans this bar on phones.
                         z-[23]: its menus open over the calendar, whose sticky headers go up to z-[21] */}
                     <header className="mix-dark text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
@@ -181,8 +217,12 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         <Title />
                       </div>
                       <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">
-                        <CommandPalette />
-                        <StreakComponent />
+                        {!creativeOnly && (
+                          <>
+                            <CommandPalette />
+                            <StreakComponent />
+                          </>
+                        )}
                         <OrganizationSelector />
                         <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
                           <ModeComponent />
@@ -199,7 +239,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       </div>
                     </header>
                     <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col">
-                      {children}
+                      {!elsewhere && children}
                       {/* phone: bottom breathing room in the page colour, not the divider colour */}
                       <div className="hidden mobile:block h-[72px] shrink-0 bg-newBgColor" />
                     </main>
@@ -209,7 +249,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             </div>
           </CheckPayment>
         </MantineWrapper>
-      </CopilotKit>
+      </Copilot>
     </ContextWrapper>
   );
 };

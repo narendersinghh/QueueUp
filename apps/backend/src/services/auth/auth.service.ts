@@ -13,6 +13,13 @@ import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newslett
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { TeamAccess } from '@gitroom/nestjs-libraries/user/creative.member';
+
+interface OrgInvite extends Partial<TeamAccess> {
+  orgId: string;
+  role: 'USER' | 'ADMIN';
+  id: string;
+}
 
 @Injectable()
 export class AuthService {
@@ -39,7 +46,7 @@ export class AuthService {
     body: CreateOrgUserDto | LoginUserDto,
     ip: string,
     userAgent: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | OrgInvite
   ) {
     if (provider === Provider.LOCAL) {
       if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
@@ -74,7 +81,8 @@ export class AuthService {
                 create.users[0].user.id,
                 addToOrg.id,
                 addToOrg.orgId,
-                addToOrg.role
+                addToOrg.role,
+                addToOrg
               )
             : false;
 
@@ -104,7 +112,8 @@ export class AuthService {
               user.id,
               addToOrg.id,
               addToOrg.orgId,
-              addToOrg.role
+              addToOrg.role,
+              addToOrg
             )
           : false;
 
@@ -128,7 +137,8 @@ export class AuthService {
             user.id,
             addToOrg.id,
             addToOrg.orgId,
-            addToOrg.role
+            addToOrg.role,
+            addToOrg
           )
         : false;
     return { addedOrg, jwt: await this.jwt(user) };
@@ -146,17 +156,15 @@ export class AuthService {
         typeof getOrg.id !== 'string' ||
         !['USER', 'ADMIN'].includes(getOrg.role) ||
         !getOrg.timeLimit ||
-        dayjs(getOrg.timeLimit).isBefore(dayjs())
+        dayjs(getOrg.timeLimit).isBefore(dayjs()) ||
+        [getOrg.teamRoles, getOrg.customerIds].some(
+          (p) => p !== undefined && !Array.isArray(p)
+        )
       ) {
         return false;
       }
 
-      return getOrg as {
-        email: string;
-        role: 'USER' | 'ADMIN';
-        orgId: string;
-        id: string;
-      };
+      return getOrg as OrgInvite & { email: string };
     } catch (err) {
       return false;
     }
@@ -349,7 +357,7 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | OrgInvite
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -381,7 +389,8 @@ export class AuthService {
               checkExists.id,
               addToOrg.id,
               addToOrg.orgId,
-              addToOrg.role
+              addToOrg.role,
+              addToOrg
             )
           : false;
       return { jwt: await this.jwt(checkExists), addedOrg };

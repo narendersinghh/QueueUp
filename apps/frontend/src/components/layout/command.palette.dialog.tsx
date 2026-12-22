@@ -10,16 +10,17 @@ import React, {
   useState,
 } from 'react';
 import clsx from 'clsx';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useVisibleMenuItems } from '@gitroom/frontend/components/layout/top.menu';
 import { useSettingsGroups } from '@gitroom/frontend/components/layout/settings.component';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useThemeMode } from '@gitroom/frontend/components/layout/mode.component';
 import { THEME_MODES } from '@gitroom/frontend/components/layout/theme.mode';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import {
   CalendarCommands,
-  sendCalendarCommand,
+  useCalendarCommand,
 } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 import {
   clientColor,
@@ -102,7 +103,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
 }) => {
   const t = useT();
   const router = useRouter();
-  const pathname = usePathname();
+  const user = useUser();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -122,19 +123,12 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     };
   }, []);
 
-  const onCalendar = pathname.indexOf('/launches') === 0;
+  const sendCommand = useCalendarCommand();
   const calendar = useCallback(
-    <K extends keyof CalendarCommands>(
-      name: K,
-      payload: CalendarCommands[K]
-    ) =>
-      () => {
-        sendCalendarCommand(name, payload);
-        if (!onCalendar) {
-          router.push('/launches');
-        }
-      },
-    [onCalendar, router]
+    <K extends keyof CalendarCommands>(name: K, payload: CalendarCommands[K]) =>
+      () =>
+        sendCommand(name, payload),
+    [sendCommand]
   );
 
   const items = useMemo(() => {
@@ -166,44 +160,66 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             },
           ]
         : []),
-      {
-        id: 'add-channel',
-        group: actionsGroup,
-        label: t('add_channel', 'Add Channel'),
-        keywords: 'connect account integration social',
-        icon: icon(
-          <path d="M9.5 14.5 14.5 9.5M10.5 6.5l1.3-1.3a4 4 0 0 1 5.7 5.7l-1.3 1.3M13.5 17.5l-1.3 1.3a4 4 0 0 1-5.7-5.7l1.3-1.3" />
-        ),
-        run: calendar('add-channel', {}),
-      },
-      {
-        id: 'today',
-        group: actionsGroup,
-        label: t('go_to_today', 'Go to today'),
-        keywords: 'calendar now date',
-        shortcut: 'T',
-        icon: icon(
-          <>
-            <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
-            <path d="M3.5 10h17M8 3v4M16 3v4" />
-            <circle cx="12" cy="15" r="1.2" fill="currentColor" />
-          </>
-        ),
-        run: calendar('today', {}),
-      },
-      {
-        id: 'failed-posts',
-        group: actionsGroup,
-        label: t('show_failed_posts', 'Show failed posts'),
-        keywords: 'error status filter',
-        icon: icon(
-          <>
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 8v4.5M12 16h.01" />
-          </>
-        ),
-        run: calendar('status', { state: 'failed', list: true }),
-      },
+      ...(user?.creativeOnly
+        ? []
+        : [
+            {
+              id: 'add-channel',
+              group: actionsGroup,
+              label: t('add_channel', 'Add Channel'),
+              keywords: 'connect account integration social',
+              icon: icon(
+                <path d="M9.5 14.5 14.5 9.5M10.5 6.5l1.3-1.3a4 4 0 0 1 5.7 5.7l-1.3 1.3M13.5 17.5l-1.3 1.3a4 4 0 0 1-5.7-5.7l1.3-1.3" />
+              ),
+              run: calendar('add-channel', {}),
+            },
+            {
+              id: 'today',
+              group: actionsGroup,
+              label: t('go_to_today', 'Go to today'),
+              keywords: 'calendar now date',
+              shortcut: 'T',
+              icon: icon(
+                <>
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+                  <path d="M3.5 10h17M8 3v4M16 3v4" />
+                  <circle cx="12" cy="15" r="1.2" fill="currentColor" />
+                </>
+              ),
+              run: calendar('today', {}),
+            },
+            {
+              id: 'failed-posts',
+              group: actionsGroup,
+              label: t('show_failed_posts', 'Show failed posts'),
+              keywords: 'error status filter',
+              icon: icon(
+                <>
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 8v4.5M12 16h.01" />
+                </>
+              ),
+              run: calendar('status', { state: 'failed', list: true }),
+            },
+            {
+              id: 'client-report',
+              group: actionsGroup,
+              label: t('client_report', 'Client report'),
+              keywords: 'monthly pdf csv',
+              icon: icon(<path d="M5 20V10M12 20V4M19 20v-7" />),
+              run: calendar('report', {}),
+            },
+            {
+              id: 'share-for-review',
+              group: actionsGroup,
+              label: t('share_for_review', 'Share for review'),
+              keywords: 'client approve link',
+              icon: icon(
+                <path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
+              ),
+              run: calendar('share-for-review', {}),
+            },
+          ]),
       {
         id: 'shortcuts',
         group: actionsGroup,
@@ -275,8 +291,10 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     ];
 
     // client folders of the channels panel
-    const byClient: Record<string, { id: string; name: string; total: number }> =
-      {};
+    const byClient: Record<
+      string,
+      { id: string; name: string; total: number }
+    > = {};
     for (const channel of channels) {
       if (channel.customer?.id) {
         byClient[channel.customer.id] = byClient[channel.customer.id] || {
@@ -313,9 +331,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
         group: clientsGroup,
         limited: true,
         label: client.name,
-        hint: `${t('show_in_calendar', 'Show in calendar')} · ${
-          client.total
-        } ${
+        hint: `${t('show_in_calendar', 'Show in calendar')} · ${client.total} ${
           client.total === 1
             ? t('channel', 'channel')
             : t('channels_lower', 'channels')
@@ -334,7 +350,8 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
 
     for (const channel of channels) {
       const platform =
-        channel.identifier.charAt(0).toUpperCase() + channel.identifier.slice(1);
+        channel.identifier.charAt(0).toUpperCase() +
+        channel.identifier.slice(1);
       list.push({
         id: `channel-${channel.id}`,
         group: channelsGroup,
@@ -366,6 +383,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     return list;
   }, [
     t,
+    user?.creativeOnly,
     integrations,
     calendar,
     openShortcuts,
@@ -396,9 +414,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     return byGroup.map((group) => {
       const inGroup = scored.filter((p) => p.item.group === group.name);
       // a stable sort: same score keeps the order above
-      const sorted = q
-        ? inGroup.sort((a, b) => b.score - a.score)
-        : inGroup;
+      const sorted = q ? inGroup.sort((a, b) => b.score - a.score) : inGroup;
       return {
         name: group.name,
         items: (sorted[0]?.item.limited
@@ -478,17 +494,25 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             fill="none"
             aria-hidden="true"
           >
-            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-            <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <circle
+              cx="11"
+              cy="11"
+              r="7"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <path
+              d="m20 20-3.5-3.5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
           </svg>
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t(
-              'command_palette_placeholder',
-              'Search or jump to…'
-            )}
+            placeholder={t('command_palette_placeholder', 'Search or jump to…')}
             role="combobox"
             aria-expanded={true}
             aria-controls="command-palette-list"

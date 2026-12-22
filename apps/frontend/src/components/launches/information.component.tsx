@@ -182,6 +182,11 @@ export const InformationComponent: FC<{
     return validLimit ?? limits[0];
   }, [isGlobal, selectedIntegrations, chars, isInternal, countFor]);
 
+  // nothing written yet: nothing to warn about
+  if (!totalChars && !isPicture) {
+    return null;
+  }
+
   return (
     <div
       className={clsx(

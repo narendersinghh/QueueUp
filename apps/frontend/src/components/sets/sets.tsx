@@ -44,7 +44,7 @@ const SaveSetModal: FC<{
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div>
         <Input
-          label="Set Name"
+          label="Template name"
           translationKey="label_set_name"
           name="setName"
           value={name}
@@ -120,7 +120,7 @@ export const Sets: FC = () => {
             {...(params?.id ? { set: JSON.parse(params.content) } : {})}
             addEditSets={(data) => {
               modal.openModal({
-                title: 'Save as Set',
+                title: 'Save as template',
                 children: (
                   <SaveSetModal
                     initialValue={params?.name || ''}
@@ -137,9 +137,9 @@ export const Sets: FC = () => {
                         });
                         modal.closeAll();
                         mutate();
-                        toaster.show('Set saved successfully', 'success');
+                        toaster.show('Template saved', 'success');
                       } catch (error) {
-                        toaster.show('Failed to save set', 'warning');
+                        toaster.show('Could not save the template', 'warning');
                       }
                     }}
                     onCancel={() => modal.closeAll()}
@@ -166,7 +166,7 @@ export const Sets: FC = () => {
           method: 'DELETE',
         });
         mutate();
-        toaster.show('Set deleted successfully', 'success');
+        toaster.show('Template deleted', 'success');
       }
     },
     []
@@ -178,7 +178,7 @@ export const Sets: FC = () => {
     <Button className={smallButton} onClick={addSet()}>
       <span className="flex items-center gap-[6px]">
         <SettingsIcon name="plus" size={16} />
-        {t('add_a_set', 'Add a set')}
+        {t('add_a_set', 'Add a template')}
       </span>
     </Button>
   );
@@ -186,7 +186,7 @@ export const Sets: FC = () => {
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('sets', 'Sets')}
+        title={t('sets', 'Post templates')}
         description={t(
           'sets_description',
           'Manage your content sets for easy reuse across posts.'
@@ -205,7 +205,7 @@ export const Sets: FC = () => {
             title={t('no_sets_yet', 'No sets yet')}
             description={t(
               'no_sets_description',
-              'Save channels, settings and content as a set, then start new posts from it.'
+              'Save channels, settings and content as a template, then start new posts from it.'
             )}
             action={addButton}
           />

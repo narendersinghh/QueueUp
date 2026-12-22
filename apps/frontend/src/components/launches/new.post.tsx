@@ -29,7 +29,7 @@ export const useNewPost = () => {
       ? undefined
       : await new Promise((resolve) => {
           modal.openModal({
-            title: t('select_set', 'Select a Set'),
+            title: t('select_set', 'Start from a template?'),
             closeOnClickOutside: true,
             closeOnEscape: true,
             withCloseButton: false,

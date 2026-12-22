@@ -1,0 +1,1127 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { CreativeEventType, CreativeStatus } from '@prisma/client';
+import dayjs from 'dayjs';
+import { difference, uniq } from 'lodash';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import {
+  ChannelRow,
+  CreativeMedia,
+  CreativeRow,
+  CreativesRepository,
+} from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.repository';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
+import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import {
+  canAccessCustomer,
+  CreativeViewer,
+  isCreativeOnly,
+} from '@gitroom/nestjs-libraries/user/creative.member';
+import {
+  ApproveCreativeDto,
+  CreateCreativeDto,
+  CreativeChangesDto,
+  CreativeClientDto,
+  CreativeCommentDto,
+  CreativeMediaDto,
+  CreativesQueryDto,
+  CreativeVersionDto,
+  UpdateCreativeDto,
+} from '@gitroom/nestjs-libraries/dtos/creatives/creatives.dto';
+
+const PAGE_SIZE = 60;
+const RETENTION_INTERVAL = 60 * 60 * 1000;
+// days without a change until the files are deleted, when the organization
+// didn't pick
+const DEFAULT_RETENTION_DAYS = 90;
+const NOT_APPROVED: CreativeStatus[] = [
+  'REQUESTED',
+  'IN_REVIEW',
+  'CHANGES_REQUESTED',
+];
+const NEWER_VERSION =
+  'This creative was changed in the meantime, look at the latest version first';
+
+@Injectable()
+export class CreativesService implements OnModuleInit, OnModuleDestroy {
+  private storage = UploadFactory.createStorage();
+  private _retentionTimer?: NodeJS.Timeout;
+
+  constructor(
+    private _creativesRepository: CreativesRepository,
+    private _organizationService: OrganizationService,
+    private _notificationService: NotificationService
+  ) {}
+
+  onModuleInit() {
+    this._retentionTimer = setInterval(() => {
+      this.deleteExpiredFiles().catch((err) => {
+        console.error('Could not clean up the creative files:', err);
+      });
+    }, RETENTION_INTERVAL);
+    this._retentionTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this._retentionTimer) {
+      clearInterval(this._retentionTimer);
+    }
+  }
+
+  private onlyManagers(viewer: CreativeViewer) {
+    if (viewer.creativeOnly) {
+      throw new ForbiddenException('Only a social media manager can do this');
+    }
+  }
+
+  private async load(viewer: CreativeViewer, id: string) {
+    const creative = await this._creativesRepository.getCreative(viewer, id);
+    if (!creative) {
+      throw new NotFoundException('Creative not found');
+    }
+
+    return creative;
+  }
+
+  private channel(channel: ChannelRow) {
+    return {
+      id: channel.id,
+      name: channel.customName || channel.name,
+      picture: channel.picture,
+      identifier: channel.providerIdentifier,
+      customerId: channel.customerId,
+    };
+  }
+
+  // a designer or content creator never sees an email address
+  private personName(
+    viewer: CreativeViewer,
+    user: { name: string | null; email: string }
+  ) {
+    return user.name || (viewer.creativeOnly ? 'Team member' : user.email);
+  }
+
+  private async people(viewer: CreativeViewer, ids: (string | null)[]) {
+    const users = await this._creativesRepository.getPeople(
+      viewer.orgId,
+      uniq(ids.filter((id) => id))
+    );
+    const byId = new Map(users.map((user) => [user.id, user]));
+
+    return (id: string) => {
+      const user = byId.get(id);
+      return {
+        id,
+        name:
+          !user || user.deletedAt
+            ? 'Deleted user'
+            : this.personName(viewer, user),
+        picture: user?.picture?.path || null,
+        teamRoles: user?.organizations[0]?.teamRoles || [],
+      };
+    };
+  }
+
+  private summary(
+    viewer: CreativeViewer,
+    creative: CreativeRow,
+    person: Awaited<ReturnType<CreativesService['people']>>
+  ) {
+    const [current] = creative.versions;
+    return {
+      id: creative.id,
+      title: creative.title,
+      brief: creative.brief,
+      status: creative.status,
+      dueDate: creative.dueDate,
+      publishDate: creative.publishDate,
+      filesRemovedAt: creative.filesRemovedAt,
+      version: creative.version,
+      createdAt: creative.createdAt,
+      updatedAt: creative.updatedAt,
+      postGroup: creative.postGroup,
+      client: creative.customer,
+      channels: creative.channels
+        .map((p) => p.integration)
+        // a channel can move to another client after the creative was made
+        .filter((p) => canAccessCustomer(viewer, p.customerId))
+        .map((p) => this.channel(p)),
+      createdBy: person(creative.createdById),
+      assignees: creative.assigneeIds.map(person),
+      content: current?.content || '',
+      media: (current?.media || []) as unknown as CreativeMedia[],
+      openNotes: creative._count.events,
+    };
+  }
+
+  async getCreatives(viewer: CreativeViewer, query: CreativesQueryDto) {
+    const page = query.page || 0;
+    const { creatives, counts } = await this._creativesRepository.getCreatives(
+      viewer,
+      {
+        status: query.status,
+        customer: query.customer,
+        mine: query.mine === '1' || query.mine === 'true',
+        search: query.search,
+      },
+      page,
+      PAGE_SIZE
+    );
+    const person = await this.people(
+      viewer,
+      creatives.flatMap((p) => [p.createdById, ...p.assigneeIds])
+    );
+
+    const allCounts = Object.values(CreativeStatus).reduce(
+      (all, status) => ({
+        ...all,
+        [status]: counts.find((p) => p.status === status)?._count._all || 0,
+      }),
+      {} as Record<CreativeStatus, number>
+    );
+    const total = query.status
+      ? allCounts[query.status]
+      : Object.values(allCounts).reduce((all, count) => all + count, 0);
+
+    return {
+      creatives: creatives.map((p) => this.summary(viewer, p, person)),
+      counts: allCounts,
+      total,
+      page,
+      hasMore: page * PAGE_SIZE + creatives.length < total,
+    };
+  }
+
+  async getCreative(viewer: CreativeViewer, id: string) {
+    const creative = await this.load(viewer, id);
+    const [versions, events] = await Promise.all([
+      this._creativesRepository.getVersions(id),
+      this._creativesRepository.getEvents(id),
+    ]);
+    const person = await this.people(viewer, [
+      creative.createdById,
+      ...creative.assigneeIds,
+      ...versions.map((p) => p.createdById),
+      ...events.map((p) => p.createdById),
+    ]);
+
+    return {
+      ...this.summary(viewer, creative, person),
+      versions: versions.map(({ createdById, ...version }) => ({
+        ...version,
+        createdBy: person(createdById),
+      })),
+      events: events.map(({ createdById, ...event }) => ({
+        ...event,
+        createdBy: person(createdById),
+      })),
+    };
+  }
+
+  async getClients(viewer: CreativeViewer) {
+    const { clients, unassigned, open } =
+      await this._creativesRepository.getClients(viewer);
+
+    return {
+      clients: clients.map(({ integrations, ...client }) => ({
+        ...client,
+        channels: integrations.map((p) => this.channel(p)),
+        open: open.find((p) => p.customerId === client.id)?._count._all || 0,
+      })),
+      unassigned: unassigned.map((p) => this.channel(p)),
+    };
+  }
+
+  async updateClient(
+    viewer: CreativeViewer,
+    id: string,
+    body: CreativeClientDto
+  ) {
+    this.onlyManagers(viewer);
+    if (!(await this._creativesRepository.getClient(viewer.orgId, id))) {
+      throw new NotFoundException('Client not found');
+    }
+
+    return this._creativesRepository.updateClient(viewer.orgId, id, {
+      website: body.website,
+      about: body.about,
+      brandNotes: body.brandNotes,
+    });
+  }
+
+  async getPeople(viewer: CreativeViewer) {
+    const members = await this._organizationService.getMembers(viewer.orgId);
+    return {
+      people: members.map((member) => ({
+        id: member.user.id,
+        name: this.personName(viewer, member.user),
+        picture: member.user.picture?.path || null,
+        teamRoles: member.teamRoles,
+        manager: !isCreativeOnly(member),
+      })),
+    };
+  }
+
+  private async checkClient(viewer: CreativeViewer, customerId: string | null) {
+    if (
+      !canAccessCustomer(viewer, customerId) ||
+      (customerId &&
+        !(await this._creativesRepository.getClient(viewer.orgId, customerId)))
+    ) {
+      throw new BadRequestException('Client not found');
+    }
+  }
+
+  // the channels of the client, or any channel when there is no client
+  private async checkChannels(
+    viewer: CreativeViewer,
+    customerId: string | null,
+    ids: string[]
+  ) {
+    const channelIds = uniq(ids);
+    const channels = channelIds.length
+      ? await this._creativesRepository.getChannels(viewer.orgId, channelIds)
+      : [];
+    if (
+      channels.length !== channelIds.length ||
+      (customerId && channels.some((p) => p.customerId !== customerId))
+    ) {
+      throw new BadRequestException('Channel not found for this client');
+    }
+
+    return channelIds;
+  }
+
+  private async checkAssignees(
+    viewer: CreativeViewer,
+    customerId: string | null,
+    ids: string[]
+  ) {
+    if (!ids.length) {
+      return;
+    }
+
+    const members = await this._organizationService.getMembers(viewer.orgId);
+    for (const id of ids) {
+      const member = members.find((p) => p.user.id === id);
+      if (!member) {
+        throw new BadRequestException('This person is not in your team');
+      }
+
+      if (
+        !canAccessCustomer(
+          {
+            creativeOnly: isCreativeOnly(member),
+            customerIds: member.customerIds,
+          },
+          customerId
+        )
+      ) {
+        throw new BadRequestException(
+          `${this.personName(
+            viewer,
+            member.user
+          )} does not work for this client`
+        );
+      }
+    }
+  }
+
+  // the path of a file is always the stored one, never what the browser sent
+  private async checkMedia(viewer: CreativeViewer, media: CreativeMediaDto[]) {
+    if (!media.length) {
+      return [];
+    }
+
+    const files = await this._creativesRepository.getMedia(
+      viewer.orgId,
+      uniq(media.map((p) => p.id))
+    );
+
+    return media.map(({ id }): CreativeMedia => {
+      const file = files.find((p) => p.id === id);
+      if (!file) {
+        throw new BadRequestException('Media not found');
+      }
+      // the path changes once a video is processed
+      if (file.status !== 'ready') {
+        throw new BadRequestException(
+          file.status === 'processing'
+            ? 'A video is still being processed, try again in a moment'
+            : 'A video could not be processed, upload it again'
+        );
+      }
+
+      return {
+        id: file.id,
+        path: file.path,
+        ...(file.thumbnail ? { thumbnail: file.thumbnail } : {}),
+        ...(file.alt ? { alt: file.alt } : {}),
+      };
+    });
+  }
+
+  async createCreative(viewer: CreativeViewer, body: CreateCreativeDto) {
+    const assigneeIds = uniq(body.assigneeIds || []);
+    if (assigneeIds.length) {
+      this.onlyManagers(viewer);
+    }
+
+    const customerId = body.customerId || null;
+    const hasVersion = !!body.content?.trim() || !!body.media?.length;
+    if (!hasVersion && viewer.creativeOnly) {
+      throw new BadRequestException('Add a caption, an image or a video');
+    }
+
+    await this.checkClient(viewer, customerId);
+    const channelIds = await this.checkChannels(
+      viewer,
+      customerId,
+      body.channelIds
+    );
+    await this.checkAssignees(viewer, customerId, assigneeIds);
+
+    const { id } = await this._creativesRepository.createCreative(
+      viewer.orgId,
+      viewer.userId,
+      {
+        title: body.title,
+        brief: body.brief || null,
+        customerId,
+        dueDate: body.dueDate ? new Date(body.dueDate) : null,
+        publishDate: body.publishDate ? new Date(body.publishDate) : null,
+        assigneeIds,
+      },
+      channelIds,
+      hasVersion
+        ? {
+            content: body.content || '',
+            media: await this.checkMedia(viewer, body.media || []),
+            note: body.note || null,
+          }
+        : undefined
+    );
+
+    const creative = await this.getCreative(viewer, id);
+    if (hasVersion) {
+      this.notifySubmitted(viewer, creative);
+    }
+    this.notifyAssigned(viewer, creative, assigneeIds);
+
+    return creative;
+  }
+
+  // Many requests at once, from a content calendar or the assistant. One that
+  // is not possible doesn't stop the others, the answers are in the same order.
+  async createRequests(viewer: CreativeViewer, requests: CreateCreativeDto[]) {
+    this.onlyManagers(viewer);
+    const results: {
+      id?: string;
+      title: string;
+      duplicate?: boolean;
+      error?: string;
+    }[] = [];
+    const assigned: Record<string, string[]> = {};
+
+    for (const request of requests) {
+      const { title } = request;
+      try {
+        const customerId = request.customerId || null;
+        const assigneeIds = uniq(request.assigneeIds || []);
+        const publishDate = request.publishDate
+          ? new Date(request.publishDate)
+          : null;
+        await this.checkClient(viewer, customerId);
+        const channelIds = await this.checkChannels(
+          viewer,
+          customerId,
+          request.channelIds
+        );
+        await this.checkAssignees(viewer, customerId, assigneeIds);
+
+        const same =
+          publishDate &&
+          (await this._creativesRepository.getSameRequest(
+            viewer.orgId,
+            { title, customerId, publishDate },
+            channelIds
+          ));
+        if (same) {
+          results.push({ id: same.id, title, duplicate: true });
+          continue;
+        }
+
+        const { id } = await this._creativesRepository.createCreative(
+          viewer.orgId,
+          viewer.userId,
+          {
+            title,
+            brief: request.brief || null,
+            customerId,
+            dueDate: request.dueDate ? new Date(request.dueDate) : null,
+            publishDate,
+            assigneeIds,
+          },
+          channelIds,
+          undefined,
+          request.content?.trim() ? request.content : undefined
+        );
+        results.push({ id, title });
+        for (const assigneeId of assigneeIds) {
+          assigned[assigneeId] = [...(assigned[assigneeId] || []), title];
+        }
+      } catch (err) {
+        if (!(err instanceof HttpException)) {
+          console.error('Could not create the creative request:', err);
+        }
+        results.push({
+          title,
+          error:
+            err instanceof HttpException
+              ? err.message
+              : 'Could not create this request',
+        });
+      }
+    }
+
+    this.sendAssigned(viewer, assigned).catch(() => {});
+    return { results };
+  }
+
+  // one message per person, however many they got
+  private async sendAssigned(
+    viewer: CreativeViewer,
+    assigned: Record<string, string[]>
+  ) {
+    const members = await this._organizationService.getMembers(viewer.orgId);
+    const actor =
+      members.find((p) => p.user.id === viewer.userId)?.user.name ||
+      'A team member';
+
+    for (const { user } of members) {
+      const titles = assigned[user.id];
+      if (!titles || user.id === viewer.userId) {
+        continue;
+      }
+
+      const names = titles
+        .slice(0, 3)
+        .map((title) => `"${title}"`)
+        .join(', ');
+      await this._notificationService.notifyUsers(
+        viewer.orgId,
+        [user],
+        titles.length === 1
+          ? 'You have a new creative'
+          : `You have ${titles.length} new creatives`,
+        titles.length === 1
+          ? `${actor} assigned you to ${names}`
+          : `${actor} assigned you to ${titles.length} creatives: ${names}${
+              titles.length > 3 ? ` and ${titles.length - 3} more` : ''
+            }`,
+        `${process.env.FRONTEND_URL}/creatives`
+      );
+    }
+  }
+
+  // The assistant and MCP clients act for the organization. Without a person
+  // the requests are the owner's.
+  async agentViewer(orgId: string, userId?: string): Promise<CreativeViewer> {
+    const managers = (await this._organizationService.getMembers(orgId)).filter(
+      (p) => !isCreativeOnly(p)
+    );
+    const member =
+      managers.find((p) => p.user.id === userId) ||
+      managers.find((p) => p.role === 'SUPERADMIN') ||
+      managers[0];
+    if (!member) {
+      throw new ForbiddenException('Only a social media manager can do this');
+    }
+
+    return {
+      orgId,
+      userId: member.user.id,
+      creativeOnly: false,
+      customerIds: [],
+    };
+  }
+
+  // names only, never an email address
+  async getCreativeTeam(orgId: string) {
+    return (await this._organizationService.getMembers(orgId))
+      .filter((p) => isCreativeOnly(p))
+      .map((p) => ({
+        id: p.user.id,
+        name: p.user.name || 'Team member',
+        roles: p.teamRoles as string[],
+        groups: p.customerIds,
+      }));
+  }
+
+  async getSettings(viewer: CreativeViewer) {
+    const row = await this._creativesRepository.getRetention(viewer.orgId);
+    return {
+      retentionDays: row?.creativeRetentionDays ?? DEFAULT_RETENTION_DAYS,
+    };
+  }
+
+  async updateSettings(viewer: CreativeViewer, retentionDays: number) {
+    this.onlyManagers(viewer);
+    const row = await this._creativesRepository.updateRetention(
+      viewer.orgId,
+      retentionDays
+    );
+    return { retentionDays: row.creativeRetentionDays };
+  }
+
+  // Hourly, on one instance only (redis lock): delete the images and videos of
+  // the creatives nobody touched for as long as the organization keeps them
+  async deleteExpiredFiles() {
+    const lock = await ioRedis.set(
+      'creatives:files:retention',
+      '1',
+      'EX',
+      RETENTION_INTERVAL / 1000 - 60,
+      'NX'
+    );
+    if (lock !== 'OK') {
+      return;
+    }
+
+    for (const { creativeRetentionDays } of [
+      ...(await this._creativesRepository.getRetentions()),
+      { creativeRetentionDays: null },
+    ]) {
+      await this.deleteFilesOf(creativeRetentionDays);
+    }
+  }
+
+  private async deleteFilesOf(retentionDays: number | null) {
+    const before = dayjs()
+      .subtract(retentionDays ?? DEFAULT_RETENTION_DAYS, 'day')
+      .toDate();
+    let after: string | undefined;
+    while (true) {
+      const creatives = await this._creativesRepository.getExpired(
+        retentionDays,
+        before,
+        after,
+        PAGE_SIZE
+      );
+      for (const creative of creatives) {
+        try {
+          for (const file of await this._creativesRepository.removeFiles(
+            creative,
+            retentionDays,
+            before
+          )) {
+            await this.storage.removeFile(file.path).catch((err) => {
+              console.error(
+                `Could not delete the creative file ${file.id}:`,
+                err
+              );
+            });
+          }
+        } catch (err) {
+          // the others still go on
+          console.error(
+            `Could not clean up the files of the creative ${creative.id}:`,
+            err
+          );
+        }
+      }
+      if (creatives.length < PAGE_SIZE) {
+        return;
+      }
+      after = creatives[creatives.length - 1].id;
+    }
+  }
+
+  async updateCreative(
+    viewer: CreativeViewer,
+    id: string,
+    body: UpdateCreativeDto
+  ) {
+    const creative = await this.load(viewer, id);
+    if (viewer.creativeOnly) {
+      if (
+        creative.createdById !== viewer.userId ||
+        [
+          body.brief,
+          body.dueDate,
+          body.publishDate,
+          body.assigneeIds,
+          body.customerId,
+        ].some((p) => p !== undefined)
+      ) {
+        throw new ForbiddenException(
+          'You can only change the title and the channels of your own creatives'
+        );
+      }
+      if (!NOT_APPROVED.includes(creative.status)) {
+        throw new BadRequestException('This creative is already approved');
+      }
+    }
+
+    const customerId =
+      body.customerId === undefined
+        ? creative.customerId
+        : body.customerId || null;
+    const newClient = customerId !== creative.customerId;
+    if (newClient) {
+      await this.checkClient(viewer, customerId);
+    }
+
+    const channelIds = body.channelIds
+      ? await this.checkChannels(viewer, customerId, body.channelIds)
+      : newClient && customerId
+      ? // the channels of the previous client don't come along
+        creative.channels
+          .map((p) => p.integration)
+          .filter((p) => p.customerId === customerId)
+          .map((p) => p.id)
+      : undefined;
+
+    const assigneeIds = body.assigneeIds
+      ? uniq(body.assigneeIds)
+      : creative.assigneeIds;
+    const newAssignees = difference(assigneeIds, creative.assigneeIds);
+    // someone who left the team can stay on it, unless the client changes
+    await this.checkAssignees(
+      viewer,
+      customerId,
+      newClient ? assigneeIds : newAssignees
+    );
+
+    const updated = await this._creativesRepository.updateCreative(
+      viewer.orgId,
+      id,
+      viewer.creativeOnly ? NOT_APPROVED : undefined,
+      {
+        title: body.title,
+        brief: body.brief === undefined ? undefined : body.brief || null,
+        dueDate:
+          body.dueDate === undefined
+            ? undefined
+            : body.dueDate
+            ? new Date(body.dueDate)
+            : null,
+        publishDate:
+          body.publishDate === undefined
+            ? undefined
+            : body.publishDate
+            ? new Date(body.publishDate)
+            : null,
+        customerId,
+        assigneeIds,
+      },
+      channelIds
+    );
+    if (!updated) {
+      throw new ConflictException(NEWER_VERSION);
+    }
+
+    const after = await this.getCreative(viewer, id);
+    this.notifyAssigned(viewer, after, newAssignees);
+
+    return after;
+  }
+
+  async addVersion(
+    viewer: CreativeViewer,
+    id: string,
+    body: CreativeVersionDto
+  ) {
+    const creative = await this.load(viewer, id);
+    // null is the same as left out
+    const content = body.content ?? undefined;
+    const media = body.media
+      ? await this.checkMedia(viewer, body.media)
+      : undefined;
+    if (content === undefined && !media) {
+      throw new BadRequestException('Add a caption, an image or a video');
+    }
+
+    return this.submit(viewer, creative, {
+      content,
+      media,
+      note: body.note || null,
+    });
+  }
+
+  async restoreVersion(viewer: CreativeViewer, id: string, number: number) {
+    const creative = await this.load(viewer, id);
+    if (number === creative.version) {
+      throw new BadRequestException('This is already the current version');
+    }
+
+    const versions = await this._creativesRepository.getVersions(id);
+    if (!versions.some((p) => p.number === number)) {
+      throw new NotFoundException('Version not found');
+    }
+
+    return this.submit(viewer, creative, { note: null, restoredFrom: number });
+  }
+
+  private async submit(
+    viewer: CreativeViewer,
+    { id, status }: CreativeRow,
+    data: Parameters<CreativesRepository['addVersion']>[3]
+  ) {
+    if (
+      status === 'SCHEDULED' ||
+      !(await this._creativesRepository.addVersion(
+        viewer.orgId,
+        id,
+        viewer.userId,
+        data
+      ))
+    ) {
+      throw new BadRequestException(
+        'This creative is already scheduled, a social media manager has to reopen it first'
+      );
+    }
+
+    const creative = await this.getCreative(viewer, id);
+    this.notifySubmitted(viewer, creative);
+    return creative;
+  }
+
+  // a pin needs an image of the version and both coordinates
+  private pin(creative: CreativeRow, body: CreativeCommentDto) {
+    const mediaIndex = body.mediaIndex ?? null;
+    const x = body.x ?? null;
+    const y = body.y ?? null;
+    const media = (creative.versions[0]?.media || []) as unknown[];
+    if (
+      (x === null) !== (y === null) ||
+      (x !== null && mediaIndex === null) ||
+      (mediaIndex !== null && mediaIndex >= media.length)
+    ) {
+      throw new BadRequestException('This place is not on an image');
+    }
+
+    return { mediaIndex, x, y };
+  }
+
+  async addComment(
+    viewer: CreativeViewer,
+    id: string,
+    body: CreativeCommentDto
+  ) {
+    const creative = await this.load(viewer, id);
+    await this._creativesRepository.createEvent({
+      creativeId: id,
+      version: creative.version,
+      type: 'COMMENT',
+      message: body.message,
+      ...this.pin(creative, body),
+      createdById: viewer.userId,
+    });
+
+    const after = await this.getCreative(viewer, id);
+    this.notify(
+      viewer,
+      after,
+      // a question of a designer is for the managers too
+      viewer.creativeOnly ? 'everyone' : 'team',
+      'New comment on a creative',
+      'commented on',
+      body.message
+    );
+    return after;
+  }
+
+  async resolveComment(viewer: CreativeViewer, id: string, eventId: string) {
+    await this.load(viewer, id);
+    const note = await this._creativesRepository.getNote(id, eventId);
+    if (!note) {
+      throw new NotFoundException('Note not found');
+    }
+
+    await this._creativesRepository.resolveNote(
+      note.id,
+      note.resolvedAt ? null : new Date()
+    );
+    return this.getCreative(viewer, id);
+  }
+
+  private async changeStatus(
+    viewer: CreativeViewer,
+    id: string,
+    from: { version: number; statuses: CreativeStatus[] },
+    status: CreativeStatus,
+    event: {
+      type: CreativeEventType;
+      message?: string | null;
+      mediaIndex?: number | null;
+      x?: number | null;
+      y?: number | null;
+    },
+    data: { postGroup?: string } = {}
+  ) {
+    const changed = await this._creativesRepository.changeStatus(
+      viewer.orgId,
+      id,
+      from,
+      {
+        ...data,
+        status,
+        // scheduling keeps who approved it, everything else starts over
+        ...(status === 'APPROVED'
+          ? { approvedById: viewer.userId, approvedAt: new Date() }
+          : status === 'SCHEDULED'
+          ? {}
+          : { approvedById: null, approvedAt: null }),
+      },
+      { ...event, createdById: viewer.userId }
+    );
+    if (!changed) {
+      throw new ConflictException(NEWER_VERSION);
+    }
+
+    return this.getCreative(viewer, id);
+  }
+
+  // the version the manager looked at has to be the current one
+  private async loadForReview(
+    viewer: CreativeViewer,
+    id: string,
+    version: number,
+    statuses: CreativeStatus[]
+  ) {
+    this.onlyManagers(viewer);
+    const creative = await this.load(viewer, id);
+    if (creative.version !== version) {
+      throw new ConflictException(NEWER_VERSION);
+    }
+
+    this.checkStatus(creative, statuses);
+    return creative;
+  }
+
+  private checkStatus(creative: CreativeRow, statuses: CreativeStatus[]) {
+    if (!statuses.includes(creative.status)) {
+      throw new BadRequestException(
+        `This is not possible while the creative is ${creative.status
+          .toLowerCase()
+          .replace('_', ' ')}`
+      );
+    }
+  }
+
+  async requestChanges(
+    viewer: CreativeViewer,
+    id: string,
+    body: CreativeChangesDto
+  ) {
+    const statuses: CreativeStatus[] = [
+      'IN_REVIEW',
+      'CHANGES_REQUESTED',
+      'APPROVED',
+    ];
+    const creative = await this.loadForReview(
+      viewer,
+      id,
+      body.version,
+      statuses
+    );
+    const after = await this.changeStatus(
+      viewer,
+      id,
+      { version: body.version, statuses },
+      'CHANGES_REQUESTED',
+      {
+        type: 'CHANGES_REQUESTED',
+        message: body.message,
+        ...this.pin(creative, body),
+      }
+    );
+    this.notify(
+      viewer,
+      after,
+      'team',
+      'Changes requested on a creative',
+      'asked for changes on',
+      body.message
+    );
+    return after;
+  }
+
+  async approve(viewer: CreativeViewer, id: string, body: ApproveCreativeDto) {
+    const statuses: CreativeStatus[] = ['IN_REVIEW', 'CHANGES_REQUESTED'];
+    await this.loadForReview(viewer, id, body.version, statuses);
+    const after = await this.changeStatus(
+      viewer,
+      id,
+      { version: body.version, statuses },
+      'APPROVED',
+      { type: 'APPROVED', message: body.message || null }
+    );
+    this.notify(
+      viewer,
+      after,
+      'team',
+      'A creative was approved',
+      'approved',
+      body.message
+    );
+    return after;
+  }
+
+  async scheduled(viewer: CreativeViewer, id: string, postId: string) {
+    this.onlyManagers(viewer);
+    const { version, ...creative } = await this.load(viewer, id);
+    this.checkStatus({ version, ...creative }, ['APPROVED']);
+    // the group is made when the post is saved, so it's looked up here
+    const post = await this._creativesRepository.getPost(viewer.orgId, postId);
+    if (!post) {
+      throw new BadRequestException('Post not found');
+    }
+
+    return this.changeStatus(
+      viewer,
+      id,
+      { version, statuses: ['APPROVED'] },
+      'SCHEDULED',
+      { type: 'SCHEDULED' },
+      { postGroup: post.group }
+    );
+  }
+
+  async reopen(viewer: CreativeViewer, id: string) {
+    this.onlyManagers(viewer);
+    const statuses: CreativeStatus[] = [
+      'CHANGES_REQUESTED',
+      'APPROVED',
+      'SCHEDULED',
+    ];
+    const creative = await this.load(viewer, id);
+    this.checkStatus(creative, statuses);
+    return this.changeStatus(
+      viewer,
+      id,
+      { version: creative.version, statuses },
+      'IN_REVIEW',
+      { type: 'REOPENED' }
+    );
+  }
+
+  async deleteCreative(viewer: CreativeViewer, id: string) {
+    const creative = await this.load(viewer, id);
+    if (
+      viewer.creativeOnly &&
+      (creative.createdById !== viewer.userId ||
+        !NOT_APPROVED.includes(creative.status))
+    ) {
+      throw new ForbiddenException(
+        'You can only delete your own creatives until they are approved'
+      );
+    }
+
+    return {
+      success: await this._creativesRepository.updateCreative(
+        viewer.orgId,
+        id,
+        viewer.creativeOnly ? NOT_APPROVED : undefined,
+        { deletedAt: new Date() }
+      ),
+    };
+  }
+
+  private notifyAssigned(
+    viewer: CreativeViewer,
+    creative: Awaited<ReturnType<CreativesService['getCreative']>>,
+    ids: string[]
+  ) {
+    if (ids.length) {
+      this.notify(
+        viewer,
+        creative,
+        ids,
+        'You have a new creative',
+        'assigned you to'
+      );
+    }
+  }
+
+  private notifySubmitted(
+    viewer: CreativeViewer,
+    creative: Awaited<ReturnType<CreativesService['getCreative']>>
+  ) {
+    this.notify(
+      viewer,
+      creative,
+      'managers',
+      'A creative is waiting for your review',
+      `submitted version ${creative.version} of`
+    );
+  }
+
+  // Never awaited and never throws: the change is saved, whether people hear
+  // about it or not
+  private notify(
+    viewer: CreativeViewer,
+    creative: Awaited<ReturnType<CreativesService['getCreative']>>,
+    to: 'managers' | 'team' | 'everyone' | string[],
+    subject: string,
+    action: string,
+    message?: string
+  ) {
+    this.sendNotification(viewer, creative, to, subject, action, message).catch(
+      () => {}
+    );
+  }
+
+  private async sendNotification(
+    viewer: CreativeViewer,
+    creative: Awaited<ReturnType<CreativesService['getCreative']>>,
+    to: 'managers' | 'team' | 'everyone' | string[],
+    subject: string,
+    action: string,
+    message?: string
+  ) {
+    const members = await this._organizationService.getMembers(viewer.orgId);
+    const actor =
+      members.find((p) => p.user.id === viewer.userId)?.user.name ||
+      'A team member';
+    const team = [
+      creative.createdBy.id,
+      ...creative.assignees.map((p) => p.id),
+    ];
+
+    await this._notificationService.notifyUsers(
+      viewer.orgId,
+      members
+        .filter((p) => p.user.id !== viewer.userId)
+        .filter((p) =>
+          Array.isArray(to)
+            ? to.includes(p.user.id)
+            : (to !== 'team' && !isCreativeOnly(p)) ||
+              (to !== 'managers' && team.includes(p.user.id))
+        )
+        // someone who no longer works for the client doesn't hear about it
+        .filter((p) =>
+          canAccessCustomer(
+            { creativeOnly: isCreativeOnly(p), customerIds: p.customerIds },
+            creative.client?.id || null
+          )
+        )
+        .map((p) => p.user),
+      subject,
+      `${actor} ${action} "${creative.title}"${
+        creative.client ? ` (${creative.client.name})` : ''
+      }${message ? `: ${message}` : ''}`,
+      `${process.env.FRONTEND_URL}/creatives?creative=${creative.id}`
+    );
+  }
+}

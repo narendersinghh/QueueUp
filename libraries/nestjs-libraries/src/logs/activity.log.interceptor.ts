@@ -111,6 +111,12 @@ const channel = (action: string): ActivityRoute => ({
   entityId: paramId,
   integrationIds: (ctx) => (paramId(ctx) ? [paramId(ctx)] : []),
 });
+const creative = (action: string): ActivityRoute => ({
+  category: 'post',
+  action,
+  entityType: 'creative',
+  entityId: paramId,
+});
 const channelFromBody = (action: string): ActivityRoute => ({
   category: 'channel',
   action,
@@ -186,6 +192,45 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     entityId: paramId,
   },
 
+  // creatives
+  'POST /creatives': {
+    category: 'post',
+    action: 'Created creative',
+    entityType: 'creative',
+    entityId: (ctx) =>
+      typeof ctx.result?.id === 'string' ? ctx.result.id : undefined,
+  },
+  'POST /creatives/requests': {
+    category: 'post',
+    action: 'Created creative requests',
+    entityType: 'creative',
+  },
+  'PUT /creatives/settings': {
+    category: 'settings',
+    action: 'Updated how long creative files are kept',
+    entityType: 'organization',
+  },
+  'PUT /creatives/:id': creative('Updated creative'),
+  'DELETE /creatives/:id': creative('Deleted creative'),
+  'PUT /creatives/clients/:id': {
+    category: 'settings',
+    action: 'Updated client information',
+    entityType: 'customer',
+    entityId: paramId,
+  },
+  'POST /creatives/:id/versions': creative('Submitted creative version'),
+  'POST /creatives/:id/versions/:number/restore': creative(
+    'Restored creative version'
+  ),
+  'POST /creatives/:id/comments': creative('Commented on creative'),
+  'POST /creatives/:id/comments/:eventId/resolve': creative(
+    'Resolved or reopened a creative note'
+  ),
+  'POST /creatives/:id/changes': creative('Requested creative changes'),
+  'POST /creatives/:id/approve': creative('Approved creative'),
+  'POST /creatives/:id/scheduled': creative('Scheduled creative'),
+  'POST /creatives/:id/reopen': creative('Reopened creative'),
+
   // channels
   'POST /integrations/social-connect/:integration': {
     category: 'channel',
@@ -240,6 +285,12 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   // team
   'POST /settings/team': { category: 'team', action: 'Invited team member' },
   'POST /settings/team/add': { category: 'team', action: 'Added team member' },
+  'PUT /settings/team/:id': {
+    category: 'team',
+    action: 'Changed team member',
+    entityType: 'user',
+    entityId: paramId,
+  },
   'DELETE /settings/team/:id': {
     category: 'team',
     action: 'Removed team member',
@@ -537,7 +588,7 @@ export const resolveActivityRoute = (
   };
 };
 
-const joinPaths = (...parts: unknown[]) => {
+export const joinPaths = (...parts: unknown[]) => {
   const path = parts
     .map((part) => (Array.isArray(part) ? part[0] : part))
     .filter((part) => typeof part === 'string')

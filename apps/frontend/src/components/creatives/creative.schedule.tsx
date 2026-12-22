@@ -1,0 +1,150 @@
+'use client';
+
+import React, { FC, useCallback, useState } from 'react';
+import { escape } from 'lodash';
+import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Button } from '@gitroom/react/form/button';
+import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  fromUtc,
+  newDayjs,
+} from '@gitroom/frontend/components/layout/set.timezone';
+import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
+import {
+  CreativeDetail,
+  useCreativeAction,
+} from '@gitroom/frontend/components/creatives/use.creatives';
+
+// Opens the post editor with the approved caption, media and channels. The
+// creative is scheduled once the post is saved
+export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
+  creative,
+}) => {
+  const t = useT();
+  const fetch = useFetch();
+  const modal = useModals();
+  const toaster = useToaster();
+  const save = useCreativeAction();
+  const { data: integrations, isLoading } = useIntegrationList();
+  const [opening, setOpening] = useState<'schedule' | 'now' | ''>('');
+
+  const onSaved = useCallback(
+    async (postId: string, type: string) => {
+      if (type === 'draft') {
+        toaster.show(
+          t(
+            'creative_saved_as_draft',
+            'Saved as a draft. It stays in Approved until it is scheduled'
+          )
+        );
+        return;
+      }
+      await save('POST', `/${creative.id}/scheduled`, { postId });
+    },
+    [creative.id, save, toaster, t]
+  );
+
+  const openEditor = useCallback(
+    (when: 'schedule' | 'now') => async () => {
+      const channels = creative.channels.filter((channel) =>
+        integrations?.some((p: any) => p.id === channel.id && !p.disabled)
+      );
+      if (channels.length < creative.channels.length) {
+        toaster.show(
+          t(
+            'creative_channel_not_connected',
+            'Some of its channels are not connected anymore'
+          ),
+          'warning'
+        );
+      }
+      if (!integrations?.length) {
+        return;
+      }
+      setOpening(when);
+      const date =
+        when === 'now'
+          ? newDayjs()
+          : // the day it was planned for, when that is still to come
+          creative.publishDate &&
+            fromUtc(creative.publishDate).isAfter(newDayjs())
+          ? fromUtc(creative.publishDate)
+          : fromUtc(
+              (
+                await (
+                  await fetch(
+                    channels.length
+                      ? `/posts/find-slot/${channels[0].id}`
+                      : '/posts/find-slot'
+                  )
+                ).json()
+              ).date
+            );
+      setOpening('');
+
+      modal.openModal({
+        id: 'add-edit-modal',
+        closeOnClickOutside: false,
+        removeLayout: true,
+        closeOnEscape: false,
+        withCloseButton: false,
+        askClose: true,
+        fullScreen: true,
+        classNames: {
+          modal: 'w-[100%] max-w-[1400px] text-textColor',
+        },
+        children: (
+          <AddEditModal
+            allIntegrations={integrations.map((p: any) => ({ ...p }))}
+            integrations={integrations}
+            selectedChannels={channels.map((p) => p.id)}
+            onlyValues={[
+              {
+                content: (creative.content || '')
+                  .split('\n')
+                  .map((line) => `<p>${escape(line)}</p>`)
+                  .join(''),
+                image: creative.media.map(({ id, path, thumbnail, alt }) => ({
+                  id,
+                  path,
+                  ...(thumbnail ? { thumbnail } : {}),
+                  ...(alt ? { alt } : {}),
+                })),
+              },
+            ]}
+            reopenModal={openEditor(when)}
+            mutate={() => {}}
+            onSaved={onSaved}
+            date={date}
+          />
+        ),
+        size: '80%',
+        title: ``,
+      });
+    },
+    [creative, integrations, fetch, modal, toaster, onSaved, t]
+  );
+
+  return (
+    <>
+      <Button
+        secondary={true}
+        disabled={isLoading}
+        loading={opening === 'now'}
+        onClick={openEditor('now')}
+      >
+        {t('post_now', 'Post now')}
+      </Button>
+      <Button
+        disabled={isLoading}
+        loading={opening === 'schedule'}
+        onClick={openEditor('schedule')}
+      >
+        {t('schedule', 'Schedule')}
+      </Button>
+    </>
+  );
+};

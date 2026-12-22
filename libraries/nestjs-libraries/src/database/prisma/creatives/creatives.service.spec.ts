@@ -1,0 +1,351 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: { set: async () => 'OK' },
+}));
+const removeFile = vi.hoisted(() => vi.fn());
+vi.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
+  UploadFactory: { createStorage: () => ({ removeFile }) },
+}));
+
+import { CreativesRepository } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.repository';
+import { CreativesService } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.service';
+
+const manager = {
+  orgId: 'org',
+  userId: 'manager',
+  creativeOnly: false,
+  customerIds: [] as string[],
+};
+const designer = {
+  orgId: 'org',
+  userId: 'designer',
+  creativeOnly: true,
+  customerIds: ['client-a'],
+};
+
+const member = (
+  id: string,
+  teamRoles: string[] = [],
+  customerIds: string[] = []
+) => ({
+  role: 'USER',
+  teamRoles,
+  customerIds,
+  user: { id, name: id, email: `${id}@example.com`, picture: null as any },
+});
+
+const row = (overrides: Record<string, any> = {}) => ({
+  id: 'creative',
+  title: 'Launch',
+  status: 'IN_REVIEW',
+  version: 3,
+  customerId: 'client-a',
+  createdById: 'designer',
+  assigneeIds: [] as string[],
+  customer: { id: 'client-a', name: 'Client A' },
+  channels: [
+    { integration: { id: 'channel-a', name: 'A', customerId: 'client-a' } },
+    { integration: { id: 'channel-b', name: 'B', customerId: 'client-b' } },
+  ],
+  versions: [{ content: 'Hello', media: [{ id: 'media' }] }],
+  _count: { events: 0 },
+  ...overrides,
+});
+
+describe('Creatives service', () => {
+  const repository: Record<string, ReturnType<typeof vi.fn>> = {};
+  const organization = { getMembers: vi.fn() };
+  const notification = { notifyUsers: vi.fn() };
+  const service = new CreativesService(
+    repository as any,
+    organization as any,
+    notification as any
+  );
+
+  beforeEach(() => {
+    Object.assign(repository, {
+      getCreative: vi.fn().mockResolvedValue(row()),
+      getVersions: vi.fn().mockResolvedValue([]),
+      getEvents: vi.fn().mockResolvedValue([]),
+      getPeople: vi.fn().mockResolvedValue([]),
+      getClient: vi.fn().mockResolvedValue({ id: 'client-a' }),
+      getChannels: vi.fn().mockResolvedValue([]),
+      getMedia: vi.fn().mockResolvedValue([]),
+      changeStatus: vi.fn().mockResolvedValue(true),
+      addVersion: vi.fn().mockResolvedValue(true),
+      createCreative: vi.fn().mockResolvedValue({ id: 'creative' }),
+      getSameRequest: vi.fn().mockResolvedValue(null),
+      getRetentions: vi.fn().mockResolvedValue([]),
+      getExpired: vi.fn().mockResolvedValue([]),
+      removeFiles: vi.fn().mockResolvedValue([]),
+    });
+    notification.notifyUsers.mockReset().mockResolvedValue(undefined);
+    organization.getMembers
+      .mockReset()
+      .mockResolvedValue([
+        member('manager'),
+        member('other-manager'),
+        member('designer', ['DESIGNER'], ['client-a']),
+        member('writer', ['CONTENT_CREATOR'], ['client-b']),
+      ]);
+  });
+
+  it('answers 409 when a newer version than the one looked at exists', async () => {
+    await expect(
+      service.approve(manager, 'creative', { version: 2 })
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      service.requestChanges(manager, 'creative', { version: 2, message: 'x' })
+    ).rejects.toMatchObject({ status: 409 });
+    expect(repository.changeStatus).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when a version is submitted during the approval', async () => {
+    repository.changeStatus.mockResolvedValue(false);
+    await expect(
+      service.approve(manager, 'creative', { version: 3 })
+    ).rejects.toMatchObject({ status: 409 });
+    expect(notification.notifyUsers).not.toHaveBeenCalled();
+  });
+
+  it('creates the possible requests of a calendar, one message per person', async () => {
+    repository.getSameRequest.mockImplementation(async (_, { title }) =>
+      title === 'Old' ? { id: 'old' } : null
+    );
+    const request = (title: string, assigneeIds: string[]) => ({
+      title,
+      customerId: 'client-a',
+      channelIds: [] as string[],
+      assigneeIds,
+      publishDate: '2027-01-01T10:00:00.000Z',
+    });
+    const { results } = await service.createRequests(manager, [
+      request('One', ['designer']),
+      request('Old', ['designer']),
+      request('Wrong client', ['writer']),
+      { ...request('Two', ['designer']), content: 'Ready caption' },
+    ]);
+
+    expect(results).toEqual([
+      { id: 'creative', title: 'One' },
+      { id: 'old', title: 'Old', duplicate: true },
+      { title: 'Wrong client', error: 'writer does not work for this client' },
+      { id: 'creative', title: 'Two' },
+    ]);
+    expect(repository.createCreative).toHaveBeenCalledTimes(2);
+    expect(repository.createCreative.mock.calls[1].slice(4)).toEqual([
+      undefined,
+      'Ready caption',
+    ]);
+    await vi.waitFor(() =>
+      expect(notification.notifyUsers).toHaveBeenCalledTimes(1)
+    );
+    expect(notification.notifyUsers.mock.calls[0][3]).toBe(
+      'manager assigned you to 2 creatives: "One", "Two"'
+    );
+  });
+
+  it('deletes old files per period, and goes on when one fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repository.getRetentions.mockResolvedValue([{ creativeRetentionDays: 7 }]);
+    repository.getExpired.mockImplementation(async (days) =>
+      days === 7 ? [{ id: 'a' }, { id: 'b' }] : []
+    );
+    repository.removeFiles
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue([{ id: 'done', path: '/done' }]);
+    removeFile.mockResolvedValue(undefined);
+    await service.deleteExpiredFiles();
+
+    expect(repository.getExpired.mock.calls.map(([days]) => days)).toEqual([
+      7,
+      null,
+    ]);
+    expect(removeFile.mock.calls).toEqual([['/done']]);
+    log.mockRestore();
+  });
+
+  it('leaves the decisions to the managers', async () => {
+    for (const action of [
+      () => service.approve(designer, 'creative', { version: 3 }),
+      () =>
+        service.requestChanges(designer, 'creative', {
+          version: 3,
+          message: 'x',
+        }),
+      () => service.scheduled(designer, 'creative', 'post'),
+      () => service.updateSettings(designer, 30),
+      () => service.createRequests(designer, []),
+      () => service.reopen(designer, 'creative'),
+      () => service.updateClient(designer, 'client-a', {}),
+      () => service.updateCreative(designer, 'creative', { brief: 'x' }),
+      () =>
+        service.createCreative(designer, {
+          title: 'x',
+          content: 'x',
+          customerId: 'client-a',
+          channelIds: [],
+          assigneeIds: ['writer'],
+        }),
+    ]) {
+      await expect(action()).rejects.toMatchObject({ status: 403 });
+    }
+  });
+
+  it('refuses other clients, and channels of another client', async () => {
+    const body = { title: 'x', content: 'x', channelIds: [] as string[] };
+    for (const customerId of ['client-b', undefined]) {
+      await expect(
+        service.createCreative(designer, { ...body, customerId })
+      ).rejects.toMatchObject({ status: 400 });
+    }
+
+    repository.getChannels.mockResolvedValue([
+      { id: 'channel-b', customerId: 'client-b' },
+    ]);
+    await expect(
+      service.createCreative(designer, {
+        ...body,
+        customerId: 'client-a',
+        channelIds: ['channel-b'],
+      })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(repository.createCreative).not.toHaveBeenCalled();
+  });
+
+  it('shows a designer only the channels of their clients', async () => {
+    const ids = async (viewer: typeof manager) =>
+      (await service.getCreative(viewer, 'creative')).channels.map((p) => p.id);
+    expect(await ids(designer)).toEqual(['channel-a']);
+    expect(await ids(manager)).toEqual(['channel-a', 'channel-b']);
+  });
+
+  it('stores the path of the media library, not the one of the request', async () => {
+    repository.getMedia.mockResolvedValue([
+      { id: 'media', path: '/uploads/a.png', status: 'ready' },
+    ]);
+    await service.addVersion(designer, 'creative', {
+      media: [{ id: 'media', path: 'https://evil.example' } as any],
+    });
+    expect(repository.addVersion.mock.calls[0][3].media).toEqual([
+      { id: 'media', path: '/uploads/a.png' },
+    ]);
+  });
+
+  it('tells the managers about a version and the creator about a decision', async () => {
+    await service.addVersion(designer, 'creative', { content: 'x' });
+    await vi.waitFor(() =>
+      expect(notification.notifyUsers).toHaveBeenCalledTimes(1)
+    );
+    expect(
+      notification.notifyUsers.mock.calls[0][1].map((p: any) => p.id)
+    ).toEqual(['manager', 'other-manager']);
+
+    await service.approve(manager, 'creative', { version: 3 });
+    await vi.waitFor(() =>
+      expect(notification.notifyUsers).toHaveBeenCalledTimes(2)
+    );
+    expect(
+      notification.notifyUsers.mock.calls[1][1].map((p: any) => p.id)
+    ).toEqual(['designer']);
+  });
+
+  it('saves the change when nobody can be notified', async () => {
+    notification.notifyUsers.mockRejectedValue(new Error('down'));
+    await expect(
+      service.approve(manager, 'creative', { version: 3 })
+    ).resolves.toMatchObject({ id: 'creative' });
+  });
+});
+
+describe('Versions of a creative', () => {
+  let creative: { version: number; status: string };
+  let versions: any[];
+  let events: any[];
+
+  const tx = {
+    creative: {
+      updateMany: async ({ where, data }: any) => {
+        if (creative.status === where.status.not) {
+          return { count: 0 };
+        }
+        creative.version += data.version.increment;
+        creative.status = data.status;
+        return { count: 1 };
+      },
+      findUniqueOrThrow: async () => ({ version: creative.version }),
+    },
+    creativeVersion: {
+      findUnique: async ({ where }: any) =>
+        versions.find((p) => p.number === where.creativeId_number.number) ||
+        null,
+      create: async ({ data }: any) => versions.push(data),
+      deleteMany: async ({ where }: any) => {
+        versions = versions.filter((p) => p.number >= where.number.lt);
+      },
+    },
+    creativeEvent: { create: async ({ data }: any) => events.push(data) },
+  };
+  const none = {} as any;
+  const repository = new CreativesRepository(
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    { model: { $transaction: (run: any) => run(tx) } } as any
+  );
+  const add = (data: Record<string, any>) =>
+    repository.addVersion('org', 'creative', 'me', { note: null, ...data });
+  const numbers = () => versions.map((p) => p.number);
+
+  beforeEach(async () => {
+    creative = { version: 0, status: 'REQUESTED' };
+    versions = [];
+    events = [];
+    await add({ content: 'v1', media: [{ id: 'media' }] });
+    for (let i = 2; i <= 8; i++) {
+      await add({ content: `v${i}` });
+    }
+  });
+
+  it('keeps the current version and the 5 before it', () => {
+    expect(numbers()).toEqual([3, 4, 5, 6, 7, 8]);
+  });
+
+  it('keeps what a new version leaves out', () => {
+    expect(versions.at(-1)).toMatchObject({
+      content: 'v8',
+      media: [{ id: 'media' }],
+    });
+  });
+
+  it('restores the oldest version as a new one', async () => {
+    creative.status = 'APPROVED';
+    await add({ restoredFrom: 3 });
+    expect(numbers()).toEqual([4, 5, 6, 7, 8, 9]);
+    expect(versions.at(-1)).toMatchObject({ content: 'v3', restoredFrom: 3 });
+    expect(events.at(-1)).toMatchObject({ type: 'RESTORED', version: 9 });
+    expect(creative.status).toBe('IN_REVIEW');
+  });
+
+  it('refuses a version that was removed, and an empty one', async () => {
+    await expect(add({ restoredFrom: 2 })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(add({ content: ' ', media: [] })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('changes nothing once it is scheduled', async () => {
+    creative.status = 'SCHEDULED';
+    expect(await add({ content: 'x' })).toBe(false);
+    expect(numbers()).toEqual([3, 4, 5, 6, 7, 8]);
+  });
+});

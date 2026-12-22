@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import dayjs from 'dayjs';
 import copy from 'copy-to-clipboard';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { Select } from '@gitroom/react/form/select';
@@ -117,14 +118,18 @@ const expectedTag = (mode: UpdaterMode, branch: string, pre: boolean) =>
 // or hide the "Updates" section
 export const useUpdaterAccess = () => {
   const fetch = useFetch();
+  const user = useUser();
   const load = useCallback(async () => {
     const response = await fetch('/updater/access');
     return response.ok ? response.json() : { allowed: false };
   }, []);
 
-  return useSWR<{ allowed: boolean }>('updater-access', load, {
-    revalidateOnFocus: false,
-  });
+  // designers and content creators can't ask
+  return useSWR<{ allowed: boolean }>(
+    user?.creativeOnly ? null : 'updater-access',
+    load,
+    { revalidateOnFocus: false }
+  );
 };
 
 const useUpdaterSettings = (enabled: boolean) => {

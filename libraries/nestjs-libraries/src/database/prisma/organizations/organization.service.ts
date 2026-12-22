@@ -8,7 +8,15 @@ import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { Organization, ShortLinkPreference, User } from '@prisma/client';
+import {
+  Organization,
+  ShortLinkPreference,
+  TeamRole,
+  User,
+} from '@prisma/client';
+import { uniq } from 'lodash';
+import { TeamAccess } from '@gitroom/nestjs-libraries/user/creative.member';
+import { UpdateTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/update.team.member.dto';
 import { AutopostService } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.service';
 
 @Injectable()
@@ -38,13 +46,71 @@ export class OrganizationService {
     return this._organizationRepository.createMaxUser(id, name, saasName, email);
   }
 
-  addUserToOrg(
+  async addUserToOrg(
     userId: string,
     id: string,
     orgId: string,
-    role: 'USER' | 'ADMIN'
+    role: 'USER' | 'ADMIN',
+    invited?: Partial<TeamAccess>
   ) {
-    return this._organizationRepository.addUserToOrg(userId, id, orgId, role);
+    // the invite can be older than its clients: don't join at all rather than
+    // with more access than the invite had
+    const access = await this.teamAccess(orgId, role, invited);
+    if (!access) {
+      return false as const;
+    }
+
+    return this._organizationRepository.addUserToOrg(
+      userId,
+      id,
+      orgId,
+      role,
+      access
+    );
+  }
+
+  // Only a USER can be a designer / content creator, and only they have
+  // clients. false when a role or a client isn't one of the organization
+  private async teamAccess(
+    orgId: string,
+    role: string,
+    access?: Partial<TeamAccess>
+  ): Promise<TeamAccess | false> {
+    const teamRoles = uniq(access?.teamRoles || []);
+    if (role !== 'USER' || !teamRoles.length) {
+      return { teamRoles: [], customerIds: [] };
+    }
+
+    const customerIds = uniq(access?.customerIds || []);
+    if (
+      teamRoles.some((p) => !TeamRole[p]) ||
+      (customerIds.length &&
+        (await this._organizationRepository.countCustomers(
+          orgId,
+          customerIds
+        )) !== customerIds.length)
+    ) {
+      return false;
+    }
+
+    return { teamRoles, customerIds };
+  }
+
+  private async validTeamAccess(
+    orgId: string,
+    role: string,
+    body: Partial<TeamAccess>
+  ) {
+    const access = await this.teamAccess(orgId, role, body);
+    if (!access) {
+      throw new HttpException('Client not found', 400);
+    }
+
+    return access;
+  }
+
+  getMembers(orgId: string) {
+    return this._organizationRepository.getMembers(orgId);
   }
 
   getOrgById(id: string) {
@@ -103,6 +169,7 @@ export class OrganizationService {
   async inviteTeamMember(org: Organization, user: User, body: AddTeamMemberDto) {
     const timeLimit = dayjs().add(2, 'day').format('YYYY-MM-DD HH:mm:ss');
     const id = makeId(5);
+    const access = await this.validTeamAccess(org.id, body.role, body);
     // only the invite fields, the body can carry undeclared properties
     const url =
       process.env.FRONTEND_URL +
@@ -112,6 +179,7 @@ export class OrganizationService {
         orgId: org.id,
         timeLimit,
         id,
+        ...(access.teamRoles.length ? access : {}),
       })}`;
     if (body.sendEmail) {
       const inviter = user.name
@@ -169,7 +237,8 @@ export class OrganizationService {
       user.id,
       makeId(5),
       org.id,
-      body.role as 'USER' | 'ADMIN'
+      body.role as 'USER' | 'ADMIN',
+      await this.validTeamAccess(org.id, body.role, body)
     );
 
     if (!added) {
@@ -200,6 +269,40 @@ export class OrganizationService {
     }
 
     return this._organizationRepository.deleteTeamMember(org.id, userId);
+  }
+
+  async updateTeamMember(
+    org: Organization,
+    user: User,
+    userId: string,
+    body: UpdateTeamMemberDto
+  ) {
+    // checked here too, without billing the policies let every member through
+    // @ts-ignore
+    if (org.users[0].role === 'USER') {
+      throw new HttpException('Only an admin can change a team member', 403);
+    }
+
+    if (user.id === userId) {
+      throw new HttpException('You cannot change your own role', 400);
+    }
+
+    const member = (
+      await this._organizationRepository.getOrgsByUserId(userId)
+    ).find((p) => p.id === org.id);
+    if (!member) {
+      throw new HttpException('User is not part of this organization', 400);
+    }
+
+    // an admin can change users and other admins, never the owner
+    if (member.users[0].role === 'SUPERADMIN') {
+      throw new HttpException('The owner cannot be changed', 403);
+    }
+
+    return this._organizationRepository.updateTeamMember(org.id, userId, {
+      role: body.role,
+      ...(await this.validTeamAccess(org.id, body.role, body)),
+    });
   }
 
   disableOrEnableNonSuperAdminUsers(orgId: string, disable: boolean) {

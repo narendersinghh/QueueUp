@@ -13,6 +13,10 @@ import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
+import {
+  CreativeViewer,
+  GetCreativeViewer,
+} from '@gitroom/nestjs-libraries/user/creative.member';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 import { Response, Request } from 'express';
 import { AuthService } from '@gitroom/backend/services/auth/auth.service';
@@ -84,6 +88,7 @@ export class UsersController {
   async getSelf(
     @GetUserFromRequest() user: User,
     @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() { creativeOnly }: CreativeViewer,
     @Req() req: Request
   ) {
     if (!organization) {
@@ -105,6 +110,9 @@ export class UsersController {
         (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
+      // @ts-ignore
+      teamRoles: organization?.users[0]?.teamRoles || [],
+      creativeOnly,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
@@ -280,7 +288,8 @@ export class UsersController {
       user.id,
       getOrgFromCookie.id,
       getOrgFromCookie.orgId,
-      getOrgFromCookie.role
+      getOrgFromCookie.role,
+      getOrgFromCookie
     );
 
     response.status(200).json({

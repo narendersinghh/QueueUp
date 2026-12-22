@@ -4,7 +4,10 @@ import { useCalendar, ListStateFilter } from '@gitroom/frontend/components/launc
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { FC, useCallback, useEffect, useState } from 'react';
-import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
+import {
+  clientColor,
+  SelectCustomer,
+} from '@gitroom/frontend/components/launches/select.customer';
 import { SelectChannels } from '@gitroom/frontend/components/launches/select.channels';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
@@ -15,7 +18,7 @@ import { useNewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 import { isModalOpen } from '@gitroom/frontend/components/layout/new-modal';
 import { isTypingTarget } from '@gitroom/frontend/components/logs/logs.ui';
-import { ClientReportButton } from '@gitroom/frontend/components/reports/client.report.modal';
+import { CalendarMenu } from '@gitroom/frontend/components/launches/calendar.menu';
 import {
   isTouchScreen,
   useShortcutsHelp,
@@ -59,96 +62,34 @@ interface StatusOption {
   dot?: string;
 }
 
-// status dropdown of the calendar views (the list view has a segmented control)
-const StatusFilter: FC<{
+// the status choices of the filter panel (the list view has its own tabs)
+const StatusOptions: FC<{
   value: ListStateFilter;
   options: StatusOption[];
   onChange: (value: ListStateFilter) => void;
-}> = ({ value, options, onChange }) => {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useClickOutside(() => open && setOpen(false));
-  const current = options.find((p) => p.value === value) || options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative mobile:order-2">
+}> = ({ value, options, onChange }) => (
+  <div className="flex flex-wrap gap-[6px]">
+    {options.map((option) => (
       <button
+        key={option.value}
         type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t('status', 'Status')}
-        data-tooltip-id="tooltip"
-        data-tooltip-content={value === 'all' ? t('all_statuses', 'All statuses') : current.label}
-        onClick={() => setOpen(!open)}
+        aria-pressed={option.value === value}
+        onClick={() => onChange(option.value)}
         className={clsx(
-          'h-[36px] px-[10px] tablet:px-0 tablet:w-[36px] rounded-[10px] border bg-btnSimple mobile:bg-newBgColorInner flex items-center justify-center gap-[8px] text-[13px] font-[500] transition-colors hover:bg-boxHover',
-          value !== 'all'
-            ? 'border-btnPrimary text-textItemFocused'
-            : 'border-newBorder text-newTextColor mobile:text-textItemBlur'
+          'h-[32px] px-[12px] rounded-full border text-[13px] font-[500] flex items-center gap-[7px] transition-colors',
+          option.value === value
+            ? 'bg-boxFocused border-transparent text-textItemFocused'
+            : 'border-newBorder text-newTextColor hover:bg-boxHover'
         )}
       >
-        {current.dot ? (
-          <span className={clsx('w-[8px] h-[8px] rounded-full', current.dot)} />
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-textItemBlur mobile:text-current">
-            <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 3" />
-          </svg>
+        {option.dot && (
+          <span className={clsx('w-[8px] h-[8px] rounded-full', option.dot)} />
         )}
-        <span className="whitespace-nowrap tablet:hidden">
-          {value === 'all' ? t('all_statuses', 'All statuses') : current.label}
-        </span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-textItemBlur -ms-[2px] tablet:hidden">
-          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {option.label}
       </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute end-0 top-[42px] z-[30] w-[200px] p-[6px] rounded-[12px] bg-newBgColorInner border border-newBorder shadow-menu"
-        >
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={option.value === value}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-              className={clsx(
-                'w-full h-[36px] px-[10px] rounded-[8px] flex items-center gap-[10px] text-[13px] font-[500] text-start transition-colors',
-                option.value === value
-                  ? 'bg-boxFocused text-textItemFocused'
-                  : 'text-newTextColor hover:bg-boxHover'
-              )}
-            >
-              <span
-                className={clsx(
-                  'w-[8px] h-[8px] rounded-full',
-                  option.dot || 'border border-textItemBlur'
-                )}
-              />
-              <span className="flex-1">{option.label}</span>
-              {option.value === value && (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 12.5 10 17l9-10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
+    ))}
+  </div>
+);
 
 export const Filters = () => {
   const calendar = useCalendar();
@@ -202,59 +143,29 @@ export const Filters = () => {
     });
   }, [calendar]);
 
-  const setDay = useCallback(() => {
-    // If already in day view and showing today, don't change
-    if (calendar.display === 'day') {
-      const todayRange = getDateRange('day');
-      if (calendar.startDate === todayRange.startDate) {
+  // Day, Week and Month open on today when it is in view, else on the period
+  // that was in view
+  const setView = useCallback(
+    (display: 'day' | 'week' | 'month') => () => {
+      if (calendar.display === display) {
         return;
       }
-    }
-
-    const range = getDateRange('day');
-    calendar.setFilters({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      display: 'day',
-      customer: calendar.customer,
-    });
-  }, [calendar]);
-
-  const setWeek = useCallback(() => {
-    // If already in week view and showing current week, don't change
-    if (calendar.display === 'week') {
-      const currentWeekRange = getDateRange('week');
-      if (calendar.startDate === currentWeekRange.startDate) {
-        return;
-      }
-    }
-
-    const range = getDateRange('week');
-    calendar.setFilters({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      display: 'week',
-      customer: calendar.customer,
-    });
-  }, [calendar]);
-
-  const setMonth = useCallback(() => {
-    // If already in month view and showing current month, don't change
-    if (calendar.display === 'month') {
-      const currentMonthRange = getDateRange('month');
-      if (calendar.startDate === currentMonthRange.startDate) {
-        return;
-      }
-    }
-
-    const range = getDateRange('month');
-    calendar.setFilters({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      display: 'month',
-      customer: calendar.customer,
-    });
-  }, [calendar]);
+      const today = newDayjs().format('YYYY-MM-DD');
+      const range = getDateRange(
+        display,
+        today >= calendar.startDate && today <= calendar.endDate
+          ? today
+          : calendar.startDate
+      );
+      calendar.setFilters({
+        startDate: range.startDate,
+        endDate: range.endDate,
+        display,
+        customer: calendar.customer,
+      });
+    },
+    [calendar]
+  );
 
   const setList = useCallback(() => {
     if (calendar.display === 'list') {
@@ -266,20 +177,6 @@ export const Filters = () => {
       startDate: range.startDate,
       endDate: range.endDate,
       display: 'list',
-      customer: calendar.customer,
-    });
-  }, [calendar]);
-
-  const setCalendarView = useCallback(() => {
-    if (calendar.display !== 'list') {
-      return;
-    }
-
-    const range = getDateRange('week');
-    calendar.setFilters({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      display: 'week',
       customer: calendar.customer,
     });
   }, [calendar]);
@@ -359,19 +256,6 @@ export const Filters = () => {
     });
   }, [calendar]);
 
-  const setCurrent = useCallback(
-    (type: 'day' | 'week' | 'month') => () => {
-      if (type === 'day') {
-        setDay();
-      } else if (type === 'week') {
-        setWeek();
-      } else if (type === 'month') {
-        setMonth();
-      }
-    },
-    [setDay, setWeek, setMonth]
-  );
-
   const isListView = calendar.display === 'list';
 
   const setListStateFilter = useCallback(
@@ -410,6 +294,61 @@ export const Filters = () => {
     }
   }, [calendar]);
 
+  const client = calendar.integrations.find(
+    (p) => p.customer?.id && p.customer.id === calendar.customer
+  )?.customer;
+  // what narrows the calendar down now, each one click away from being removed
+  const activeFilters = [
+    ...(client
+      ? [
+          {
+            key: 'client',
+            label: client.name || '',
+            color: clientColor(client.id),
+            clear: () => setCustomer(''),
+          },
+        ]
+      : []),
+    ...(calendar.selectedChannels
+      ? [
+          {
+            key: 'channels',
+            label:
+              calendar.selectedChannels.length === 1
+                ? calendar.integrations.find(
+                    (p) => p.id === calendar.selectedChannels?.[0]
+                  )?.name || t('channel_one', '1 channel')
+                : `${calendar.selectedChannels.length} ${t(
+                    'channels_lower',
+                    'channels'
+                  )}`,
+            color: undefined,
+            clear: () => calendar.setSelectedChannels(null),
+          },
+        ]
+      : []),
+    ...(!isListView && calendar.listState !== 'all'
+      ? [
+          {
+            key: 'status',
+            label:
+              listStateOptions.find((p) => p.value === calendar.listState)
+                ?.label || '',
+            color: undefined,
+            clear: () => calendar.setListState('all'),
+          },
+        ]
+      : []),
+  ];
+  const filterRef = useClickOutside(() => setFiltersOpen(false));
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const esc = (e: KeyboardEvent) =>
+      e.key === 'Escape' && setFiltersOpen(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [filtersOpen]);
+
   const createPost = useNewPost();
   const openShortcuts = useShortcutsHelp();
 
@@ -426,7 +365,7 @@ export const Filters = () => {
     calendar.setListState('failed');
   }, [setList, calendar]);
 
-  const goToday = isListView ? setCalendarView : setToday;
+  const goToday = isListView ? setView('week') : setToday;
   const goPrevious = isListView ? previousPage : previous;
   const goNext = isListView ? nextPage : next;
 
@@ -457,9 +396,9 @@ export const Filters = () => {
       k: goPrevious,
       ArrowRight: goNext,
       j: goNext,
-      d: setDay,
-      w: setWeek,
-      m: setMonth,
+      d: setView('day'),
+      w: setView('week'),
+      m: setView('month'),
       l: setList,
       '/': () =>
         document.querySelector<HTMLInputElement>('#channel-search')?.focus(),
@@ -493,12 +432,35 @@ export const Filters = () => {
     goToday,
     goPrevious,
     goNext,
-    setDay,
-    setWeek,
-    setMonth,
+    setView,
     setList,
     openShortcuts,
   ]);
+
+  const filterFields = (
+    <>
+      {!isListView && (
+        <div className="flex flex-col gap-[8px]">
+          <div className="text-[14px] font-[600] text-textItemBlur">
+            {t('post_status', 'Status')}
+          </div>
+          <StatusOptions
+            value={calendar.listState}
+            options={listStateOptions}
+            onChange={calendar.setListState}
+          />
+        </div>
+      )}
+      <SelectCustomer
+        allowAll={true}
+        list={true}
+        customer={calendar.customer as string}
+        onChange={(customer: string) => setCustomer(customer)}
+        integrations={calendar.integrations}
+      />
+      <SelectChannels />
+    </>
+  );
 
   // segmented control (Day / Week / Month, list states, calendar / list)
   const segment = (active: boolean) =>
@@ -688,153 +650,115 @@ export const Filters = () => {
           <div className="flex-1 mobile:hidden" />
         </div>
       )}
-      {/* phones get a single filter button that opens the filters sheet */}
-      <div className="contents mobile:hidden">
-        <SelectCustomer
-          allowAll={true}
-          customer={calendar.customer as string}
-          onChange={(customer: string) => setCustomer(customer)}
-          integrations={calendar.integrations}
-        />
-        <SelectChannels />
-      </div>
-      {calendar.integrations.length > 1 && (
+      {/* everything that narrows the calendar down is behind one button. A
+          panel under it, a sheet on phones */}
+      <div
+        ref={filterRef}
+        className={clsx('relative mobile:order-2', filtersOpen && 'z-[500]')}
+      >
         <button
           type="button"
-          onClick={() => setFiltersOpen(true)}
-          aria-label={t('select_channels', 'Select Channels')}
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          aria-haspopup="dialog"
+          aria-expanded={filtersOpen}
           className={clsx(
-            'hidden mobile:flex mobile:order-2 relative w-[36px] h-[36px] rounded-[10px] border justify-center items-center bg-newBgColorInner',
-            calendar.selectedChannels
+            'h-[36px] px-[12px] mobile:px-0 mobile:w-[36px] rounded-[10px] border flex items-center justify-center gap-[7px] text-[13px] font-[500] bg-newBgColorInner hover:bg-boxHover transition-colors',
+            activeFilters.length
               ? 'border-btnPrimary text-textItemFocused'
-              : 'border-newBorder text-textItemBlur'
+              : 'border-newBorder text-newTextColor'
           )}
         >
-          <FilterIcon />
-          {calendar.selectedChannels && (
-            <div className="absolute top-[6px] end-[6px] w-[6px] h-[6px] rounded-full bg-btnPrimary" />
+          <FilterIcon size={16} />
+          <span className="mobile:hidden">{t('filter', 'Filter')}</span>
+          {!!activeFilters.length && (
+            <span className="min-w-[18px] h-[18px] px-[5px] rounded-full bg-btnPrimary text-white text-[11px] font-[600] flex items-center justify-center tabular-nums mobile:absolute mobile:-top-[5px] mobile:-end-[5px]">
+              {activeFilters.length}
+            </span>
           )}
         </button>
-      )}
-      {!isListView && (
-        <StatusFilter
-          value={calendar.listState}
-          options={listStateOptions}
-          onChange={calendar.setListState}
-        />
-      )}
+        {filtersOpen && (
+          <div
+            role="dialog"
+            aria-label={t('filter', 'Filter')}
+            className="mobile:hidden absolute end-0 top-[42px] w-[340px] max-h-[min(640px,calc(100vh-170px))] overflow-y-auto p-[16px] flex flex-col gap-[16px] rounded-[14px] bg-newBgColorInner border border-newBorder shadow-menu scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent"
+          >
+            {filterFields}
+          </div>
+        )}
+        {filtersOpen && (
+          <div className="hidden mobile:contents">
+            <BottomSheet
+              title={t('filter', 'Filter')}
+              onClose={() => setFiltersOpen(false)}
+              button={{
+                label: t('done', 'Done'),
+                onClick: () => setFiltersOpen(false),
+              }}
+            >
+              <div className="flex flex-col gap-[16px]">{filterFields}</div>
+            </BottomSheet>
+          </div>
+        )}
+      </div>
       <div
         className={clsx(
           segmentGroup,
-          'mobile:order-1 mobile:flex-1 mobile:overflow-x-auto',
-          isListView && 'hidden mobile:flex'
+          'mobile:order-1 mobile:flex-1 mobile:overflow-x-auto'
         )}
       >
         <div
           className={clsx(segment(calendar.display === 'day'), 'mobile:flex-1 mobile:px-[6px]')}
-          onClick={setDay}
+          onClick={setView('day')}
           {...shortcutHint(t('day', 'Day'), 'D')}
         >
           {t('day', 'Day')}
         </div>
         <div
           className={clsx(segment(calendar.display === 'week'), 'mobile:flex-1 mobile:px-[6px]')}
-          onClick={setWeek}
+          onClick={setView('week')}
           {...shortcutHint(t('week', 'Week'), 'W')}
         >
           {t('week', 'Week')}
         </div>
         <div
           className={clsx(segment(calendar.display === 'month'), 'mobile:flex-1 mobile:px-[6px]')}
-          onClick={setMonth}
+          onClick={setView('month')}
           {...shortcutHint(t('month', 'Month'), 'M')}
         >
           {t('month', 'Month')}
         </div>
-        {/* the list toggle joins the view switcher on phones */}
         <div
-          className={clsx(
-            segment(isListView),
-            'hidden mobile:flex mobile:flex-1 mobile:px-[6px]'
-          )}
+          className={clsx(segment(isListView), 'mobile:flex-1 mobile:px-[6px]')}
           onClick={setList}
+          {...shortcutHint(t('list', 'List'), 'L')}
         >
           {t('list', 'List')}
         </div>
       </div>
-      <div className={clsx(segmentGroup, 'mobile:hidden')}>
-        <div
-          onClick={setCalendarView}
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t('calendar', 'Calendar')}
-          className={clsx(segment(!isListView), '!px-0 w-[32px]')}
-        >
-          {/*calendar*/}
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <rect
-              x="3.5"
-              y="5"
-              width="17"
-              height="15.5"
-              rx="3"
-              stroke="currentColor"
-              strokeWidth="1.7"
-            />
-            <path
-              d="M3.5 10h17M8 3v4M16 3v4"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-            />
-          </svg>
+      <CalendarMenu />
+      {!!activeFilters.length && (
+        <div className="basis-full flex flex-wrap items-center gap-[6px] order-last">
+          {activeFilters.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={p.clear}
+              aria-label={`${t('remove_filter', 'Remove filter')}: ${p.label}`}
+              className="h-[28px] ps-[10px] pe-[8px] rounded-full bg-boxFocused text-textItemFocused text-[12px] font-[600] flex items-center gap-[6px] hover:brightness-95"
+            >
+              {p.color && (
+                <span
+                  className="w-[8px] h-[8px] rounded-full"
+                  style={{ backgroundColor: p.color }}
+                />
+              )}
+              <span className="max-w-[180px] truncate">{p.label}</span>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
+          ))}
         </div>
-        <div
-          onClick={setList}
-          {...shortcutHint(t('list', 'List'), 'L')}
-          className={clsx(segment(isListView), '!px-0 w-[32px]')}
-        >
-          {/*list*/}
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <path
-              d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-      </div>
-      {calendar.integrations.length > 0 && <ClientReportButton />}
-      {filtersOpen && (
-        <BottomSheet
-          title={t('select_channels', 'Select Channels')}
-          onClose={() => setFiltersOpen(false)}
-          button={{
-            label: t('done', 'Done'),
-            onClick: () => setFiltersOpen(false),
-          }}
-        >
-          <SelectCustomer
-            allowAll={true}
-            list={true}
-            customer={calendar.customer as string}
-            onChange={(customer: string) => setCustomer(customer)}
-            integrations={calendar.integrations}
-          />
-          <SelectChannels list={true} />
-        </BottomSheet>
       )}
     </div>
   );

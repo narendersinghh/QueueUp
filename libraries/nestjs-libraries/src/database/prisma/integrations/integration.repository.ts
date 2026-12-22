@@ -1131,6 +1131,10 @@ export class IntegrationRepository {
         orgId,
         deletedAt: null,
       },
+      select: {
+        id: true,
+        name: true,
+      },
     });
   }
 
@@ -1148,7 +1152,14 @@ export class IntegrationRepository {
         refreshToken: true,
       },
       include: {
-        customer: true,
+        // not its notes, they would be repeated for every channel
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            deletedAt: true,
+          },
+        },
       },
     });
   }

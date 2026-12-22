@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Activity, ActivityMethod } from 'nestjs-temporal-core';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
+import { isCreativeOnly } from '@gitroom/nestjs-libraries/user/creative.member';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 
 @Injectable()
@@ -23,7 +24,9 @@ export class EmailActivity {
 
   @ActivityMethod()
   async getUserOrgs(id: string) {
-    return this._organizationService.getTeam(id);
+    const team = await this._organizationService.getTeam(id);
+    // the digest and the streak are not for designers and content creators
+    return team && { users: team.users.filter((p) => !isCreativeOnly(p)) };
   }
 
   @ActivityMethod()

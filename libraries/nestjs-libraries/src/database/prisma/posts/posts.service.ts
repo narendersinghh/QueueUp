@@ -1252,14 +1252,28 @@ export class PostsService {
 
   async getPostsMinified(orgId: string, query: GetPostsDto) {
     return minifyPosts({
-      posts: await this._postRepository.getPosts(orgId, query),
+      posts: (await this._postRepository.getPosts(orgId, query, true)).map(
+        this.withThumbnail
+      ),
     });
   }
 
   async getPostsList(orgId: string, query: GetPostsListDto) {
-    return minifyPostsList(
-      await this._postRepository.getPostsList(orgId, query)
-    );
+    const list = await this._postRepository.getPostsList(orgId, query);
+    return minifyPostsList({
+      ...list,
+      posts: list.posts.map(this.withThumbnail),
+    });
+  }
+
+  // the calendar cards show the first attachment only
+  private withThumbnail({ image, ...post }: any) {
+    try {
+      const [first] = JSON.parse(image || '[]');
+      return { ...post, thumbnail: first?.thumbnail || first?.path };
+    } catch (err) {
+      return post;
+    }
   }
 
   // persist: false for media that belongs to no post (the "Send test post"

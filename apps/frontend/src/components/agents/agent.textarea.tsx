@@ -8,7 +8,9 @@ interface AutoResizingTextareaProps {
   onKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onCompositionStart?: () => void;
   onCompositionEnd?: () => void;
+  onPaste?: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   autoFocus?: boolean;
+  disabled?: boolean;
 }
 
 const AutoResizingTextarea = forwardRef<HTMLTextAreaElement, AutoResizingTextareaProps>(
@@ -21,7 +23,9 @@ const AutoResizingTextarea = forwardRef<HTMLTextAreaElement, AutoResizingTextare
       onKeyDown,
       onCompositionStart,
       onCompositionEnd,
+      onPaste,
       autoFocus,
+      disabled,
     },
     ref,
   ) => {
@@ -62,7 +66,11 @@ const AutoResizingTextarea = forwardRef<HTMLTextAreaElement, AutoResizingTextare
         onKeyDown={onKeyDown}
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
+        onPaste={onPaste}
+        disabled={disabled}
         placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full bg-transparent border-0 outline-none px-[16px] pt-[14px] pb-[8px] text-[15px] leading-[22px] mobile:text-[16px] text-newTextColor placeholder:text-textItemBlur disabled:cursor-not-allowed"
         style={{
           overflow: "auto",
           resize: "none",

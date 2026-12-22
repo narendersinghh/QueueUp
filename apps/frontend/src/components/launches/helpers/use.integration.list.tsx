@@ -3,15 +3,22 @@
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useCallback } from 'react';
 import useSWR from 'swr';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 
 export const useIntegrationList = () => {
   const fetch = useFetch();
+  const user = useUser();
 
   const load = useCallback(async (path: string) => {
-    return (await (await fetch(path)).json()).integrations;
+    const response = await fetch(path);
+    if (!response.ok) {
+      throw new Error('Could not load the channels');
+    }
+    return (await response.json()).integrations;
   }, []);
 
-  return useSWR('/integrations/list', load, {
+  // graphic designers and content creators can't list the channels
+  return useSWR(user?.creativeOnly ? null : '/integrations/list', load, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     revalidateIfStale: false,

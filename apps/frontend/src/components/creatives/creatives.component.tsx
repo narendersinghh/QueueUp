@@ -1,0 +1,361 @@
+'use client';
+
+import 'reflect-metadata';
+import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import clsx from 'clsx';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Button } from '@gitroom/react/form/button';
+import { Input } from '@gitroom/react/form/input';
+import { Select } from '@gitroom/react/form/select';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import {
+  CreativeStatus,
+  useCreativeClients,
+  useCreatives,
+} from '@gitroom/frontend/components/creatives/use.creatives';
+import {
+  CreativeIcon,
+  STAGES,
+  StageDot,
+  useStages,
+} from '@gitroom/frontend/components/creatives/creatives.ui';
+import { StageColumn } from '@gitroom/frontend/components/creatives/creatives.board';
+import { CreativesClients } from '@gitroom/frontend/components/creatives/creatives.clients';
+import { CreativePage } from '@gitroom/frontend/components/creatives/creative.detail';
+import { useImportRequests } from '@gitroom/frontend/components/creatives/creative.import';
+import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
+
+// How it works, for a workspace without creatives
+const FirstCreative: FC<{
+  submit: () => void;
+  request: () => void;
+  importCalendar: () => void;
+}> = ({ submit, request, importCalendar }) => {
+  const t = useT();
+  const manager = !useUser()?.creativeOnly;
+  const steps = [
+    {
+      title: t('creatives_step_submit', 'Submit'),
+      description: t(
+        'creatives_step_submit_hint',
+        'A designer or content creator uploads an image or a video for a client.'
+      ),
+    },
+    {
+      title: t('creatives_step_review', 'Review'),
+      description: t(
+        'creatives_step_review_hint',
+        'The social media manager approves it, or sends it back with notes.'
+      ),
+    },
+    {
+      title: t('creatives_step_post', 'Post'),
+      description: t(
+        'creatives_step_post_hint',
+        'An approved creative is scheduled or posted in a few clicks.'
+      ),
+    },
+  ];
+  return (
+    <div className="max-w-[860px] mx-auto w-full py-[40px] mobile:py-[16px] flex flex-col items-center gap-[28px]">
+      <div className="text-center flex flex-col gap-[6px]">
+        <h2 className="font-heading text-[22px] leading-[30px] font-[650] tracking-[-0.015em] text-newTextColor">
+          {t('creatives_empty_title', 'From idea to approved post')}
+        </h2>
+        <p className="text-[14px] leading-[21px] text-textItemBlur">
+          {t(
+            'creatives_empty_description',
+            'Images and videos for your clients, checked before they go out.'
+          )}
+        </p>
+      </div>
+      <ol className="w-full grid grid-cols-3 gap-[14px] mobile:grid-cols-1">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            className="rounded-[14px] border border-newBorder bg-newBgColorInner p-[18px] flex flex-col gap-[10px] mobile:flex-row mobile:gap-[14px]"
+          >
+            <span className="w-[28px] h-[28px] shrink-0 rounded-full bg-boxFocused text-textItemFocused flex items-center justify-center text-[13px] font-[700]">
+              {index + 1}
+            </span>
+            <div>
+              <div className="text-[15px] leading-[22px] font-[600] text-newTextColor">
+                {step.title}
+              </div>
+              <div className="text-[13px] leading-[19px] text-textItemBlur">
+                {step.description}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap justify-center gap-[8px]">
+        {manager && (
+          <Button secondary={true} onClick={importCalendar}>
+            {t('import_calendar', 'Import calendar')}
+          </Button>
+        )}
+        {manager && (
+          <Button secondary={true} onClick={request}>
+            {t('request_creative', 'Request a creative')}
+          </Button>
+        )}
+        <Button onClick={submit}>
+          {t('submit_creative', 'Submit creative')}
+        </Button>
+      </div>
+      {manager && (
+        <p className="text-[13px] leading-[19px] text-textItemBlur text-center">
+          {t(
+            'creatives_invite_hint',
+            'Invite designers and content creators in Settings > Teams.'
+          )}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export const CreativesComponent: FC = () => {
+  const t = useT();
+  const user = useUser();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const stages = useStages();
+  const forms = useCreativeForms();
+  const importRequests = useImportRequests();
+  const phone = useMediaQuery('(max-width: 1025px)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const manager = !user?.creativeOnly;
+
+  const opened = params.get('creative');
+  const clientsTab = params.get('tab') === 'clients';
+  const [customer, setCustomer] = useState('');
+  const [mine, setMine] = useState(false);
+  const [search, setSearch] = useState('');
+  const [debounced] = useDebouncedValue(search.trim(), 300);
+  const filters = useMemo(
+    () => ({ customer, mine, search: debounced }),
+    [customer, mine, debounced]
+  );
+  const filtered = !!(customer || mine || debounced);
+
+  const { data: clients } = useCreativeClients();
+  // the counts of every stage come with any of them
+  const { data } = useCreatives('IN_REVIEW', filters);
+  const counts = data?.counts;
+  const total = STAGES.reduce((all, stage) => all + (counts?.[stage] || 0), 0);
+
+  // phones start at the stage with something to do for this person
+  const [chosen, setChosen] = useState<CreativeStatus>();
+  const order: CreativeStatus[] = manager
+    ? ['IN_REVIEW', 'APPROVED', 'CHANGES_REQUESTED', 'REQUESTED', 'SCHEDULED']
+    : ['CHANGES_REQUESTED', 'REQUESTED', 'IN_REVIEW', 'APPROVED', 'SCHEDULED'];
+  const stage = chosen || order.find((p) => !!counts?.[p]) || order[0];
+
+  const open = useCallback(
+    (id: string) => router.push(`${pathname}?creative=${id}`),
+    [router, pathname]
+  );
+  const close = useCallback(() => router.push(pathname), [router, pathname]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [opened]);
+
+  if (opened) {
+    return (
+      <CreativePage key={opened} id={opened} onClose={close} onOpen={open} />
+    );
+  }
+
+  // the first steps have the same buttons
+  const isEmpty = !clientsTab && !!counts && !total && !filtered;
+
+  const tabs = [
+    { path: pathname, label: t('creatives', 'Creatives'), active: !clientsTab },
+    {
+      path: `${pathname}?tab=clients`,
+      label: t('clients', 'Clients'),
+      active: clientsTab,
+    },
+  ];
+
+  return (
+    <div className="flex-1 min-w-0 bg-newBgColor p-[24px] mobile:p-[14px] flex flex-col gap-[18px]">
+      <div className="flex items-center gap-[12px] mobile:flex-wrap">
+        <div className="flex p-[3px] rounded-[10px] bg-newBgLineColor">
+          {tabs.map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              aria-current={tab.active ? 'page' : undefined}
+              onClick={() => router.push(tab.path)}
+              className={clsx(
+                'h-[34px] px-[16px] rounded-[8px] text-[14px] font-[600] transition-colors',
+                tab.active
+                  ? 'bg-newBgColorInner dark:bg-boxFocused text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
+                  : 'text-textItemBlur hover:text-newTextColor'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {!isEmpty && (
+          <div className="ms-auto flex gap-[8px] mobile:w-full mobile:[&>*]:flex-1 mobile:[&>*]:px-[10px]">
+            {manager && (
+              <Button secondary={true} onClick={() => importRequests(customer)}>
+                {phone
+                  ? t('import_csv_short', 'Import')
+                  : t('import_calendar', 'Import calendar')}
+              </Button>
+            )}
+            {manager && (
+              <Button
+                secondary={true}
+                onClick={() => forms.requestCreative(open, customer)}
+              >
+                {phone
+                  ? t('request_short', 'Request')
+                  : t('request_creative', 'Request a creative')}
+              </Button>
+            )}
+            <Button onClick={() => forms.submitCreative(open, customer)}>
+              {phone
+                ? t('submit_short', 'Submit')
+                : t('submit_creative', 'Submit creative')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {clientsTab ? (
+        <CreativesClients
+          onCreated={open}
+          onShow={(client) => {
+            setCustomer(client);
+            router.push(pathname);
+          }}
+        />
+      ) : isEmpty ? (
+        <FirstCreative
+          submit={() => forms.submitCreative(open)}
+          request={() => forms.requestCreative(open)}
+          importCalendar={() => importRequests()}
+        />
+      ) : (
+        <>
+          <div className="flex items-center gap-[10px] mobile:flex-wrap">
+            <div className="w-[240px] mobile:w-full">
+              <Input
+                name="search"
+                label=""
+                disableForm={true}
+                removeError={true}
+                className="!h-[36px]"
+                aria-label={t('search_creatives', 'Search creatives')}
+                placeholder={t('search_creatives', 'Search creatives')}
+                icon={<CreativeIcon name="search" size={16} />}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            {(clients?.clients?.length || 0) > 1 && (
+              <div className="w-[200px] mobile:w-auto mobile:flex-1">
+                <Select
+                  name="customer"
+                  label=""
+                  disableForm={true}
+                  hideErrors={true}
+                  className="!h-[36px] w-full"
+                  aria-label={t('client', 'Client')}
+                  value={customer}
+                  onChange={(e: any) => setCustomer(e.target.value)}
+                >
+                  <option value="">{t('all_clients', 'All clients')}</option>
+                  {clients?.clients.map((client) => (
+                    <option key={client.id} value={client.id}>
+                      {client.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={mine}
+              onClick={() => setMine(!mine)}
+              className={clsx(
+                'h-[36px] px-[14px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
+                mine
+                  ? 'border-transparent bg-boxFocused text-textItemFocused'
+                  : 'border-newBorder bg-newBgColorInner text-newTextColor hover:bg-boxHover'
+              )}
+            >
+              {mine && <CreativeIcon name="check" size={15} />}
+              {t('only_mine', 'Only mine')}
+            </button>
+          </div>
+
+          {phone ? (
+            <>
+              <div
+                role="tablist"
+                className="flex gap-[6px] overflow-x-auto scrollbar-none -mx-[14px] px-[14px]"
+              >
+                {STAGES.map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    role="tab"
+                    aria-selected={status === stage}
+                    onClick={() => setChosen(status)}
+                    className={clsx(
+                      'h-[36px] px-[12px] shrink-0 rounded-full border text-[13px] font-[600] flex items-center gap-[7px] whitespace-nowrap',
+                      status === stage
+                        ? 'border-transparent bg-boxFocused text-textItemFocused'
+                        : 'border-newBorder bg-newBgColorInner text-newTextColor'
+                    )}
+                  >
+                    <StageDot status={status} />
+                    {stages[status].label}
+                    <span className="tabular-nums opacity-70">
+                      {counts?.[status] ?? ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <StageColumn
+                key={stage}
+                status={stage}
+                filters={filters}
+                tab={true}
+                onOpen={open}
+              />
+            </>
+          ) : (
+            <div className="overflow-x-auto -mx-[24px] px-[24px] pb-[8px] scrollbar scrollbar-thumb-newSep scrollbar-track-transparent">
+              <div className="grid grid-cols-[repeat(5,minmax(210px,1fr))] gap-[12px] items-start">
+                {STAGES.map((status) => (
+                  <StageColumn
+                    key={status}
+                    status={status}
+                    filters={filters}
+                    count={counts?.[status]}
+                    onOpen={open}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

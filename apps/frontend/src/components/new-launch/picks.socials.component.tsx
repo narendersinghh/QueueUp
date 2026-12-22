@@ -74,6 +74,9 @@ export const IntegrationListRow: FC<{
   );
 };
 
+// up to this many channels show their name
+const NAMED_CHANNELS = 14;
+
 export const PicksSocialsComponent: FC<{
   toolTip?: boolean;
   list?: boolean;
@@ -140,37 +143,56 @@ export const PicksSocialsComponent: FC<{
     );
   }
 
+  const isSelected = (integration: Integrations) =>
+    selectedIntegrations.some((p) => p.integration.id === integration.id);
+
   // an unselected channel is grayed out and a locked one faded, as a whole. A
   // brand mark can't be: only its avatar is (see isBrandMark)
   const dimChannel = (integration: Integrations) =>
     clsx(
-      selectedIntegrations.findIndex(
-        (p) => p.integration.id === integration.id
-      ) === -1 && 'grayscale',
+      !isSelected(integration) && 'grayscale',
       locked && 'opacity-50'
     );
+
+  // with many channels only the avatars fit, the tooltip has the name
+  const named = availableIntegrations.length <= NAMED_CHANNELS;
 
   return (
     <div className={clsx('flex', locked && 'pointer-events-none')}>
       <div className="flex flex-1">
         <div className="innerComponent flex-1 flex">
-          <div className="flex flex-wrap gap-[12px] flex-1">
+          <div
+            className={clsx(
+              'flex flex-wrap flex-1',
+              named ? 'gap-[8px]' : 'gap-[12px]'
+            )}
+          >
             {availableIntegrations.map((integration) => (
               <div
                 key={integration.id}
-                className="flex gap-[8px] items-center"
-                {...(toolTip && {
+                onClick={toggleIntegration(integration)}
+                role="checkbox"
+                aria-checked={isSelected(integration)}
+                aria-label={integration.name}
+                className={clsx(
+                  'flex gap-[8px] items-center cursor-pointer select-none',
+                  named &&
+                    'ps-[3px] pe-[12px] h-[46px] rounded-full border transition-colors',
+                  named &&
+                    (isSelected(integration)
+                      ? 'border-newTableTextFocused bg-boxFocused'
+                      : 'border-newBorder hover:bg-boxHover')
+                )}
+                {...(toolTip &&
+                  !named && {
                   'data-tooltip-id': 'tooltip',
                   'data-tooltip-content': integration.name,
                 })}
               >
                 <div
-                  onClick={toggleIntegration(integration)}
                   className={clsx(
-                    'cursor-pointer border-[2px] relative rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500',
-                    selectedIntegrations.findIndex(
-                      (p) => p.integration.id === integration.id
-                    ) === -1
+                    'border-[2px] relative rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500',
+                    named || !isSelected(integration)
                       ? 'border-transparent'
                       : 'border-newTableTextFocused',
                     !isBrandMark(integration.identifier) &&
@@ -181,10 +203,11 @@ export const PicksSocialsComponent: FC<{
                     fallbackSrc="/no-picture.jpg"
                     src={integration.picture || '/no-picture.jpg'}
                     className={clsx(
-                      'rounded-full transition-all min-w-[42px] border-[1.5px] min-h-[42px]',
-                      selectedIntegrations.findIndex(
-                        (p) => p.integration.id === integration.id
-                      ) === -1
+                      'rounded-full transition-all border-[1.5px]',
+                      named
+                        ? 'w-[34px] h-[34px]'
+                        : 'min-w-[42px] min-h-[42px]',
+                      named || !isSelected(integration)
                         ? 'border-transparent'
                         : 'border-newBgColorInner',
                       isBrandMark(integration.identifier) &&
@@ -199,6 +222,18 @@ export const PicksSocialsComponent: FC<{
                     inactive={!!dimChannel(integration)}
                   />
                 </div>
+                {named && (
+                  <span
+                    className={clsx(
+                      'max-w-[130px] truncate text-[13px] font-[500]',
+                      isSelected(integration)
+                        ? 'text-textItemFocused'
+                        : 'text-newTextColor'
+                    )}
+                  >
+                    {integration.name}
+                  </span>
+                )}
               </div>
             ))}
           </div>

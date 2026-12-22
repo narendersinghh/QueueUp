@@ -203,7 +203,9 @@ export class PostsRepository {
     }
   }
 
-  async getPosts(orgId: string, query: GetPostsDto) {
+  // withImage: only for the calendar, the public API and the MCP tools don't
+  // return the attachments
+  async getPosts(orgId: string, query: GetPostsDto, withImage = false) {
     // Use the provided start and end dates directly
     const startDate = dayjs.utc(query.startDate).toDate();
     const endDate = dayjs.utc(query.endDate).toDate();
@@ -237,6 +239,7 @@ export class PostsRepository {
       error: true,
       intervalInDays: true,
       group: true,
+      image: withImage,
       creationMethod: true,
       settings: true,
       tags: {
@@ -413,6 +416,7 @@ export class PostsRepository {
           state: true,
           intervalInDays: true,
           group: true,
+          image: true,
           creationMethod: true,
           tags: {
             where: {

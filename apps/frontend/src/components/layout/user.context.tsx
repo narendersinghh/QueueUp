@@ -19,6 +19,9 @@ export const UserContext = createContext<
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;
+      // graphic designers and content creators: they only reach Creatives
+      teamRoles?: ('DESIGNER' | 'CONTENT_CREATOR')[];
+      creativeOnly?: boolean;
     })
 >(undefined);
 export const ContextWrapper: FC<{

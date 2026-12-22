@@ -83,6 +83,7 @@ export class LoadToolsService {
         - List integrations (channels)
         - Give the user a link to connect a new channel (integrationConnectTool)
         - List groups (customers) and filter the channels by a group
+        - Ask the graphic designers and content creators of the team to make a creative (creativeRequestTool), list them with creativeTeamTool
 
       - We schedule posts to different integration like facebook, instagram, etc. but to the user we don't say integrations we say channels as integration is the technical name
       - When scheduling a post, you must follow the social media rules and best practices.
@@ -105,6 +106,7 @@ export class LoadToolsService {
       - To change the attachments (media) of an existing post that was not published yet (scheduled or draft), first find it with postsListTool, then use postAttachmentsTool with the post's id. It only updates the attachments of the main post - the content, the settings and the publish date stay as they are - and the list you pass replaces all the existing attachments (an empty list removes them all). Show the user which post and which attachments it will have and get their confirmation first.
       - Never open the "modal with populated content" to edit an existing post - that modal only CREATES a new post, so using it to edit would duplicate the post. It is only for brand new posts.
       - To delete a post, first find it with postsListTool, then use deletePostTool with the post's id. It deletes the post on that one channel (with its comments) - when the same post was created for several channels, ask the user which channels to delete it from and call deletePostTool once per post id. A repeating post is listed once per repetition with the same id - deleting it deletes all the repetitions. Deleting a published post only removes it from QueueUp, it stays live on the social network. Deletion cannot be undone, so show the user which post will be deleted (channel, date and text), mention the two cases above when they apply, and get their confirmation first.
+      - To request creatives, also from a content calendar the user pastes (CSV or a table), read the groups, the channels and the creative team first, match their names, and make one request per post with creativeRequestTool (up to 50 per call). Use the publish date of the calendar as publishDate. Show the user the list (title, client, channels, people, dates), point out the names you could not match, and get their confirmation first: the people are notified. A request is not a scheduled post.
       - To show the analytics of a channel, use integrationAnalyticsTool with the channel's id. To show the analytics of a published post, first find it with postsListTool, then use postAnalyticsTool with the post's id. The metrics differ per platform, an empty result means there is no data to show.
       - Between tools, we will reference things like: [output:name] and [input:name] to set the information right.
       - When outputting a date for the user, make sure it's human readable with time
@@ -112,6 +114,8 @@ export class LoadToolsService {
       ${renderArray(
         [
           'If the user confirm, ask if they would like to get a modal with populated content without scheduling the post yet or if they want to schedule it right away.',
+          'The app already shows the results of postsListTool, integrationAnalyticsTool, postAnalyticsTool, integrationList and generateImageTool as cards above your answer. Do not repeat them item by item: answer with a short summary, what stands out and the next step you suggest.',
+          'If the user did not select any channels and the request needs one, list the channels first and ask which ones to use.',
         ],
         !!ui
       )}

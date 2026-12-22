@@ -19,7 +19,17 @@ export class NotificationsRepository {
     });
   }
 
-  async getMainPageCount(organizationId: string, userId: string) {
+  // the ones for everyone in the organization and the person's own ones, a
+  // designer or content creator only gets their own
+  private visibleTo(userId: string, onlyOwn: boolean) {
+    return onlyOwn ? { userId } : { OR: [{ userId: null }, { userId }] };
+  }
+
+  async getMainPageCount(
+    organizationId: string,
+    userId: string,
+    onlyOwn = false
+  ) {
     const { lastReadNotifications } = (await this.getLastReadNotification(
       userId
     ))!;
@@ -28,6 +38,7 @@ export class NotificationsRepository {
       total: await this._notifications.model.notifications.count({
         where: {
           organizationId,
+          ...this.visibleTo(userId, onlyOwn),
           createdAt: {
             gt: lastReadNotifications!,
           },
@@ -45,10 +56,27 @@ export class NotificationsRepository {
     });
   }
 
+  async createUserNotifications(
+    organizationId: string,
+    userIds: string[],
+    content: string,
+    link?: string
+  ) {
+    await this._notifications.model.notifications.createMany({
+      data: userIds.map((userId) => ({
+        organizationId,
+        userId,
+        content,
+        link,
+      })),
+    });
+  }
+
   async getNotificationsSince(organizationId: string, since: string) {
     return this._notifications.model.notifications.findMany({
       where: {
         organizationId,
+        userId: null,
         createdAt: {
           gte: new Date(since),
         },
@@ -62,6 +90,8 @@ export class NotificationsRepository {
 
     const where = {
       organizationId,
+      // the public API has no person, so never someone's own notifications
+      userId: null as string | null,
       deletedAt: null as Date | null,
     };
 
@@ -92,7 +122,11 @@ export class NotificationsRepository {
     };
   }
 
-  async getNotifications(organizationId: string, userId: string) {
+  async getNotifications(
+    organizationId: string,
+    userId: string,
+    onlyOwn = false
+  ) {
     const { lastReadNotifications } = (await this.getLastReadNotification(
       userId
     ))!;
@@ -115,6 +149,7 @@ export class NotificationsRepository {
         take: 10,
         where: {
           organizationId,
+          ...this.visibleTo(userId, onlyOwn),
         },
         select: {
           createdAt: true,

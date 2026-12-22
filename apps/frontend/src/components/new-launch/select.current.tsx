@@ -56,6 +56,7 @@ export function useHasScroll(ref: RefObject<HTMLElement | null>): boolean {
 }
 
 export const SelectCurrent: FC = () => {
+  const t = useT();
   const modals = useDecisionModal();
   const existingData = useExistingData();
   const {
@@ -116,7 +117,7 @@ export const SelectCurrent: FC = () => {
                 setCurrent('global');
               }}
               className={clsx(
-                'cursor-pointer flex gap-[8px] rounded-[8px] w-[40px] h-[40px] mobile:w-[44px] mobile:h-[44px] mobile:shrink-0 justify-center items-center bg-newBgLineColor mobile:bg-newSettings',
+                'cursor-pointer flex gap-[8px] rounded-[8px] px-[12px] h-[40px] mobile:px-0 mobile:w-[44px] mobile:h-[44px] shrink-0 justify-center items-center bg-newBgLineColor mobile:bg-newSettings',
                 current !== 'global'
                   ? 'text-[#A3A3A3]'
                   : 'border mobile:border-[1.5px] border-newTableTextFocused text-newTableTextFocused',
@@ -125,6 +126,9 @@ export const SelectCurrent: FC = () => {
             >
               <div>
                 <GlobalIcon className="mobile:w-[24px] mobile:h-[24px]" />
+              </div>
+              <div className="text-[13px] font-[600] whitespace-nowrap mobile:hidden">
+                {t('all_channels', 'All channels')}
               </div>
             </div>
           )}
@@ -154,9 +158,10 @@ export const SelectCurrent: FC = () => {
                 <>
                   <div
                     onClick={removeSocial(integration)}
-                    className="absolute justify-center items-center flex mobile:hidden w-[8px] h-[8px] -top-[1px] -start-[3px] bg-red-500 rounded-full text-white text-[8px]"
+                    aria-label={`${t('remove', 'Remove')} ${integration.name}`}
+                    className="absolute z-[11] justify-center items-center flex mobile:hidden w-[15px] h-[15px] top-[1px] start-[1px] bg-newBgColorInner border border-newBorder rounded-full text-textItemBlur hover:text-red-500 text-[10px] leading-none"
                   >
-                    X
+                    ×
                   </div>
                   <IsGlobal id={integration.id} />
                 </>

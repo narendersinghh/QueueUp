@@ -69,6 +69,8 @@ export const CalendarContext = createContext({
   trendings: [] as string[],
   posts: [] as Array<
     Post & {
+      // the first media of the post, when it has one
+      thumbnail?: string;
       integration: Integration;
       tags: {
         tag: Tags;
@@ -96,6 +98,8 @@ export const CalendarContext = createContext({
   // List view specific
   listPosts: [] as Array<
     Post & {
+      // the first media of the post, when it has one
+      thumbnail?: string;
       integration: Integration;
       tags: {
         tag: Tags;
@@ -126,6 +130,7 @@ export interface Integrations {
   id: string;
   internalId?: string;
   disabled?: boolean;
+  refreshNeeded?: boolean;
   inBetweenSteps: boolean;
   editor: 'none' | 'normal' | 'markdown' | 'html';
   stripLinks?: boolean;

@@ -1,29 +1,17 @@
 'use client';
 
-import React, { FC, useCallback, useMemo, useState } from 'react';
-import clsx from 'clsx';
+import React, { FC, useCallback, useMemo } from 'react';
 import { uniqBy } from 'lodash';
-import { useClickOutside } from '@mantine/hooks';
 import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Checkbox } from '@gitroom/react/form/checkbox';
-import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
 import { Check } from '@gitroom/frontend/components/launches/tags.component';
 import { IntegrationListRow } from '@gitroom/frontend/components/new-launch/picks.socials.component';
 
-export const SelectChannels: FC<{
-  list?: boolean;
-}> = ({ list }) => {
+// the channels of the calendar filter, under its clients
+export const SelectChannels: FC = () => {
   const { integrations, customer, selectedChannels, setSelectedChannels } =
     useCalendar();
   const t = useT();
-  const [pos, setPos] = useState<any>({});
-  const [open, setOpen] = useState(false);
-  const ref = useClickOutside(() => {
-    if (open) {
-      setOpen(false);
-    }
-  });
 
   const channels = useMemo(
     () =>
@@ -33,17 +21,6 @@ export const SelectChannels: FC<{
 
   const selectedIds = selectedChannels ?? channels.map((c) => c.id);
   const allSelected = channels.every((c) => selectedIds.includes(c.id));
-
-  const openClose = useCallback(() => {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-
-    const { x, y, height } = ref.current?.getBoundingClientRect();
-    setPos({ top: y + height, left: Math.min(x, window.innerWidth - 270) });
-    setOpen(true);
-  }, [open]);
 
   const toggleAll = useCallback(() => {
     setSelectedChannels(allSelected ? [] : null);
@@ -63,90 +40,33 @@ export const SelectChannels: FC<{
     return null;
   }
 
-  if (list) {
-    // the customers are listed above the channels when there are any
-    const hasCustomers =
-      uniqBy(integrations, (i) => i?.customer?.id).length > 1;
-    return (
-      <div className="flex flex-col gap-[4px]">
-        {hasCustomers && (
-          <div className="text-[14px] font-[600] text-textItemBlur">
-            {t('channels', 'Channels')}
-          </div>
-        )}
-        <div
-          onClick={toggleAll}
-          className="flex items-center gap-[12px] py-[8px] cursor-pointer select-none"
-        >
-          <div className="flex-1 text-[14px] font-[600]">
-            {t('select_all', 'Select all')}
-          </div>
-          <Check onChange={() => {}} value={allSelected} />
-        </div>
-        {channels.map((p) => (
-          <IntegrationListRow
-            key={p.id}
-            integration={p}
-            selected={selectedIds.includes(p.id)}
-            onClick={toggle(p.id)}
-          />
-        ))}
-      </div>
-    );
-  }
-
+  // the customers are listed above the channels when there are any
+  const hasCustomers =
+    uniqBy(integrations, (i) => i?.customer?.id).length > 1;
   return (
-    // above the calendar only while open: closed, it stays under the modals
-    <div className={clsx('relative select-none', open && 'z-[500]')} ref={ref}>
-      <div
-        data-tooltip-id="tooltip"
-        data-tooltip-content={t('select_channels_tooltip', 'Select Channels')}
-        onClick={openClose}
-        className={clsx(
-          'relative z-[20] cursor-pointer h-[36px] w-[36px] rounded-[10px] border flex items-center justify-center bg-newBgColorInner hover:bg-boxHover transition-colors',
-          open || !allSelected
-            ? 'border-btnPrimary text-textItemFocused'
-            : 'border-newBorder text-textItemBlur'
-        )}
-      >
-        <FilterIcon size={18} />
-        {!allSelected && (
-          <div className="absolute top-[6px] end-[6px] w-[6px] h-[6px] rounded-full bg-btnPrimary" />
-        )}
-      </div>
-      {open && (
-        <div
-          style={pos}
-          className="flex flex-col fixed mt-[6px] p-[6px] bg-newBgColorInner border border-newBorder menu-shadow !rounded-[12px] min-w-[250px] max-h-[320px] overflow-y-auto"
-        >
-          <div className="px-[8px] py-[8px] rounded-[8px] hover:bg-boxHover text-[13px] font-[600] flex items-center">
-            <Checkbox
-              disableForm={true}
-              checked={allSelected}
-              onChange={toggleAll}
-              label={t('select_all', 'Select all')}
-            />
-          </div>
-          {channels.map((p) => (
-            <div
-              key={p.id}
-              className="px-[8px] py-[6px] rounded-[8px] hover:bg-boxHover text-[13px] font-[500] flex items-center gap-[10px]"
-            >
-              <Checkbox
-                disableForm={true}
-                checked={selectedIds.includes(p.id)}
-                onChange={toggle(p.id)}
-              />
-              <img
-                className="w-[24px] h-[24px] rounded-full"
-                src={p.picture || '/no-picture.jpg'}
-                alt=""
-              />
-              <div className="truncate">{p.name}</div>
-            </div>
-          ))}
+    <div className="flex flex-col gap-[4px]">
+      {hasCustomers && (
+        <div className="text-[14px] font-[600] text-textItemBlur">
+          {t('channels', 'Channels')}
         </div>
       )}
+      <div
+        onClick={toggleAll}
+        className="flex items-center gap-[12px] py-[8px] cursor-pointer select-none"
+      >
+        <div className="flex-1 text-[14px] font-[600]">
+          {t('select_all', 'Select all')}
+        </div>
+        <Check onChange={() => {}} value={allSelected} />
+      </div>
+      {channels.map((p) => (
+        <IntegrationListRow
+          key={p.id}
+          integration={p}
+          selected={selectedIds.includes(p.id)}
+          onClick={toggle(p.id)}
+        />
+      ))}
     </div>
   );
 };

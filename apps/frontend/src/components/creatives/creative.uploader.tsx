@@ -1,0 +1,246 @@
+'use client';
+
+import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { useDropzone } from 'react-dropzone';
+import { ReactSortable } from 'react-sortablejs';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
+import { CreativeMedia } from '@gitroom/frontend/components/creatives/use.creatives';
+import {
+  CreativeIcon,
+  isVideo,
+  MediaThumb,
+  PlayBadge,
+} from '@gitroom/frontend/components/creatives/creatives.ui';
+
+interface UploadingFile {
+  id: string;
+  name: string;
+  progress: number;
+}
+
+// Upload images and videos by click, drop or paste, and put them in order.
+// It only uploads: designers and content creators don't see the media library
+export const CreativeUploader: FC<{
+  value: CreativeMedia[];
+  onChange: (media: CreativeMedia[]) => void;
+  onUploading: (uploading: boolean) => void;
+}> = ({ value, onChange, onUploading }) => {
+  const t = useT();
+  const [uploading, setUploading] = useState<UploadingFile[]>([]);
+  // the uploader keeps its first callbacks
+  const latest = useRef({ value, onChange, onUploading });
+  latest.current = { value, onChange, onUploading };
+
+  const uppy = useUppyUploader({
+    allowedFileTypes: 'image/*,video/mp4',
+    onUploadSuccess: (files) => {
+      latest.current.onChange([
+        ...latest.current.value,
+        ...(files as any[])
+          .filter((file) => file?.id)
+          .map(({ id, path, thumbnail, alt }) => ({
+            id,
+            path,
+            thumbnail,
+            alt,
+          })),
+      ]);
+    },
+    onStart: () => latest.current.onUploading(true),
+    onEnd: () => {
+      latest.current.onUploading(false);
+      setUploading([]);
+    },
+  });
+
+  useEffect(() => {
+    const show = () =>
+      setUploading(
+        uppy.getFiles().map((file: any) => ({
+          id: file.id,
+          name: file.name,
+          progress: file.progress?.percentage || 0,
+        }))
+      );
+    uppy.on('file-added', show);
+    uppy.on('upload-progress', show);
+    uppy.on('file-removed', show);
+    return () => {
+      uppy.off('file-added', show);
+      uppy.off('upload-progress', show);
+      uppy.off('file-removed', show);
+    };
+  }, [uppy]);
+
+  const add = useCallback(
+    (files: File[]) => {
+      for (const file of files) {
+        try {
+          uppy.addFile({
+            name: file.name,
+            type: file.type,
+            data: file,
+            source: 'local',
+          });
+        } catch (err) {
+          /** the same file is already uploading **/
+        }
+      }
+    },
+    [uppy]
+  );
+
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const files = Array.from(event.clipboardData?.files || []);
+      if (!files.length) {
+        return;
+      }
+      event.preventDefault();
+      add(files);
+    };
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  }, [add]);
+
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    onDrop: add,
+    noClick: true,
+    noKeyboard: true,
+  });
+
+  const remove = useCallback(
+    (id: string) => () => onChange(value.filter((media) => media.id !== id)),
+    [value, onChange]
+  );
+
+  const hasFiles = !!value.length || !!uploading.length;
+  const tile =
+    'relative w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] overflow-hidden border border-newBorder bg-newBgLineColor';
+
+  return (
+    <div
+      {...getRootProps()}
+      className={clsx(
+        'rounded-[12px] border-[1.5px] border-dashed transition-colors whitespace-normal',
+        isDragActive ? 'border-btnPrimary bg-boxFocused' : 'border-newSep',
+        hasFiles && 'p-[12px]'
+      )}
+    >
+      <input {...getInputProps()} accept="image/*,video/mp4,video/quicktime" />
+      {!hasFiles && (
+        <button
+          type="button"
+          onClick={open}
+          className="w-full flex flex-col items-center justify-center gap-[4px] py-[28px] px-[16px] rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+        >
+          <span className="w-[40px] h-[40px] rounded-[11px] bg-boxFocused text-textItemFocused flex items-center justify-center mb-[6px]">
+            <CreativeIcon name="upload" size={20} />
+          </span>
+          <span className="text-[14px] font-[600] text-newTextColor">
+            {isDragActive
+              ? t('drop_to_upload', 'Drop to upload')
+              : t('add_images_or_video', 'Add images or a video')}
+          </span>
+          <span className="text-[13px] text-textItemBlur mobile:hidden">
+            {t(
+              'add_images_or_video_hint',
+              'Click to choose, drop files here, or paste'
+            )}
+          </span>
+        </button>
+      )}
+      {hasFiles && (
+        <div className="flex flex-wrap gap-[10px]">
+          <ReactSortable
+            list={value as any[]}
+            // only a new order, it also calls this on every render
+            setList={(list) => {
+              if (
+                list.map((p) => p.id).join() !== value.map((p) => p.id).join()
+              ) {
+                onChange(
+                  list.map(({ id, path, thumbnail, alt }: any) => ({
+                    id,
+                    path,
+                    thumbnail,
+                    alt,
+                  }))
+                );
+              }
+            }}
+            animation={200}
+            filter="button"
+            preventOnFilter={false}
+            className="contents"
+          >
+            {value.map((media, index) => (
+              <div key={media.id} className={clsx(tile, 'cursor-move')}>
+                <MediaThumb media={media} />
+                {isVideo(media) && <PlayBadge size={30} />}
+                {value.length > 1 && (
+                  <span className="absolute bottom-[6px] start-[6px] min-w-[20px] h-[20px] px-[5px] rounded-[6px] bg-black/60 text-white text-[11px] font-[600] flex items-center justify-center">
+                    {index + 1}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={remove(media.id)}
+                  aria-label={t('remove', 'Remove')}
+                  className="absolute top-[4px] end-[4px] w-[26px] h-[26px] rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center"
+                >
+                  <CreativeIcon name="close" size={14} />
+                </button>
+              </div>
+            ))}
+          </ReactSortable>
+          {uploading.map((file) => (
+            <div
+              key={file.id}
+              className={clsx(
+                tile,
+                'flex flex-col justify-end gap-[6px] p-[8px]'
+              )}
+            >
+              <div className="text-[11px] leading-[14px] text-textItemBlur line-clamp-2 [overflow-wrap:anywhere]">
+                {file.name}
+              </div>
+              <div
+                role="progressbar"
+                aria-valuenow={Math.round(file.progress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={file.name}
+                className="h-[4px] rounded-full bg-newSep overflow-hidden"
+              >
+                <div
+                  className={clsx(
+                    'h-full bg-btnPrimary transition-[width]',
+                    // the server is still saving it
+                    file.progress >= 100 && 'animate-pulse'
+                  )}
+                  style={{ width: `${Math.max(file.progress, 6)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={open}
+            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+          >
+            <CreativeIcon name="plus" />
+            {t('add_more', 'Add more')}
+          </button>
+        </div>
+      )}
+      {value.length > 1 && (
+        <div className="text-[12px] text-textItemBlur pt-[10px]">
+          {t('drag_to_reorder', 'Drag to change the order')}
+        </div>
+      )}
+    </div>
+  );
+};

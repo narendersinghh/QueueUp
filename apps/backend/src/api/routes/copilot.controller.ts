@@ -1,8 +1,12 @@
 import {
   Logger,
+  Body,
   Controller,
+  Delete,
   Get,
+  NotFoundException,
   Post,
+  Put,
   Req,
   Res,
   Query,
@@ -14,10 +18,12 @@ import {
   copilotRuntimeNodeHttpEndpoint,
 } from '@copilotkit/runtime';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
-import { Organization } from '@prisma/client';
+import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
+import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { MastraAgent } from '@ag-ui/mastra';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
+import { RenameThreadDto } from '@gitroom/nestjs-libraries/dtos/copilot/rename.thread.dto';
 import { Request, Response } from 'express';
 import { RequestContext } from '@mastra/core/di';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
@@ -27,6 +33,7 @@ export type ChannelsContext = {
   integrations: string;
   organization: string;
   ui: string;
+  userId: string;
 };
 
 // the copilot runtime writes its own CORS headers on the response, keep them aligned with main.ts
@@ -77,7 +84,8 @@ export class CopilotController {
   async agent(
     @Req() req: Request,
     @Res() res: Response,
-    @GetOrgFromRequest() organization: Organization
+    @GetOrgFromRequest() organization: Organization,
+    @GetUserFromRequest() user: User
   ) {
     if (
       process.env.OPENAI_API_KEY === undefined ||
@@ -100,6 +108,7 @@ export class CopilotController {
 
     requestContext.set('organization', JSON.stringify(organization));
     requestContext.set('ui', 'true');
+    requestContext.set('userId', user.id);
 
     const agents = MastraAgent.getLocalAgents({
       resourceId: organization.id,
@@ -163,14 +172,55 @@ export class CopilotController {
       filter: { resourceId: organization.id },
       perPage: 100000,
       page: 0,
-      orderBy: { field: 'createdAt', direction: 'DESC' },
+      orderBy: { field: 'updatedAt', direction: 'DESC' },
     });
 
     return {
+      // without a key the agent can't answer, the chat says so
+      configured: !!process.env.OPENAI_API_KEY,
       threads: list.threads.map((p) => ({
         id: p.id,
         title: p.title,
+        updatedAt: p.updatedAt,
       })),
     };
+  }
+
+  @Put('/:thread')
+  @CheckPolicies([AuthorizationActions.Create, Sections.AI])
+  async renameThread(
+    @GetOrgFromRequest() organization: Organization,
+    @Param('thread') threadId: string,
+    @Body() body: RenameThreadDto
+  ) {
+    const { memory, thread } = await this.getThread(organization.id, threadId);
+    await memory.updateThread({
+      id: thread.id,
+      title: body.title,
+      metadata: thread.metadata || {},
+    });
+    return { id: thread.id, title: body.title };
+  }
+
+  @Delete('/:thread')
+  @CheckPolicies([AuthorizationActions.Create, Sections.AI])
+  async deleteThread(
+    @GetOrgFromRequest() organization: Organization,
+    @Param('thread') threadId: string
+  ) {
+    const { memory, thread } = await this.getThread(organization.id, threadId);
+    await memory.deleteThread(thread.id);
+    return { id: thread.id };
+  }
+
+  // only a chat of this organization
+  private async getThread(resourceId: string, threadId: string) {
+    const mastra = await this._mastraService.mastra();
+    const memory = await mastra.getAgent('queueup').getMemory();
+    const thread = await memory.getThreadById({ threadId });
+    if (!thread || thread.resourceId !== resourceId) {
+      throw new NotFoundException('Chat not found');
+    }
+    return { memory, thread };
   }
 }

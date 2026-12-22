@@ -63,7 +63,7 @@ const MetricComponent = () => {
   return (
     <SettingsSection title={t('date_and_time', 'Date & time')}>
       <SettingsRow
-        label={t('date_metrics', 'Date Metrics')}
+        label={t('date_metrics', 'Date format')}
         description={t(
           'date_metrics_description',
           'Show times in the 12-hour (AM/PM) or 24-hour clock.'
@@ -89,6 +89,8 @@ const MetricComponent = () => {
           </Select>
         </div>
       </SettingsRow>
+      {/* designers and content creators can't save it, they don't schedule */}
+      {!user?.creativeOnly && (
       <SettingsRow
         label={t('timezone', 'Timezone')}
         description={t(
@@ -122,6 +124,7 @@ const MetricComponent = () => {
       </Select>
         </div>
       </SettingsRow>
+      )}
     </SettingsSection>
   );
 };

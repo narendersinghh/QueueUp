@@ -33,6 +33,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LegalPagesSettings } from '@gitroom/frontend/components/settings/legal.pages.component';
 import { SetupCheckSettings } from '@gitroom/frontend/components/settings/setup.check.component';
 import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
+import { CreativesSettings } from '@gitroom/frontend/components/creatives/creatives.settings';
 import { LogRetentionSettings } from '@gitroom/frontend/components/logs/logs.component';
 import {
   UpdaterSettings,
@@ -87,6 +88,11 @@ export const useSettingsGroups = (showLogout: boolean) => {
                 },
               ]
             : []),
+          {
+            tab: 'creatives',
+            label: t('creatives', 'Creatives'),
+            icon: 'creatives' as const,
+          },
           ...(paid
             ? [
                 {
@@ -99,7 +105,7 @@ export const useSettingsGroups = (showLogout: boolean) => {
                   label: t('hashtag_groups', 'Hashtag groups'),
                   icon: 'hashtag_groups' as const,
                 },
-                { tab: 'sets', label: t('sets', 'Sets'), icon: 'sets' as const },
+                { tab: 'sets', label: t('sets', 'Post templates'), icon: 'sets' as const },
               ]
             : []),
         ],
@@ -116,7 +122,7 @@ export const useSettingsGroups = (showLogout: boolean) => {
                 },
               ]
             : []),
-          { tab: 'plugs', label: t('plugs', 'Plugs'), icon: 'plugs' },
+          { tab: 'plugs', label: t('plugs', 'Auto actions'), icon: 'plugs' },
         ],
       },
       {
@@ -141,7 +147,7 @@ export const useSettingsGroups = (showLogout: boolean) => {
             ? [
                 {
                   tab: 'agents',
-                  label: t('agents_dev', 'Agents / Dev'),
+                  label: t('api_and_developers', 'API & developers'),
                   icon: 'agents' as const,
                 },
               ]
@@ -182,7 +188,10 @@ export const useSettingsGroups = (showLogout: boolean) => {
         ],
       },
     ];
-    return g.filter((p) => p.items.length);
+    // designers and content creators only have their own account
+    return (user?.creativeOnly ? g.slice(0, 1) : g).filter(
+      (p) => p.items.length
+    );
   }, [user, isGeneral, showLogout, paid, isOrgAdmin, isInstanceAdmin, t]);
   return { groups, isInstanceAdmin };
 };
@@ -374,6 +383,12 @@ export const SettingsPopup: FC<{
               {tab === 'updates' && isInstanceAdmin && (
                 <div>
                   <UpdaterSettings />
+                </div>
+              )}
+
+              {tab === 'creatives' && (
+                <div>
+                  <CreativesSettings />
                 </div>
               )}
 

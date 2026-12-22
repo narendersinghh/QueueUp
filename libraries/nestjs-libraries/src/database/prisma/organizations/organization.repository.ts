@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { TeamAccess } from '@gitroom/nestjs-libraries/user/creative.member';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 @Injectable()
@@ -11,7 +12,8 @@ export class OrganizationRepository {
   constructor(
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
-    private _user: PrismaRepository<'user'>
+    private _user: PrismaRepository<'user'>,
+    private _customer: PrismaRepository<'customer'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -118,6 +120,8 @@ export class OrganizationRepository {
                 id: true,
                 disabled: true,
                 role: true,
+                teamRoles: true,
+                customerIds: true,
                 userId: true,
               },
             },
@@ -264,6 +268,8 @@ export class OrganizationRepository {
           select: {
             disabled: true,
             role: true,
+            teamRoles: true,
+            customerIds: true,
           },
         },
         subscription: {
@@ -408,7 +414,8 @@ export class OrganizationRepository {
     userId: string,
     id: string,
     orgId: string,
-    role: 'USER' | 'ADMIN'
+    role: 'USER' | 'ADMIN',
+    access?: TeamAccess
   ) {
     const checkIfInviteExists = await this._user.model.user.findFirst({
       where: {
@@ -455,6 +462,7 @@ export class OrganizationRepository {
         role,
         userId,
         organizationId: orgId,
+        ...(access || {}),
       },
     });
 
@@ -616,6 +624,8 @@ export class OrganizationRepository {
         users: {
           select: {
             role: true,
+            teamRoles: true,
+            customerIds: true,
             user: {
               select: {
                 email: true,
@@ -639,6 +649,8 @@ export class OrganizationRepository {
       select: {
         users: {
           select: {
+            role: true,
+            teamRoles: true,
             user: {
               select: {
                 email: true,
@@ -649,6 +661,74 @@ export class OrganizationRepository {
             },
           },
         },
+      },
+    });
+  }
+
+  // the active members, for the creatives and their notifications
+  getMembers(orgId: string) {
+    return this._userOrg.model.userOrganization.findMany({
+      where: {
+        organizationId: orgId,
+        disabled: false,
+        user: {
+          deletedAt: null,
+          activated: true,
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+      select: {
+        role: true,
+        teamRoles: true,
+        customerIds: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            sendSuccessEmails: true,
+            picture: {
+              select: {
+                path: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // clients that were deleted count too, a member can still be assigned to them
+  countCustomers(orgId: string, customerIds: string[]) {
+    return this._customer.model.customer.count({
+      where: {
+        orgId,
+        id: {
+          in: customerIds,
+        },
+      },
+    });
+  }
+
+  updateTeamMember(
+    orgId: string,
+    userId: string,
+    data: TeamAccess & { role: Role }
+  ) {
+    return this._userOrg.model.userOrganization.update({
+      where: {
+        userId_organizationId: {
+          userId,
+          organizationId: orgId,
+        },
+      },
+      data,
+      select: {
+        role: true,
+        teamRoles: true,
+        customerIds: true,
       },
     });
   }

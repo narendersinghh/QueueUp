@@ -66,6 +66,8 @@ import { InstanceSettingsRepository } from '@gitroom/nestjs-libraries/database/p
 import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
 import { UpdaterService } from '@gitroom/nestjs-libraries/services/updater/updater.service';
 import { ReviewLinksRepository } from '@gitroom/nestjs-libraries/database/prisma/review-links/review.links.repository';
+import { CreativesRepository } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.repository';
+import { CreativesService } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.service';
 import { ReviewLinksService } from '@gitroom/nestjs-libraries/database/prisma/review-links/review.links.service';
 import { ReportsRepository } from '@gitroom/nestjs-libraries/database/prisma/reports/reports.repository';
 import { ReportsService } from '@gitroom/nestjs-libraries/database/prisma/reports/reports.service';
@@ -145,6 +147,8 @@ import { ReportsService } from '@gitroom/nestjs-libraries/database/prisma/report
     UpdaterService,
     ReviewLinksRepository,
     ReviewLinksService,
+    CreativesRepository,
+    CreativesService,
     ReportsRepository,
     ReportsService,
   ],

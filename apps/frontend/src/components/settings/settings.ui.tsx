@@ -256,6 +256,13 @@ const iconPaths = {
       <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
     </>
   ),
+  creatives: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="9" cy="9.5" r="1.5" />
+      <path d="m5 17 4.5-4 3 2.5L16 12l4 3.5" />
+    </>
+  ),
   teams: (
     <>
       <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />

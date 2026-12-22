@@ -1,0 +1,67 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  RequestMethod,
+} from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { Request } from 'express';
+import { joinPaths } from '@gitroom/nestjs-libraries/logs/activity.log.interceptor';
+import { creativeViewer } from '@gitroom/nestjs-libraries/user/creative.member';
+
+// The only routes graphic designers and content creators can call, every
+// other route (also a new one) is refused. All of /creatives is allowed, its
+// service limits them to their clients.
+export const creativeMemberRoutes = [
+  'GET /user/self',
+  'GET /user/personal',
+  'POST /user/personal',
+  'GET /user/email-notifications',
+  'POST /user/email-notifications',
+  'POST /user/timezone',
+  'POST /user/logout',
+  'GET /user/organizations',
+  'POST /user/change-org',
+  'POST /user/join-org',
+  'GET /notifications',
+  'GET /notifications/list',
+  'POST /media/upload-server',
+  'POST /media/upload-simple',
+  'POST /media/save-media',
+  // the multipart upload steps, everything else under it is another route
+  'POST /media/:endpoint',
+  'GET /media/:id/status',
+  'POST /logs/errors/client',
+];
+
+// Compares the route Nest resolved, not the url of the request: a trailing
+// slash, another case or encoded characters can't point at another handler
+@Injectable()
+export class CreativeMemberGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    if (context.getType() !== 'http') {
+      return true;
+    }
+
+    const request = context.switchToHttp().getRequest<Request>();
+    if (!creativeViewer(request).creativeOnly) {
+      return true;
+    }
+
+    const controller = Reflect.getMetadata(PATH_METADATA, context.getClass());
+    const handler = Reflect.getMetadata(PATH_METADATA, context.getHandler());
+    const method = Reflect.getMetadata(METHOD_METADATA, context.getHandler());
+    const path = joinPaths(controller, handler);
+
+    if (
+      path === '/creatives' ||
+      path.startsWith('/creatives/') ||
+      creativeMemberRoutes.includes(`${RequestMethod[method]} ${path}`)
+    ) {
+      return true;
+    }
+
+    throw new ForbiddenException('Your role only has access to the creatives');
+  }
+}

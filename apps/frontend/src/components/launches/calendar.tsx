@@ -34,7 +34,6 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { groupBy, sortBy, uniqBy } from 'lodash';
-import SafeImage from '@gitroom/react/helpers/safe.image';
 import {
   isBrandMark,
   PlatformIcon,
@@ -62,6 +61,7 @@ import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creat
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import copy from 'copy-to-clipboard';
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import {
   fromUtc,
@@ -418,6 +418,18 @@ const DaySlotColumn: FC<{ option: any[]; startDate: string }> = memo(
   }
 );
 
+// a day number opens that day
+const useOpenDay = () => {
+  const { setFilters, customer } = useCalendar();
+  return useCallback(
+    (date: dayjs.Dayjs) => () => {
+      const day = date.format('YYYY-MM-DD');
+      setFilters({ startDate: day, endDate: day, display: 'day', customer });
+    },
+    [setFilters, customer]
+  );
+};
+
 export const DayView = () => {
   const calendar = useCalendar();
   const { integrations, posts, postDates, startDate } = calendar;
@@ -483,7 +495,7 @@ export const DayView = () => {
 
   return (
     <div className="flex flex-col gap-[10px] flex-1 relative text-newTextColor">
-      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor pe-[4px]">
+      <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor pe-[4px] pt-[6px]">
         {options.map((option, index) => (
           <Fragment key={option[0].time}>
             {/* sits in the 12px gap under the previous slot */}
@@ -527,7 +539,7 @@ export const WeekView = () => {
     const thisWeek = !now.isBefore(newDayjs(startDate)) && !now.isAfter(newDayjs(endDate).endOf('day'));
     const hour = thisWeek ? Math.max(0, now.hour() - 1) : 8;
     const row = grid.querySelector<HTMLElement>(`[data-hour="${hour}"]`);
-    if (row) grid.scrollTop = row.offsetTop - 66;
+    if (row) grid.scrollTop = row.offsetTop - 58;
   }, [startDate, endDate]);
 
   const localizedDays = useMemo(() => {
@@ -550,38 +562,43 @@ export const WeekView = () => {
     () => localizedDays.map((day) => day.date),
     [localizedDays]
   );
+  const openDay = useOpenDay();
+  const todayIndex = weekDays.findIndex((day) => day.isSame(newDayjs(), 'day'));
 
   return (
     <div className="flex flex-col text-newTextColor flex-1">
       <div className="flex-1 relative">
         <div ref={gridRef} className="grid [grid-template-columns:72px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:56px_repeat(7,_minmax(104px,_1fr))] rounded-[12px] border border-newBorder bg-newBgColorInner absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-          <div className="z-[21] bg-newBgColorInner h-[64px] border-b border-newBorder sticky top-0"></div>
+          <div className="z-[21] bg-newBgColorInner h-[56px] border-b border-newBorder sticky top-0"></div>
           {localizedDays.map((day, index) => {
-            const isToday = day.day === newDayjs().format('L');
+            const isToday = index === todayIndex;
             return (
-              <div
+              <button
                 key={day.name}
-                className="bg-newBgColorInner flex justify-center items-center flex-col gap-[2px] h-[64px] border-b border-s border-newBorder sticky top-0 z-[20]"
+                type="button"
+                onClick={openDay(day.date)}
+                aria-label={`${t('open_day', 'Open')} ${day.name}`}
+                className="group/head bg-newBgColorInner flex justify-center items-center gap-[8px] h-[56px] border-b border-s border-newBorder sticky top-0 z-[20]"
               >
-                <div
+                <span
                   className={clsx(
-                    'text-[11px] font-[600] uppercase tracking-[0.06em]',
+                    'text-[13px] font-[600]',
                     isToday ? 'text-newTableTextFocused' : 'text-textItemBlur'
                   )}
                 >
                   {day.date.format('ddd')}
-                </div>
-                <div
+                </span>
+                <span
                   className={clsx(
-                    'w-[32px] h-[32px] rounded-full flex items-center justify-center font-heading text-[18px] font-[600] tabular-nums',
+                    'min-w-[30px] h-[30px] rounded-full flex items-center justify-center font-heading text-[17px] font-[600] tabular-nums transition-colors',
                     isToday
-                      ? 'bg-btnPrimary text-white shadow-[0_1px_2px_rgba(16,24,40,0.2)]'
-                      : 'text-newTextColor'
+                      ? 'bg-btnPrimary text-white'
+                      : 'text-newTextColor group-hover/head:bg-boxHover'
                   )}
                 >
                   {day.date.date()}
-                </div>
-              </div>
+                </span>
+              </button>
             );
           })}
           {hours.map((hour) => (
@@ -635,13 +652,14 @@ export const MonthView = () => {
     // Get the start date (Monday of the first week that includes this month)
     const calendarStartDate = startOfMonth.subtract(daysBeforeMonth, 'day');
 
-    // Create an array to hold the calendar days (6 weeks * 7 days = 42 days max)
+    // only the weeks this month has days in (4 to 6)
+    const total =
+      Math.ceil((daysBeforeMonth + startOfMonth.daysInMonth()) / 7) * 7;
     const calendarDays = [];
     let currentDay = calendarStartDate;
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < total; i++) {
       let label = 'current-month';
-      if (currentDay.month() < currentMonth) label = 'previous-month';
-      if (currentDay.month() > currentMonth) label = 'next-month';
+      if (currentDay.month() !== currentMonth) label = 'other-month';
       calendarDays.push({
         day: currentDay,
         // made once per month so the memoized cells keep the same props
@@ -974,7 +992,7 @@ export const CalendarColumn: FC<{
       ? undefined
       : await new Promise((resolve) => {
           modal.openModal({
-            title: t('select_set', 'Select a Set'),
+            title: t('select_set', 'Start from a template?'),
             closeOnClickOutside: true,
             askClose: false,
             closeOnEscape: true,
@@ -1044,6 +1062,7 @@ export const CalendarColumn: FC<{
   }, [integrations, getDate, sets, signature]);
 
   const addProvider = useAddProvider();
+  const openDay = useOpenDay();
   return (
     <div
       className={clsx(
@@ -1058,15 +1077,19 @@ export const CalendarColumn: FC<{
       {display === 'month' && (
         <div className="pt-[6px] px-[6px] mobile:pt-[4px] mobile:px-0 flex justify-start mobile:justify-center">
           {/* every day number gets the same box so only today's is filled */}
-          <div
+          <button
+            type="button"
+            onClick={openDay(getDate)}
+            aria-label={`${t('open_day', 'Open')} ${getDate.format('D MMMM')}`}
             className={clsx(
               'h-[24px] min-w-[24px] px-[6px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-full flex items-center justify-center text-[12px] mobile:text-[11px] font-[600] tabular-nums',
-              getDate.isSame(currentHour, 'day') &&
-                'bg-btnPrimary text-white'
+              getDate.isSame(currentHour, 'day')
+                ? 'bg-btnPrimary text-white'
+                : 'hover:bg-boxHover'
             )}
           >
             {getDate.date()}
-          </div>
+          </button>
         </div>
       )}
       <div
@@ -1074,7 +1097,9 @@ export const CalendarColumn: FC<{
           'relative flex flex-col grow shrink-0 text-newTextColor',
           display === 'month'
             ? 'min-h-[60px] mobile:min-h-[36px]'
-            : 'min-h-[64px]'
+            : display === 'week'
+            ? 'min-h-[52px]'
+            : 'min-h-[56px]'
         )}
       >
         <div
@@ -1087,7 +1112,10 @@ export const CalendarColumn: FC<{
             isBeforeNow ? 'flex-1' : 'cursor-pointer',
             isBeforeNow && postList.length === 0 && 'col-calendar',
             // the "Date passed" hint is wider than a phone month cell
-            display === 'month' && 'mobile:before:hidden'
+            display === 'month' && 'mobile:before:hidden',
+            display === 'day' &&
+              list.length > 0 &&
+              '!grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] mobile:grid-cols-1 !gap-[8px] !p-[8px]'
           )}
         >
           {loading && (
@@ -1169,47 +1197,19 @@ export const CalendarColumn: FC<{
               )}
               {display === 'day' && (
                 <div
-                  className={`group/day w-full h-full rounded-[8px] px-[12px] py-[10px] flex-wrap transition-colors hover:bg-boxHover flex justify-start items-center gap-[14px] mobile:gap-[10px]`}
+                  className={`group/day w-full h-full rounded-[8px] px-[12px] min-h-[36px] transition-colors hover:bg-boxHover flex justify-start items-center gap-[12px]`}
                 >
-                  {/* the channels are faded until the slot is hovered, a brand
-                      mark can't be: it only shows with the hover (see isBrandMark) */}
-                  {integrations.map((selectedIntegrations) => (
-                    <div
-                      className={clsx(
-                        'relative',
-                        !isBrandMark(selectedIntegrations.identifier) &&
-                          'opacity-40 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
-                      )}
-                      key={selectedIntegrations.id}
-                    >
-                      <div
-                        className={clsx(
-                          'relative w-[30px] h-[30px] rounded-full flex justify-center items-center filter transition-all duration-300'
-                        )}
-                      >
-                        <SafeImage
-                          src={
-                            selectedIntegrations.picture || '/no-picture.jpg'
-                          }
-                          className={clsx(
-                            'rounded-full',
-                            isBrandMark(selectedIntegrations.identifier) &&
-                              'opacity-40 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
-                          )}
-                          alt={selectedIntegrations.identifier}
-                          width={30}
-                          height={30}
-                        />
-                        <PlatformIcon
-                          identifier={selectedIntegrations.identifier}
-                          size={14}
-                          className="absolute z-10 -bottom-[3px] -end-[4px]"
-                          iconClassName="rounded-full ring-2 ring-newBgColorInner"
-                          markClassName="bg-newBgColorInner hidden group-hover/day:flex"
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  <span className="text-[13px] font-[600] text-textItemBlur group-hover/day:text-textItemFocused">
+                    + {t('add_a_post', 'Add a post')}
+                  </span>
+                  <span className="text-[12px] text-textItemBlur truncate">
+                    {integrations.length === 1
+                      ? integrations[0].name
+                      : `${integrations.length} ${t(
+                          'channels_post_at_this_time',
+                          'channels usually post at this time'
+                        )}`}
+                  </span>
                 </div>
               )}
             </div>
@@ -1234,6 +1234,7 @@ const CalendarItem: FC<{
   display: 'day' | 'week' | 'month';
   showTime?: boolean;
   post: Post & {
+    thumbnail?: string;
     integration: Integration;
     tags: {
       tag: Tags;
@@ -1292,9 +1293,9 @@ const CalendarItem: FC<{
   );
   const actionClass =
     'w-[22px] h-[22px] rounded-[6px] flex items-center justify-center cursor-pointer text-textItemBlur hover:text-newTextColor hover:bg-boxHover [&_svg]:w-[13px] [&_svg]:h-[13px]';
-  // the channel avatar with its platform icon. A past post is grayed out as a
-  // whole, a brand mark can't be: its avatar, text and time are instead (see
-  // isBrandMark). It is also bigger than this avatar, so it sits next to it
+  // the channel avatar with its platform icon. The avatar, text and time of a
+  // past post are faded, the card isn't: a brand mark can't be (see
+  // isBrandMark). The mark is also bigger than this avatar, so it sits next to it
   // and not on it (above the now line, z-[15]), and the avatar-only cards of
   // the phone month view go without it
   const avatar = (
@@ -1315,7 +1316,7 @@ const CalendarItem: FC<{
           compact
             ? 'w-[16px] h-[16px] mobile:w-[20px] mobile:h-[20px]'
             : 'w-[18px] h-[18px]',
-          isBeforeNow && brandMark && '!grayscale'
+          isBeforeNow && 'opacity-60'
         )}
         src={post.integration.picture! || '/no-picture.jpg'}
         alt={post.integration?.name || ''}
@@ -1471,29 +1472,36 @@ const CalendarItem: FC<{
           accent && 'border-s-[3px]',
           state === 'ERROR' ? 'border-red-500/50' : 'border-newBorder',
           compact
-            ? 'items-center gap-[5px] px-[5px] py-[3px] mobile:justify-center mobile:px-[2px] mobile:py-[2px] mobile:border-s'
-            : 'flex-col gap-[4px] px-[8px] tablet:px-[6px] py-[6px]',
-          isBeforeNow && !brandMark && '!grayscale'
+            ? 'flex-col gap-[1px] px-[6px] py-[4px] mobile:px-[2px] mobile:py-[2px] mobile:border-s'
+            : 'flex-col gap-[4px] px-[8px] tablet:px-[6px] py-[6px]'
         )}
       >
         {compact ? (
           <>
-            {avatar}
-            <div
-              className={clsx(
-                'flex-1 min-w-0 flex items-center gap-[5px] mobile:hidden',
-                isBeforeNow && brandMark && '!grayscale'
-              )}
-            >
-              <span className="text-[11px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap">
+            <div className="w-full min-w-0 flex items-center gap-[5px] mobile:justify-center">
+              {avatar}
+              <span
+                className={clsx(
+                  'flex-1 min-w-0 truncate text-[11px] leading-[16px] font-[600] tabular-nums text-newTextColor/60 mobile:hidden',
+                  isBeforeNow && 'opacity-60'
+                )}
+              >
                 {time}
               </span>
-              <span className="flex-1 min-w-0 truncate text-[12px] text-newTextColor">
-                {text}
-              </span>
+              <ReviewDecisionBadge
+                group={post.group}
+                className="mobile:hidden"
+              />
+              {status}
             </div>
-            <ReviewDecisionBadge group={post.group} className="mobile:hidden" />
-            {status}
+            <div
+              className={clsx(
+                'w-full min-w-0 truncate text-[12px] leading-[16px] text-newTextColor mobile:hidden',
+                isBeforeNow && 'opacity-60'
+              )}
+            >
+              {text}
+            </div>
           </>
         ) : (
           <>
@@ -1507,7 +1515,7 @@ const CalendarItem: FC<{
               <span
                 className={clsx(
                   'min-w-0 truncate text-[11px] tablet:text-[10px] leading-[18px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap',
-                  isBeforeNow && brandMark && '!grayscale'
+                  isBeforeNow && 'opacity-60'
                 )}
               >
                 {time}
@@ -1527,11 +1535,31 @@ const CalendarItem: FC<{
             </div>
             <div
               className={clsx(
-                'text-[12px] leading-[16px] text-newTextColor break-words line-clamp-2',
-                isBeforeNow && brandMark && '!grayscale'
+                'flex items-start gap-[8px]',
+                isBeforeNow && 'opacity-60'
               )}
             >
-              {text}
+              <div className="flex-1 min-w-0 text-[12px] leading-[16px] text-newTextColor break-words line-clamp-2">
+                {text}
+              </div>
+              {!!post.thumbnail && !hasExtension(post.thumbnail, 'mp4') && (
+                <img
+                  src={post.thumbnail}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  className={clsx(
+                    'shrink-0 rounded-[6px] object-cover bg-newBgLineColor',
+                    display === 'week'
+                      ? 'w-[32px] h-[32px] tablet:hidden'
+                      : 'w-[40px] h-[40px]'
+                  )}
+                />
+              )}
             </div>
             {post.tags.length > 0 && (
               <div className="flex flex-wrap gap-[4px]">
@@ -1730,7 +1758,7 @@ export const SetSelectionModal: FC<{
   return (
     <div className="flex flex-col gap-4">
       <div className="text-lg font-medium">
-        {t('choose_set_or_continue', 'Choose a set or continue without one')}
+        {t('choose_set_or_continue', 'Pick a template, or continue without one')}
       </div>
 
       <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
@@ -1755,7 +1783,7 @@ export const SetSelectionModal: FC<{
           onClick={onContinueWithoutSet}
           className="flex-1 px-4 py-2 text-textColor rounded-lg hover:transition-colors"
         >
-          {t('continue_without_set', 'Continue without set')}
+          {t('continue_without_set', 'Continue without template')}
         </button>
       </div>
     </div>

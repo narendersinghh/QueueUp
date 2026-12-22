@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { isCreativeOnly } from '@gitroom/nestjs-libraries/user/creative.member';
 import { OAuthRepository } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.repository';
 import { CreateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/create-oauth-app.dto';
 import { UpdateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/update-oauth-app.dto';
@@ -788,7 +789,18 @@ export class OAuthService {
 
   async getOrgByOAuthToken(token: string) {
     const encrypted = AuthService.fixedEncryption(token);
-    return this._oauthRepository.findByAccessToken(encrypted);
+    const authorization = await this._oauthRepository.findByAccessToken(
+      encrypted
+    );
+
+    // an app has the whole organization, so it stops working when the person
+    // who approved it becomes a designer or content creator
+    return authorization?.user.organizations.some(
+      (p) =>
+        p.organizationId === authorization.organizationId && isCreativeOnly(p)
+    )
+      ? null
+      : authorization;
   }
 
   async getUserInfo(authorization?: string) {

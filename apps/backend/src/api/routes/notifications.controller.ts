@@ -2,6 +2,10 @@ import { Controller, Get } from '@nestjs/common';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { Organization, User } from '@prisma/client';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
+import {
+  CreativeViewer,
+  GetCreativeViewer,
+} from '@gitroom/nestjs-libraries/user/creative.member';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
 import { ApiTags } from '@nestjs/swagger';
 
@@ -12,22 +16,26 @@ export class NotificationsController {
   @Get('/')
   async mainPageList(
     @GetUserFromRequest() user: User,
-    @GetOrgFromRequest() organization: Organization
+    @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() { creativeOnly }: CreativeViewer
   ) {
     return this._notificationsService.getMainPageCount(
       organization.id,
-      user.id
+      user.id,
+      creativeOnly
     );
   }
 
   @Get('/list')
   async notifications(
     @GetUserFromRequest() user: User,
-    @GetOrgFromRequest() organization: Organization
+    @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() { creativeOnly }: CreativeViewer
   ) {
     return this._notificationsService.getNotifications(
       organization.id,
-      user.id
+      user.id,
+      creativeOnly
     );
   }
 }

@@ -98,10 +98,10 @@ export const Plugs = () => {
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('plugs', 'Plugs')}
+        title={t('plugs', 'Auto actions')}
         description={t(
           'plugs_description',
-          'Plugs act on your published posts for you, like reposting or replying once a post reaches a number of likes.'
+          'Auto actions work on your published posts for you, like reposting or replying once a post reaches a number of likes.'
         )}
       />
       {!sortedIntegrations.length ? (

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { NotificationsRepository } from '@gitroom/nestjs-libraries/database/prisma/notifications/notifications.repository';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
+import { isCreativeOnly } from '@gitroom/nestjs-libraries/user/creative.member';
+import { escape } from 'lodash';
 import { TemporalService } from 'nestjs-temporal-core';
 import { TypedSearchAttributes } from '@temporalio/common';
 import { organizationId } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
@@ -17,10 +19,11 @@ export class NotificationService {
     private _temporalService: TemporalService
   ) {}
 
-  getMainPageCount(organizationId: string, userId: string) {
+  getMainPageCount(organizationId: string, userId: string, onlyOwn = false) {
     return this._notificationRepository.getMainPageCount(
       organizationId,
-      userId
+      userId,
+      onlyOwn
     );
   }
 
@@ -31,10 +34,11 @@ export class NotificationService {
     );
   }
 
-  getNotifications(organizationId: string, userId: string) {
+  getNotifications(organizationId: string, userId: string, onlyOwn = false) {
     return this._notificationRepository.getNotifications(
       organizationId,
-      userId
+      userId,
+      onlyOwn
     );
   }
 
@@ -85,6 +89,36 @@ export class NotificationService {
     await this.sendEmailsToOrg(orgId, subject, message, type);
   }
 
+  // Only these people see it, everyone else in the organization doesn't
+  async notifyUsers(
+    orgId: string,
+    users: { id: string; email: string; sendSuccessEmails: boolean }[],
+    subject: string,
+    message: string,
+    link: string
+  ) {
+    if (!users.length) {
+      return;
+    }
+
+    await this._notificationRepository.createUserNotifications(
+      orgId,
+      users.map((user) => user.id),
+      `${message} ${link}`,
+      link
+    );
+
+    for (const user of users) {
+      if (user.sendSuccessEmails) {
+        await this.sendEmail(
+          user.email,
+          subject,
+          `${escape(message)}<br /><a href="${link}">Open it in QueueUp</a>`
+        );
+      }
+    }
+  }
+
   async sendEmailsToOrg(
     orgId: string,
     subject: string,
@@ -93,6 +127,10 @@ export class NotificationService {
   ) {
     const userOrg = await this._organizationRepository.getAllUsersOrgs(orgId);
     for (const user of userOrg?.users || []) {
+      // designers and content creators only get what is addressed to them
+      if (isCreativeOnly(user)) {
+        continue;
+      }
       // 'info' type is always sent regardless of preferences
       if (type !== 'info') {
         // Filter users based on their email preferences

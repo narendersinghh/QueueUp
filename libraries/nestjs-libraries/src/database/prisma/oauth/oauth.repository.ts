@@ -258,6 +258,13 @@ export class OAuthRepository {
             id: true,
             email: true,
             activated: true,
+            organizations: {
+              select: {
+                organizationId: true,
+                role: true,
+                teamRoles: true,
+              },
+            },
           },
         },
       },

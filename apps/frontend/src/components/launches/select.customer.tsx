@@ -90,7 +90,7 @@ export const SelectCustomer: FC<{
     return (
       <div className="flex flex-col gap-[8px] pb-[16px]">
         <div className="text-[14px] font-[600] text-textItemBlur">
-          {t('customers', 'Customers')}
+          {t('clients', 'Clients')}
         </div>
         {options.map((p) => {
           const selected = (customer || '') === (p.customer?.id || '');
@@ -154,7 +154,7 @@ export const SelectCustomer: FC<{
           className="flex flex-col fixed mt-[6px] p-[6px] bg-newBgColorInner border border-newBorder menu-shadow !rounded-[12px] min-w-[240px]"
         >
           <div className="text-[11px] font-[600] uppercase tracking-[0.06em] text-textItemBlur px-[8px] pt-[4px] pb-[6px]">
-            {t('customers', 'Customers')}
+            {t('clients', 'Clients')}
           </div>
           {options.map((p) => (
             <div

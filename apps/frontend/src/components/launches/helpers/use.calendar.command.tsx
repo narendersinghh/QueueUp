@@ -1,7 +1,8 @@
 'use client';
 
 import EventEmitter from 'events';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import type { ListStateFilter } from '@gitroom/frontend/components/launches/calendar.context';
 
 // Commands for the calendar page sent from outside of it (the command
@@ -11,6 +12,8 @@ export interface CalendarCommands {
   'create-post': { integration?: string };
   'add-channel': {};
   today: {};
+  report: {};
+  'share-for-review': {};
   customer: { customer: string };
   status: { state: ListStateFilter; list?: boolean };
 }
@@ -29,6 +32,21 @@ export const sendCalendarCommand = <K extends CalendarCommand>(
     return;
   }
   pending[name] = { payload, at: Date.now() } as any;
+};
+
+// sends a command from any page, and opens the calendar for it
+export const useCalendarCommand = () => {
+  const router = useRouter();
+  const pathname = usePathname();
+  return useCallback(
+    <K extends CalendarCommand>(name: K, payload: CalendarCommands[K]) => {
+      sendCalendarCommand(name, payload);
+      if (pathname.indexOf('/launches') !== 0) {
+        router.push('/launches');
+      }
+    },
+    [router, pathname]
+  );
 };
 
 export const useCalendarCommandListener = <K extends CalendarCommand>(

@@ -18,7 +18,6 @@ import {
 } from '@gitroom/frontend/components/launches/select.customer';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
 import {
-  ShareForReviewButton,
   ShareIcon,
   useShareForReview,
 } from '@gitroom/frontend/components/review-links/review.links.modal';
@@ -42,7 +41,6 @@ import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.p
 import { GeneratorComponent } from './generator/generator';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
-import { CsvActions } from '@gitroom/frontend/components/launches/csv.actions';
 import { preloadAddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
@@ -929,11 +927,6 @@ export const LaunchesComponent = () => {
                     </div>
                   )}
               </div>
-              {sortedIntegrations?.length > 0 && (
-                <div className="flex mobile:hidden">
-                  <CsvActions />
-                </div>
-              )}
             </div>
             {sortedIntegrations.length > 6 &&
               (collapseMenu === '0' || channelsOpen) && (
@@ -1031,7 +1024,6 @@ export const LaunchesComponent = () => {
               <>
                 <NewPost />
                 {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-                <CsvActions iconOnly />
               </>
             ) : (
               <div className="flex-1">
@@ -1039,12 +1031,7 @@ export const LaunchesComponent = () => {
               </div>
             )}
           </div>
-          <div className="flex items-start gap-[8px]">
-            <div className="flex-1 min-w-0">
-              <Filters />
-            </div>
-            {sortedIntegrations.length > 0 && <ShareForReviewButton />}
-          </div>
+          <Filters />
           <div className="flex-1 flex">
             <Calendar />
           </div>

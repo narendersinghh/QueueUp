@@ -916,6 +916,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
 
       if (!dummy) {
+        let savedPost = '';
         if (addEditSets) {
           addEditSets(data);
         } else {
@@ -956,11 +957,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               return;
             }
             saved = true;
+            savedPost =
+              (await response.json().catch(() => []))?.[0]?.postId || savedPost;
           }
         }
 
         if (!addEditSets) {
           mutate();
+          props.onSaved?.(savedPost, type);
           toaster.show(
             !existingData.integration
               ? t('added_successfully', 'Added successfully')
@@ -1004,7 +1008,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const mobileActions: MobileTopBarAction[] = addEditSets
     ? [
         {
-          label: t('save_set', 'Save Set'),
+          label: t('save_set', 'Save template'),
           variant: 'primary',
           onClick: schedule('draft'),
         },
@@ -1135,7 +1139,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                         />
                       </div>
                     )}
-                    <div className="flex flex-1">
+                    <div className="flex flex-1 flex-col gap-[8px]">
+                      {!existingData.integration && (
+                        <div className="mobile:hidden text-[13px] font-[600] text-textItemBlur">
+                          {t('where_to_post', 'Where should it be posted?')}
+                        </div>
+                      )}
                       <PicksSocialsComponent
                         toolTip={true}
                         customer={customer}
@@ -1369,7 +1378,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 }
                 onClick={schedule('draft')}
               >
-                Save Set
+                {t('save_set', 'Save template')}
               </button>
             )}
             {!addEditSets && (
@@ -1393,7 +1402,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     )}
                   >
                     {selectedIntegrations.length === 0
-                      ? t('check_circles_above', 'Check the circles above')
+                      ? t('choose_a_channel', 'Choose a channel')
                       : scheduleLabel}
                   </div>
                   {!dummy && (

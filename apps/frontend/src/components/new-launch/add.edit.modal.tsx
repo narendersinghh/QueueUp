@@ -28,6 +28,8 @@ export interface AddEditModalProps {
   addEditSets?: (data: any) => void;
   reopenModal: () => void;
   mutate: () => void;
+  // the new post was saved, with its group and how it was saved
+  onSaved?: (postId: string, type: string) => void;
   padding?: string;
   customClose?: () => void;
   onlyValues?: Array<{

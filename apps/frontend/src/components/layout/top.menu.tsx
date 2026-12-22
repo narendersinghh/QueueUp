@@ -12,9 +12,30 @@ interface MenuItemInterface {
   path: string;
   role?: string[];
   hide?: boolean;
+  // only in the command palette and in Settings, not in the side strip
+  searchOnly?: boolean;
+  // also for graphic designers and content creators
+  creative?: boolean;
   requireBilling?: boolean;
   onClick?: () => void;
 }
+
+// the icons of the main pages: one grid, one size and one line width
+const menuIcon = (path: ReactNode) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {path}
+  </svg>
+);
 
 export const useMenuItem = () => {
   const { isGeneral, automations } = useVariables();
@@ -22,62 +43,49 @@ export const useMenuItem = () => {
 
   const firstMenu = [
     {
+      name: t('home', 'Home'),
+      icon: menuIcon(
+        <path d="M3.5 11.3 10.7 4.6a2 2 0 0 1 2.7 0l7.1 6.7M5.5 9.7v7.8a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V9.7M9.7 20.5v-4.2a2.3 2.3 0 0 1 4.6 0v4.2" />
+      ),
+      path: '/home',
+    },
+    {
       name: isGeneral ? t('calendar', 'Calendar') : t('launches', 'Launches'),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="21"
-          height="23"
-          viewBox="0 0 21 23"
-          fill="none"
-        >
-          <path
-            d="M19.5 9.5H1.5M14.5 1.5V5.5M6.5 1.5V5.5M6.3 21.5H14.7C16.3802 21.5 17.2202 21.5 17.862 21.173C18.4265 20.8854 18.8854 20.4265 19.173 19.862C19.5 19.2202 19.5 18.3802 19.5 16.7V8.3C19.5 6.61984 19.5 5.77976 19.173 5.13803C18.8854 4.57354 18.4265 4.1146 17.862 3.82698C17.2202 3.5 16.3802 3.5 14.7 3.5H6.3C4.61984 3.5 3.77976 3.5 3.13803 3.82698C2.57354 4.1146 2.1146 4.57354 1.82698 5.13803C1.5 5.77976 1.5 6.61984 1.5 8.3V16.7C1.5 18.3802 1.5 19.2202 1.82698 19.862C2.1146 20.4265 2.57354 20.8854 3.13803 21.173C3.77976 21.5 4.61984 21.5 6.3 21.5Z"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      icon: menuIcon(
+        <>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" />
+          <path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+        </>
       ),
       path: '/launches',
     },
     {
+      name: t('creatives', 'Creatives'),
+      creative: true,
+      icon: menuIcon(
+        <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2-.9 2-1.9 0-1.3-1-1.6-1-2.7 0-.9.7-1.6 1.7-1.6h2.1a3.7 3.7 0 0 0 3.7-3.7c0-4-3.8-7.1-8.5-7.1ZM7.5 12.5h.01M9.5 8.3h.01M14.5 8.3h.01" />
+      ),
+      path: '/creatives',
+    },
+    {
       name: 'Agent',
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="23"
-          height="23"
-          viewBox="0 0 32 32"
-          fill="none"
-        >
-          <path
-            d="M21.1963 9.07375C20.2913 6.95494 18.6824 5.21364 16.6416 4.14422C14.6009 3.0748 12.2534 2.74287 9.99616 3.20455C7.73891 3.66623 5.71031 4.8932 4.25334 6.67802C2.79637 8.46284 2.0004 10.696 2 13V21.25C2 21.7141 2.18437 22.1592 2.51256 22.4874C2.84075 22.8156 3.28587 23 3.75 23H10.8337C11.6141 24.7821 12.8964 26.2984 14.5241 27.3638C16.1519 28.4293 18.0546 28.9978 20 29H28.25C28.7141 29 29.1592 28.8156 29.4874 28.4874C29.8156 28.1592 30 27.7141 30 27.25V19C29.9995 16.5553 29.1036 14.1955 27.4814 12.3666C25.8593 10.5376 23.6234 9.36619 21.1963 9.07375ZM4 13C4 11.4177 4.46919 9.87103 5.34824 8.55544C6.22729 7.23984 7.47672 6.21446 8.93853 5.60896C10.4003 5.00346 12.0089 4.84504 13.5607 5.15372C15.1126 5.4624 16.538 6.22432 17.6569 7.34314C18.7757 8.46197 19.5376 9.88743 19.8463 11.4393C20.155 12.9911 19.9965 14.5997 19.391 16.0615C18.7855 17.5233 17.7602 18.7727 16.4446 19.6518C15.129 20.5308 13.5823 21 12 21H4V13ZM28 27H20C18.5854 26.9984 17.1964 26.6225 15.974 25.9106C14.7516 25.1986 13.7394 24.1759 13.04 22.9463C14.4096 22.8041 15.7351 22.3804 16.9333 21.7017C18.1314 21.023 19.1763 20.104 20.0024 19.0023C20.8284 17.9006 21.4179 16.6401 21.7337 15.2998C22.0495 13.9595 22.0848 12.5684 21.8375 11.2137C23.5916 11.6277 25.1545 12.6218 26.273 14.035C27.3915 15.4482 28 17.1977 28 19V27Z"
-            fill="currentColor"
-          />
-        </svg>
+      icon: menuIcon(
+        <>
+          <path d="M20.5 12.5V13a5.5 5.5 0 0 1-5.5 5.5h-3.5L7 21.5v-3.2A5.5 5.5 0 0 1 3.5 13v-2A5.5 5.5 0 0 1 9 5.5h3.5" />
+          <path d="M18 2.5c.4 2.3 1.2 3.1 3.5 3.5-2.3.4-3.1 1.2-3.5 3.5-.4-2.3-1.2-3.1-3.5-3.5 2.3-.4 3.1-1.2 3.5-3.5ZM8.5 12h.01M12 12h.01M15.5 12h.01" />
+        </>
       ),
       path: '/agents',
     },
     {
       name: t('analytics', 'Analytics'),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="19"
-          viewBox="0 0 20 19"
-          fill="none"
-        >
-          <path
-            d="M18.5 18H3.01111C2.48217 18 2.2177 18 2.01568 17.8971C1.83797 17.8065 1.69349 17.662 1.60294 17.4843C1.5 17.2823 1.5 17.0178 1.5 16.4889V1M18.5 4.77778L13.3676 9.91019C13.1806 10.0972 13.0871 10.1907 12.9793 10.2257C12.8844 10.2565 12.7823 10.2565 12.6874 10.2257C12.5796 10.1907 12.4861 10.0972 12.2991 9.91019L10.5343 8.14537C10.3472 7.95836 10.2537 7.86486 10.1459 7.82982C10.0511 7.79901 9.94892 7.79901 9.85407 7.82982C9.74625 7.86486 9.65275 7.95836 9.46574 8.14537L5.27778 12.3333M18.5 4.77778H14.7222M18.5 4.77778V8.55556"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      icon: menuIcon(
+        <>
+          <path d="M3.5 20.5h17" />
+          <rect x="4.5" y="12" width="3.6" height="5.5" rx="1.2" />
+          <rect x="10.2" y="4" width="3.6" height="13.5" rx="1.2" />
+          <rect x="15.9" y="8.5" width="3.6" height="9" rx="1.2" />
+        </>
       ),
       path: '/analytics',
     },
@@ -105,22 +113,12 @@ export const useMenuItem = () => {
     },
     {
       name: t('media', 'Media'),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="21"
-          viewBox="0 0 20 21"
-          fill="none"
-        >
-          <path
-            d="M7.50008 3L6.66675 7.16667M13.3334 3L12.5001 7.16667M18.3334 7.16667H1.66675M5.66675 18H14.3334C15.7335 18 16.4336 18 16.9684 17.7275C17.4388 17.4878 17.8212 17.1054 18.0609 16.635C18.3334 16.1002 18.3334 15.4001 18.3334 14V7C18.3334 5.59987 18.3334 4.8998 18.0609 4.36502C17.8212 3.89462 17.4388 3.51217 16.9684 3.27248C16.4336 3 15.7335 3 14.3334 3H5.66675C4.26662 3 3.56655 3 3.03177 3.27248C2.56137 3.51217 2.17892 3.89462 1.93923 4.36502C1.66675 4.8998 1.66675 5.59987 1.66675 7V14C1.66675 15.4001 1.66675 16.1002 1.93923 16.635C2.17892 17.1054 2.56137 17.4878 3.03177 17.7275C3.56655 18 4.26662 18 5.66675 18Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      icon: menuIcon(
+        <>
+          <rect x="3.5" y="4" width="17" height="16" rx="3.5" />
+          <circle cx="8.7" cy="9.2" r="1.7" />
+          <path d="m4 17 4.3-3.8a1.5 1.5 0 0 1 2 0l2.2 2 2.7-2.7a1.5 1.5 0 0 1 2.1 0l3.2 3.2" />
+        </>
       ),
       path: '/media',
     },
@@ -170,6 +168,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/logs',
+      searchOnly: true,
       role: ['ADMIN', 'SUPERADMIN'],
     },
     {
@@ -199,6 +198,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/settings',
+      creative: true,
       role: ['ADMIN', 'USER', 'SUPERADMIN'],
     },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
@@ -217,6 +217,9 @@ export const useVisibleMenuItems = () => {
   const { isGeneral, billingEnabled } = useVariables();
   const visible = (f: MenuItemInterface) => {
     if (f.hide) {
+      return false;
+    }
+    if (user?.creativeOnly && !f.creative) {
       return false;
     }
     if (f.requireBilling && !billingEnabled) {
@@ -258,7 +261,7 @@ export const TopMenu: FC = () => {
         ))}
       </div>
       <div className="flex flex-col gap-[6px] pt-[12px] mt-[12px] border-t border-newBorder blurMe">
-        {secondMenu.map((item) => (
+        {secondMenu.filter((item) => !item.searchOnly).map((item) => (
           <MenuItem
             path={item.path}
             label={item.name}

@@ -125,7 +125,7 @@ export const PlugPop: FC<{
         })),
       }),
     });
-    toaster.show('Plug updated', 'success');
+    toaster.show('Auto action updated', 'success');
     closeAll();
   }, []);
 
@@ -227,7 +227,7 @@ export const PlugItem: FC<{
           secondary={!!data}
           className="!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none self-start mt-[8px]"
         >
-          {!data ? 'Set Plug' : 'Edit Plug'}
+          {!data ? 'Set up' : 'Edit'}
         </Button>
       </div>
     </div>
@@ -257,7 +257,7 @@ export const Plug = () => {
             mutate();
           },
           size: '500px',
-          title: `Auto Plug: ${p.title}`,
+          title: `Auto action: ${p.title}`,
           children: (
             <PlugPop
               plug={p}

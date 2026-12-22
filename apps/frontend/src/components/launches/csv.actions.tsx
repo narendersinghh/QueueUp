@@ -1,7 +1,6 @@
 'use client';
 
-import { FC, useCallback, useState } from 'react';
-import clsx from 'clsx';
+import { useCallback, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -27,7 +26,8 @@ const STATES: Record<string, string> = {
 // the media of the posts isn't in the calendar list, it is read per group
 const GROUPS_AT_ONCE = 5;
 
-export const CsvActions: FC<{ iconOnly?: boolean }> = ({ iconOnly }) => {
+// Import and export of the calendar menu
+export const useCsvActions = () => {
   const fetch = useFetch();
   const t = useT();
   const toaster = useToaster();
@@ -152,89 +152,5 @@ export const CsvActions: FC<{ iconOnly?: boolean }> = ({ iconOnly }) => {
     t,
   ]);
 
-  const button = iconOnly
-    ? 'w-[40px] h-[40px] shrink-0 rounded-[10px] border border-newBorder bg-btnSimple text-btnText flex items-center justify-center hover:bg-boxHover transition-colors'
-    : 'flex-1 min-w-0 h-[32px] px-[8px] rounded-[8px] border border-newBorder bg-btnSimple text-btnText text-[13px] font-[500] flex items-center justify-center gap-[6px] hover:bg-boxHover transition-colors group-[.sidebar]:px-0';
-
-  return (
-    <div
-      className={clsx(
-        'flex gap-[6px]',
-        !iconOnly && 'flex-1 group-[.sidebar]:flex-col'
-      )}
-    >
-      <button
-        type="button"
-        onClick={openImport}
-        className={button}
-        aria-label={t('import_csv', 'Import CSV')}
-        data-tooltip-id="tooltip"
-        data-tooltip-content={t(
-          'import_csv_tooltip',
-          'Schedule many posts from a CSV file'
-        )}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0"
-        >
-          <path
-            d="M12 4v11m0 0-4-4m4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        {!iconOnly && (
-          <span className="truncate group-[.sidebar]:hidden">
-            {t('import_csv', 'Import CSV')}
-          </span>
-        )}
-      </button>
-      <button
-        type="button"
-        onClick={exportCsv}
-        disabled={exporting || loading}
-        className={clsx(
-          button,
-          'disabled:opacity-50 disabled:pointer-events-none'
-        )}
-        aria-label={t('export_csv', 'Export CSV')}
-        data-tooltip-id="tooltip"
-        data-tooltip-content={t(
-          'export_csv_tooltip',
-          'Download the posts of this view as a CSV file'
-        )}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0"
-        >
-          <path
-            d="M12 15V4m0 0L8 8m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        {!iconOnly && (
-          <span className="truncate group-[.sidebar]:hidden">
-            {exporting
-              ? t('exporting', 'Exporting...')
-              : t('export_csv', 'Export CSV')}
-          </span>
-        )}
-      </button>
-    </div>
-  );
+  return { openImport, exportCsv, exporting: exporting || loading };
 };

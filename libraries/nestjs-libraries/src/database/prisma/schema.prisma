@@ -24,6 +24,9 @@ model Organization {
   // days to keep the activity / error logs, null = the default (90)
   activityRetentionDays Int?
   errorRetentionDays    Int?
+  // days without a change until the files of a creative are deleted, 0 = never,
+  // null = the default (90)
+  creativeRetentionDays Int?
   activityLogs        ActivityLog[]
   errorLogs           ErrorLog[]
   autoPost            AutoPost[]
@@ -55,6 +58,7 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
   reviewLinks         ReviewLink[]
   postReviews         PostReview[]
+  creatives           Creative[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -159,6 +163,10 @@ model UserOrganization {
   organizationId String
   disabled       Boolean      @default(false)
   role           Role         @default(USER)
+  // graphic designers and content creators (role USER) only reach the
+  // creatives, of these clients (empty = every client)
+  teamRoles      TeamRole[]   @default([])
+  customerIds    String[]     @default([])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -252,6 +260,7 @@ model Media {
   // newest-first page is read in index order. With organizationId only, both
   // read every file of the organization from the table.
   @@index([organizationId, createdAt, deletedAt, status])
+  @@index([path])
 }
 
 model SocialMediaAgency {
@@ -378,6 +387,11 @@ model Customer {
   integrations Integration[]
   hashtagGroups HashtagGroup[]
   reviewLinks  ReviewLink[]
+  // what the people who make the creatives need to know about the client
+  website      String?
+  about        String?
+  brandNotes   String?
+  creatives    Creative[]
 
   @@unique([orgId, name, deletedAt])
 }
@@ -418,6 +432,7 @@ model Integration {
   orderItems            OrderItems[]
   plugs                 Plugs[]
   posts                 Post[]
+  creatives             CreativeChannel[]
 
   @@unique([organizationId, internalId])
   @@index([internalId])
@@ -563,6 +578,8 @@ model Notifications {
   organizationId String
   content        String
   link           String?
+  // null = everyone in the organization, set = only this person
+  userId         String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   deletedAt      DateTime?
@@ -955,6 +972,111 @@ model PostReview {
 
   @@index([organizationId, postGroup])
   @@index([reviewLinkId, postGroup])
+}
+
+// A graphic, video or caption made for a client: the creative team submits
+// versions of it, a social media manager approves it and schedules the post
+model Creative {
+  id             String            @id @default(uuid())
+  organizationId String
+  customerId     String?
+  title          String
+  brief          String?
+  status         CreativeStatus    @default(IN_REVIEW)
+  dueDate        DateTime?
+  // when the post should go out, for example from a content calendar
+  publishDate    DateTime?
+  createdById    String
+  // for example a designer for the image and a writer for the caption
+  assigneeIds    String[]          @default([])
+  // the number of the current version, 0 = a brief without a version yet
+  version        Int               @default(0)
+  approvedById   String?
+  approvedAt     DateTime?
+  postGroup      String?
+  // every file that was submitted, also in versions that are not kept anymore
+  mediaIds       String[]          @default([])
+  filesRemovedAt DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  channels       CreativeChannel[]
+  versions       CreativeVersion[]
+  events         CreativeEvent[]
+
+  @@index([organizationId, deletedAt, status, updatedAt])
+  @@index([filesRemovedAt, updatedAt])
+  @@index([customerId])
+}
+
+model CreativeChannel {
+  creativeId    String
+  integrationId String
+  creative      Creative    @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@id([creativeId, integrationId])
+  @@index([integrationId])
+}
+
+model CreativeVersion {
+  id           String   @id @default(uuid())
+  creativeId   String
+  // 0 = the caption that came with a request, before anything was submitted
+  number       Int
+  content      String
+  // [{ id, path, thumbnail?, alt? }] as they were when it was submitted
+  media        Json
+  note         String?
+  restoredFrom Int?
+  createdById  String
+  createdAt    DateTime @default(now())
+  creative     Creative @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+
+  @@unique([creativeId, number])
+}
+
+model CreativeEvent {
+  id          String            @id @default(uuid())
+  creativeId  String
+  version     Int
+  type        CreativeEventType
+  message     String?
+  // a pin on an image of that version, x and y from 0 to 1
+  mediaIndex  Int?
+  x           Float?
+  y           Float?
+  createdById String
+  createdAt   DateTime          @default(now())
+  resolvedAt  DateTime?
+  creative    Creative          @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+
+  @@index([creativeId, createdAt])
+}
+
+enum TeamRole {
+  DESIGNER
+  CONTENT_CREATOR
+}
+
+enum CreativeStatus {
+  REQUESTED
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+}
+
+enum CreativeEventType {
+  COMMENT
+  SUBMITTED
+  RESTORED
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  REOPENED
 }
 
 enum PostReviewStatus {

@@ -24,6 +24,8 @@ import { PostAnalyticsTool } from '@gitroom/nestjs-libraries/chat/tools/post.ana
 import { UploadWidgetTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.tool';
 import { UploadWidgetTicketTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.ticket.tool';
 import { UploadWidgetStatusTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.status.tool';
+import { CreativeTeamTool } from '@gitroom/nestjs-libraries/chat/tools/creative.team.tool';
+import { CreativeRequestTool } from '@gitroom/nestjs-libraries/chat/tools/creative.request.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -46,6 +48,8 @@ export const toolList = [
   ClippingStatusTool,
   ClippingWidgetTicketTool,
   GenerateImageTool,
+  CreativeTeamTool,
+  CreativeRequestTool,
   UploadFromUrlTool,
   MediaListTool,
   MediaStatusTool,

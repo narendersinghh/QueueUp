@@ -460,25 +460,3 @@ export const useShareForReview = () => {
     [modals, customers, calendar.customer]
   );
 };
-
-export const ShareForReviewButton = () => {
-  const t = useT();
-  const share = useShareForReview();
-  return (
-    <button
-      type="button"
-      onClick={() => share()}
-      aria-label={t('share_for_review', 'Share for review')}
-      data-tooltip-id="tooltip"
-      data-tooltip-content={t('share_for_review', 'Share for review')}
-      className="h-[36px] px-[12px] iconBreak:px-0 iconBreak:w-[36px] rounded-[10px] border border-newBorder bg-newBgColorInner hover:bg-boxHover text-[13px] font-[500] flex items-center justify-center gap-[8px] shrink-0 select-none transition-colors"
-    >
-      <span className="text-textItemBlur flex">
-        <ShareIcon size={16} />
-      </span>
-      <span className="iconBreak:hidden whitespace-nowrap">
-        {t('share_for_review', 'Share for review')}
-      </span>
-    </button>
-  );
-};
