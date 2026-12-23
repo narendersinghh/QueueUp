@@ -10,7 +10,7 @@ import {
   SettingsItem,
   SettingsSection,
 } from '@gitroom/frontend/components/settings/settings.ui';
-import React, { FC, useCallback, useState } from 'react';
+import React, { FC, ReactNode, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -101,7 +101,9 @@ export const ThirdPartyMenuComponent: FC<{
   );
 };
 
-export const ThirdPartyComponent = () => {
+export const ThirdPartyComponent: FC<{ children?: ReactNode }> = ({
+  children,
+}) => {
   const t = useT();
   const fetch = useFetch();
 
@@ -126,6 +128,7 @@ export const ThirdPartyComponent = () => {
           'Connect outside services, like AI video and media tools, and use them while you write posts.'
         )}
       />
+      {children}
       {!isLoading && (
         <SettingsSection
           title={t('connected_integrations', 'Connected')}

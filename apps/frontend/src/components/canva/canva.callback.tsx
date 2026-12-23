@@ -37,7 +37,7 @@ export const CanvaCallback: FC<{
           : error === 'invalid_scope'
           ? t(
               'canva_invalid_scope',
-              'The Canva app misses a permission. Ask your admin to check the scopes in Settings > Canva.'
+              'The Canva app misses a permission. Ask your admin to check the scopes in Settings > Integrations.'
             )
           : t('canva_refused', 'Canva refused the connection.')
       );

@@ -175,7 +175,6 @@ export const useSettingsGroups = (showLogout: boolean) => {
                   label: t('ai_assistant', 'AI assistant'),
                   icon: 'ai' as const,
                 },
-                { tab: 'canva', label: 'Canva', icon: 'canva' as const },
                 {
                   tab: 'setup_check',
                   label: t('setup_check', 'Setup check'),
@@ -258,12 +257,12 @@ export const SettingsPopup: FC<{
   const { groups, isInstanceAdmin } = useSettingsGroups(showLogout);
   const list = useMemo(() => groups.flatMap((p) => p.items), [groups]);
 
-  const [tab, setTabState] = useState(() => {
-    const requested = url.get('tab');
-    return list.some((p) => p.tab === requested)
-      ? requested!
-      : 'global_settings';
-  });
+  // Canva had its own tab before
+  const requestedTab =
+    url.get('tab') === 'canva' ? 'integrations' : url.get('tab');
+  const [tab, setTabState] = useState(() =>
+    list.some((p) => p.tab === requestedTab) ? requestedTab! : 'global_settings'
+  );
   // keep ?tab= in the address bar so a section can be linked to
   const setTab = useCallback(
     (next: string) => {
@@ -289,7 +288,6 @@ export const SettingsPopup: FC<{
 
   // ?tab= can change while the page is open (from the command palette), and
   // Updates is only known to be allowed once /updater/access answers
-  const requestedTab = url.get('tab');
   useEffect(() => {
     if (requestedTab && list.some((p) => p.tab === requestedTab)) {
       setTabState(requestedTab);
@@ -382,12 +380,6 @@ export const SettingsPopup: FC<{
                 </div>
               )}
 
-              {tab === 'canva' && isInstanceAdmin && (
-                <div>
-                  <CanvaSettingsComponent />
-                </div>
-              )}
-
               {tab === 'setup_check' && isInstanceAdmin && (
                 <div>
                   <SetupCheckSettings />
@@ -453,7 +445,9 @@ export const SettingsPopup: FC<{
 
               {tab === 'integrations' && (
                 <div>
-                  <ThirdPartyComponent />
+                  <ThirdPartyComponent>
+                    {isInstanceAdmin && <CanvaSettingsComponent />}
+                  </ThirdPartyComponent>
                 </div>
               )}
 

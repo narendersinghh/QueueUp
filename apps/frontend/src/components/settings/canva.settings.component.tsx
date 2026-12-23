@@ -18,8 +18,8 @@ import { Step } from '@gitroom/frontend/components/settings/ai.settings.componen
 import {
   dangerButton,
   SettingsBadge,
-  SettingsHeader,
-  SettingsRow,
+  SettingsIcon,
+  SettingsItem,
   SettingsSection,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -90,6 +90,12 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
       <Step number={1} title={t('canva_step_app', 'Create an app at Canva')}>
         <ol className={list}>
           <li>
+            {t(
+              'canva_step_mfa',
+              'Turn on MFA in your Canva account first (the account needs a password). Without it, Canva does not let you go on in step 2.'
+            )}
+          </li>
+          <li>
             {t('canva_step_open', 'Open')}{' '}
             <a
               href={APPS_URL}
@@ -113,8 +119,12 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
             <span className={strong}>Anyone on Canva</span>.{' '}
             {t(
               'canva_step_who_hint',
-              '"Restricted to your team" needs Canva Enterprise.'
+              '"Only your organization" needs Canva Enterprise.'
             )}
+          </li>
+          <li>
+            {t('canva_step_choose', 'Choose')}{' '}
+            <span className={strong}>Users sign in with Canva</span>.
           </li>
         </ol>
       </Step>
@@ -274,80 +284,82 @@ export const CanvaSettingsComponent: FC = () => {
   }, [action, mutate, mutateAll, t]);
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <SettingsHeader
+    <SettingsSection>
+      <SettingsItem
+        leading={
+          <div className="w-[32px] h-[32px] rounded-[8px] bg-newBgLineColor text-newTextColor flex items-center justify-center">
+            <SettingsIcon name="canva" />
+          </div>
+        }
         title="Canva"
-        description={t(
-          'canva_settings_description',
-          'Your team takes designs from Canva straight into posts and creatives. You set it up once, then everyone connects their own Canva account.'
-        )}
+        meta={
+          data?.configured && (
+            <SettingsBadge tone="success">{t('ai_ready', 'Ready')}</SettingsBadge>
+          )
+        }
+        description={
+          error ? (
+            t(
+              'canva_settings_error',
+              'The settings could not be loaded, try again later.'
+            )
+          ) : data?.configured ? (
+            <>
+              {t('canva_client_id', 'Client ID')}: {data.clientId}
+              <br />
+              {t(
+                'canva_ready_hint',
+                'Everyone finds the Canva button where they add images and videos. If Canva refuses other people, the app still has to be reviewed by Canva.'
+              )}
+            </>
+          ) : (
+            <>
+              {t(
+                'canva_settings_description',
+                'Your team takes designs from Canva straight into posts and creatives. You set it up once, then everyone connects their own Canva account.'
+              )}{' '}
+              {t(
+                'canva_set_up_hint',
+                'About ten minutes. You need a Canva account.'
+              )}
+            </>
+          )
+        }
+        actions={
+          !!data && (
+            <>
+              <Button
+                type="button"
+                secondary={true}
+                className={smallButton}
+                aria-expanded={edit}
+                onClick={() => setEdit(!edit)}
+              >
+                {edit
+                  ? t('close', 'Close')
+                  : data.configured
+                    ? t('change', 'Change')
+                    : t('set_up', 'Set up')}
+              </Button>
+              {data.configured && (
+                <Button
+                  type="button"
+                  secondary={true}
+                  className={`${smallButton} ${dangerButton}`}
+                  onClick={remove}
+                >
+                  {t('remove', 'Remove')}
+                </Button>
+              )}
+            </>
+          )
+        }
       />
-      {error ? (
-        <div className="text-[14px] text-textItemBlur">
-          {t(
-            'canva_settings_error',
-            'The settings could not be loaded, try again later.'
-          )}
-        </div>
-      ) : !data ? (
-        <div className="text-textItemBlur">{t('loading', 'Loading')}</div>
-      ) : !data.configured ? (
-        <SettingsSection
-          title={t('set_up_canva', 'Set up Canva')}
-          description={t(
-            'canva_set_up_hint',
-            'About ten minutes. You need a Canva account.'
-          )}
-          bodyClassName="py-[20px]"
-        >
+      {edit && !!data && (
+        <div className="py-[20px]">
           <CanvaForm data={data} onSaved={close} />
-        </SettingsSection>
-      ) : (
-        <SettingsSection>
-          <SettingsRow
-            label={
-              <span className="flex flex-wrap items-center gap-[8px]">
-                {t('canva_app', 'Canva app')}
-                <SettingsBadge tone="success">
-                  {t('ai_ready', 'Ready')}
-                </SettingsBadge>
-              </span>
-            }
-            description={
-              <span className="[overflow-wrap:anywhere]">
-                {t('canva_client_id', 'Client ID')}: {data.clientId}
-                <br />
-                {t(
-                  'canva_ready_hint',
-                  'Everyone finds the Canva button where they add images and videos. If Canva refuses other people, the app still has to be reviewed by Canva.'
-                )}
-              </span>
-            }
-          >
-            <Button
-              type="button"
-              secondary={true}
-              className={smallButton}
-              onClick={() => setEdit(!edit)}
-            >
-              {edit ? t('close', 'Close') : t('change', 'Change')}
-            </Button>
-            <Button
-              type="button"
-              secondary={true}
-              className={`${smallButton} ${dangerButton}`}
-              onClick={remove}
-            >
-              {t('remove', 'Remove')}
-            </Button>
-          </SettingsRow>
-          {edit && (
-            <div className="py-[20px]">
-              <CanvaForm data={data} onSaved={close} />
-            </div>
-          )}
-        </SettingsSection>
+        </div>
       )}
-    </div>
+    </SettingsSection>
   );
 };

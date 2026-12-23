@@ -125,7 +125,7 @@ const NotSetUp: FC = () => {
       </div>
       {/* another tab, there can be an unsaved post below */}
       <a
-        href="/settings?tab=canva"
+        href="/settings?tab=integrations"
         target="_blank"
         className="h-[40px] px-[18px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center hover:brightness-[1.15] transition-[filter]"
       >

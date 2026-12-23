@@ -408,7 +408,7 @@ The AI's page is opened by a browser on the server without scripts, without netw
 - **Your own fonts:** upload TTF, OTF, WOFF or WOFF2 files (5 MB each, 12 per client), one for each weight. The name and the weight come from the file name, like `Gilroy-Bold.otf`. Only that client's designs use them. Upload only fonts whose license allows it.
 
 ### Canva
-Settings → Canva (instance admins) shows the steps to create an app at Canva, the scopes to tick and the redirect URL to paste there (`FRONTEND_URL` + `/canva/callback`). The client secret and the sign-ins of the members are stored encrypted. Each member, also designers and content creators, connects their own Canva account with the *Canva* button and can disconnect it there. When the scopes change, everyone has to connect again.
+Settings → Integrations (instance admins) has Canva with the steps to create an app there (the Canva account needs MFA, and MFA a password), the scopes to tick and the redirect URL to paste there (`FRONTEND_URL` + `/canva/callback`). The client secret and the sign-ins of the members are stored encrypted. Each member, also designers and content creators, connects their own Canva account with the *Canva* button and can disconnect it there. When the scopes change, everyone has to connect again.
 
 A design is added as PNG (one image per page, at most 35 pages), PDF or MP4 and saved in the media library. Later changes in Canva are not taken over: choose the design again. Changing the Client ID or removing the app disconnects everyone.
 

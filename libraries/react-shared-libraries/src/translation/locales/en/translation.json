@@ -2444,7 +2444,7 @@
   "powered_by_canva": "Powered by Canva",
   "canva_connected_as": "Connected as {{name}}",
   "canva_access_denied": "Canva was not connected, because the access was not allowed.",
-  "canva_invalid_scope": "The Canva app misses a permission. Ask your admin to check the scopes in Settings > Canva.",
+  "canva_invalid_scope": "The Canva app misses a permission. Ask your admin to check the scopes in Settings > Integrations.",
   "canva_refused": "Canva refused the connection.",
   "canva_is_connected": "Canva is connected",
   "canva_not_connected": "Canva is not connected",
@@ -2520,7 +2520,7 @@
   "canva_step_create": "and click",
   "canva_step_name": "Give it a name of at most 18 characters, for example your company name. It must not look like it is made by Canva.",
   "canva_step_who": "Who can use your app? Choose",
-  "canva_step_who_hint": "\"Restricted to your team\" needs Canva Enterprise.",
+  "canva_step_who_hint": "\"Only your organization\" needs Canva Enterprise.",
   "canva_step_settings": "Turn on what QueueUp needs",
   "canva_step_outside": "In your app, open",
   "canva_step_and_click": "and click",
@@ -2568,5 +2568,13 @@
   "timeline_sent_to_client": "sent version {{number}} to the client",
   "add_images": "Add images",
   "design_short": "Design",
-  "design_with_name": "Design with {{name}}"
+  "design_with_name": "Design with {{name}}",
+  "canva_step_mfa": "Turn on MFA in your Canva account first (the account needs a password). Without it, Canva does not let you go on in step 2.",
+  "canva_step_choose": "Choose",
+  "set_up": "Set up",
+  "integrations_description": "Connect outside services, like AI video and media tools, and use them while you write posts.",
+  "connected_integrations": "Connected",
+  "no_integrations_yet": "No Integrations Yet",
+  "no_integrations_description": "Pick a service below to connect it to this workspace.",
+  "available_integrations": "Available integrations"
 }
