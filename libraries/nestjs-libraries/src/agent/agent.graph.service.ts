@@ -5,7 +5,10 @@ import {
   ToolMessage,
 } from '@langchain/core/messages';
 import { END, START, StateGraph } from '@langchain/langgraph';
-import { ChatOpenAI } from '@langchain/openai';
+import {
+  aiChatModel,
+  aiStructuredModel,
+} from '@gitroom/nestjs-libraries/openai/ai.connection';
 import { TavilySearch } from '@langchain/tavily';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
@@ -22,14 +25,6 @@ const tools = !process.env.TAVILY_API_KEY
   ? []
   : [new TavilySearch({ maxResults: 3 })];
 const toolNode = new ToolNode(tools);
-
-const model = new ChatOpenAI({
-  // read for every request, it can be changed in Settings
-  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-6.2-sol',
-  // gpt-6 models only call tools (the research step) through the Responses API
-  useResponsesApi: true,
-});
 
 interface WorkflowChannelsState {
   messages: BaseMessage[];
@@ -132,7 +127,9 @@ export class AgentGraphService {
     });
 
   async startCall(state: WorkflowChannelsState) {
-    const runTools = model.bindTools(tools);
+    const model = aiChatModel(true);
+    // some services refuse an empty list of tools
+    const runTools = tools.length ? model.bindTools(tools) : model;
     const response = await ChatPromptTemplate.fromTemplate(
       `
     Today is ${dayjs().format()}, You are an assistant that gets a social media post or requests for a social media post.
@@ -156,7 +153,7 @@ export class AgentGraphService {
 
   async findCategories(state: WorkflowChannelsState) {
     const allCategories = await this._postsService.findAllExistingCategories();
-    const structuredOutput = model.withStructuredOutput(category);
+    const structuredOutput = aiStructuredModel(category, true);
     const { category: outputCategory } = await ChatPromptTemplate.fromTemplate(
       `
         You are an assistant that gets a text that will be later summarized into a social media post
@@ -183,7 +180,7 @@ export class AgentGraphService {
       return { topic: null };
     }
 
-    const structuredOutput = model.withStructuredOutput(topic);
+    const structuredOutput = aiStructuredModel(topic, true);
     const { topic: outputTopic } = await ChatPromptTemplate.fromTemplate(
       `
         You are an assistant that gets a text that will be later summarized into a social media post
@@ -211,7 +208,7 @@ export class AgentGraphService {
   }
 
   async generateHook(state: WorkflowChannelsState) {
-    const structuredOutput = model.withStructuredOutput(hook);
+    const structuredOutput = aiStructuredModel(hook, true);
     const { hook: outputHook } = await ChatPromptTemplate.fromTemplate(
       `
         You are an assistant that gets content for a social media post, and generate only the hook.
@@ -253,8 +250,9 @@ export class AgentGraphService {
   }
 
   async generateContent(state: WorkflowChannelsState) {
-    const structuredOutput = model.withStructuredOutput(
-      contentZod(!!state.isPicture, state.format)
+    const structuredOutput = aiStructuredModel(
+      contentZod(!!state.isPicture, state.format),
+      true
     );
     const { content: outputContent } = await ChatPromptTemplate.fromTemplate(
       `

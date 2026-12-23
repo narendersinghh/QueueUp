@@ -6,7 +6,10 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import { AutoPost, Integration } from '@prisma/client';
 import { BaseMessage } from '@langchain/core/messages';
 import striptags from 'striptags';
-import { ChatOpenAI } from '@langchain/openai';
+import {
+  aiStructuredModel,
+  getImageConnection,
+} from '@gitroom/nestjs-libraries/openai/ai.connection';
 import { JSDOM } from 'jsdom';
 import { z } from 'zod';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
@@ -37,12 +40,6 @@ interface WorkflowChannelsState {
     description: string;
   };
 }
-
-const model = new ChatOpenAI({
-  // read for every request, it can be changed in Settings
-  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-6.2-sol',
-});
 
 const generateContent = z.object({
   socialMediaPostContent: z
@@ -253,7 +250,7 @@ export class AutopostService {
       };
     }
 
-    const structuredOutput = model.withStructuredOutput(generateContent);
+    const structuredOutput = aiStructuredModel(generateContent);
     const { socialMediaPostContent } = await ChatPromptTemplate.fromTemplate(
       `
         You are an assistant that gets raw 'description' of a content and generate a social media post content.
@@ -280,7 +277,12 @@ export class AutopostService {
   }
 
   async generatePicture(state: WorkflowChannelsState) {
-    const structuredOutput = model.withStructuredOutput(dallePrompt);
+    // the chosen AI service makes no pictures: the post goes on without one
+    if (!getImageConnection()) {
+      return state;
+    }
+
+    const structuredOutput = aiStructuredModel(dallePrompt);
     const { generatedTextToBeSentToDallE } =
       await ChatPromptTemplate.fromTemplate(
         `

@@ -20,6 +20,7 @@ import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validatio
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import Spinner from '@gitroom/frontend/components/layout/loading';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import {
   fromUtc,
@@ -224,6 +225,18 @@ const useToolLabels = () => {
       creativeTeamTool: [
         t('agent_reading_creative_team', 'Reading your creative team…'),
         t('agent_read_creative_team', 'Read your creative team'),
+      ],
+      creativeListTool: [
+        t('agent_reading_creatives', 'Reading your creatives…'),
+        t('agent_read_creatives', 'Read your creatives'),
+      ],
+      creativeClientsTool: [
+        t('agent_reading_clients', 'Reading your clients…'),
+        t('agent_read_clients', 'Read your clients'),
+      ],
+      creativeSubmitTool: [
+        t('agent_submitting_creative', 'Sending it for review…'),
+        t('agent_submitted_creative', 'Sent for review'),
       ],
       creativeRequestTool: [
         t('agent_requesting_creatives', 'Sending the requests…'),
@@ -500,6 +513,7 @@ const MadeMedia: FC<{ media: AgentMedia; title: string }> = ({
   const t = useT();
   const openEditor = useOpenEditor();
   const { composer } = useAgentContext();
+  const user = useUser();
   return (
     <div className="w-[320px] max-w-full rounded-[14px] bg-newBgColorInner border border-newBorder overflow-hidden">
       <a href={media.path} target="_blank" rel="noopener noreferrer">
@@ -519,13 +533,15 @@ const MadeMedia: FC<{ media: AgentMedia; title: string }> = ({
         )}
       </a>
       <div className="flex gap-[8px] p-[10px]">
-        <button
-          type="button"
-          onClick={() => openEditor({ image: [media] })}
-          className={clsx(smallButton, 'flex-1')}
-        >
-          {t('create_new_post', 'Create Post')}
-        </button>
+        {!user?.creativeOnly && (
+          <button
+            type="button"
+            onClick={() => openEditor({ image: [media] })}
+            className={clsx(smallButton, 'flex-1')}
+          >
+            {t('create_new_post', 'Create Post')}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => composer.current?.attach(media)}

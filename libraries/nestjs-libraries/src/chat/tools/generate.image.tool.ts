@@ -16,6 +16,7 @@ export class GenerateImageTool implements AgentToolInterface {
     private _subscriptionService: SubscriptionService
   ) {}
   name = 'generateImageTool';
+  creative = 'also' as const;
 
   run() {
     return createTool({

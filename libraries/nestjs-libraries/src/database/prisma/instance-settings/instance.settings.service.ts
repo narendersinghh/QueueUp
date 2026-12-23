@@ -3,6 +3,17 @@ import { User } from '@prisma/client';
 import { InstanceSettingsRepository } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.repository';
 import { EncryptionService } from '@gitroom/nestjs-libraries/services/encryption.service';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import {
+  AiConnection,
+  AiConnections,
+  getAiConnection,
+  getImageConnection,
+  setAiConnections,
+} from '@gitroom/nestjs-libraries/openai/ai.connection';
+import {
+  AI_PROVIDERS,
+  getAiProvider,
+} from '@gitroom/nestjs-libraries/openai/ai.providers';
 
 export type UpdaterMode = 'commit' | 'release';
 
@@ -46,8 +57,14 @@ export const DEFAULT_LEGAL_PAGES: LegalPages = {
 
 export const AI_SETTINGS_KEY = 'ai';
 const AI_KEY_INTERVAL = 60 * 1000;
-// the key of the compose file, used when none is saved in Settings
-const SERVER_OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+
+// the keys are stored encrypted. openaiKey: how it was saved when OpenAI was
+// the only service
+interface StoredAiSettings {
+  openaiKey?: string;
+  text?: AiConnection;
+  image?: AiConnection;
+}
 
 // Details set on the server (LEGAL_* in the compose file) fill what the
 // instance admin has not saved in Settings → Legal pages
@@ -76,12 +93,12 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     private _encryptionService: EncryptionService
   ) {}
 
-  // The key saved in Settings is put where every OpenAI client reads it. The
+  // The AI service saved in Settings is put where every client reads it. The
   // other processes (orchestrator) pick up a change within a minute.
   async onModuleInit() {
     const load = () =>
-      this.loadAiKey().catch((err) => {
-        console.error('Could not load the AI key:', err?.message);
+      this.loadAiConnections().catch((err) => {
+        console.error('Could not load the AI settings:', err?.message);
       });
     this._aiKeyTimer = setInterval(load, AI_KEY_INTERVAL);
     this._aiKeyTimer.unref();
@@ -102,7 +119,10 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
       return true;
     }
 
-    if (!user?.id || (await this._instanceSettingsRepository.hasInstanceAdmin())) {
+    if (
+      !user?.id ||
+      (await this._instanceSettingsRepository.hasInstanceAdmin())
+    ) {
       return false;
     }
 
@@ -194,38 +214,131 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     return this.getLegalPages();
   }
 
-  private async loadAiKey() {
+  private async getStoredAiSettings(): Promise<StoredAiSettings> {
     const value = await this._instanceSettingsRepository.getSetting(
       AI_SETTINGS_KEY
     );
-    const { openaiKey } = value ? JSON.parse(value) : { openaiKey: '' };
-    let saved = '';
-    try {
-      saved = openaiKey ? await this.decryptToken(openaiKey) : '';
-    } catch (err) {
-      // the secret of the server changed: the key has to be entered again
-      console.error('The saved AI key could not be decrypted', err);
+    const { openaiKey, ...stored }: StoredAiSettings = value
+      ? JSON.parse(value)
+      : {};
+    if (!openaiKey || stored.text) {
+      return stored;
     }
-    process.env.OPENAI_API_KEY = saved || SERVER_OPENAI_API_KEY;
-    return !!saved;
-  }
-
-  // the key itself never leaves the server, only its last characters
-  async getAiSettings() {
-    const saved = await this.loadAiKey();
-    const key = process.env.OPENAI_API_KEY || '';
+    const { id, baseUrl, model } = getAiProvider('openai')!;
     return {
-      configured: !!key,
-      source: saved ? 'settings' : key ? 'server' : null,
-      ending: key.slice(-4),
+      ...stored,
+      text: { provider: id, baseUrl, model: model!, key: openaiKey },
     };
   }
 
-  // null removes the saved key, the one of the server is used again
-  async saveAiKey(key: string | null) {
+  private async decryptConnection(connection?: AiConnection) {
+    if (!connection) {
+      return undefined;
+    }
+    try {
+      return {
+        ...connection,
+        // a service of the list has the address of now, not of when it was saved
+        baseUrl:
+          getAiProvider(connection.provider)?.baseUrl || connection.baseUrl,
+        key: connection.key ? await this.decryptToken(connection.key) : '',
+      };
+    } catch (err) {
+      // the secret of the server changed: the key has to be entered again
+      console.error('The saved AI key could not be decrypted', err);
+      return undefined;
+    }
+  }
+
+  private async loadAiConnections(): Promise<AiConnections> {
+    const { text, image } = await this.getStoredAiSettings();
+    const connections = {
+      text: await this.decryptConnection(text),
+      image: await this.decryptConnection(image),
+    };
+    setAiConnections(connections);
+    return connections;
+  }
+
+  // the keys never leave the server, only their last characters
+  async getAiSettings() {
+    const saved = await this.loadAiConnections();
+    const text = getAiConnection();
+    const image = getImageConnection();
+    const shown = (connection: AiConnection) => ({
+      provider: connection.provider,
+      baseUrl: connection.baseUrl,
+      model: connection.model,
+      ending: connection.key.slice(-4),
+    });
+    return {
+      configured: !!text,
+      source: saved.text ? 'settings' : text ? 'server' : null,
+      text: text ? shown(text) : null,
+      image: image ? shown(image) : null,
+      // false: the pictures follow the service of the texts
+      ownImage: !!saved.image,
+      providers: AI_PROVIDERS.map((p) => ({
+        id: p.id,
+        label: p.label,
+        keyUrl: p.keyUrl,
+        model: p.model,
+        needsAddress: !p.baseUrl,
+        images: !!p.image,
+        imageModel: p.image?.model,
+      })),
+    };
+  }
+
+  // What was entered in Settings. Without a key the one in use is kept, but
+  // only for the service it belongs to.
+  async getAiConnectionFrom(
+    kind: keyof AiConnections,
+    entered: {
+      provider: string;
+      baseUrl?: string;
+      key?: string;
+      model?: string;
+    }
+  ): Promise<AiConnection> {
+    const provider = getAiProvider(entered.provider)!;
+    const baseUrl =
+      provider.baseUrl || (entered.baseUrl || '').replace(/\/+$/, '');
+    const saved = await this.loadAiConnections();
+    // both can use the same service with a key of their own
+    const known = [saved[kind], saved.text, saved.image, getAiConnection()].find(
+      (p) =>
+        p?.provider === provider.id &&
+        (p.provider !== 'custom' || p.baseUrl === baseUrl)
+    );
+    return {
+      provider: provider.id,
+      baseUrl,
+      key: entered.key || known?.key || '',
+      model: entered.model || '',
+    };
+  }
+
+  // null removes it: the texts use the key of the server again, the pictures
+  // the service of the texts
+  async saveAiConnection(
+    kind: keyof AiConnections,
+    connection: AiConnection | null
+  ) {
+    const stored = await this.getStoredAiSettings();
     await this._instanceSettingsRepository.setSetting(
       AI_SETTINGS_KEY,
-      JSON.stringify(key ? { openaiKey: await this.encryptToken(key) } : {})
+      JSON.stringify({
+        ...stored,
+        [kind]: connection
+          ? {
+              ...connection,
+              key: connection.key
+                ? await this.encryptToken(connection.key)
+                : '',
+            }
+          : undefined,
+      })
     );
     return this.getAiSettings();
   }

@@ -4,7 +4,10 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
-- **AI assistant key in Settings:** the server's admin adds the OpenAI key in Settings → AI assistant, or right on the Agent page, without editing the server files or restarting. The key is checked with OpenAI first (wrong key, no access to the model, no credit are told apart), stored encrypted and never shown again. `OPENAI_API_KEY` still works; a key saved in Settings replaces it.
+- **Any AI service:** Settings → AI assistant works with OpenAI, OpenRouter, Claude, Gemini, Grok, Mistral, DeepSeek, Groq and any other service with an OpenAI-compatible address, such as your own Ollama. Choose the service, the key and the model there or right on the Agent page, without editing the server files or restarting. The key is checked first (wrong key, no credit, a model that can't work with the Agent), stored encrypted and never shown again. Images can use another service than texts. A saved OpenAI key and `OPENAI_API_KEY` keep working.
+- **Agent for designers and content creators:** they can go through their briefs and notes, write captions, make images and send creatives for review. They can't post, schedule or approve with it, and their chats are their own.
+- **Agent chats are private to their organization on every path:** the chat runtime kept recent chats in memory without an owner, so a signed-in user with the technical skill could list and read those of others on the same server. Closed for everyone.
+- **Clients in Creatives:** cards in a row have the same height.
 - **Analytics by client:** the channels are in one folder per client, as in the calendar.
 - **Media:** filters for client, channel and type. A client's view shows what its posts and creatives use, and the files put in its folder: uploads made while the client is chosen, or files moved there. Several files can be moved or deleted at once, and a file shows its details.
 - **API & developers** explains what each part is for and when you need it, with steps per assistant.

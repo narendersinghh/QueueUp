@@ -1,3 +1,4 @@
+import { isAiConfigured } from '@gitroom/nestjs-libraries/openai/ai.connection';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import {
   ExposeVideoFunction,
@@ -69,10 +70,10 @@ class ImagesSlidesParams {
   tools: [{ functionName: 'loadVoices', output: 'voice id' }],
   dto: ImagesSlidesParams,
   trial: true,
-  available:
+  available: () =>
     !!process.env.ELEVENSLABS_API_KEY &&
     UploadFactory.processorEnabled() &&
-    !!process.env.OPENAI_API_KEY &&
+    isAiConfigured() &&
     !!process.env.FAL_KEY,
 })
 export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {

@@ -33,7 +33,8 @@ export interface VideoParams {
   dto: any;
   placement: 'text-to-image' | 'image-to-video' | 'video-to-video';
   tools: { functionName: string; output: string }[];
-  available: boolean;
+  // a function when it depends on what is saved in Settings
+  available: boolean | (() => boolean);
   trial: boolean;
 }
 

@@ -79,7 +79,7 @@ export const CreativesClients: FC<{
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] gap-[16px] items-start">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] gap-[16px]">
       {(data.clients || []).map((client) => (
         <section
           key={client.id}
@@ -157,7 +157,7 @@ export const CreativesClients: FC<{
               </button>
             )
           )}
-          <div className="flex flex-wrap items-center justify-between gap-[8px]">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-[8px]">
             <button
               type="button"
               onClick={() => onShow(client.id)}

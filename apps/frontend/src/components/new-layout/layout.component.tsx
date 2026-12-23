@@ -125,10 +125,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     );
   }, [user]);
 
-  // graphic designers and content creators only have Creatives and Settings
+  // graphic designers and content creators only have Creatives, Agent and Settings
   const creativeOnly = !!user?.creativeOnly;
   const elsewhere =
-    creativeOnly && !/^\/(creatives|settings)(\/|$)/.test(pathname);
+    creativeOnly && !/^\/(creatives|agents|settings)(\/|$)/.test(pathname);
   useEffect(() => {
     if (elsewhere) {
       router.replace('/creatives');

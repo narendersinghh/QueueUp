@@ -106,6 +106,7 @@ services:
       # SENTRY_SPOTLIGHT: '1'
 
       # === Misc Settings
+      # Optional: any AI service can be chosen in Settings, this is used when none is
       OPENAI_API_KEY: ''
       # Only this OAuth client can receive verified user email claims via OIDC.
       OPENAI_OAUTH_CLIENT_ID: ''

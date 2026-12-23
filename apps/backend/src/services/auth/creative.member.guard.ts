@@ -33,6 +33,12 @@ export const creativeMemberRoutes = [
   'POST /media/:endpoint',
   'GET /media/:id/status',
   'POST /logs/errors/client',
+  // the assistant: they get other tools, none of them posts
+  'POST /copilot/agent',
+  'GET /copilot/list',
+  'GET /copilot/:thread/list',
+  'PUT /copilot/:thread',
+  'DELETE /copilot/:thread',
 ];
 
 // Compares the route Nest resolved, not the url of the request: a trailing
@@ -62,6 +68,8 @@ export class CreativeMemberGuard implements CanActivate {
       return true;
     }
 
-    throw new ForbiddenException('Your role only has access to the creatives');
+    throw new ForbiddenException(
+      'Your role only has access to the creatives and the assistant'
+    );
   }
 }

@@ -35,7 +35,8 @@ import {
 } from '@gitroom/frontend/components/agents/agent';
 import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
 import { Input } from '@gitroom/frontend/components/agents/agent.input';
-import { AiKeyForm } from '@gitroom/frontend/components/settings/ai.settings.component';
+import { AiServiceForm } from '@gitroom/frontend/components/settings/ai.settings.component';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { ManualPosting } from '@gitroom/frontend/components/agents/agent.manual';
 import {
@@ -126,15 +127,15 @@ const NotConfigured: FC = () => {
             <p className="text-[14px] leading-[21px] text-textItemBlur mb-[8px]">
               {access?.allowed
                 ? t(
-                    'agent_needs_key',
-                    'It answers with OpenAI, so it needs a key of your OpenAI account. You only do this once.'
+                    'agent_needs_service',
+                    'It needs an AI service to answer: OpenAI, Claude, Gemini, OpenRouter or another one. You only do this once.'
                   )
                 : t(
-                    'agent_ask_admin',
-                    'Ask the person who manages this server to add an OpenAI key in Settings → AI assistant.'
+                    'agent_ask_admin_service',
+                    'Ask the person who manages this server to choose an AI service in Settings → AI assistant.'
                   )}
             </p>
-            {!!access?.allowed && <AiKeyForm />}
+            {!!access?.allowed && <AiServiceForm />}
           </div>
         </div>
       </div>
@@ -146,6 +147,7 @@ const NotConfigured: FC = () => {
 const Chat: FC = () => {
   const { backendUrl } = useVariables();
   const { properties, threadId } = useAgentContext();
+  const user = useUser();
   const touched = useRef(false);
   const touch = useCallback(() => {
     touched.current = true;
@@ -166,7 +168,7 @@ const Chat: FC = () => {
       properties={kitProperties}
     >
       <ToolCards />
-      <ManualPosting />
+      {!user?.creativeOnly && <ManualPosting />}
       <TouchedContext.Provider value={touched}>
         <div
           style={
@@ -575,6 +577,7 @@ const AssistantMessage: FC<{
   onRegenerate?: () => void;
 }> = ({ message, buttons, onRegenerate }) => {
   const t = useT();
+  const user = useUser();
   const openEditor = useOpenEditor();
   const [copied, setCopied] = useState(false);
   const content: string = message.content || '';
@@ -608,13 +611,15 @@ const AssistantMessage: FC<{
                   <path d="M20 5v5h-5M4 19v-5h5M19.4 10A8 8 0 0 0 5.6 7.6M4.6 14a8 8 0 0 0 13.8 2.4" />
                 </MessageButton>
               )}
-              <MessageButton
-                text={true}
-                label={t('create_new_post', 'Create Post')}
-                onClick={() => openEditor(toPost(content))}
-              >
-                <path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z" />
-              </MessageButton>
+              {!user?.creativeOnly && (
+                <MessageButton
+                  text={true}
+                  label={t('create_new_post', 'Create Post')}
+                  onClick={() => openEditor(toPost(content))}
+                >
+                  <path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z" />
+                </MessageButton>
+              )}
             </div>
           )}
         </div>
@@ -624,20 +629,77 @@ const AssistantMessage: FC<{
   );
 };
 
-const StartScreen: FC = () => {
-  const t = useT();
-  const { composer, properties } = useAgentContext();
-  const failed = useFailedPosts().data?.length;
-  const greeting = useGreeting();
+interface StartCard {
+  title: string;
+  text: string;
+  icon: ReactNode;
+  warning?: boolean;
+  send?: string;
+  fill?: string;
+}
 
-  const cards: {
-    title: string;
-    text: string;
-    icon: ReactNode;
-    warning?: boolean;
-    send?: string;
-    fill?: string;
-  }[] = [
+const StartScreen: FC = () =>
+  useUser()?.creativeOnly ? <CreativeStart /> : <ManagerStart />;
+
+// graphic designers and content creators: their creatives, nothing is posted
+const CreativeStart: FC = () => {
+  const t = useT();
+  return (
+    <StartCards
+      text={t(
+        'agent_start_creative_text',
+        'I can go through your briefs, write captions, make images and send them for review. What do you need?'
+      )}
+      cards={[
+        {
+          title: t('agent_start_todo', 'What should I make?'),
+          text: t('agent_start_todo_text', 'Your briefs, the first due on top'),
+          icon: (
+            <path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01" />
+          ),
+          send: t(
+            'agent_start_todo_message',
+            'Which creatives do I still have to make? List them by due date with a short summary of each brief.'
+          ),
+        },
+        {
+          title: t('agent_start_changes', 'What has to change?'),
+          text: t('agent_start_changes_text', 'The notes of your manager'),
+          icon: (
+            <path d="M20 5v5h-5M4 19v-5h5M19.4 10A8 8 0 0 0 5.6 7.6M4.6 14a8 8 0 0 0 13.8 2.4" />
+          ),
+          send: t(
+            'agent_start_changes_message',
+            'Which of my creatives need changes? Show the open notes of each one and tell me what to do.'
+          ),
+        },
+        {
+          title: t('agent_start_caption', 'Write a caption'),
+          text: t('agent_start_caption_text', 'Tell me the topic, I write it'),
+          icon: (
+            <path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z" />
+          ),
+          fill: t('agent_start_caption_message', 'Write a caption about '),
+        },
+        {
+          title: t('agent_start_image', 'Make an image'),
+          text: t('agent_start_creative_image_text', 'Describe what you see'),
+          icon: (
+            <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 16l5-5 5 5 2-2 4 4M15 9h.01" />
+          ),
+          fill: t('agent_start_image_message', 'Make an image of '),
+        },
+      ]}
+    />
+  );
+};
+
+const ManagerStart: FC = () => {
+  const t = useT();
+  const { properties } = useAgentContext();
+  const failed = useFailedPosts().data?.length;
+
+  const cards: StartCard[] = [
     ...(failed
       ? [
           {
@@ -723,6 +785,24 @@ const StartScreen: FC = () => {
   ];
 
   return (
+    <StartCards
+      text={t(
+        'agent_start_text',
+        'I can write, plan and schedule your posts. What do you need?'
+      )}
+      cards={cards}
+    />
+  );
+};
+
+const StartCards: FC<{ text: string; cards: StartCard[] }> = ({
+  text,
+  cards,
+}) => {
+  const { composer } = useAgentContext();
+  const greeting = useGreeting();
+
+  return (
     <div className="flex-1 min-h-0 overflow-y-auto flex">
       <div className="m-auto w-full max-w-[760px] px-[20px] mobile:px-[12px] py-[24px] flex flex-col gap-[24px] mobile:gap-[18px]">
         <div className="flex flex-col gap-[6px]">
@@ -730,10 +810,7 @@ const StartScreen: FC = () => {
             {greeting}
           </h1>
           <p className="text-[15px] leading-[22px] text-textItemBlur">
-            {t(
-              'agent_start_text',
-              'I can write, plan and schedule your posts. What do you need?'
-            )}
+            {text}
           </p>
         </div>
         <div className="grid grid-cols-3 mobile:grid-cols-2 gap-[12px] mobile:gap-[8px]">

@@ -53,6 +53,7 @@ export const Input: FC<
   const modals = useModals();
   const { properties, setChannels, composer } = useAgentContext();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [media, setMedia] = useState<AgentMedia[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -110,10 +111,11 @@ export const Input: FC<
           (attachments.length
             ? '\n[--Media--]' +
               attachments
-                .map((m) =>
-                  hasExtension(m.path, 'mp4')
-                    ? `Video: ${m.path}`
-                    : `Image: ${m.path}`
+                .map(
+                  (m) =>
+                    `${hasExtension(m.path, 'mp4') ? 'Video' : 'Image'}: ${
+                      m.path
+                    } (id: ${m.id})`
                 )
                 .join('\n') +
               '\n[--Media--]'
@@ -259,10 +261,14 @@ ${
         <AutoResizingTextarea
           ref={textareaRef}
           disabled={disabled}
-          placeholder={t(
-            'agent_placeholder',
-            'Ask something or describe a post...'
-          )}
+          placeholder={
+            user?.creativeOnly
+              ? t(
+                  'agent_placeholder_creative',
+                  'Ask something or describe a creative...'
+                )
+              : t('agent_placeholder', 'Ask something or describe a post...')
+          }
           maxRows={MAX_ROWS}
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -283,10 +289,28 @@ ${
           }}
         />
         <div className="flex items-center gap-[4px] px-[8px] pb-[8px]">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple={true}
+            accept="image/*,video/mp4"
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files) {
+                upload(event.target.files);
+              }
+              event.target.value = '';
+            }}
+          />
           <button
             type="button"
             disabled={disabled}
-            onClick={openLibrary}
+            onClick={
+              // designers and content creators only have their own files
+              user?.creativeOnly
+                ? () => fileRef.current?.click()
+                : openLibrary
+            }
             aria-label={t('agent_add_media', 'Add an image or video')}
             data-tooltip-id="tooltip"
             data-tooltip-content={t('agent_add_media', 'Add an image or video')}
@@ -294,7 +318,7 @@ ${
           >
             <InsertMediaIcon className="w-[18px] h-[18px]" />
           </button>
-          {!!user?.tier?.ai && (
+          {!!user?.tier?.ai && !user.creativeOnly && (
             <button
               type="button"
               disabled={disabled}
@@ -308,33 +332,35 @@ ${
             </button>
           )}
           <div className="flex-1 min-w-0 flex items-center gap-[6px]">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-haspopup="dialog"
-              aria-expanded={channels}
-              onClick={() => setChannelsOpen(!channels)}
-              className={clsx(
-                toolButton,
-                'gap-[6px] px-[10px] shrink-0 text-[13px] font-[500]',
-                channels && 'bg-boxHover text-newTextColor'
-              )}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            {!user?.creativeOnly && (
+              <button
+                type="button"
+                disabled={disabled}
+                aria-haspopup="dialog"
+                aria-expanded={channels}
+                onClick={() => setChannelsOpen(!channels)}
+                className={clsx(
+                  toolButton,
+                  'gap-[6px] px-[10px] shrink-0 text-[13px] font-[500]',
+                  channels && 'bg-boxHover text-newTextColor'
+                )}
               >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              {t('channels', 'Channels')}
-            </button>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                {t('channels', 'Channels')}
+              </button>
+            )}
             {properties.slice(0, MAX_CHIPS).map((p, index) => (
               <span
                 key={p.id}

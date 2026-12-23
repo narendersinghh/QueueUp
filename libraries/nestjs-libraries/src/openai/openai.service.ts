@@ -1,13 +1,23 @@
-import { Injectable } from '@nestjs/common';
-import OpenAI from 'openai';
+import { HttpException, Injectable } from '@nestjs/common';
 import { shuffle } from 'lodash';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
+import {
+  aiClient,
+  AiConnection,
+  getAiConnection,
+  getImageConnection,
+  isNativeOpenAi,
+  jsonInstruction,
+  parseJsonAnswer,
+} from '@gitroom/nestjs-libraries/openai/ai.connection';
+import { getAiProvider } from '@gitroom/nestjs-libraries/openai/ai.providers';
 
-const openai = new OpenAI({
-  // read for every request, it can be changed in Settings
-  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
-});
+type Messages = { role: 'system' | 'user'; content: string }[];
+
+const NOT_FOR_TEXT =
+  /embed|whisper|tts|audio|image|dall-e|moderation|realtime|transcri|speech|sora|veo|imagen|lyria|rerank|guard/i;
+const FOR_IMAGES = /image|dall-e|flux|banana|diffusion/i;
 
 const PicturePrompt = z.object({
   prompt: z.string(),
@@ -32,32 +42,191 @@ const ClipsPrompt = z.object({
 
 @Injectable()
 export class OpenaiService {
+  // An answer that fits the schema
+  private async structured<T extends z.ZodTypeAny>(
+    messages: Messages,
+    schema: T,
+    name: string,
+    effort?: 'low',
+    options?: { timeout: number; maxRetries: number }
+  ): Promise<z.infer<T> | null> {
+    const openai = aiClient();
+    const { model } = getAiConnection()!;
+    if (isNativeOpenAi()) {
+      const ask = async (reasoning?: 'low') =>
+        (
+          await openai.chat.completions.parse(
+            {
+              model,
+              messages,
+              ...(reasoning ? { reasoning_effort: reasoning } : {}),
+              response_format: zodResponseFormat(schema, name),
+            },
+            options
+          )
+        ).choices[0].message.parsed;
+      try {
+        return await ask(effort);
+      } catch (err: any) {
+        // models that don't reason refuse it
+        if (effort && err?.status === 400 && /reasoning/i.test(err.message)) {
+          return ask();
+        }
+        throw err;
+      }
+    }
+
+    const [system, ...rest] = messages;
+    const { choices } = await openai.chat.completions.create(
+      {
+        model,
+        messages: [
+          {
+            role: 'system',
+            content: `${system.content}\n\n${jsonInstruction(schema)}`,
+          },
+          ...rest,
+        ],
+      },
+      options
+    );
+    return parseJsonAnswer(schema, choices[0].message.content || '');
+  }
+
+  private problem(connection: AiConnection, err: any) {
+    const { id, label } = getAiProvider(connection.provider)!;
+    const name = id === 'custom' ? connection.baseUrl : label;
+    const status = err?.status;
+    const said = String(err?.error?.message || err?.message || '').slice(
+      0,
+      200
+    );
+    if (
+      status === 402 ||
+      ['insufficient_quota', 'billing_not_active'].includes(err?.code) ||
+      (status !== 429 && /credit|billing|\bbalance\b/i.test(said))
+    ) {
+      return `The key is right, but the ${name} account has no credit. Add credit there, then save again`;
+    }
+    if (status === 401 || (status < 500 && /api.?key/i.test(said))) {
+      return `${name} does not know this key. Copy the whole key again`;
+    }
+    if (status === 429) {
+      return undefined;
+    }
+    if (status < 500 && /tool|function/i.test(said)) {
+      return `The model ${connection.model} can't use tools, which the Agent needs. Choose another model`;
+    }
+    if (status === 403 || status === 404) {
+      return `This key may not use the model ${connection.model}, or it does not exist. Choose another model, or check what the key may use`;
+    }
+    if (status < 500) {
+      return `${name} answered: ${said}`;
+    }
+    return `${name} could not be reached, try again in a minute`;
+  }
+
   // A real (very small) question: the only way to see that the key is right,
   // may use the model and has credit. Returns what is wrong with it.
-  async checkKey(apiKey: string): Promise<string | undefined> {
+  async checkConnection(connection: AiConnection): Promise<string | undefined> {
+    const native = connection.provider === 'openai';
     try {
-      await new OpenAI({ apiKey, timeout: 20000, maxRetries: 0 }).chat.completions.create({
-        model: 'gpt-6.2-sol',
-        messages: [{ role: 'user', content: 'Answer with: ok' }],
-        max_completion_tokens: 16,
-      });
+      await aiClient(connection).chat.completions.create(
+        {
+          model: connection.model,
+          messages: [{ role: 'user', content: 'Answer with: ok' }],
+          ...(native
+            ? {
+                max_completion_tokens: 16,
+                // the text buttons ask for answers in this form
+                response_format: zodResponseFormat(
+                  z.object({ answer: z.string() }),
+                  'answer'
+                ),
+              }
+            : {
+                max_tokens: 64,
+                // the Agent page does everything with tools
+                tools: [
+                  {
+                    type: 'function',
+                    function: {
+                      name: 'today',
+                      description: 'Returns the date of today',
+                      parameters: { type: 'object', properties: {} },
+                    },
+                  },
+                ],
+              }),
+        },
+        { timeout: 30000, maxRetries: 0 }
+      );
     } catch (err: any) {
-      if (err?.status === 401) {
-        return 'OpenAI does not know this key. Copy the whole key again, it starts with sk-';
-      }
-      if (err?.code === 'insufficient_quota' || err?.code === 'billing_not_active') {
-        return 'The key is right, but the OpenAI account has no credit. Add credit under Billing at platform.openai.com, then save the key again';
-      }
-      if (err?.status === 403 || err?.status === 404) {
-        return 'This key may not use the AI model. Create a key with all permissions, in an OpenAI project that allows every model';
-      }
-      // the answer was cut at the limit, or too many questions at once: it works
-      if (err?.status === 400 || err?.status === 429) {
+      // the answer was cut at the limit: it works
+      if (native && err?.status === 400 && /limit/i.test(err.message)) {
         return undefined;
       }
-      return 'OpenAI could not be reached, try again in a minute';
+      return this.problem(connection, err);
     }
     return undefined;
+  }
+
+  // A picture costs money, so only the key is tried
+  async checkImageConnection(
+    connection: AiConnection
+  ): Promise<string | undefined> {
+    const provider = getAiProvider(connection.provider)!;
+    if (!provider.image) {
+      return `${provider.label} does not make pictures here. Choose another service`;
+    }
+    try {
+      await this.models(connection, provider.keyPath || '/models');
+    } catch (err) {
+      return this.problem(connection, err);
+    }
+    return undefined;
+  }
+
+  private models(connection: AiConnection, path: string) {
+    const { modelsHeaders } = getAiProvider(connection.provider)!;
+    return aiClient(connection).get<any>(path, {
+      timeout: 20000,
+      maxRetries: 0,
+      headers: modelsHeaders?.(connection.key),
+    });
+  }
+
+  async listModels(connection: AiConnection, images: boolean) {
+    const provider = getAiProvider(connection.provider)!;
+    const imagesPath = images && provider.image?.modelsPath;
+    try {
+      if (provider.keyPath) {
+        await this.models(connection, provider.keyPath);
+      }
+      const { data } = await this.models(connection, imagesPath || '/models');
+      const all: { id: string; supported_parameters?: string[] }[] = (
+        data || []
+      ).map((p: any) => ({ ...p, id: String(p.id).replace(/^models\//, '') }));
+      const fitting = all.filter((p) =>
+        imagesPath
+          ? true
+          : images
+          ? FOR_IMAGES.test(p.id)
+          : !NOT_FOR_TEXT.test(p.id) &&
+            (!p.supported_parameters ||
+              p.supported_parameters.includes('tools'))
+      );
+      return {
+        models: (fitting.length ? fitting : all).map((p) => p.id).sort(),
+      };
+    } catch (err: any) {
+      return {
+        models: [] as string[],
+        problem:
+          // a service without a list: the model is typed
+          err?.status === 404 ? undefined : this.problem(connection, err),
+      };
+    }
   }
 
   // The model answers with line numbers and not times, so a clip can only
@@ -68,66 +237,65 @@ export class OpenaiService {
     segments: { start: number; end: number; text: string }[],
     maxClips: number
   ) {
-    const { clips } = (
-      await openai.chat.completions.parse(
+    const { clips } = (await this.structured(
+      [
         {
-          model: 'gpt-6.2-sol',
-          messages: [
-            {
-              role: 'system',
-              content: `You are an assistant that takes the transcript of a video and picks the parts that will work best as short vertical clips for social media.
+          role: 'system',
+          content: `You are an assistant that takes the transcript of a video and picks the parts that will work best as short vertical clips for social media.
 Every line of the transcript is "number [start seconds - end seconds] text".
 Pick up to ${maxClips} clips, best first. A clip is a range of consecutive lines that starts with a hook, makes one complete point and is understandable without the rest of the video.
 The length of a clip is the end of its last line minus the start of its first line: it must be between 20 and 90 seconds, never longer, so check the numbers before answering.
 Clips must not overlap. Write the title and the post in this language, whatever the language of these instructions: ${language}.`,
-            },
-            {
-              role: 'user',
-              content: `title: ${title}\n\n${segments
-                .map(
-                  (p, index) =>
-                    `${index} [${p.start.toFixed(1)} - ${p.end.toFixed(1)}] ${
-                      p.text
-                    }`
-                )
-                .join('\n')}`,
-            },
-          ],
-          response_format: zodResponseFormat(ClipsPrompt, 'clipsPrompt'),
         },
-        // shorter than the activity: an attempt that was given up on must not
-        // still be running, and storing clips, when its retry gets there
-        { timeout: 8 * 60 * 1000, maxRetries: 0 }
-      )
-    ).choices[0].message.parsed || { clips: [] };
+        {
+          role: 'user',
+          content: `title: ${title}\n\n${segments
+            .map(
+              (p, index) =>
+                `${index} [${p.start.toFixed(1)} - ${p.end.toFixed(1)}] ${
+                  p.text
+                }`
+            )
+            .join('\n')}`,
+        },
+      ],
+      ClipsPrompt,
+      'clipsPrompt',
+      undefined,
+      // shorter than the activity: an attempt that was given up on must not
+      // still be running, and storing clips, when its retry gets there
+      { timeout: 8 * 60 * 1000, maxRetries: 0 }
+    )) || { clips: [] };
 
     return clips;
   }
 
   async generateImage(prompt: string, isVertical = false) {
-    // gpt-image models always return base64 (b64_json) and do not accept the
-    // `response_format` parameter, unlike the deprecated dall-e-3.
-    const generate = (
-      await openai.images.generate({
-        prompt,
-        model: 'chatgpt-image-latest',
-        size: isVertical ? '1024x1536' : '1024x1024',
-      })
-    ).data[0];
+    const connection = getImageConnection();
+    const image = connection && getAiProvider(connection.provider)?.image;
+    if (!connection || !image) {
+      throw new HttpException(
+        'The chosen AI service does not make pictures. The admin can add one that does in Settings → AI assistant',
+        400
+      );
+    }
 
-    if (!generate?.b64_json) {
+    const { data } = await aiClient(connection).post<any>(image.path, {
+      body: { model: connection.model, ...image.body(prompt, isVertical) },
+    });
+
+    if (!data?.[0]?.b64_json) {
       throw new Error('Image generation returned no image data');
     }
 
-    return generate.b64_json;
+    return data[0].b64_json as string;
   }
 
   async generatePromptForPicture(prompt: string) {
     return (
       (
-        await openai.chat.completions.parse({
-          model: 'gpt-6.2-sol',
-          messages: [
+        await this.structured(
+          [
             {
               role: 'system',
               content: `You are an assistant that take a description and style and generate a prompt that will be used later to generate images, make it a very long and descriptive explanation, and write a lot of things for the renderer like, if it${"'"}s realistic describe the camera`,
@@ -137,18 +305,18 @@ Clips must not overlap. Write the title and the post in this language, whatever 
               content: `prompt: ${prompt}`,
             },
           ],
-          response_format: zodResponseFormat(PicturePrompt, 'picturePrompt'),
-        })
-      ).choices[0].message.parsed?.prompt || ''
+          PicturePrompt,
+          'picturePrompt'
+        )
+      )?.prompt || ''
     );
   }
 
   async generateVoiceFromText(prompt: string) {
     return (
       (
-        await openai.chat.completions.parse({
-          model: 'gpt-6.2-sol',
-          messages: [
+        await this.structured(
+          [
             {
               role: 'system',
               content: `You are an assistant that takes a social media post and convert it to a normal human voice, to be later added to a character, when a person talk they don\'t use "-", and sometimes they add pause with "..." to make it sounds more natural, make sure you use a lot of pauses and make it sound like a real person`,
@@ -158,13 +326,16 @@ Clips must not overlap. Write the title and the post in this language, whatever 
               content: `prompt: ${prompt}`,
             },
           ],
-          response_format: zodResponseFormat(VoicePrompt, 'voice'),
-        })
-      ).choices[0].message.parsed?.voice || ''
+          VoicePrompt,
+          'voice'
+        )
+      )?.voice || ''
     );
   }
 
   async generatePosts(content: string) {
+    const openai = aiClient();
+    const { model } = getAiConnection()!;
     // gpt-6 models do not accept the `n` parameter, so each of the 5
     // variations of a prompt is its own request
     const posts = (
@@ -177,7 +348,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
             openai.chat.completions.create({
               messages: [
                 {
-                  role: 'assistant',
+                  role: 'system',
                   content: prompt,
                 },
                 {
@@ -185,8 +356,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
                   content: content!,
                 },
               ],
-              temperature: 1,
-              model: 'gpt-6.2-sol',
+              model,
             })
           )
         )
@@ -213,11 +383,12 @@ Clips must not overlap. Write the title and the post in this language, whatever 
       })
     );
   }
+
   async extractWebsiteText(content: string) {
-    const websiteContent = await openai.chat.completions.create({
+    const websiteContent = await aiClient().chat.completions.create({
       messages: [
         {
-          role: 'assistant',
+          role: 'system',
           content:
             'You take a full website text, and extract only the article content',
         },
@@ -226,7 +397,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
           content,
         },
       ],
-      model: 'gpt-6.2-sol',
+      model: getAiConnection()!.model,
     });
 
     const { content: articleContent } = websiteContent.choices[0].message;
@@ -245,12 +416,8 @@ Clips must not overlap. Write the title and the post in this language, whatever 
 
     const posts =
       (
-        await openai.chat.completions.parse({
-          model: 'gpt-6.2-sol',
-          // at the default effort the model spends around 40 seconds checking
-          // the lengths, low keeps them right in about a third of the time
-          reasoning_effort: 'low',
-          messages: [
+        await this.structured(
+          [
             {
               role: 'system',
               content: `You are an assistant that take a social media post and break it to a thread, each post must be minimum ${
@@ -262,12 +429,13 @@ Clips must not overlap. Write the title and the post in this language, whatever 
               content: content,
             },
           ],
-          response_format: zodResponseFormat(
-            SeparatePostsPrompt,
-            'separatePosts'
-          ),
-        })
-      ).choices[0].message.parsed?.posts || [];
+          SeparatePostsPrompt,
+          'separatePosts',
+          // at the default effort the model spends around 40 seconds checking
+          // the lengths, low keeps them right in about a third of the time
+          'low'
+        )
+      )?.posts || [];
 
     return {
       posts: await Promise.all(
@@ -281,10 +449,8 @@ Clips must not overlap. Write the title and the post in this language, whatever 
             try {
               return (
                 (
-                  await openai.chat.completions.parse({
-                    model: 'gpt-6.2-sol',
-                    reasoning_effort: 'low',
-                    messages: [
+                  await this.structured(
+                    [
                       {
                         role: 'system',
                         content: `You are an assistant that take a social media post and shrink it to be maximum ${len} characters, keeping the exact wording and break lines`,
@@ -294,12 +460,11 @@ Clips must not overlap. Write the title and the post in this language, whatever 
                         content: post,
                       },
                     ],
-                    response_format: zodResponseFormat(
-                      SeparatePostPrompt,
-                      'separatePost'
-                    ),
-                  })
-                ).choices[0].message.parsed?.post || ''
+                    SeparatePostPrompt,
+                    'separatePost',
+                    'low'
+                  )
+                )?.post || ''
               );
             } catch (e) {
               retries--;
@@ -318,9 +483,8 @@ Clips must not overlap. Write the title and the post in this language, whatever 
         const message = `You are an assistant that takes a text and break it into slides, each slide should have an image prompt and voice text to be later used to generate a video and voice, image prompt should capture the essence of the slide and also have a back dark gradient on top, image prompt should not contain text in the picture, generate between 3-5 slides maximum`;
         const parse =
           (
-            await openai.chat.completions.parse({
-              model: 'gpt-6.2-sol',
-              messages: [
+            await this.structured(
+              [
                 {
                   role: 'system',
                   content: message,
@@ -330,23 +494,21 @@ Clips must not overlap. Write the title and the post in this language, whatever 
                   content: text,
                 },
               ],
-              response_format: zodResponseFormat(
-                z.object({
-                  slides: z
-                    .array(
-                      z.object({
-                        imagePrompt: z.string(),
-                        voiceText: z.string(),
-                      })
-                    )
-                    .min(3)
-                    .max(5)
-                    .describe('an array of slides'),
-                }),
-                'slides'
-              ),
-            })
-          ).choices[0].message.parsed?.slides || [];
+              z.object({
+                slides: z
+                  .array(
+                    z.object({
+                      imagePrompt: z.string(),
+                      voiceText: z.string(),
+                    })
+                  )
+                  .min(3)
+                  .max(5)
+                  .describe('an array of slides'),
+              }),
+              'slides'
+            )
+          )?.slides || [];
 
         return parse;
       } catch (err) {

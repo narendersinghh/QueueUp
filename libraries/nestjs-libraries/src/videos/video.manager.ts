@@ -15,13 +15,15 @@ export class VideoManager {
     title: string;
     dto: any;
     description: string;
-    target: VideoAbstract<any>,
+    target: VideoAbstract<any>;
     tools: { functionName: string; output: string }[];
     placement: string;
     trial: boolean;
   }[] {
     return (Reflect.getMetadata('video', VideoAbstract) || [])
-      .filter((f: any) => f.available)
+      .filter((f: any) =>
+        typeof f.available === 'function' ? f.available() : f.available
+      )
       .map((p: any) => ({
         target: p.target,
         identifier: p.identifier,

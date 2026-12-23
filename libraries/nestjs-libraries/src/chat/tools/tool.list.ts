@@ -26,6 +26,9 @@ import { UploadWidgetTicketTool } from '@gitroom/nestjs-libraries/chat/tools/upl
 import { UploadWidgetStatusTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.status.tool';
 import { CreativeTeamTool } from '@gitroom/nestjs-libraries/chat/tools/creative.team.tool';
 import { CreativeRequestTool } from '@gitroom/nestjs-libraries/chat/tools/creative.request.tool';
+import { CreativeListTool } from '@gitroom/nestjs-libraries/chat/tools/creative.list.tool';
+import { CreativeClientsTool } from '@gitroom/nestjs-libraries/chat/tools/creative.clients.tool';
+import { CreativeSubmitTool } from '@gitroom/nestjs-libraries/chat/tools/creative.submit.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -50,6 +53,9 @@ export const toolList = [
   GenerateImageTool,
   CreativeTeamTool,
   CreativeRequestTool,
+  CreativeListTool,
+  CreativeClientsTool,
+  CreativeSubmitTool,
   UploadFromUrlTool,
   MediaListTool,
   MediaStatusTool,

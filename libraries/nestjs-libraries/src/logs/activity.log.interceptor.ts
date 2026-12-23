@@ -207,12 +207,22 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   },
   'PUT /ai-settings': {
     category: 'settings',
-    action: 'Changed the AI key',
+    action: 'Changed the AI service',
     entityType: 'organization',
   },
   'DELETE /ai-settings': {
     category: 'settings',
-    action: 'Removed the AI key',
+    action: 'Removed the AI service',
+    entityType: 'organization',
+  },
+  'PUT /ai-settings/images': {
+    category: 'settings',
+    action: 'Changed the AI service for images',
+    entityType: 'organization',
+  },
+  'DELETE /ai-settings/images': {
+    category: 'settings',
+    action: 'Removed the AI service for images',
     entityType: 'organization',
   },
   'PUT /creatives/settings': {

@@ -363,9 +363,17 @@ The page pickers of Facebook, Instagram and LinkedIn Pages take several pages: t
 
 *Create post* starts with the client picker: *All clients* or one client, whose channels are then the only ones offered (channels of other clients are unselected). When a selected channel has a location setting (Facebook, Instagram, TikTok), *Add location* above the editor opens the channel settings at it.
 
-### AI assistant key
+### AI assistant
 
-The Agent page and the AI text and image buttons use OpenAI. The instance admin adds the key in **Settings → System → AI assistant** (or on the Agent page): it is tried with one very small question, stored encrypted in the database and used at once by the backend, and within a minute by the background jobs. Everyone on the server shares it. Without a saved key, `OPENAI_API_KEY` of the compose file is used. An OpenAI API account with credit is needed; a ChatGPT subscription does not include it. The *Image Text Slides* video generator and clipping need more keys; for those two, set `OPENAI_API_KEY` in the compose file as well, because they are switched on when the server starts.
+The Agent page and the AI text and image buttons use the AI service chosen by the instance admin in **Settings → System → AI assistant** (or on the Agent page): OpenAI, OpenRouter, Anthropic (Claude), Google (Gemini), xAI (Grok), Mistral, DeepSeek, Groq, or any other service with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM). Choose the service, paste its API key and pick a model; the models of the key are listed.
+
+- The key is tried with one very small question that also offers a tool, because the Agent works with tools. It is stored encrypted in the database and used at once by the backend, and within a minute by the background jobs. Everyone on the server shares it.
+- **Images** are made by the same service when it can (OpenAI, OpenRouter, Google). For the others, choose a second service under *AI images*. When none is chosen and `OPENAI_API_KEY` is set, OpenAI makes them.
+- Without a saved service, `OPENAI_API_KEY` of the compose file is used, with OpenAI.
+- An **API key** is needed. A chat subscription (ChatGPT Plus, Claude Pro or Max) has none: the API is paid separately at the same company.
+- Services are described in `libraries/nestjs-libraries/src/openai/ai.providers.ts`; a new one is an entry there.
+
+Graphic designers and content creators have the Agent too, with their own chats and other tools: they can read their briefs, notes and clients, write captions, make images and send a creative for review. There is no tool to post, schedule, connect channels or approve, and the server decides which tools a chat gets.
 
 ## 15. Billing and error reporting
 

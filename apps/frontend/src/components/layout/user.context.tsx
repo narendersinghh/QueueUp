@@ -19,7 +19,7 @@ export const UserContext = createContext<
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;
-      // graphic designers and content creators: they only reach Creatives
+      // graphic designers and content creators: they only reach Creatives and the Agent
       teamRoles?: ('DESIGNER' | 'CONTENT_CREATOR')[];
       creativeOnly?: boolean;
     })

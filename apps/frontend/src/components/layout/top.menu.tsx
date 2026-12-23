@@ -76,6 +76,7 @@ export const useMenuItem = () => {
         </>
       ),
       path: '/agents',
+      creative: true,
     },
     {
       name: t('analytics', 'Analytics'),

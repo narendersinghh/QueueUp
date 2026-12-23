@@ -65,7 +65,12 @@ export const SettingsSection: FC<{
     )}
   >
     {(!!title || !!action) && (
-      <div className="flex items-start justify-between gap-[12px] px-[20px] pt-[16px] pb-[14px] mobile:px-[16px] border-b border-newTableBorder mobile:flex-col mobile:items-stretch">
+      <div
+        className={clsx(
+          'flex items-start justify-between gap-[12px] px-[20px] pt-[16px] pb-[14px] mobile:px-[16px] mobile:flex-col mobile:items-stretch',
+          !!children && 'border-b border-newTableBorder'
+        )}
+      >
         <div className="flex flex-col gap-[2px] min-w-0">
           {!!title && (
             <h3

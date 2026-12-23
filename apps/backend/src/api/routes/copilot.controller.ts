@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   NotFoundException,
   Post,
@@ -24,16 +25,70 @@ import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/s
 import { MastraAgent } from '@ag-ui/mastra';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { RenameThreadDto } from '@gitroom/nestjs-libraries/dtos/copilot/rename.thread.dto';
+import {
+  aiClient,
+  aiLanguageModel,
+  getAiConnection,
+  isAiConfigured,
+} from '@gitroom/nestjs-libraries/openai/ai.connection';
+import {
+  CreativeViewer,
+  GetCreativeViewer,
+} from '@gitroom/nestjs-libraries/user/creative.member';
 import { Request, Response } from 'express';
 import { RequestContext } from '@mastra/core/di';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+
+// the service and model chosen in Settings → AI assistant
+class AiAdapter extends OpenAIAdapter {
+  constructor() {
+    super({ openai: aiClient() as any, model: getAiConnection()!.model });
+  }
+
+  override getLanguageModel() {
+    return aiLanguageModel() as any;
+  }
+}
 
 export type ChannelsContext = {
   integrations: string;
   organization: string;
   ui: string;
   userId: string;
+  // only set for a graphic designer or content creator
+  creativeViewer: CreativeViewer;
+};
+
+// The chats of the managers are shared by the organization, a graphic designer
+// or content creator only has their own
+const chatsOf = (viewer: CreativeViewer) =>
+  viewer.creativeOnly ? `${viewer.orgId}:${viewer.userId}` : viewer.orgId;
+
+// The runtime keeps the running and latest chats of everyone in one place,
+// without an owner. Each owner gets a part of their own, so nobody can read or
+// stop the chat of someone else with its id.
+const { runner } = new CopilotRuntime().instance;
+export const runnerOf = (owner: string): typeof runner => {
+  const own = <T extends { threadId: string }>(request: T): T => ({
+    ...request,
+    threadId: `${owner}|${request.threadId}`,
+  });
+  return {
+    run: (request) => runner.run(own(request)),
+    connect: (request) => runner.connect(own(request)),
+    isRunning: (request) => runner.isRunning(own(request)),
+    stop: (request) => runner.stop(own(request)),
+  };
+};
+
+// What the pages use. The runtime can do more, such as listing and clearing the
+// chats of the whole server.
+const allowedMethods = ['info', 'agent/run', 'agent/connect', 'agent/stop'];
+export const assertMethod = (req: Request) => {
+  if (!allowedMethods.includes(req.body?.method)) {
+    throw new ForbiddenException('Not available');
+  }
 };
 
 // the copilot runtime writes its own CORS headers on the response, keep them aligned with main.ts
@@ -53,12 +108,14 @@ export class CopilotController {
     private _mastraService: MastraService
   ) {}
   @Post('/chat')
-  chatAgent(@Req() req: Request, @Res() res: Response) {
-    if (
-      process.env.OPENAI_API_KEY === undefined ||
-      process.env.OPENAI_API_KEY === ''
-    ) {
-      Logger.warn('OpenAI API key not set, chat functionality will not work');
+  chatAgent(
+    @Req() req: Request,
+    @Res() res: Response,
+    @GetCreativeViewer() viewer: CreativeViewer
+  ) {
+    assertMethod(req);
+    if (!isAiConfigured()) {
+      Logger.warn('AI is not configured, chat functionality will not work');
       // expected without a key, not an error for the error log
       // @ts-ignore
       req.errorLogged = true;
@@ -70,10 +127,8 @@ export class CopilotController {
     const copilotRuntimeHandler = copilotRuntimeNodeHttpEndpoint({
       endpoint: '/copilot/chat',
       cors: copilotCors(),
-      runtime: new CopilotRuntime(),
-      serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-6.2-sol',
-      }),
+      runtime: new CopilotRuntime({ runner: runnerOf(chatsOf(viewer)) }),
+      serviceAdapter: new AiAdapter(),
     });
 
     return copilotRuntimeHandler(req, res);
@@ -85,13 +140,12 @@ export class CopilotController {
     @Req() req: Request,
     @Res() res: Response,
     @GetOrgFromRequest() organization: Organization,
-    @GetUserFromRequest() user: User
+    @GetUserFromRequest() user: User,
+    @GetCreativeViewer() viewer: CreativeViewer
   ) {
-    if (
-      process.env.OPENAI_API_KEY === undefined ||
-      process.env.OPENAI_API_KEY === ''
-    ) {
-      Logger.warn('OpenAI API key not set, chat functionality will not work');
+    assertMethod(req);
+    if (!isAiConfigured()) {
+      Logger.warn('AI is not configured, chat functionality will not work');
       // expected without a key, not an error for the error log
       // @ts-ignore
       req.errorLogged = true;
@@ -103,30 +157,34 @@ export class CopilotController {
     const requestContext = new RequestContext<ChannelsContext>();
     requestContext.set(
       'integrations',
-      req?.body?.body?.forwardedProps?.integrations || []
+      viewer.creativeOnly
+        ? []
+        : req?.body?.body?.forwardedProps?.integrations || []
     );
+    if (viewer.creativeOnly) {
+      requestContext.set('creativeViewer', viewer);
+    }
 
     requestContext.set('organization', JSON.stringify(organization));
     requestContext.set('ui', 'true');
     requestContext.set('userId', user.id);
 
     const agents = MastraAgent.getLocalAgents({
-      resourceId: organization.id,
+      resourceId: chatsOf(viewer),
       mastra,
       requestContext: requestContext as any,
     });
 
     const runtime = new CopilotRuntime({
       agents,
+      runner: runnerOf(chatsOf(viewer)),
     });
 
     const copilotRuntimeHandler = copilotRuntimeNodeHttpEndpoint({
       endpoint: '/copilot/agent',
       cors: copilotCors(),
       runtime,
-      serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-6.2-sol',
-      }),
+      serviceAdapter: new AiAdapter(),
     });
 
     return copilotRuntimeHandler(req, res);
@@ -147,14 +205,14 @@ export class CopilotController {
   @Get('/:thread/list')
   @CheckPolicies([AuthorizationActions.Create, Sections.AI])
   async getMessagesList(
-    @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() viewer: CreativeViewer,
     @Param('thread') threadId: string
   ): Promise<any> {
     const mastra = await this._mastraService.mastra();
     const memory = await mastra.getAgent('queueup').getMemory();
     try {
       return await memory.recall({
-        resourceId: organization.id,
+        resourceId: chatsOf(viewer),
         threadId,
       });
     } catch (err) {
@@ -165,11 +223,11 @@ export class CopilotController {
 
   @Get('/list')
   @CheckPolicies([AuthorizationActions.Create, Sections.AI])
-  async getList(@GetOrgFromRequest() organization: Organization) {
+  async getList(@GetCreativeViewer() viewer: CreativeViewer) {
     const mastra = await this._mastraService.mastra();
     const memory = await mastra.getAgent('queueup').getMemory();
     const list = await memory.listThreads({
-      filter: { resourceId: organization.id },
+      filter: { resourceId: chatsOf(viewer) },
       perPage: 100000,
       page: 0,
       orderBy: { field: 'updatedAt', direction: 'DESC' },
@@ -177,7 +235,7 @@ export class CopilotController {
 
     return {
       // without a key the agent can't answer, the chat says so
-      configured: !!process.env.OPENAI_API_KEY,
+      configured: isAiConfigured(),
       threads: list.threads.map((p) => ({
         id: p.id,
         title: p.title,
@@ -189,11 +247,11 @@ export class CopilotController {
   @Put('/:thread')
   @CheckPolicies([AuthorizationActions.Create, Sections.AI])
   async renameThread(
-    @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() viewer: CreativeViewer,
     @Param('thread') threadId: string,
     @Body() body: RenameThreadDto
   ) {
-    const { memory, thread } = await this.getThread(organization.id, threadId);
+    const { memory, thread } = await this.getThread(chatsOf(viewer), threadId);
     await memory.updateThread({
       id: thread.id,
       title: body.title,
@@ -205,15 +263,15 @@ export class CopilotController {
   @Delete('/:thread')
   @CheckPolicies([AuthorizationActions.Create, Sections.AI])
   async deleteThread(
-    @GetOrgFromRequest() organization: Organization,
+    @GetCreativeViewer() viewer: CreativeViewer,
     @Param('thread') threadId: string
   ) {
-    const { memory, thread } = await this.getThread(organization.id, threadId);
+    const { memory, thread } = await this.getThread(chatsOf(viewer), threadId);
     await memory.deleteThread(thread.id);
     return { id: thread.id };
   }
 
-  // only a chat of this organization
+  // only a chat of this organization, or of this person
   private async getThread(resourceId: string, threadId: string) {
     const mastra = await this._mastraService.mastra();
     const memory = await mastra.getAgent('queueup').getMemory();

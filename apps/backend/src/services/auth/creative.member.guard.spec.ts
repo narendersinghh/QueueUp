@@ -159,6 +159,8 @@ describe('Routes of designers and content creators', () => {
     ['GET', '/media/some-id/status'],
     ['POST', '/logs/errors/client'],
     ['GET', '/creatives'],
+    ['POST', '/copilot/agent'],
+    ['GET', '/copilot/list'],
     ['GET', '/creatives/clients'],
     ['POST', '/creatives/1/versions/2/restore'],
   ])('allows %s %s', async (method, path) => {
@@ -181,6 +183,8 @@ describe('Routes of designers and content creators', () => {
     ['GET', '/settings/team'],
     ['PUT', '/settings/team/me'],
     ['POST', '/posts'],
+    ['POST', '/copilot/chat'],
+    ['GET', '/copilot/credits'],
     ['POST', '/Posts/'],
     ['POST', '/%70osts'],
     ['GET', '/logs/errors'],
