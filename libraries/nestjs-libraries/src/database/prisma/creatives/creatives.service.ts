@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GoneException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -9,6 +10,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { CreativeEventType, CreativeStatus } from '@prisma/client';
+import { randomBytes } from 'crypto';
 import dayjs from 'dayjs';
 import { difference, uniq } from 'lodash';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
@@ -21,6 +23,8 @@ import {
 } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.repository';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { isWebPath } from '@gitroom/nestjs-libraries/database/prisma/review-links/review.links.service';
+import { ActivityLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/activity.log.service';
 import {
   canAccessCustomer,
   CreativeViewer,
@@ -28,6 +32,8 @@ import {
 } from '@gitroom/nestjs-libraries/user/creative.member';
 import {
   ApproveCreativeDto,
+  ClientApproveDto,
+  ClientChangesDto,
   CreateCreativeDto,
   CreativeChangesDto,
   CreativeClientDto,
@@ -50,6 +56,8 @@ const NOT_APPROVED: CreativeStatus[] = [
 ];
 const NEWER_VERSION =
   'This creative was changed in the meantime, look at the latest version first';
+// on one version, so a leaked link can't flood the team
+const MAX_CLIENT_NOTES = 30;
 
 type CreativeMember = Awaited<
   ReturnType<OrganizationService['getMembers']>
@@ -63,7 +71,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private _creativesRepository: CreativesRepository,
     private _organizationService: OrganizationService,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _activityLogService: ActivityLogService
   ) {}
 
   onModuleInit() {
@@ -138,6 +147,16 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  private clientApproved(creative: CreativeRow) {
+    const [last] = creative.events;
+    return (
+      ['APPROVED', 'SCHEDULED'].includes(creative.status) &&
+      last?.type === 'CLIENT_APPROVED' &&
+      last.clientId === creative.customerId &&
+      last.version === creative.version
+    );
+  }
+
   private summary(
     viewer: CreativeViewer,
     creative: CreativeRow,
@@ -167,6 +186,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       content: current?.content || '',
       media: (current?.media || []) as unknown as CreativeMedia[],
       openNotes: creative._count.events,
+      clientApproved: this.clientApproved(creative),
     };
   }
 
@@ -212,18 +232,26 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
 
   async getCreative(viewer: CreativeViewer, id: string) {
     const creative = await this.load(viewer, id);
-    const [versions, events, posts] = await Promise.all([
+    const [versions, events, posts, clientLink] = await Promise.all([
       this._creativesRepository.getVersions(id),
       this._creativesRepository.getEvents(id),
       creative.status === 'SCHEDULED' && (creative.postId || creative.postGroup)
         ? this._creativesRepository.getPosts(viewer.orgId, creative)
+        : undefined,
+      creative.status === 'APPROVED' &&
+      creative.customerId &&
+      !this.clientApproved(creative)
+        ? this._creativesRepository.getClientLink(
+            viewer.orgId,
+            creative.customerId
+          )
         : undefined,
     ]);
     const person = await this.people(viewer, [
       creative.createdById,
       ...creative.assigneeIds,
       ...versions.map((p) => p.createdById),
-      ...events.map((p) => p.createdById),
+      ...events.flatMap((p) => p.createdById || []),
     ]);
 
     return {
@@ -232,10 +260,20 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         ...version,
         createdBy: person(createdById),
       })),
-      events: events.map(({ createdById, ...event }) => ({
+      events: events.map(({ createdById, clientName, ...event }) => ({
         ...event,
-        createdBy: person(createdById),
+        createdBy: createdById
+          ? person(createdById)
+          : {
+              id: 'client',
+              name: clientName
+                ? `${clientName}, client`
+                : creative.customer?.name || 'Client',
+              picture: null,
+              teamRoles: [],
+            },
       })),
+      waitingForClient: !!clientLink,
       ...(posts
         ? {
             // unknown for the ones scheduled before the post was kept
@@ -882,7 +920,10 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // a pin needs an image of the version and both coordinates
-  private pin(creative: CreativeRow, body: CreativeCommentDto) {
+  private pin(
+    creative: { versions: { media: unknown }[] },
+    body: CreativeCommentDto
+  ) {
     const mediaIndex = body.mediaIndex ?? null;
     const x = body.x ?? null;
     const y = body.y ?? null;
@@ -1121,6 +1162,260 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         { deletedAt: new Date() }
       ),
     };
+  }
+
+  private async checkClientLink(viewer: CreativeViewer, customerId: string) {
+    this.onlyManagers(viewer);
+    if (
+      !(await this._creativesRepository.getClient(viewer.orgId, customerId))
+    ) {
+      throw new NotFoundException('Client not found');
+    }
+  }
+
+  async getClientLink(viewer: CreativeViewer, customerId: string) {
+    await this.checkClientLink(viewer, customerId);
+    const link = await this._creativesRepository.getClientLink(
+      viewer.orgId,
+      customerId
+    );
+    return { token: link?.token || null };
+  }
+
+  async createClientLink(viewer: CreativeViewer, customerId: string) {
+    const link = await this.getClientLink(viewer, customerId);
+    return link.token
+      ? link
+      : this._creativesRepository.createClientLink(
+          viewer.orgId,
+          customerId,
+          viewer.userId,
+          randomBytes(24).toString('base64url')
+        );
+  }
+
+  async revokeClientLink(viewer: CreativeViewer, customerId: string) {
+    await this.checkClientLink(viewer, customerId);
+    await this._creativesRepository.revokeClientLink(viewer.orgId, customerId);
+    return { token: null as string | null };
+  }
+
+  private async loadClientLink(token: string) {
+    const link = await this._creativesRepository.getClientLinkByToken(token);
+    if (!link) {
+      throw new NotFoundException('Link not found');
+    }
+    return { link, active: !link.revokedAt && !link.customer.deletedAt };
+  }
+
+  // A creative as its client sees it: the version that waits for an answer, or
+  // the one that was answered, never one the team still works on
+  private clientView(
+    creative: Awaited<
+      ReturnType<CreativesRepository['getClientCreatives']>
+    >[number]
+  ) {
+    const last = creative.events[creative.events.length - 1];
+    const approved =
+      last?.type === 'CLIENT_APPROVED' && last.version === creative.version;
+    const scheduled = creative.status === 'SCHEDULED';
+    const waiting = creative.status === 'APPROVED' && !approved;
+    const number = waiting || scheduled ? creative.version : last?.version;
+    const version = creative.versions.find((p) => p.number === number);
+    if (!version) {
+      return undefined;
+    }
+
+    const changes = last?.type === 'CHANGES_REQUESTED';
+    return {
+      id: creative.id,
+      title: creative.title,
+      version: version.number,
+      status: waiting
+        ? 'waiting'
+        : scheduled && !approved
+        ? // a manager didn't wait for the client
+          'scheduled'
+        : changes
+        ? 'changes'
+        : 'approved',
+      scheduled,
+      // more than one note can be left, until the team sends a new version
+      canAsk:
+        creative.version === version.number &&
+        (creative.status === 'APPROVED' ||
+          (changes && creative.status === 'CHANGES_REQUESTED')),
+      publishDate: creative.publishDate,
+      answeredAt: waiting ? null : last.createdAt,
+      content: version.content,
+      media: ((version.media || []) as unknown as CreativeMedia[])
+        .filter((p) => isWebPath(p.path))
+        .map(({ path, thumbnail, alt }) => ({
+          id: path,
+          path,
+          thumbnail: isWebPath(thumbnail) ? thumbnail : undefined,
+          alt,
+        })),
+      channels: creative.channels.map(({ integration }) => ({
+        name: integration.customName || integration.name,
+        picture: integration.picture,
+        identifier: integration.providerIdentifier,
+      })),
+      notes: creative.events.filter(
+        (p) => p.version === version.number && p.type === 'CHANGES_REQUESTED'
+      ),
+    };
+  }
+
+  // The page a client opens without an account
+  async getClientPage(token: string) {
+    const { link, active } = await this.loadClientLink(token);
+    // a link that is off only says who to ask for a new one
+    if (!active) {
+      return {
+        active,
+        organizationName: link.organization.name,
+        clientName: null as string | null,
+        creatives: [] as NonNullable<
+          ReturnType<CreativesService['clientView']>
+        >[],
+      };
+    }
+
+    const creatives = await this._creativesRepository.getClientCreatives(
+      link.organizationId,
+      link.customerId
+    );
+    return {
+      active,
+      organizationName: link.organization.name,
+      clientName: link.customer.name,
+      creatives: creatives
+        .map((p) => this.clientView(p))
+        .filter((p): p is NonNullable<typeof p> => !!p),
+    };
+  }
+
+  async clientApprove(
+    token: string,
+    id: string,
+    body: ClientApproveDto,
+    ip?: string
+  ) {
+    return this.clientAnswer(token, id, body, ip);
+  }
+
+  async clientRequestChanges(
+    token: string,
+    id: string,
+    body: ClientChangesDto,
+    ip?: string
+  ) {
+    return this.clientAnswer(token, id, body, ip, body);
+  }
+
+  private async clientAnswer(
+    token: string,
+    id: string,
+    { version, name }: ClientApproveDto,
+    ip?: string,
+    changes?: ClientChangesDto
+  ) {
+    const { link, active } = await this.loadClientLink(token);
+    if (!active) {
+      throw new GoneException('This link was turned off');
+    }
+
+    const load = async () =>
+      (
+        await this._creativesRepository.getClientCreatives(
+          link.organizationId,
+          link.customerId,
+          id
+        )
+      )[0];
+    const creative = await load();
+    const view = creative && this.clientView(creative);
+    if (!view) {
+      throw new NotFoundException('Creative not found');
+    }
+    if (
+      view.version !== version ||
+      !(changes ? view.canAsk : view.status === 'waiting')
+    ) {
+      throw new ConflictException(
+        'This creative was changed in the meantime, look at it again'
+      );
+    }
+    if (changes && view.notes.length >= MAX_CLIENT_NOTES) {
+      throw new BadRequestException(
+        'There are many notes already, wait for the new version'
+      );
+    }
+
+    const changed = await this._creativesRepository.changeStatus(
+      link.organizationId,
+      id,
+      {
+        version,
+        statuses: changes ? ['APPROVED', 'CHANGES_REQUESTED'] : ['APPROVED'],
+      },
+      changes
+        ? {
+            status: 'CHANGES_REQUESTED',
+            approvedById: null,
+            approvedAt: null,
+          }
+        : { status: 'APPROVED' },
+      {
+        type: changes ? 'CHANGES_REQUESTED' : 'CLIENT_APPROVED',
+        clientId: link.customerId,
+        clientName: name || null,
+        ...(changes
+          ? {
+              message: changes.message,
+              ...this.pin({ versions: [{ media: view.media }] }, changes),
+            }
+          : {}),
+      }
+    );
+    if (!changed) {
+      throw new ConflictException(
+        'This creative was changed in the meantime, look at it again'
+      );
+    }
+
+    const what = `${name || 'The client'} ${
+      changes ? 'asked for changes on' : 'approved'
+    } "${creative.title}" (${link.customer.name})${
+      changes ? `: ${changes.message}` : ''
+    }`;
+    const makers = [creative.createdById, ...creative.assigneeIds];
+    this.notifyMembers(
+      link.organizationId,
+      { id, client: { id: link.customerId } },
+      (p) => !isCreativeOnly(p) || makers.includes(p.user.id),
+      changes
+        ? 'A client asked for changes on a creative'
+        : 'A client approved a creative',
+      what
+    ).catch(() => {});
+    this._activityLogService
+      .record({
+        organizationId: link.organizationId,
+        category: 'post',
+        action: changes
+          ? 'Client requested creative changes'
+          : 'Client approved creative',
+        summary: what,
+        entityType: 'creative',
+        entityId: id,
+        ip,
+        metadata: { clientLinkId: link.id },
+      })
+      .catch(() => {});
+
+    return this.clientView(await load());
   }
 
   private notifyAssigned(

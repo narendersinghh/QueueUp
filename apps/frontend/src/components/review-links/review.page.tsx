@@ -23,7 +23,7 @@ import {
 } from '@gitroom/frontend/components/ui/platform.icon.component';
 
 // shared with the comments of the public preview (/p/:id)
-const REVIEWER_NAME_KEY = 'preview-reviewer-name';
+export const REVIEWER_NAME_KEY = 'preview-reviewer-name';
 const MAX_COMMENT = 2000;
 
 type DecisionStatus = 'APPROVED' | 'CHANGES_REQUESTED';
@@ -96,7 +96,7 @@ const formatDay = (date: string) =>
     day: 'numeric',
     month: 'long',
   });
-const formatShortDate = (date: string | null) =>
+export const formatShortDate = (date: string | null) =>
   new Date(date || '').toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
@@ -113,7 +113,7 @@ const dayKey = (date: string) => {
 const platformName = (identifier: string) =>
   capitalize(identifier.replace(/[-_]/g, ' '));
 
-const CheckIcon: FC<{ size?: number }> = ({ size = 16 }) => (
+export const CheckIcon: FC<{ size?: number }> = ({ size = 16 }) => (
   <svg
     width={size}
     height={size}
@@ -130,7 +130,7 @@ const CheckIcon: FC<{ size?: number }> = ({ size = 16 }) => (
     />
   </svg>
 );
-const ChangesIcon: FC<{ size?: number }> = ({ size = 16 }) => (
+export const ChangesIcon: FC<{ size?: number }> = ({ size = 16 }) => (
   <svg
     width={size}
     height={size}
@@ -153,7 +153,7 @@ const ChangesIcon: FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
-const Header: FC<{ children?: ReactNode }> = ({ children }) => {
+export const Header: FC<{ children?: ReactNode }> = ({ children }) => {
   const t = useT();
   return (
     <header className="sticky top-0 z-[30] bg-newBgColorInner border-b border-newBorder">
@@ -175,7 +175,7 @@ const Header: FC<{ children?: ReactNode }> = ({ children }) => {
   );
 };
 
-const StatusScreen: FC<{
+export const StatusScreen: FC<{
   icon: ReactNode;
   title: string;
   description: string;
@@ -194,7 +194,7 @@ const StatusScreen: FC<{
   </div>
 );
 
-const LockIcon = () => (
+export const LockIcon = () => (
   <svg
     width="20"
     height="20"
@@ -285,7 +285,7 @@ const Content: FC<{ html: string; className?: string }> = ({
   );
 };
 
-const ChannelAvatar: FC<{ channel: ReviewItem['channel']; size?: number }> = ({
+export const ChannelAvatar: FC<{ channel: ReviewItem['channel']; size?: number }> = ({
   channel,
   size = 32,
 }) => (

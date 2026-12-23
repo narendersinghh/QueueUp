@@ -263,6 +263,12 @@ export const CreativeTimeline: FC<{
         return t('timeline_approved', 'approved version {{number}}', {
           number: event.version,
         });
+      case 'CLIENT_APPROVED':
+        return t(
+          'timeline_client_approved',
+          'approved version {{number}} for the client',
+          { number: event.version }
+        );
       case 'SCHEDULED':
         return t('timeline_scheduled', 'put it on the calendar');
       case 'REOPENED':

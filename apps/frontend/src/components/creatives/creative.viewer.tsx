@@ -80,6 +80,8 @@ export const CreativeViewer: FC<{
   videoRef?: React.RefObject<HTMLVideoElement>;
   panel?: ReactNode;
   empty: ReactNode;
+  // off where more than one is on the page
+  arrowKeys?: boolean;
 }> = ({
   media,
   index,
@@ -92,6 +94,7 @@ export const CreativeViewer: FC<{
   videoRef,
   panel,
   empty,
+  arrowKeys = true,
 }) => {
   const t = useT();
   const mediaDirectory = useMediaDirectory();
@@ -129,6 +132,9 @@ export const CreativeViewer: FC<{
   );
 
   useEffect(() => {
+    if (!arrowKeys) {
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -149,7 +155,7 @@ export const CreativeViewer: FC<{
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, [go, arrowKeys]);
 
   if (!current) {
     return (

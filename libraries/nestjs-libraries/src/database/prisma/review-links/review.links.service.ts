@@ -29,7 +29,7 @@ const linkStatus = (link: {
     ? 'expired'
     : 'active';
 
-const isWebPath = (path: unknown) =>
+export const isWebPath = (path: unknown) =>
   typeof path === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(path);
 
 // only the address of each media, as the public preview (/p/:id) shows it

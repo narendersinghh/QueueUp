@@ -49,6 +49,7 @@ const row = (overrides: Record<string, any> = {}) => ({
     { integration: { id: 'channel-b', name: 'B', customerId: 'client-b' } },
   ],
   versions: [{ content: 'Hello', media: [{ id: 'media' }] }],
+  events: [] as any[],
   _count: { events: 0 },
   ...overrides,
 });
@@ -57,10 +58,12 @@ describe('Creatives service', () => {
   const repository: Record<string, ReturnType<typeof vi.fn>> = {};
   const organization = { getMembers: vi.fn() };
   const notification = { notifyUsers: vi.fn() };
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   const service = new CreativesService(
     repository as any,
     organization as any,
-    notification as any
+    notification as any,
+    activity as any
   );
 
   beforeEach(() => {
@@ -72,6 +75,7 @@ describe('Creatives service', () => {
       getClient: vi.fn().mockResolvedValue({ id: 'client-a' }),
       getChannels: vi.fn().mockResolvedValue([]),
       getMedia: vi.fn().mockResolvedValue([]),
+      getClientLink: vi.fn().mockResolvedValue(null),
       changeStatus: vi.fn().mockResolvedValue(true),
       addVersion: vi.fn().mockResolvedValue(true),
       createCreative: vi.fn().mockResolvedValue({ id: 'creative' }),
@@ -89,6 +93,148 @@ describe('Creatives service', () => {
         member('designer', ['DESIGNER'], ['client-a']),
         member('writer', ['CONTENT_CREATOR'], ['client-b']),
       ]);
+  });
+
+  describe('The page of the client', () => {
+    const link = {
+      id: 'link',
+      organizationId: 'org',
+      customerId: 'client-a',
+      revokedAt: null as Date | null,
+      organization: { name: 'Agency' },
+      customer: { name: 'Client A', deletedAt: null as Date | null },
+    };
+    const event = (type: string, version: number) => ({
+      id: `${type}-${version}`,
+      type,
+      version,
+      createdAt: new Date(),
+    });
+    const creative = (overrides: Record<string, any> = {}) => ({
+      ...row({ status: 'APPROVED', version: 3, channels: [], ...overrides }),
+      versions: [
+        { number: 2, content: 'Second', media: [] as any[] },
+        { number: 3, content: 'Third', media: [{ id: 'm', path: '/a.png' }] },
+      ],
+    });
+    const open = async (overrides?: Record<string, any>) => {
+      repository.getClientCreatives = vi
+        .fn()
+        .mockResolvedValue([creative(overrides)]);
+      return (await service.getClientPage('token')).creatives[0];
+    };
+
+    beforeEach(() => {
+      repository.getClientLinkByToken = vi.fn().mockResolvedValue(link);
+    });
+
+    it('shows what waits for the client, never what the team works on', async () => {
+      expect(await open()).toMatchObject({
+        status: 'waiting',
+        content: 'Third',
+        canAsk: true,
+        media: [{ id: '/a.png', path: '/a.png' }],
+      });
+      // version 3 is not approved by a manager yet
+      expect(
+        await open({
+          status: 'IN_REVIEW',
+          events: [event('CHANGES_REQUESTED', 2)],
+        })
+      ).toMatchObject({ status: 'changes', content: 'Second', canAsk: false });
+      expect(
+        await open({ events: [event('CLIENT_APPROVED', 2)] })
+      ).toMatchObject({ status: 'waiting', content: 'Third' });
+      expect(
+        await open({ events: [event('CLIENT_APPROVED', 3)] })
+      ).toMatchObject({ status: 'approved', canAsk: true });
+      const seen = JSON.stringify(await open({ brief: 'secret' }));
+      expect(seen).not.toContain('secret');
+      expect(seen).not.toContain('designer');
+    });
+
+    it('shows a post scheduled without the client as it goes out', async () => {
+      expect(
+        await open({
+          status: 'SCHEDULED',
+          events: [event('CHANGES_REQUESTED', 2)],
+        })
+      ).toMatchObject({
+        status: 'scheduled',
+        content: 'Third',
+        canAsk: false,
+        notes: [],
+      });
+    });
+
+    it('does not count the approval of another client', async () => {
+      const approved = async (clientId: string) => {
+        repository.getCreative.mockResolvedValue(
+          row({
+            status: 'APPROVED',
+            events: [{ ...event('CLIENT_APPROVED', 3), clientId }],
+          })
+        );
+        return (await service.getCreative(manager, 'creative')).clientApproved;
+      };
+      expect(await approved('client-a')).toBe(true);
+      expect(await approved('client-b')).toBe(false);
+    });
+
+    it('sends the changes back to the team, with the place on the image', async () => {
+      await open();
+      await service.clientRequestChanges('token', 'creative', {
+        version: 3,
+        message: 'Bigger logo',
+        name: 'Asha',
+        mediaIndex: 0,
+        x: 0.5,
+        y: 0.5,
+      });
+      expect(repository.changeStatus).toHaveBeenCalledWith(
+        'org',
+        'creative',
+        { version: 3, statuses: ['APPROVED', 'CHANGES_REQUESTED'] },
+        expect.objectContaining({ status: 'CHANGES_REQUESTED' }),
+        expect.objectContaining({
+          clientName: 'Asha',
+          message: 'Bigger logo',
+          x: 0.5,
+        })
+      );
+      await vi.waitFor(() =>
+        expect(
+          notification.notifyUsers.mock.calls[0][1].map((p: any) => p.id)
+        ).toEqual(['manager', 'other-manager', 'designer'])
+      );
+    });
+
+    it('refuses an old version, a second approval and a link that is off', async () => {
+      await open();
+      const approve = (version: number) =>
+        service.clientApprove('token', 'creative', { version });
+      await expect(approve(2)).rejects.toThrow('in the meantime');
+      await approve(3);
+      await open({ events: [event('CLIENT_APPROVED', 3)] });
+      await expect(approve(3)).rejects.toThrow('in the meantime');
+
+      repository.getClientLinkByToken.mockResolvedValue({
+        ...link,
+        revokedAt: new Date(),
+      });
+      await expect(approve(3)).rejects.toThrow('turned off');
+      expect(await service.getClientPage('token')).toMatchObject({
+        active: false,
+        clientName: null,
+        creatives: [],
+      });
+    });
+
+    it('gives the link to managers only', async () => {
+      await expect(
+        service.getClientLink(designer, 'client-a')
+      ).rejects.toThrow('Only a social media manager');
+    });
   });
 
   it('shows what happened to the post, only on channels of the client', async () => {
@@ -346,6 +492,7 @@ describe('Versions of a creative', () => {
   };
   const none = {} as any;
   const repository = new CreativesRepository(
+    none,
     none,
     none,
     none,

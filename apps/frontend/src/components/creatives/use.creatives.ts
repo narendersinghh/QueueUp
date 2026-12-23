@@ -56,6 +56,8 @@ export interface CreativeSummary {
   content?: string | null;
   media: CreativeMedia[];
   openNotes: number;
+  // the current version, on the page of the client
+  clientApproved: boolean;
 }
 
 export interface CreativeVersion {
@@ -78,7 +80,8 @@ export interface CreativeEvent {
     | 'CHANGES_REQUESTED'
     | 'APPROVED'
     | 'SCHEDULED'
-    | 'REOPENED';
+    | 'REOPENED'
+    | 'CLIENT_APPROVED';
   message?: string | null;
   mediaIndex?: number | null;
   x?: number | null;
@@ -99,6 +102,7 @@ export interface CreativePost {
 
 export interface CreativeDetail extends CreativeSummary {
   postDeleted?: boolean;
+  waitingForClient: boolean;
   posts?: CreativePost[];
   versions: CreativeVersion[];
   events: CreativeEvent[];
@@ -179,6 +183,52 @@ export const useCreativeClients = () => {
     load,
     { revalidateOnFocus: false }
   );
+};
+
+// the page where the client approves, null = there is no link
+export const useCreativeClientLink = (id: string) => {
+  const load = useLoadCreatives();
+  return useSWR<{ token: string | null }>(
+    `/creatives/clients/${id}/link`,
+    load,
+    { revalidateOnFocus: false }
+  );
+};
+
+// what a client sees of a creative, without an account
+export interface ClientCreative {
+  id: string;
+  title: string;
+  version: number;
+  // scheduled = without an answer of the client
+  status: 'waiting' | 'approved' | 'changes' | 'scheduled';
+  scheduled: boolean;
+  canAsk: boolean;
+  publishDate: string | null;
+  answeredAt: string | null;
+  content: string | null;
+  media: CreativeMedia[];
+  channels: { name: string; picture: string | null; identifier: string }[];
+  notes: {
+    id: string;
+    message: string | null;
+    mediaIndex: number | null;
+    x: number | null;
+    y: number | null;
+  }[];
+}
+
+export const useClientPage = (token: string) => {
+  const load = useLoadCreatives();
+  return useSWR<{
+    active: boolean;
+    organizationName: string;
+    clientName: string | null;
+    creatives: ClientCreative[];
+  }>(`/public/creatives-review/${token}`, load, {
+    refreshInterval: 60000,
+    shouldRetryOnError: false,
+  });
 };
 
 export const useCreativePeople = () => {

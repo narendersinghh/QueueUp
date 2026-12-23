@@ -69,6 +69,7 @@ import {
 } from '@gitroom/frontend/components/creatives/creative.timeline';
 import { Caption } from '@gitroom/frontend/components/creatives/creative.caption';
 import { ScheduleCreative } from '@gitroom/frontend/components/creatives/creative.schedule';
+import { useClientLink } from '@gitroom/frontend/components/creatives/client.link';
 import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
 
 // The rarely used actions of a creative
@@ -262,6 +263,7 @@ const NextStep: FC<{
   const save = useCreativeAction();
   const toaster = useToaster();
   const forms = useCreativeForms();
+  const openLink = useClientLink();
   const [approving, setApproving] = useState(false);
   const manager = !user?.creativeOnly;
   const posts = creative.posts || [];
@@ -379,12 +381,33 @@ const NextStep: FC<{
         },
     APPROVED: manager
       ? {
-          title: t('step_approved', 'Approved, ready to post'),
-          hint: t(
-            'step_approved_hint',
-            'The post editor opens with everything filled in.'
+          title: creative.clientApproved
+            ? t('step_client_approved', 'The client approved it, ready to post')
+            : creative.waitingForClient
+            ? t('step_waiting_client', 'Waiting for the client')
+            : t('step_approved', 'Approved, ready to post'),
+          hint: creative.waitingForClient
+            ? t(
+                'step_waiting_client_hint',
+                'It is on the approval page of the client. You can also schedule it without waiting.'
+              )
+            : t(
+                'step_approved_hint',
+                'The post editor opens with everything filled in.'
+              ),
+          buttons: (
+            <>
+              {!!creative.client && !creative.clientApproved && (
+                <Button
+                  secondary={true}
+                  onClick={() => openLink(creative.client!)}
+                >
+                  {t('send_to_client', 'Send to client')}
+                </Button>
+              )}
+              <ScheduleCreative creative={creative} />
+            </>
           ),
-          buttons: <ScheduleCreative creative={creative} />,
         }
       : {
           title: t('step_approved_creative', 'Approved. Well done!'),

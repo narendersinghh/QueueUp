@@ -14,6 +14,7 @@ import {
   ChannelAvatar,
   CreativeEmpty,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
+import { useClientLink } from '@gitroom/frontend/components/creatives/client.link';
 import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
 
 const Channels: FC<{ channels: CreativeChannel[] }> = ({ channels }) => (
@@ -42,6 +43,7 @@ export const CreativesClients: FC<{
   const t = useT();
   const user = useUser();
   const forms = useCreativeForms();
+  const openLink = useClientLink();
   const { data } = useCreativeClients();
   const manager = !user?.creativeOnly;
 
@@ -167,13 +169,24 @@ export const CreativesClients: FC<{
                 ? `${client.open} ${t('in_progress', 'in progress')}`
                 : t('see_creatives', 'See creatives')}
             </button>
-            <Button
-              secondary={true}
-              className={smallButton}
-              onClick={() => forms.submitCreative(onCreated, client.id)}
-            >
-              {t('submit_creative', 'Submit creative')}
-            </Button>
+            <div className="flex flex-wrap gap-[8px]">
+              {manager && (
+                <Button
+                  secondary={true}
+                  className={smallButton}
+                  onClick={() => openLink(client)}
+                >
+                  {t('client_approval_link', 'Approval link')}
+                </Button>
+              )}
+              <Button
+                secondary={true}
+                className={smallButton}
+                onClick={() => forms.submitCreative(onCreated, client.id)}
+              >
+                {t('submit_creative', 'Submit creative')}
+              </Button>
+            </div>
           </div>
         </section>
       ))}

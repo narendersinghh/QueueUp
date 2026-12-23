@@ -247,6 +247,18 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     entityType: 'customer',
     entityId: paramId,
   },
+  'POST /creatives/clients/:id/link': {
+    category: 'settings',
+    action: 'Created client approval page',
+    entityType: 'customer',
+    entityId: paramId,
+  },
+  'DELETE /creatives/clients/:id/link': {
+    category: 'settings',
+    action: 'Turned off client approval page',
+    entityType: 'customer',
+    entityId: paramId,
+  },
   'POST /creatives/:id/versions': creative('Submitted creative version'),
   'POST /creatives/:id/versions/:number/restore': creative(
     'Restored creative version'

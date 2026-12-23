@@ -60,6 +60,7 @@ model Organization {
   reviewLinks         ReviewLink[]
   postReviews         PostReview[]
   creatives           Creative[]
+  creativeClientLinks CreativeClientLink[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -422,6 +423,7 @@ model Customer {
   about        String?
   brandNotes   String?
   creatives    Creative[]
+  creativeLinks CreativeClientLink[]
   media        Media[]
 
   @@unique([orgId, name, deletedAt])
@@ -1081,12 +1083,31 @@ model CreativeEvent {
   mediaIndex  Int?
   x           Float?
   y           Float?
-  createdById String
+  // null = the client, on the page of a CreativeClientLink
+  createdById String?
+  clientId    String?
+  clientName  String?
   createdAt   DateTime          @default(now())
   resolvedAt  DateTime?
   creative    Creative          @relation(fields: [creativeId], references: [id], onDelete: Cascade)
 
   @@index([creativeId, createdAt])
+}
+
+// The page (/review/creatives/:token) where a client approves the creatives a
+// manager approved before, without an account
+model CreativeClientLink {
+  id             String       @id @default(uuid())
+  organizationId String
+  customerId     String
+  token          String       @unique
+  createdById    String
+  createdAt      DateTime     @default(now())
+  revokedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, customerId])
 }
 
 enum TeamRole {
@@ -1110,6 +1131,7 @@ enum CreativeEventType {
   APPROVED
   SCHEDULED
   REOPENED
+  CLIENT_APPROVED
 }
 
 enum PostReviewStatus {

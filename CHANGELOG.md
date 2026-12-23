@@ -4,6 +4,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Clients approve creatives on their own page, without an account:** one link per client (*Creatives → Clients → Approval link*) shows every creative a manager approved for them. The client approves it or asks for changes, also with a click on a spot of the image. The answer goes straight to the creative, the team is notified, and the link can be turned off at any time.
 - **PDFs:** upload one in Creatives, the post editor, Media or the Agent, review it page by page and post it on LinkedIn as a document, with its own title. The other platforms refuse a PDF with a clear message before anything is scheduled. **Servers that use their own nginx configuration for `/uploads/`** need the new `.pdf` block of `var/docker/nginx.conf` to show PDFs inside the app.
 - **X: check connection** in the channel's menu, without a public test post. X charges about $0.01 for it, so it only runs when you click it, never daily.
 - **X credits:** the balance is read with the login of a connected X channel when only the OAuth 2.0 keys are set (X doesn't say whose balance that is for a login of someone else than the app's owner, so compare it once with console.x.com); `X_BEARER_TOKEN` is listed as an optional key with the steps to get it. It is checked every day (every hour while it is low): the instance admins get an email and a notification below a limit set in Setup check ($5 at first) and again at $0. Scheduling a post to X without credits asks first.

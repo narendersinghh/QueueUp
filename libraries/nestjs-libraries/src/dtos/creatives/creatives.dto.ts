@@ -228,6 +228,26 @@ export class ApproveCreativeDto {
   message?: string;
 }
 
+// The client's page, the name is what the client typed
+export class ClientApproveDto {
+  @IsInt()
+  version: number;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+}
+
+export class ClientChangesDto extends CreativeChangesDto {
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+}
+
 export class CreativeScheduledDto {
   @IsString()
   @IsNotEmpty()

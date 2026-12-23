@@ -74,6 +74,21 @@ const creativeSelect = {
       media: true,
     },
   },
+  // the last answer of the client
+  events: {
+    where: {
+      clientId: { not: null as string | null },
+    },
+    orderBy: {
+      createdAt: 'desc' as const,
+    },
+    take: 1,
+    select: {
+      clientId: true,
+      type: true,
+      version: true,
+    },
+  },
   _count: {
     select: {
       events: {
@@ -108,6 +123,7 @@ export class CreativesRepository {
     private _creative: PrismaRepository<'creative'>,
     private _creativeVersion: PrismaRepository<'creativeVersion'>,
     private _creativeEvent: PrismaRepository<'creativeEvent'>,
+    private _creativeClientLink: PrismaRepository<'creativeClientLink'>,
     private _customer: PrismaRepository<'customer'>,
     private _integration: PrismaRepository<'integration'>,
     private _media: PrismaRepository<'media'>,
@@ -270,6 +286,7 @@ export class CreativesRepository {
         x: true,
         y: true,
         createdById: true,
+        clientName: true,
         createdAt: true,
         resolvedAt: true,
       },
@@ -389,6 +406,167 @@ export class CreativesRepository {
       },
       data,
       select: clientSelect,
+    });
+  }
+
+  getClientLink(orgId: string, customerId: string) {
+    return this._creativeClientLink.model.creativeClientLink.findFirst({
+      where: {
+        organizationId: orgId,
+        customerId,
+        revokedAt: null,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+      select: {
+        token: true,
+      },
+    });
+  }
+
+  createClientLink(
+    orgId: string,
+    customerId: string,
+    userId: string,
+    token: string
+  ) {
+    return this._creativeClientLink.model.creativeClientLink.create({
+      data: {
+        organizationId: orgId,
+        customerId,
+        createdById: userId,
+        token,
+      },
+      select: {
+        token: true,
+      },
+    });
+  }
+
+  revokeClientLink(orgId: string, customerId: string) {
+    return this._creativeClientLink.model.creativeClientLink.updateMany({
+      where: {
+        organizationId: orgId,
+        customerId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+
+  getClientLinkByToken(token: string) {
+    return this._creativeClientLink.model.creativeClientLink.findUnique({
+      where: {
+        token,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        customerId: true,
+        revokedAt: true,
+        organization: {
+          select: {
+            name: true,
+          },
+        },
+        customer: {
+          select: {
+            name: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+  }
+
+  // what a client can see: approved by a manager, or answered by the client
+  async getClientCreatives(orgId: string, customerId: string, id?: string) {
+    const [approved, answered] = await Promise.all([
+      this.findClientCreatives(orgId, customerId, { id, status: 'APPROVED' }),
+      this.findClientCreatives(
+        orgId,
+        customerId,
+        {
+          id,
+          status: { not: 'APPROVED' },
+          events: { some: { clientId: customerId } },
+        },
+        // the history is cut off, what waits for an answer never is
+        50
+      ),
+    ]);
+    return [...approved, ...answered];
+  }
+
+  private findClientCreatives(
+    orgId: string,
+    customerId: string,
+    where: Prisma.CreativeWhereInput,
+    take?: number
+  ) {
+    return this._creative.model.creative.findMany({
+      where: {
+        ...where,
+        organizationId: orgId,
+        customerId,
+        deletedAt: null,
+        filesRemovedAt: null,
+      },
+      orderBy: {
+        updatedAt: 'desc',
+      },
+      take,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        version: true,
+        publishDate: true,
+        createdById: true,
+        assigneeIds: true,
+        channels: {
+          where: {
+            integration: {
+              deletedAt: null,
+              customerId,
+            },
+          },
+          select: {
+            integration: {
+              select: channelSelect,
+            },
+          },
+        },
+        versions: {
+          select: {
+            number: true,
+            content: true,
+            media: true,
+          },
+        },
+        events: {
+          // not the answers of another client it was made for before
+          where: {
+            clientId: customerId,
+          },
+          orderBy: {
+            createdAt: 'asc',
+          },
+          select: {
+            id: true,
+            type: true,
+            version: true,
+            message: true,
+            mediaIndex: true,
+            x: true,
+            y: true,
+            createdAt: true,
+          },
+        },
+      },
     });
   }
 
@@ -782,6 +960,24 @@ export class CreativesRepository {
         data,
       });
       if (!count) {
+        return false;
+      }
+
+      // two people of the client at once: the second waited for the row
+      if (
+        event.type === 'CLIENT_APPROVED' &&
+        (await tx.creativeEvent.findFirst({
+          where: {
+            creativeId: id,
+            version: from.version,
+            type: event.type,
+            clientId: event.clientId,
+          },
+          select: {
+            id: true,
+          },
+        }))
+      ) {
         return false;
       }
 

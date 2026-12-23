@@ -8,8 +8,12 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { RealIP } from 'nestjs-real-ip';
+import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
 import {
   CreativeViewer,
   GetCreativeViewer,
@@ -17,6 +21,8 @@ import {
 import { CreativesService } from '@gitroom/nestjs-libraries/database/prisma/creatives/creatives.service';
 import {
   ApproveCreativeDto,
+  ClientApproveDto,
+  ClientChangesDto,
   CreateCreativeDto,
   CreativeChangesDto,
   CreativeClientDto,
@@ -65,6 +71,31 @@ export class CreativesController {
     @Body() body: CreativeClientDto
   ) {
     return this._creativesService.updateClient(viewer, id, body);
+  }
+
+  // the link to the page where the client approves
+  @Get('/clients/:id/link')
+  getClientLink(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string
+  ) {
+    return this._creativesService.getClientLink(viewer, id);
+  }
+
+  @Post('/clients/:id/link')
+  createClientLink(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string
+  ) {
+    return this._creativesService.createClientLink(viewer, id);
+  }
+
+  @Delete('/clients/:id/link')
+  revokeClientLink(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string
+  ) {
+    return this._creativesService.revokeClientLink(viewer, id);
   }
 
   // the files of a creative are deleted some time after its last change
@@ -186,5 +217,43 @@ export class CreativesController {
   @Post('/:id/reopen')
   reopen(@GetCreativeViewer() viewer: CreativeViewer, @Param('id') id: string) {
     return this._creativesService.reopen(viewer, id);
+  }
+}
+
+// The client's page (/review/creatives/:token), opened without an account
+@ApiTags('Creatives')
+@Controller('/public/creatives-review')
+export class PublicCreativesController {
+  constructor(private _creativesService: CreativesService) {}
+
+  @Get('/:token')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 120, ttl: 600000 } })
+  getClientPage(@Param('token') token: string) {
+    return this._creativesService.getClientPage(token);
+  }
+
+  @Post('/:token/:id/approve')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 60, ttl: 600000 } })
+  approve(
+    @Param('token') token: string,
+    @Param('id') id: string,
+    @Body() body: ClientApproveDto,
+    @RealIP() ip: string
+  ) {
+    return this._creativesService.clientApprove(token, id, body, ip);
+  }
+
+  @Post('/:token/:id/changes')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 60, ttl: 600000 } })
+  requestChanges(
+    @Param('token') token: string,
+    @Param('id') id: string,
+    @Body() body: ClientChangesDto,
+    @RealIP() ip: string
+  ) {
+    return this._creativesService.clientRequestChanges(token, id, body, ip);
   }
 }

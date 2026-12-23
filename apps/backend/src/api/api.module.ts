@@ -74,7 +74,10 @@ import {
   PublicReviewLinksController,
   ReviewLinksController,
 } from '@gitroom/backend/api/routes/review.links.controller';
-import { CreativesController } from '@gitroom/backend/api/routes/creatives.controller';
+import {
+  CreativesController,
+  PublicCreativesController,
+} from '@gitroom/backend/api/routes/creatives.controller';
 import { ReportsController } from '@gitroom/backend/api/routes/reports.controller';
 
 const authenticatedController = [
@@ -130,6 +133,7 @@ const authenticatedController = [
         PublicLogsController,
         PublicLegalController,
         PublicReviewLinksController,
+        PublicCreativesController,
         OAuthController,
         MediaWidgetController,
         ClippingWidgetController,

@@ -243,6 +243,17 @@ The templates are a starting point, not legal advice: read them and change what 
 - The page shows the post text, media, channel names and pictures. It does not show tokens or internal ids.
 - Every link created or revoked, and every client decision, is in the activity log.
 
+### Approval page for creatives
+
+Creatives have a page of their own for the client, before anything is scheduled. Open **Creatives → Clients → Approval link** (or **Send to client** on an approved creative), create the link once and send it to the client. No account is needed.
+
+1. A creative appears on the page once a social media manager approved it. New ones appear by themselves, the link stays the same.
+2. The client clicks **Approve**, or **Request changes** and says what should change. They can also click a spot on an image to leave the note there.
+3. Changes go back to the designer with the note, and the page keeps showing the version the client answered. The next version appears once a manager approved it.
+4. Managers and the people who made it are notified. The creative shows *Approved by the client* and the timeline has the name the client typed.
+
+A manager can schedule without waiting for the client. The page shows the title, caption, files, planned date and channel names of that client only, never the brief, the notes of the team or earlier versions. **Turn off** in the same dialog closes the link at once; a new link has another address. Only managers can create or turn off a link.
+
 ## 11. CSV import and export
 
 **Import CSV** (under Create Post) schedules many posts at once.
