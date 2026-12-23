@@ -67,7 +67,7 @@ export const AddProviderButton: FC<{
     <div className="flex flex-1 group-[.sidebar]:flex-col gap-[6px]">
       <button
         type="button"
-        className="flex-1 group-[.sidebar]:w-full group-[.sidebar]:flex-none h-[34px] mobile:h-[40px] group-[.sidebar]:h-[40px] px-[12px] group-[.sidebar]:px-0 text-btnText bg-btnSimple border border-newBorder hover:bg-boxHover justify-center items-center flex rounded-[8px] gap-[7px] text-[13px] font-[500] transition-colors"
+        className="flex-1 group-[.sidebar]:w-full group-[.sidebar]:flex-none h-[34px] mobile:h-[40px] group-[.sidebar]:h-[40px] px-[12px] group-[.sidebar]:px-0 text-btnText bg-btnSimple border border-btnBorder hover:bg-btnHover justify-center items-center flex rounded-[8px] gap-[7px] text-[13px] font-[500] transition-colors"
         onClick={add}
       >
         <div>
@@ -100,7 +100,7 @@ export const AddProviderButton: FC<{
         )}
         type="button"
         aria-label={t('invite_link', 'Send Invite Link to a customer to add channel')}
-        className="group-[.sidebar]:hidden h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] text-textItemBlur hover:text-newTextColor bg-btnSimple border border-newBorder hover:bg-boxHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
+        className="group-[.sidebar]:hidden h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] text-textItemBlur hover:text-newTextColor bg-btnSimple border border-btnBorder hover:bg-btnHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -799,7 +799,7 @@ export const AddProviderComponent: FC<{
             id="add-channel-customer"
             value={customer}
             onChange={(e) => setCustomerId(e.target.value)}
-            className="bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full"
+            className="bg-newBgColorInner h-[42px] border-btnBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full"
           >
             <option value="">
               {t('add_channel_no_customer', 'No client')}
@@ -874,8 +874,10 @@ export const AddProviderComponent: FC<{
                     isMobile
                       ? 'flex-row h-[72px] p-[16px]'
                       : 'flex-col p-[10px] h-[120px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                    'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer',
-                    notSetUp && 'border border-dashed border-newBorder'
+                    'w-full text-[14px] rounded-[8px] text-textColor relative items-center flex gap-[10px] cursor-pointer',
+                    notSetUp
+                      ? 'bg-newTableHeader border border-dashed border-newBorder'
+                      : 'bg-btnSimple border border-btnBorder hover:bg-btnHover'
                   )}
                 >
                   {!props.invite &&

@@ -233,6 +233,9 @@ export class OAuthRepository {
       where: {
         accessToken: encryptedToken,
         revokedAt: null,
+        organization: {
+          deletedAt: null,
+        },
       },
       include: {
         oauthApp: {
@@ -278,10 +281,16 @@ export class OAuthRepository {
         revokedAt: null,
         accessToken: { not: null },
       },
-      include: {
+      select: {
+        id: true,
+        createdAt: true,
         oauthApp: {
-          include: {
-            picture: true,
+          select: {
+            name: true,
+            description: true,
+            picture: {
+              select: { path: true },
+            },
           },
         },
       },

@@ -38,7 +38,10 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useAskBeforeClose,
+  useModals,
+} from '@gitroom/frontend/components/layout/new-modal';
 import { capitalize, sortBy, uniqBy } from 'lodash';
 import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
@@ -76,6 +79,39 @@ import {
   useMediaSettingsValues,
 } from '@gitroom/frontend/components/new-launch/media.settings.section';
 
+// what closing the editor would lose
+const editorValues = () => {
+  const {
+    global,
+    internal,
+    selectedIntegrations,
+    date,
+    channelDates,
+    tags,
+    repeater,
+  } = useLaunchStore.getState();
+  const values = (list: typeof global) =>
+    list.map(({ content, delay, media }) => [
+      content === '<p></p>' ? '' : content,
+      delay,
+      (media || []).map((p: any) => [
+        p.path,
+        p.alt || '',
+        p.thumbnail || '',
+        p.thumbnailTimestamp || 0,
+      ]),
+    ]);
+  return JSON.stringify([
+    values(global),
+    internal.map((p) => [p.integration.id, values(p.integrationValue)]),
+    selectedIntegrations.map((p) => p.integration.id).sort(),
+    date,
+    channelDates,
+    tags,
+    repeater,
+  ]);
+};
+
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
   const fetch = useFetch();
@@ -88,6 +124,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   // a selected channel's settings have a location field (data-setting): the
   // "Add location" shortcut opens the settings at it
   const [hasLocation, setHasLocation] = useState(false);
+  // the post before the first click or key in the editor, what was filled in
+  // when it opened is not a change
+  const untouched = useRef<string>(undefined);
+  const settingsTouched = useRef(false);
+  const keepUntouched = useCallback(() => {
+    untouched.current ??= editorValues();
+  }, []);
   useEffect(() => {
     const settings = document.getElementById('social-settings');
     if (!settings) {
@@ -98,7 +141,17 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     check();
     const observer = new MutationObserver(check);
     observer.observe(settings, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    // the forms of the channels are put in here from outside of this component
+    const touched = () => {
+      settingsTouched.current = true;
+    };
+    settings.addEventListener('input', touched);
+    settings.addEventListener('click', touched);
+    return () => {
+      observer.disconnect();
+      settings.removeEventListener('input', touched);
+      settings.removeEventListener('click', touched);
+    };
   }, []);
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
   const [mobileSheet, setMobileSheet] = useState<
@@ -273,22 +326,23 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [selectedIntegrations]
   );
 
+  const unsaved = useCallback(
+    () =>
+      !!props.unsaved ||
+      settingsTouched.current ||
+      (!!untouched.current && untouched.current !== editorValues()),
+    [props.unsaved]
+  );
+  // Escape
+  useAskBeforeClose(unsaved);
+
   const askClose = useCallback(async () => {
     if (!activateExitButton || dummy) {
       return;
     }
 
-    // a new post with nothing in it has nothing to lose
-    const { global } = useLaunchStore.getState();
-    const empty =
-      !existingData.integration &&
-      !selectedIntegrations.length &&
-      global.every(
-        (p) => !p.media?.length && !p.content.replace(/<[^>]*>/g, '').trim()
-      );
-
     if (
-      empty ||
+      !unsaved() ||
       (await deleteDialog(
         t(
           'close_editor_question',
@@ -306,7 +360,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
       modal.closeAll();
     }
-  }, [activateExitButton, dummy, existingData, selectedIntegrations, customClose, t]);
+  }, [activateExitButton, dummy, unsaved, customClose, t]);
 
   const deletePost = useCallback(async () => {
     const deleteGroup = (group: string) =>
@@ -1169,7 +1223,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   );
 
   return (
-    <div className="w-full h-full flex-1 p-[40px] mobile:p-0 mobile:h-auto mobile:min-h-full flex relative">
+    <div
+      onPointerDownCapture={keepUntouched}
+      onKeyDownCapture={keepUntouched}
+      onDragEnterCapture={keepUntouched}
+      className="w-full h-full flex-1 p-[40px] mobile:p-0 mobile:h-auto mobile:min-h-full flex relative"
+    >
       <div className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[16px] mobile:rounded-none flex-col">
         <MobileTopBar
           onBack={askClose}
@@ -1272,7 +1331,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                         <button
                           type="button"
                           onClick={openLocation}
-                          className="mobile:hidden self-start shrink-0 h-[32px] px-[10px] rounded-[8px] border border-newBorder bg-newBgColorInner hover:bg-boxHover text-[13px] font-[500] text-newTextColor flex items-center gap-[6px] transition-colors"
+                          className="mobile:hidden self-start shrink-0 h-[32px] px-[10px] rounded-[8px] border border-btnBorder bg-btnSimple hover:bg-btnHover text-[13px] font-[500] text-newTextColor flex items-center gap-[6px] transition-colors"
                         >
                           <svg
                             width="14"
@@ -1296,7 +1355,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                         <>
                           <div
                             onClick={() => setMobileSheet('channels')}
-                            className="hidden mobile:flex shrink-0 w-[44px] h-[44px] rounded-[8px] bg-btnSimple justify-center items-center cursor-pointer"
+                            className="hidden mobile:flex shrink-0 w-[44px] h-[44px] rounded-[8px] border border-btnBorder bg-btnSimple justify-center items-center cursor-pointer"
                           >
                             <PlusIcon size={24} />
                           </div>
@@ -1354,7 +1413,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       {...clickable(() => setShowSettings(!showSettings))}
                       aria-expanded={showSettings}
                       className={clsx(
-                        'bg-newBgColorInner border border-newBorder rounded-[10px] flex items-center gap-[8px] cursor-pointer h-[44px] px-[12px] transition-colors hover:bg-boxHover mobile:hidden',
+                        'bg-btnSimple border border-btnBorder rounded-[10px] flex items-center gap-[8px] cursor-pointer h-[44px] px-[12px] transition-colors hover:bg-btnHover mobile:hidden',
                         showSettings ? '!rounded-b-none' : ''
                       )}
                     >
@@ -1460,7 +1519,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   selectedIntegrations.length === 0 || loading || locked
                 }
                 onClick={schedule('draft')}
-                className="relative cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 px-[16px] h-[40px] border border-newBorder bg-btnSimple hover:bg-boxHover transition-colors justify-center items-center flex rounded-[10px] text-[14px] font-[600]"
+                className="relative cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 px-[16px] h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover transition-colors justify-center items-center flex rounded-[10px] text-[14px] font-[600]"
               >
                 {loading && (
                   <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">

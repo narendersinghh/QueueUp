@@ -97,6 +97,11 @@ export class ErrorLogRepository {
           deletedAt: null,
         },
       },
+      orderBy: {
+        organization: {
+          createdAt: 'asc',
+        },
+      },
       select: {
         organizationId: true,
       },

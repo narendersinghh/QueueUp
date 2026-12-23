@@ -432,7 +432,7 @@ export const ErrorLog: FC = () => {
           aria-label={t('logs_source', 'Source')}
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          className={clsx(inputClass, 'mobile:flex-1')}
+          className={clsx(inputClass, 'mobile:flex-1 !border-btnBorder focus:!border-btnPrimary')}
         >
           <option value="">{t('logs_all_sources', 'All sources')}</option>
           {ERROR_SOURCES.map((value) => (
@@ -445,7 +445,7 @@ export const ErrorLog: FC = () => {
           aria-label={t('logs_level', 'Level')}
           value={level}
           onChange={(e) => setLevel(e.target.value)}
-          className={clsx(inputClass, 'mobile:flex-1')}
+          className={clsx(inputClass, 'mobile:flex-1 !border-btnBorder focus:!border-btnPrimary')}
         >
           <option value="">{t('logs_all_levels', 'All levels')}</option>
           <option value="error">{t('logs_level_error', 'Error')}</option>
@@ -682,8 +682,8 @@ const SummaryStat: FC<{
       'flex items-center gap-[10px] h-[44px] px-[14px] rounded-[10px] border transition-colors',
       focusRing,
       active
-        ? 'border-newTableTextFocused bg-boxHover'
-        : 'border-newTableBorder hover:bg-boxHover'
+        ? 'border-newTableTextFocused bg-boxFocused'
+        : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
     )}
   >
     <span

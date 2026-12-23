@@ -1,9 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpException,
+  Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -30,6 +33,8 @@ import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/us
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
+import { OrganizationNameDto } from '@gitroom/nestjs-libraries/dtos/organizations/organization.name.dto';
+import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
@@ -50,8 +55,19 @@ export class UsersController {
     private _authService: AuthService,
     private _orgService: OrganizationService,
     private _userService: UsersService,
-    private _trackService: TrackService
+    private _trackService: TrackService,
+    private _instanceSettingsService: InstanceSettingsService
   ) {}
+
+  // not HttpForbiddenException: it answers 401 and signs the user out
+  private async assertInstanceAdmin(user: User) {
+    if (!(await this._instanceSettingsService.canManageInstance(user))) {
+      throw new HttpException(
+        'Only the instance admin can add or delete workspaces',
+        403
+      );
+    }
+  }
 
   @Get('/chatbase-token')
   async getChatbaseToken(
@@ -97,8 +113,14 @@ export class UsersController {
 
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
+    const viewedBy = req.viewedBy?.name || null;
+    // @ts-ignore
     return {
       ...user,
+      // where and how they sign in is not for who views the app as them
+      ...(viewedBy
+        ? { ip: null, agent: null, account: null, providerId: null }
+        : {}),
       orgId: organization.id,
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
@@ -117,6 +139,7 @@ export class UsersController {
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
+      viewedBy,
       isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
         ? false
         : organization?.isTrailing,
@@ -174,6 +197,44 @@ export class UsersController {
     if (process.env.NOT_SECURED) {
       response.header('impersonate', id);
     }
+  }
+
+  // The app as a member of the own workspace sees it, without an id the own
+  // view again
+  @Post('/view-as')
+  async viewAs(
+    @GetOrgFromRequest() organization: Organization,
+    @Body('id') id: string | null,
+    @Req() req: Request,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    if (id) {
+      const member =
+        !req.cookies.impersonate &&
+        !req.headers.impersonate &&
+        (await this._orgService.getMemberToView(organization, id));
+      if (
+        !member ||
+        (await this._instanceSettingsService.canManageInstance(member.user))
+      ) {
+        throw new HttpException('You cannot view the app as this person', 403);
+      }
+    }
+
+    // a session cookie: closing the browser ends it too
+    response.cookie('viewas', id || '', {
+      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      ...(!process.env.NOT_SECURED
+        ? {
+            secure: true,
+            httpOnly: true,
+            sameSite: 'none',
+          }
+        : {}),
+      ...(id ? {} : { maxAge: -1, expires: new Date(0) }),
+    });
+
+    return { id: id || null };
   }
 
   @Post('/switch')
@@ -253,7 +314,7 @@ export class UsersController {
   @Post('/api-key/rotate')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async rotateApiKey(@GetOrgFromRequest() organization: Organization) {
-    return this._orgService.updateApiKey(organization.id);
+    return this._orgService.rotateApiKey(organization);
   }
 
   @Get('/subscription')
@@ -301,15 +362,62 @@ export class UsersController {
   }
 
   @Get('/organizations')
-  async getOrgs(@GetUserFromRequest() user: User) {
-    return (await this._orgService.getOrgsByUserId(user.id))
-      .filter((f) => !f.users[0].disabled)
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        users: p.users,
-        subscription: p.subscription,
-      }));
+  async getOrgs(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() organization: Organization,
+    @Req() req: Request
+  ) {
+    const workspaces = await this._orgService.getWorkspaces(user.id);
+    // the other workspaces of a person are not for who views the app as them
+    // @ts-ignore
+    return req.viewedBy
+      ? workspaces.filter((p) => p.id === organization.id)
+      : workspaces;
+  }
+
+  @Post('/organizations')
+  async createOrg(
+    @GetUserFromRequest() user: User,
+    @Body() body: OrganizationNameDto,
+    @Req() req: Request
+  ) {
+    await this.assertInstanceAdmin(user);
+    // it would belong to the impersonated user
+    if (req.cookies.impersonate || req.headers.impersonate) {
+      throw new HttpException(
+        'You cannot add a workspace while impersonating',
+        400
+      );
+    }
+
+    return this._orgService.createOrganization(user.id, body.name);
+  }
+
+  @Put('/organizations/current')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async renameOrg(
+    @GetOrgFromRequest() organization: Organization,
+    @Body() body: OrganizationNameDto
+  ) {
+    return this._orgService.renameOrganization(organization, body.name);
+  }
+
+  @Delete('/organizations/:id')
+  async deleteOrg(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() organization: Organization,
+    @Param('id') id: string,
+    @Req() req: Request
+  ) {
+    await this.assertInstanceAdmin(user);
+    if (req.cookies.impersonate || req.headers.impersonate) {
+      throw new HttpException(
+        'You cannot delete a workspace while impersonating',
+        400
+      );
+    }
+
+    return this._orgService.deleteOrganization(user.id, organization.id, id);
   }
 
   @Post('/change-org')
@@ -398,6 +506,19 @@ export class UsersController {
     });
 
     response.cookie('showorg', '', {
+      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      ...(!process.env.NOT_SECURED
+        ? {
+            secure: true,
+            httpOnly: true,
+            sameSite: 'none',
+          }
+        : {}),
+      maxAge: -1,
+      expires: new Date(0),
+    });
+
+    response.cookie('viewas', '', {
       domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {

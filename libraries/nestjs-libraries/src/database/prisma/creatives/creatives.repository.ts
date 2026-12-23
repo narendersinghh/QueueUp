@@ -492,6 +492,7 @@ export class CreativesRepository {
     return this._creativeClientLink.model.creativeClientLink.findUnique({
       where: {
         token,
+        organization: { deletedAt: null },
       },
       select: {
         id: true,
@@ -706,6 +707,7 @@ export class CreativesRepository {
     return this._creative.model.creative.findMany({
       where: {
         deletedAt: null,
+        organization: { deletedAt: null },
         status: { in: ['REQUESTED', 'IN_REVIEW', 'CHANGES_REQUESTED'] },
         dueDate: { gte: from, lte: to },
         ...(after ? { id: { gt: after } } : {}),

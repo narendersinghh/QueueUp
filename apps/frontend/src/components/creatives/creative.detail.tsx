@@ -497,7 +497,7 @@ const NextStep: FC<{
       buttons: manager && (
         <Link
           href="/launches"
-          className="h-[40px] px-[18px] rounded-[10px] border border-newBorder bg-btnSimple hover:bg-boxHover flex items-center justify-center text-[14px] font-[600] text-newTextColor"
+          className="h-[40px] px-[18px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex items-center justify-center text-[14px] font-[600] text-newTextColor"
         >
           {t('open_calendar', 'Open calendar')}
         </Link>
@@ -571,7 +571,7 @@ const BrandKit: FC<{ brand: ClientBrand }> = ({ brand }) => {
           rel="noreferrer"
           title={t('download_logo', 'Download the logo')}
           aria-label={t('download_logo', 'Download the logo')}
-          className="h-[36px] px-[8px] rounded-[10px] border border-newBorder hover:bg-boxHover flex items-center gap-[6px] text-textItemBlur"
+          className="h-[36px] px-[8px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex items-center gap-[6px] text-textItemBlur"
         >
           <img
             src={mediaDirectory.set(brand.logo.path)}
@@ -590,7 +590,7 @@ const BrandKit: FC<{ brand: ClientBrand }> = ({ brand }) => {
             copy(color);
             toaster.show(t('copied', 'Copied'));
           }}
-          className="h-[36px] px-[8px] rounded-[10px] border border-newBorder hover:bg-boxHover flex items-center gap-[6px] uppercase tabular-nums"
+          className="h-[36px] px-[8px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex items-center gap-[6px] uppercase tabular-nums"
         >
           <span
             style={{ backgroundColor: color }}

@@ -181,6 +181,90 @@ export class OrganizationService {
     return this._organizationRepository.updateApiKey(orgId);
   }
 
+  rotateApiKey(org: Organization) {
+    this.assertAdmin(org, 'Only an admin can replace the API key');
+    return this.updateApiKey(org.id);
+  }
+
+  // Only the super admin of the workspace, and never someone with the same
+  // rights: viewing as a person can take rights away, not give any
+  async getMemberToView(org: Organization, id: string) {
+    // @ts-ignore
+    if (org.users[0].role !== 'SUPERADMIN' || typeof id !== 'string') {
+      return null;
+    }
+    return this._organizationRepository.getMemberToView(org.id, id);
+  }
+
+  createOrganization(userId: string, name: string) {
+    return this._organizationRepository.createOrganization(userId, name);
+  }
+
+  renameOrganization(org: Organization, name: string) {
+    this.assertAdmin(org, 'Only an admin can rename the workspace');
+    return this._organizationRepository.renameOrganization(org.id, name);
+  }
+
+  // The workspaces of someone. The admins also see how many channels it has,
+  // it can only be deleted without any
+  async getWorkspaces(userId: string) {
+    const orgs = (await this.getOrgsByUserId(userId)).filter(
+      (f) => !f.users[0].disabled
+    );
+    const counts = await this._organizationRepository.countChannels(
+      orgs.filter((p) => p.users[0].role !== 'USER').map((p) => p.id)
+    );
+    return orgs.map((p) => {
+      const count = counts.find((c) => c.id === p.id);
+      return {
+        id: p.id,
+        name: p.name,
+        users: p.users,
+        subscription: p.subscription,
+        ...(count ? { channels: count._count.Integration } : {}),
+      };
+    });
+  }
+
+  async deleteOrganization(userId: string, currentOrgId: string, id: string) {
+    const org = (await this.getOrgsByUserId(userId)).find((p) => p.id === id);
+    if (!org) {
+      throw new HttpException('Workspace not found', 400);
+    }
+    if (org.users[0].role !== 'SUPERADMIN') {
+      throw new HttpException('Only the owner can delete the workspace', 400);
+    }
+    if (id === currentOrgId) {
+      throw new HttpException(
+        'This workspace is open. Switch to another one first, then delete it',
+        400
+      );
+    }
+    // its owner can manage the server, see canManageInstance
+    if ((await this._organizationRepository.getOldestOrganization())?.id === id) {
+      throw new HttpException(
+        'The first workspace of this server cannot be deleted',
+        400
+      );
+    }
+    const [count] = await this._organizationRepository.countChannels([id]);
+    if (count._count.Integration) {
+      throw new HttpException(
+        'This workspace still has channels. Open it and remove its channels first',
+        400
+      );
+    }
+    if (process.env.STRIPE_PUBLISHABLE_KEY && org.subscription) {
+      throw new HttpException(
+        'This workspace still has a plan. Open it and cancel the plan first',
+        400
+      );
+    }
+
+    await this._organizationRepository.deleteOrganization(id);
+    return { id };
+  }
+
   getTeam(orgId: string) {
     return this._organizationRepository.getTeam(orgId);
   }
@@ -198,10 +282,13 @@ export class OrganizationService {
   }
 
   // checked here, without billing the policies let every member through
-  private assertAdmin(org: Organization) {
+  private assertAdmin(
+    org: Organization,
+    message = 'Only an admin can manage the team'
+  ) {
     // @ts-ignore
     if (org.users[0].role === 'USER') {
-      throw new HttpException('Only an admin can manage the team', 403);
+      throw new HttpException(message, 403);
     }
   }
 

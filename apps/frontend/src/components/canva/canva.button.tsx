@@ -282,7 +282,7 @@ const UseDesign: FC<{
                 'flex flex-col gap-[2px] text-start px-[12px] py-[10px] rounded-[10px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
                 p === format
                   ? 'border-btnPrimary bg-boxFocused'
-                  : 'border-newBorder hover:bg-boxHover'
+                  : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
               )}
             >
               <span className="text-[14px] leading-[20px] font-[500] text-newTextColor">
@@ -363,7 +363,7 @@ const NewDesign: FC<{
             disabled={!!creating}
             onClick={create(size)}
             className={clsx(
-              'flex items-center gap-[10px] mobile:flex-col mobile:gap-[6px] text-start mobile:!text-center px-[12px] mobile:px-[6px] py-[10px] rounded-[10px] border border-newBorder hover:bg-boxHover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+              'flex items-center gap-[10px] mobile:flex-col mobile:gap-[6px] text-start mobile:!text-center px-[12px] mobile:px-[6px] py-[10px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
               creating && 'opacity-50',
               creating === size && 'animate-pulse'
             )}

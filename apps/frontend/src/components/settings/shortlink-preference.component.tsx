@@ -8,6 +8,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
+  SettingsHeader,
   SettingsRow,
   SettingsSection,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -76,56 +77,70 @@ const ShortlinkPreferenceComponent = () => {
     [data, mutate, toaster, t]
   );
 
+  const header = (
+    <SettingsHeader
+      title={t('short_links', 'Short links')}
+      description={t(
+        'short_links_description',
+        'QueueUp can replace the long links in your posts with short ones. A short link takes less space and counts how many people clicked it.'
+      )}
+    />
+  );
+
   if (isLoading) {
     return (
-      <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
-        <div className="py-[16px] flex items-center justify-between gap-[24px]" aria-busy="true">
-          <div className="flex flex-col gap-[6px] flex-1">
-            <div className="h-[12px] w-[30%] rounded-[6px] bg-newBgLineColor animate-pulse" />
-            <div className="h-[10px] w-[55%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+      <div className="flex flex-col gap-[16px]">
+        {header}
+        <SettingsSection>
+          <div
+            className="py-[16px] flex items-center justify-between gap-[24px]"
+            aria-busy="true"
+          >
+            <div className="flex flex-col gap-[6px] flex-1">
+              <div className="h-[12px] w-[30%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+              <div className="h-[10px] w-[55%] rounded-[6px] bg-newBgLineColor animate-pulse" />
+            </div>
+            <div className="w-[220px] h-[40px] rounded-[10px] bg-newBgLineColor animate-pulse" />
           </div>
-          <div className="w-[220px] h-[40px] rounded-[10px] bg-newBgLineColor animate-pulse" />
-        </div>
-      </SettingsSection>
+        </SettingsSection>
+      </div>
     );
   }
 
   return (
-    <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
-      <SettingsRow
-        label={t('shortlink_preference', 'Shortlink Preference')}
-        description={t(
-          'shortlink_preference_description',
-          'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
-        )}
-        htmlFor="settings-shortlink"
-      >
-        <div className="w-[280px] mobile:w-full">
-          <Select
-            id="settings-shortlink"
-            className="w-full"
-            name="shortlink"
-            label=""
-            disableForm={true}
-            hideErrors={true}
-            value={localValue}
-            onChange={handleChange}
-          >
-            <option value="ASK">
-              {t('shortlink_ask', 'Ask every time')}
-            </option>
-            <option value="YES">
-              {t('shortlink_yes', 'Always shortlink')}
-            </option>
-            <option value="NO">
-              {t('shortlink_no', 'Never shortlink')}
-            </option>
-          </Select>
-        </div>
-      </SettingsRow>
-    </SettingsSection>
+    <div className="flex flex-col gap-[16px]">
+      {header}
+      <SettingsSection>
+        <SettingsRow
+          label={t('shorten_links_in_posts', 'Shorten the links in posts')}
+          description={t(
+            'shorten_links_in_posts_description',
+            'For every post of this workspace.'
+          )}
+          htmlFor="settings-shortlink"
+        >
+          <div className="w-[280px] mobile:w-full">
+            <Select
+              id="settings-shortlink"
+              className="w-full"
+              name="shortlink"
+              label=""
+              disableForm={true}
+              hideErrors={true}
+              value={localValue}
+              onChange={handleChange}
+            >
+              <option value="ASK">
+                {t('shortlink_ask', 'Ask every time')}
+              </option>
+              <option value="YES">{t('shorten_always', 'Always')}</option>
+              <option value="NO">{t('shorten_never', 'Never')}</option>
+            </Select>
+          </div>
+        </SettingsRow>
+      </SettingsSection>
+    </div>
   );
 };
 
 export default ShortlinkPreferenceComponent;
-

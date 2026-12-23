@@ -7,7 +7,10 @@ import { Select } from '@gitroom/react/form/select';
 import { Button } from '@gitroom/react/form/button';
 import utc from 'dayjs/plugin/utc';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useModals,
+  useUnsavedChanges,
+} from '@gitroom/frontend/components/layout/new-modal';
 import { sortBy } from 'lodash';
 import { usePreventWindowUnload } from '@gitroom/react/helpers/use.prevent.window.unload';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -49,7 +52,9 @@ export const TimeTable: FC<{
   const fetch = useFetch();
   const modal = useModals();
   const toaster = useToaster();
-  usePreventWindowUnload(true);
+  usePreventWindowUnload(
+    useUnsavedChanges(currentTimes.map((p) => p.time).sort((a, b) => a - b))
+  );
 
   // by its time: the list on screen is sorted, the saved one isn't
   const removeSlot = useCallback(

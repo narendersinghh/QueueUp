@@ -35,7 +35,7 @@ const hubspotInstallRedirectUri = () =>
   `${process.env.NEXT_PUBLIC_BACKEND_URL}/oauth/hubspot/callback`;
 
 // The link that installs the HubSpot app in a HubSpot account (listed in
-// Settings > Integrations), undefined when the install can't be completed here
+// Settings > Design & media tools), undefined when the install can't be completed here
 export const hubspotInstallUrl = () => {
   const clientId = hubspotAppClientId();
   if (!clientId || !hubspotAppClientSecret()) {

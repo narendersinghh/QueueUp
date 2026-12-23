@@ -297,7 +297,7 @@ export const DatePicker: FC<{
   });
   return (
     <div
-      className="px-[16px] border border-newBorder mobile:border-newTextColor/[0.08] rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-boxHover"
+      className="px-[16px] border border-btnBorder bg-btnSimple rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-btnHover"
       {...clickable(onOpen || changeShow)}
       aria-expanded={open}
       ref={ref}

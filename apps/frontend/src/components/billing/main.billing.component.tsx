@@ -224,7 +224,7 @@ type PlanAction = {
 
 const planButton = {
   primary: 'bg-btnPrimary text-white hover:brightness-[1.15]',
-  simple: 'border border-newBorder bg-btnSimple text-btnText hover:bg-boxHover',
+  simple: 'border border-btnBorder bg-btnSimple text-btnText hover:bg-btnHover',
   current: 'bg-newBgLineColor text-textItemBlur',
   danger: 'bg-red-500 text-white hover:bg-red-600',
 };
@@ -820,7 +820,7 @@ export const MainBillingComponent: FC<{
             className={clsx(
               'h-[32px] px-[14px] rounded-[8px] flex items-center justify-center transition-colors mobile:flex-1',
               !yearly
-                ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                 : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
             )}
           >
@@ -831,7 +831,7 @@ export const MainBillingComponent: FC<{
             className={clsx(
               'h-[32px] px-[14px] rounded-[8px] flex items-center justify-center gap-[8px] transition-colors mobile:flex-1',
               yearly
-                ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                 : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
             )}
           >
@@ -962,7 +962,7 @@ export const MainBillingComponent: FC<{
             <button
               type="button"
               onClick={updatePayment}
-              className="h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-btnText text-[14px] font-[500] hover:bg-boxHover transition-colors"
+              className="h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-btnText text-[14px] font-[500] hover:bg-btnHover transition-colors"
             >
               {t('billing_update_payment_method', 'Update payment method')}
             </button>
@@ -970,7 +970,7 @@ export const MainBillingComponent: FC<{
               <button
                 type="button"
                 onClick={finishTrialNow}
-                className="h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-btnText text-[14px] font-[500] hover:bg-boxHover transition-colors"
+                className="h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-btnText text-[14px] font-[500] hover:bg-btnHover transition-colors"
               >
                 {t('finish_trial_charge_me_now', 'End trial and pay now')}
               </button>

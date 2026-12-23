@@ -274,7 +274,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                   <button
                     onClick={() => handleAction('deny')}
                     disabled={submitting}
-                    className="flex-1 h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor text-[14px] font-[600] hover:bg-boxHover disabled:opacity-50 transition-colors"
+                    className="flex-1 h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-newTextColor text-[14px] font-[600] hover:bg-btnHover disabled:opacity-50 transition-colors"
                   >
                     Deny
                   </button>

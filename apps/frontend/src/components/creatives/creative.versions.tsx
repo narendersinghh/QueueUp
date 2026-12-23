@@ -54,7 +54,7 @@ export const VersionStrip: FC<{
                 'w-[132px] shrink-0 rounded-[10px] border overflow-hidden text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-btnPrimary',
                 open
                   ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused'
-                  : 'border-newBorder hover:bg-boxHover'
+                  : 'border-btnBorder hover:bg-boxHover'
               )}
             >
               <span className="relative block h-[84px] bg-newBgLineColor">
@@ -164,7 +164,7 @@ export const CompareVersions: FC<{
             disabled={!index}
             onClick={() => setIndex(index - 1)}
             aria-label={t('previous', 'Previous')}
-            className="w-[32px] h-[32px] rounded-[8px] border border-newBorder flex items-center justify-center hover:bg-boxHover disabled:opacity-40"
+            className="w-[32px] h-[32px] rounded-[8px] border border-btnBorder bg-btnSimple flex items-center justify-center hover:bg-btnHover disabled:opacity-40"
           >
             <CreativeIcon name="left" size={16} />
           </button>
@@ -174,7 +174,7 @@ export const CompareVersions: FC<{
             disabled={index === total - 1}
             onClick={() => setIndex(index + 1)}
             aria-label={t('next', 'Next')}
-            className="w-[32px] h-[32px] rounded-[8px] border border-newBorder flex items-center justify-center hover:bg-boxHover disabled:opacity-40"
+            className="w-[32px] h-[32px] rounded-[8px] border border-btnBorder bg-btnSimple flex items-center justify-center hover:bg-btnHover disabled:opacity-40"
           >
             <CreativeIcon name="right" size={16} />
           </button>

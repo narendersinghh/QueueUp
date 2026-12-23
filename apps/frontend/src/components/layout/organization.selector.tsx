@@ -5,41 +5,58 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
-  asOpenSelect,
-}) => {
+
+export interface Workspace {
+  id: string;
+  name: string;
+  users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
+  // only for its admins
+  channels?: number;
+}
+
+export const useWorkspaces = () => {
   const fetch = useFetch();
-  const user = useUser();
-  const t = useT();
   const load = useCallback(async () => {
     return await (await fetch('/user/organizations')).json();
   }, []);
-  const { isLoading, data } = useSWR('organizations', load, {
+  return useSWR<Workspace[]>('organizations', load, {
     revalidateIfStale: false,
     revalidateOnFocus: false,
     refreshWhenOffline: false,
     refreshWhenHidden: false,
     revalidateOnReconnect: false,
   });
+};
+
+// opens another workspace, the whole app is loaded again with its data
+export const useOpenWorkspace = () => {
+  const fetch = useFetch();
+  return useCallback(async (id: string) => {
+    await fetch('/user/change-org', {
+      method: 'POST',
+      body: JSON.stringify({
+        id,
+      }),
+    });
+    window.location.reload();
+  }, []);
+};
+
+export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
+  asOpenSelect,
+}) => {
+  const user = useUser();
+  const t = useT();
+  const { isLoading, data } = useWorkspaces();
+  const openWorkspace = useOpenWorkspace();
   const current = useMemo(() => {
     return data?.find((d: any) => d.id === user?.orgId);
   }, [data]);
   const withoutCurrent = useMemo(() => {
     return data?.filter((d: any) => d.id !== user?.orgId);
   }, [current, data]);
-  const changeOrg = useCallback(
-    (org: { name: string; id: string }) => async () => {
-      await fetch('/user/change-org', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: org.id,
-        }),
-      });
-      window.location.reload();
-    },
-    []
-  );
   if (isLoading || (!isLoading && data?.length === 1)) {
     return null;
   }
@@ -87,11 +104,13 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                   name: string;
                   id: string;
                   users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
+  // only for its admins
+  channels?: number;
                 }) => (
                   <button
                     type="button"
                     key={org?.id}
-                    onClick={changeOrg(org)}
+                    onClick={() => openWorkspace(org.id)}
                     className="shrink-0 text-start h-[36px] px-[10px] rounded-[8px] text-[13px] leading-[36px] whitespace-nowrap truncate hover:bg-boxHover transition-colors"
                   >
                     {org?.name}
@@ -109,6 +128,14 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                     )}
                   </button>
                 )
+              )}
+              {!asOpenSelect && user?.role !== 'USER' && (
+                <Link
+                  href="/settings?tab=teams"
+                  className="shrink-0 h-[36px] mt-[2px] px-[10px] border-t border-newTableBorder text-[13px] leading-[36px] whitespace-nowrap text-textItemBlur hover:text-newTextColor"
+                >
+                  {t('manage_workspaces', 'Manage workspaces')}
+                </Link>
               )}
             </div>
           )}

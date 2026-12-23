@@ -111,10 +111,10 @@ export const CalendarMenu: FC = () => {
         aria-haspopup="menu"
         aria-expanded={open}
         className={clsx(
-          'w-[36px] h-[36px] rounded-[10px] border flex items-center justify-center bg-newBgColorInner hover:bg-boxHover transition-colors',
+          'w-[36px] h-[36px] rounded-[10px] border flex items-center justify-center bg-btnSimple hover:bg-btnHover transition-colors',
           open
             ? 'border-btnPrimary text-textItemFocused'
-            : 'border-newBorder text-textItemBlur'
+            : 'border-btnBorder text-textItemBlur'
         )}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

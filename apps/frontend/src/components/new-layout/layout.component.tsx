@@ -50,6 +50,7 @@ import { ContextWrapper } from '@gitroom/frontend/components/layout/user.context
 import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { MantineWrapper } from '@gitroom/react/helpers/mantine.wrapper';
+import { ViewAsBar } from '@gitroom/frontend/components/layout/view.as';
 import { Impersonate } from '@gitroom/frontend/components/layout/impersonate';
 import { AnnouncementBanner } from '@gitroom/frontend/components/layout/announcement.banner';
 import { Title } from '@gitroom/frontend/components/layout/title';
@@ -198,6 +199,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
           {user?.admin ? (
             <Impersonate />
           ) : null}
+          <ViewAsBar />
           <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
             {user.tier === 'FREE' &&
             isGeneral &&
@@ -227,8 +229,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                   <div
                     className={clsx(
                       'sticky top-0 flex flex-col mobile:h-full',
-                      // the bar of the admins is above it
-                      user?.admin ? 'h-[calc(100vh-52px)]' : 'h-screen'
+                      // the bar of the admins, or of another view, is above it
+                      user?.admin || user?.viewedBy
+                        ? 'h-[calc(100vh-52px)]'
+                        : 'h-screen'
                     )}
                   >
                     <div className="h-[72px] shrink-0 flex items-center justify-center">

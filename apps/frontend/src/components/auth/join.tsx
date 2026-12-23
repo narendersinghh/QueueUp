@@ -3,29 +3,16 @@
 import { FC, ReactNode, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { SocialSignIn } from '@gitroom/frontend/components/auth/providers/social.sign.in';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
-import { GithubProvider } from '@gitroom/frontend/components/auth/providers/github.provider';
-import { OauthProvider } from '@gitroom/frontend/components/auth/providers/oauth.provider';
-import { GoogleProvider } from '@gitroom/frontend/components/auth/providers/google.provider';
-import { AppleProvider } from '@gitroom/frontend/components/auth/providers/apple.provider';
-import { FarcasterProvider } from '@gitroom/frontend/components/auth/providers/farcaster.provider';
-import { WalletUiProvider } from '@gitroom/frontend/components/auth/providers/placeholder/wallet.ui.provider';
-const WalletProvider = dynamic(
-  () => import('@gitroom/frontend/components/auth/providers/wallet.provider'),
-  {
-    ssr: false,
-    loading: () => <WalletUiProvider />,
-  }
-);
 
 type InvalidReason = 'expired' | 'used' | 'not_found';
 
@@ -40,6 +27,7 @@ interface Invite {
   hasAccount: boolean;
   // they sign in with this instead of a password
   socialLogin: string | null;
+  needsPassword?: boolean;
   signedInAs: string | null;
 }
 
@@ -213,6 +201,7 @@ const JoinSignedIn: FC<{
         setCookie('auth', '', -10);
         setCookie('showorg', '', -10);
         setCookie('impersonate', '', -10);
+        setCookie('viewas', '', -10);
       } else {
         await fetch('/user/logout', {
           method: 'POST',
@@ -280,14 +269,7 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
   const t = useT();
   const fetch = useFetch();
   const router = useRouter();
-  const {
-    isGeneral,
-    neynarClientId,
-    appleClientId,
-    billingEnabled,
-    genericOauth,
-  } = useVariables();
-  const { hasAccount, socialLogin } = invite;
+  const { hasAccount, socialLogin, needsPassword } = invite;
   // joins them after they signed in there
   const keepInvite = useCallback(() => {
     fetch(`/auth/invite/${token}/keep`, {
@@ -364,10 +346,26 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
           <InviteHeader invite={invite} />
           {!!socialLogin && (
             <p className="mt-[12px] text-[14px] leading-[20px] text-newTextColor [overflow-wrap:anywhere]">
-              {t(
-                'join_with_social_login',
-                '{{email}} has a QueueUp account with {{provider}}. Continue with it to join.',
-                { email: invite.email, provider: socialLogin, ...plain }
+              {needsPassword ? (
+                <>
+                  {t(
+                    'join_set_password',
+                    '{{email}} has a QueueUp account without a password. Set one, then open this invitation again.',
+                    { email: invite.email, ...plain }
+                  )}{' '}
+                  <Link
+                    href="/auth/forgot"
+                    className="text-newTableTextFocused font-[500] hover:underline underline-offset-2"
+                  >
+                    {t('set_a_password', 'Set a password')}
+                  </Link>
+                </>
+              ) : (
+                t(
+                  'join_with_social_login',
+                  '{{email}} has a QueueUp account with {{provider}}. Continue with it to join.',
+                  { email: invite.email, provider: socialLogin, ...plain }
+                )
               )}
             </p>
           )}
@@ -379,30 +377,9 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
               )}
             </p>
           )}
-          <div className="text-[13px] font-[500] text-textItemBlur mt-[28px] mb-[10px]">
-            {t('continue_with', 'Continue With')}
-          </div>
-          <div className="flex" onClickCapture={keepInvite}>
-            {isGeneral && genericOauth ? (
-              <OauthProvider />
-            ) : !isGeneral ? (
-              <GithubProvider />
-            ) : (
-              <div className="gap-[8px] flex flex-1">
-                <GoogleProvider />
-                {!!appleClientId && <AppleProvider />}
-                {!!neynarClientId && <FarcasterProvider />}
-                {billingEnabled && <WalletProvider />}
-              </div>
-            )}
-          </div>
+          <SocialSignIn divider={!socialLogin} onClick={keepInvite} />
           {!socialLogin && (
             <>
-              <div className="flex items-center gap-[12px] my-[20px] text-[12px] font-[500] uppercase tracking-[0.06em] text-textItemBlur">
-                <div className="flex-1 h-[1px] bg-newBorder" />
-                <div>{t('or', 'or')}</div>
-                <div className="flex-1 h-[1px] bg-newBorder" />
-              </div>
               <div className="flex flex-col gap-[2px] text-newTextColor">
                 <Input
                   label="Email"

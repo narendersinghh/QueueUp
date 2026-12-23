@@ -14,7 +14,7 @@ export const HeadingComponent: FC<{
   };
 
   return (
-    <div className="select-none cursor-pointer rounded-[6px] w-[30px] h-[30px] bg-newColColor flex justify-center items-center group relative mobile:w-auto mobile:h-auto mobile:bg-transparent">
+    <div className="select-none cursor-pointer rounded-[6px] w-[30px] h-[30px] border border-btnBorder bg-btnSimple hover:bg-btnHover mobile:border-0 flex justify-center items-center group relative mobile:w-auto mobile:h-auto mobile:bg-transparent">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="16"

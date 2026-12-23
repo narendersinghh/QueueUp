@@ -81,7 +81,7 @@ export const OAuthDocs: FC<{ server: DocsServer }> = ({ server }) => (
     </Note>
     <H>When a connection ends</H>
     <OL>
-      <li>The person removes your app in Settings → Apps → Approved Apps.</li>
+      <li>The person removes your app in Settings → Connected apps.</li>
       <li>You delete the app. This disconnects everyone.</li>
     </OL>
     <P>

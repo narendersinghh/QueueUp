@@ -401,7 +401,7 @@ export const MediaComponentInner: FC<{
                   <button
                     disabled={loading}
                     onClick={() => setIsEditingThumbnail(true)}
-                    className="bg-third text-textColor px-6 py-2 rounded-lg hover:bg-opacity-80 transition-all flex-1 border border-tableBorder whitespace-nowrap"
+                    className="bg-btnSimple text-newTextColor px-6 py-2 rounded-lg hover:bg-btnHover transition-all flex-1 border border-btnBorder whitespace-nowrap"
                   >
                     Select Frame
                   </button>
@@ -410,7 +410,6 @@ export const MediaComponentInner: FC<{
                     onClick={() =>
                       modals.openModal({
                         title: 'Media Library',
-                        askClose: false,
                         closeOnEscape: true,
                         fullScreen: true,
                         size: 'calc(100% - 80px)',
@@ -431,7 +430,7 @@ export const MediaComponentInner: FC<{
                         ),
                       })
                     }
-                    className="bg-third text-textColor px-6 py-2 rounded-lg hover:bg-opacity-80 transition-all flex-1 border border-tableBorder whitespace-nowrap"
+                    className="bg-btnSimple text-newTextColor px-6 py-2 rounded-lg hover:bg-btnHover transition-all flex-1 border border-btnBorder whitespace-nowrap"
                   >
                     From Gallery
                   </button>

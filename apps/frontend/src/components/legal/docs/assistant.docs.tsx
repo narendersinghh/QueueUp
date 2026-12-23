@@ -98,8 +98,8 @@ export const AssistantDocs: FC<{ server: DocsServer }> = ({ server }) => {
       {signIn ? (
         <P>
           Assistants that support sign-in (OAuth) can use the address below. They open a QueueUp page where you sign in and
-          choose &quot;Authorize&quot;, and no key is copied. To disconnect one later, open Settings → Apps → Approved
-          Apps.
+          choose &quot;Authorize&quot;, and no key is copied. To disconnect one later, open Settings → Connected
+          apps.
         </P>
       ) : (
         <P>

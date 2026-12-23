@@ -10,7 +10,6 @@ import { ErrorLog } from '@gitroom/frontend/components/logs/error.log';
 import { NoAccess, focusRing } from '@gitroom/frontend/components/logs/logs.ui';
 
 // mounted in Settings > Logs
-export { LogRetentionSettings } from '@gitroom/frontend/components/logs/log.retention.settings';
 
 export type LogsTab = 'activity' | 'errors';
 
@@ -89,7 +88,7 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
                 'h-[32px] px-[14px] rounded-[8px] text-[13px] font-[500] whitespace-nowrap transition-colors mobile:flex-1',
                 focusRing,
                 tab === option.value
-                  ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                  ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                   : 'text-textItemBlur hover:text-newTextColor'
               )}
             >
@@ -102,7 +101,7 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
             {t('logs_kept_for', 'Kept for {{days}} days', { days: retention })}
             {' · '}
             <Link
-              href="/settings?tab=logs"
+              href="/settings?tab=storage"
               className={clsx(
                 'text-newTableTextFocused font-[500] hover:underline underline-offset-2 rounded-[4px]',
                 focusRing

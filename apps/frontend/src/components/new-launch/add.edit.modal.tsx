@@ -34,6 +34,8 @@ export interface AddEditModalProps {
   onSaved?: (postId: string, type: string) => void;
   padding?: string;
   customClose?: () => void;
+  // the post is new work already, closing asks without a change too
+  unsaved?: boolean;
   onlyValues?: Array<{
     content: string;
     id?: string;

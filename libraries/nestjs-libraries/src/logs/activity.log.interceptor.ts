@@ -120,6 +120,10 @@ export class ActivityLogInterceptor implements NestInterceptor {
         !!user?.isSuperAdmin &&
         !!(req.cookies?.impersonate || req.headers?.impersonate);
 
+      // the super admin who did it while viewing the app as this person
+      // @ts-ignore
+      const viewedBy = req.viewedBy as { id: string; name: string } | undefined;
+
       const { organizationId: _, ...data } = activity;
       this._activityLogService
         .record({
@@ -137,6 +141,9 @@ export class ActivityLogInterceptor implements NestInterceptor {
           userAgent: req.headers?.['user-agent'],
           ...(impersonated
             ? { metadata: { ...(data.metadata || {}), impersonated: true } }
+            : {}),
+          ...(viewedBy
+            ? { metadata: { ...(data.metadata || {}), viewedBy } }
             : {}),
         })
         .catch(() => {});

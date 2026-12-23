@@ -25,6 +25,7 @@ import {
   SettingsIcon,
   SettingsItem,
   SettingsSection,
+  SettingsSteps,
   dangerButton,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -105,6 +106,22 @@ export const Autopost: FC = () => {
           'auto_post_description',
           'Follows a blog or news feed (RSS) and makes a draft of every new article. You check the drafts in the calendar and schedule them.'
         )}
+      />
+      <SettingsSteps
+        steps={[
+          t(
+            'auto_post_step_1',
+            'Add the address of the feed and choose the channels.'
+          ),
+          t(
+            'auto_post_step_2',
+            'QueueUp looks for new articles and makes a draft of each.'
+          ),
+          t(
+            'auto_post_step_3',
+            'You check the draft in the calendar and schedule it.'
+          ),
+        ]}
       />
       <SettingsSection
         title={t('rss_feeds', 'RSS feeds')}

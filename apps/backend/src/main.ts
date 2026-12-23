@@ -33,6 +33,7 @@ async function start() {
         'auth',
         'showorg',
         'impersonate',
+        'viewas',
         'x-queueup-org',
         'x-queueup-include-deleted',
         // the names before the rename, still accepted

@@ -90,7 +90,7 @@ export const CustomerModal: FC<{
           id="customer-select"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className={fieldClassName}
+          className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
         >
           <option value="">{t('add_channel_no_customer', 'No client')}</option>
           {(customers || []).map((p) => (

@@ -55,7 +55,7 @@ export default async function LegalPage(props: { params: Promise<{ page: string 
             aria-current={p.key === page ? 'page' : undefined}
             className={clsx(
               'h-[36px] px-[14px] rounded-[10px] text-[14px] font-[600] flex items-center',
-              p.key === page ? 'bg-boxFocused text-textItemFocused' : 'bg-newBgColorInner text-textItemBlur hover:text-newTextColor'
+              p.key === page ? 'border border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused' : 'border border-btnBorder bg-btnSimple hover:bg-btnHover text-textItemBlur hover:text-newTextColor'
             )}
           >
             {p.title}

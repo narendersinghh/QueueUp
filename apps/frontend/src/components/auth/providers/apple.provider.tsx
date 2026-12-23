@@ -8,7 +8,7 @@ export const AppleProvider = () => {
   return (
     <div
       onClick={gotoLogin}
-      className={`group cursor-pointer flex-1 h-[44px] rounded-[10px] flex justify-center items-center gap-[8px] border border-newBorder bg-newBgColorInner text-newTextColor text-[14px] font-[500] hover:bg-boxHover transition-colors select-none`}
+      className={`group cursor-pointer flex-1 h-[44px] rounded-[10px] flex justify-center items-center gap-[8px] border border-btnBorder bg-btnSimple text-newTextColor text-[14px] font-[500] hover:bg-btnHover transition-colors select-none`}
     >
       <div>
         <svg

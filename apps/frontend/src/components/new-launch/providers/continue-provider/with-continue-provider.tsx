@@ -255,11 +255,11 @@ export function withContinueProvider<TItem, TSelection>(
                 className={clsx(
                   'flex flex-col w-full min-w-0 text-center gap-[10px] border p-[10px] rounded-[10px] text-[14px] break-words transition-colors [&_img]:mx-auto [&_img]:rounded-[8px]',
                   disabled
-                    ? 'border-newBorder opacity-50 cursor-not-allowed'
+                    ? 'border-btnBorder opacity-50 cursor-not-allowed'
                     : 'hover:bg-boxHover',
                   selected(item)
                     ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-boxFocused'
-                    : !disabled && 'border-newBorder'
+                    : !disabled && 'border-btnBorder'
                 )}
                 role="button"
                 tabIndex={disabled ? -1 : 0}

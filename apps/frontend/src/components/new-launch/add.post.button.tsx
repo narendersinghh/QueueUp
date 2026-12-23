@@ -17,7 +17,7 @@ export const AddPostButton: FC<{
     <div className="flex">
       <div
         {...clickable(onClick)}
-        className="select-none cursor-pointer h-[34px] rounded-[8px] flex border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover transition-colors gap-[8px] justify-center items-center pl-[16px] pr-[20px] text-[13px] font-[600] mt-[12px] mobile:w-[40px] mobile:h-[40px] mobile:p-0 mobile:mt-0 mobile:rounded-[8px]"
+        className="select-none cursor-pointer h-[34px] rounded-[8px] flex border border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover transition-colors gap-[8px] justify-center items-center pl-[16px] pr-[20px] text-[13px] font-[600] mt-[12px] mobile:w-[40px] mobile:h-[40px] mobile:p-0 mobile:mt-0 mobile:rounded-[8px]"
       >
         <div>
           <svg

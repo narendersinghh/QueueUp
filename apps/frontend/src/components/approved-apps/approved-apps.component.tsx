@@ -9,6 +9,7 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { getTimezone } from '@gitroom/frontend/components/layout/set.timezone';
 import clsx from 'clsx';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsEmpty,
@@ -35,6 +36,7 @@ export const ApprovedAppsComponent: FC = () => {
   const request = useSettingsRequest();
   const toaster = useToaster();
   const t = useT();
+  const user = useUser();
   const { data: apps, mutate } = useApprovedApps();
 
   const revokeApp = useCallback(
@@ -65,22 +67,23 @@ export const ApprovedAppsComponent: FC = () => {
     []
   );
 
-  if (apps === undefined) {
+  // personal, not for the super admin who views the app as them
+  if (apps === undefined || user?.viewedBy) {
     return null;
   }
 
   return (
     <SettingsSection
-      title={t('approved_apps', 'Approved Apps')}
-      description={t(
-        'apps_you_have_authorized',
-        'Applications you have authorized to access your QueueUp account.'
-      )}
+      title={t('apps_with_access', 'Apps with access')}
     >
       {!apps?.length ? (
         <SettingsEmpty
           icon={<SettingsIcon name="apps" />}
-          title={t('no_approved_apps', 'No approved apps yet.')}
+          title={t('no_apps_with_access', 'No app has access')}
+          description={t(
+            'no_apps_with_access_description',
+            'An app shows up here after you sign in to it with QueueUp.'
+          )}
         />
       ) : (
         apps.map((app: any) => (

@@ -29,7 +29,7 @@ export const SignatureBox: FC<{
         {...clickable(addSignature, t('add_signature', 'Add Signature'))}
         data-tooltip-id="tooltip"
         data-tooltip-content={t('add_signature', 'Add Signature')}
-        className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+        className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex justify-center items-center"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"

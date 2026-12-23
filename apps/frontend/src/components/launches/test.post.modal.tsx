@@ -41,7 +41,6 @@ export const TestPostModal: FC<{
   const pickImage = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
-      askClose: false,
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),

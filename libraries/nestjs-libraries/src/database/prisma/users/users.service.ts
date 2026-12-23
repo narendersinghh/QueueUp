@@ -160,6 +160,26 @@ export class UsersService {
     return this._usersRepository.updatePassword(id, password);
   }
 
+  getUserWithoutPassword(email: string) {
+    return this._usersRepository.getUserWithoutPassword(email);
+  }
+
+  // the link of the email is the proof that the address is theirs
+  async resetPassword(id: string, password: string) {
+    const user = await this._usersRepository.getUserById(id);
+    if (!user) {
+      return false;
+    }
+    if (user.providerName === 'LOCAL') {
+      return this._usersRepository.updatePassword(id, password);
+    }
+    // the address can have only one account with a password
+    if (await this._usersRepository.getUserByEmail(user.email)) {
+      return false;
+    }
+    return this._usersRepository.setFirstPassword(id, password);
+  }
+
   getPersonal(userId: string) {
     return this._usersRepository.getPersonal(userId);
   }

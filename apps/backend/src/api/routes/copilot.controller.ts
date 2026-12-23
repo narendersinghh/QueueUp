@@ -65,9 +65,12 @@ export type ChannelsContext = {
 };
 
 // The chats of the managers are shared by the organization, a graphic designer
-// or content creator only has their own
+// or content creator only has their own, also apart from the chats of a super
+// admin who views the app as them
 const chatsOf = (viewer: CreativeViewer) =>
-  viewer.creativeOnly ? `${viewer.orgId}:${viewer.userId}` : viewer.orgId;
+  viewer.creativeOnly
+    ? [viewer.orgId, viewer.userId, viewer.viewedBy].filter(Boolean).join(':')
+    : viewer.orgId;
 
 // The runtime keeps the running and latest chats of everyone in one place,
 // without an owner. Each owner gets a part of their own, so nobody can read or
@@ -175,7 +178,11 @@ export class CopilotController {
     requestContext.set('userId', user.id);
     requestContext.set(
       'connections',
-      (await this._canvaService.isConnected(user.id)) ? ['canva'] : []
+      // the Canva account is personal, not for who views the app as them
+      // @ts-ignore
+      !req.viewedBy && (await this._canvaService.isConnected(user.id))
+        ? ['canva']
+        : []
     );
 
     const agents = MastraAgent.getLocalAgents({

@@ -93,6 +93,14 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
+      const viewedBy = data.metadata?.viewedBy as { name: string } | undefined;
+      if (viewedBy) {
+        summary = `${summary.slice(
+          0,
+          800
+        )} (by ${viewedBy.name}, viewing as this person)`;
+      }
+
       await this._activityLogRepository.createActivity({
         ...data,
         summary: summary.slice(0, 1000),

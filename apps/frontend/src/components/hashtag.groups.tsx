@@ -11,6 +11,7 @@ import {
   extractHashtags,
   MAX_HASHTAGS,
   missingHashtags,
+  normalizeHashtags,
 } from '@gitroom/helpers/utils/hashtags';
 
 export const HashtagGroupsBox: FC<{
@@ -67,19 +68,25 @@ export const HashtagGroupsBox: FC<{
         <HashtagGroupsComponent
           customer={customer || undefined}
           appendHashtags={appendHashtags(close)}
+          postHashtags={normalizeHashtags(
+            extractHashtags(editor?.getText?.({ blockSeparator: '\n' }) || '')
+          )}
         />
       ),
     });
-  }, [appendHashtags, customer, t]);
+  }, [appendHashtags, customer, editor, t]);
 
   return (
     <div
-      {...clickable(openHashtagGroups, t('insert_hashtags', 'Insert Hashtags'))}
+      {...clickable(openHashtagGroups, t('add_saved_hashtags', 'Add saved hashtags'))}
       data-tooltip-id="tooltip"
-      data-tooltip-content={t('insert_hashtags', 'Insert Hashtags')}
-      className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center text-[16px] mobile:text-[20px] font-[600]"
+      data-tooltip-content={t('add_saved_hashtags', 'Add saved hashtags')}
+      className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] px-[8px] h-[30px] mobile:px-0 mobile:w-[40px] mobile:h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex justify-center items-center gap-[4px] text-[16px] mobile:text-[20px] font-[600]"
     >
       #
+      <span className="text-[12px] font-[500] mobile:hidden">
+        {t('hashtags', 'Hashtags')}
+      </span>
     </div>
   );
 };

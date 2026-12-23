@@ -102,7 +102,7 @@ export const ThirdPartyPopup: FC<{
                 setThirdParty(p);
               }}
               key={p.identifier}
-              className="w-full h-full p-[20px] mobile:p-[14px] min-h-[100px] text-[14px] bg-newTableHeader hover:bg-newTableBorder rounded-[8px] transition-all text-textColor relative flex flex-col gap-[15px] cursor-pointer"
+              className="w-full h-full p-[20px] mobile:p-[14px] min-h-[100px] text-[14px] bg-btnSimple border border-btnBorder hover:bg-btnHover rounded-[8px] transition-all text-textColor relative flex flex-col gap-[15px] cursor-pointer"
             >
               <div>
                 <img
@@ -184,7 +184,7 @@ export const ThirdPartyMedia: FC<{
       <div className="relative group mobile:hidden">
         <div
           className={clsx(
-            'cursor-pointer h-[30px] rounded-[6px] justify-center items-center flex bg-newColColor px-[8px]'
+            'cursor-pointer h-[30px] rounded-[6px] justify-center items-center flex border border-btnBorder bg-btnSimple hover:bg-btnHover px-[8px]'
           )}
           onClick={() => {
             modals.openModal({

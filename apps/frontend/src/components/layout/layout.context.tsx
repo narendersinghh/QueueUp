@@ -67,6 +67,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
         ) {
           setCookie('showorg', '', -10);
           setCookie('impersonate', '', -10);
+          setCookie('viewas', '', -10);
         }
         return true;
       }
@@ -74,6 +75,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
         setCookie('auth', '', -10);
         setCookie('showorg', '', -10);
         setCookie('impersonate', '', -10);
+        setCookie('viewas', '', -10);
         window.location.href = '/';
         return true;
       }
@@ -105,6 +107,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
         if (response.status === 403 && !isSecured) {
           setCookie('showorg', '', -10);
           setCookie('impersonate', '', -10);
+          setCookie('viewas', '', -10);
         }
         window.location.reload();
         return true;
@@ -115,6 +118,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
           setCookie('auth', '', -10);
           setCookie('showorg', '', -10);
           setCookie('impersonate', '', -10);
+          setCookie('viewas', '', -10);
         }
         window.location.href = '/';
       }

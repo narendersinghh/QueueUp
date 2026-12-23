@@ -207,7 +207,6 @@ const usePostActions = (onMutate?: () => void) => {
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -1097,7 +1096,6 @@ export const CalendarColumn: FC<{
           modal.openModal({
             title: t('select_set', 'Start from a template?'),
             closeOnClickOutside: true,
-            askClose: false,
             closeOnEscape: true,
             withCloseButton: true,
             onClose: () => resolve('exit'),
@@ -1125,7 +1123,6 @@ export const CalendarColumn: FC<{
       removeLayout: true,
       closeOnEscape: false,
       withCloseButton: false,
-      askClose: true,
       fullScreen: true,
       classNames: {
         modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -2027,7 +2024,7 @@ export const SetSelectionModal: FC<{
             key={set.id}
             type="button"
             onClick={() => onSelect(set)}
-            className="shrink-0 min-h-[44px] px-[14px] py-[10px] text-start text-[14px] font-[500] break-words border border-newBorder rounded-[10px] transition-colors hover:bg-boxHover"
+            className="shrink-0 min-h-[44px] px-[14px] py-[10px] text-start text-[14px] font-[500] break-words border border-btnBorder bg-btnSimple rounded-[10px] transition-colors hover:bg-btnHover"
           >
             {set.name}
           </button>

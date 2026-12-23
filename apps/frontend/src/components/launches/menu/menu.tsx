@@ -282,7 +282,6 @@ export const Menu: FC<{
       withCloseButton: true,
       closeOnEscape: false,
       closeOnClickOutside: false,
-      askClose: true,
       title: t('posting_times', 'Posting times'),
       children: <TimeTable integration={findIntegration!} mutate={mutate} />,
     });

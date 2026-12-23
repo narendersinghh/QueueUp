@@ -293,7 +293,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
       <div className="flex justify-between items-center gap-[12px] pt-[8px] mt-auto w-full max-w-[1100px] mx-auto">
         <button
           onClick={onBack}
-          className="group flex items-center gap-[8px] h-[44px] px-[20px] rounded-[10px] border border-newBorder bg-btnSimple text-[15px] font-[600] hover:bg-boxHover transition-colors"
+          className="group flex items-center gap-[8px] h-[44px] px-[20px] rounded-[10px] border border-btnBorder bg-btnSimple text-[15px] font-[600] hover:bg-btnHover transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

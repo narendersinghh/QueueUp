@@ -201,7 +201,7 @@ export const AdminStatsComponent: FC = () => {
                 className={clsx(
                   'h-[30px] px-[12px] rounded-[8px] text-[13px] font-[500] cursor-pointer whitespace-nowrap transition-colors',
                   active
-                    ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                    ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                     : 'text-textItemBlur hover:text-newTextColor'
                 )}
               >

@@ -7,7 +7,10 @@ import { useDropzone } from 'react-dropzone';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Button } from '@gitroom/react/form/button';
 import { Select } from '@gitroom/react/form/select';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useAskBeforeClose,
+  useModals,
+} from '@gitroom/frontend/components/layout/new-modal';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import {
@@ -345,6 +348,8 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
   const [switched, setSwitched] = useState<Record<number, boolean>>({});
   const [results, setResults] = useState<Result[]>();
   const [running, setRunning] = useState(false);
+  // a file was chosen and its requests are not created yet
+  useAskBeforeClose(() => running || (!!records.length && !results));
 
   const clients = useMemo(
     () => [
@@ -1101,7 +1106,6 @@ export const useImportRequests = () => {
         id,
         title: t('import_content_calendar', 'Import a content calendar'),
         size: 860,
-        askClose: true,
         children: (
           <ImportRequests client={client} close={() => modals.closeById(id)} />
         ),

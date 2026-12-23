@@ -274,7 +274,7 @@ export const ReviewLinksModal: FC<{
               id="review-link-customer"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               {!!customers.length && (
                 <option value="" disabled>
@@ -335,7 +335,7 @@ export const ReviewLinksModal: FC<{
               id="review-link-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(+e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               {expiryOptions.map((days) => (
                 <option key={days} value={days}>

@@ -434,12 +434,43 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     entityId: paramId,
   },
   'POST /user/join-org': { category: 'team', action: 'Joined organization' },
+  'POST /user/organizations': {
+    category: 'team',
+    action: 'Created workspace',
+    summary: (ctx) => `Created the workspace "${ctx.result?.name}"`,
+    entityType: 'organization',
+    entityId: (ctx) =>
+      typeof ctx.result?.id === 'string' ? ctx.result.id : undefined,
+  },
+  'PUT /user/organizations/current': {
+    category: 'team',
+    action: 'Renamed workspace',
+    summary: (ctx) => `Renamed the workspace to "${ctx.result?.name}"`,
+    entityType: 'organization',
+  },
+  'DELETE /user/organizations/:id': {
+    category: 'team',
+    action: 'Deleted workspace',
+    entityType: 'organization',
+    entityId: paramId,
+  },
 
   // account and settings
   'POST /user/logout': { category: 'auth', action: 'Signed out' },
   'POST /user/change-org': {
     category: 'auth',
     action: 'Switched organization',
+  },
+  'POST /user/view-as': {
+    category: 'auth',
+    action: 'Viewed as a member',
+    summary: (ctx) =>
+      ctx.result?.id
+        ? 'Started viewing the app as a member'
+        : 'Went back to the own view',
+    entityType: 'member',
+    entityId: (ctx) =>
+      typeof ctx.result?.id === 'string' ? ctx.result.id : undefined,
   },
   'POST /user/impersonate': { category: 'auth', action: 'Impersonated user' },
   'POST /user/delete-account': { category: 'auth', action: 'Deleted account' },

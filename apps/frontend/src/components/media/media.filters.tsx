@@ -124,7 +124,7 @@ export const MediaFilterBar: FC<{
             type="button"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            className="hidden mobile:flex items-center h-[36px] px-[14px] rounded-[10px] border border-newBorder bg-newBgColorInner text-[13px] font-[600]"
+            className="hidden mobile:flex items-center h-[36px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-[13px] font-[600]"
           >
             {t('filters', 'Filters')}
             {!!chosen && ` (${chosen})`}
@@ -210,7 +210,7 @@ export const MediaFilterBar: FC<{
                 className={clsx(
                   'h-[30px] px-[14px] mobile:flex-1 rounded-[8px] text-[13px] font-[600] transition-colors',
                   type === p.value
-                    ? 'bg-newBgColorInner dark:bg-boxFocused text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
+                    ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
                     : 'text-textItemBlur hover:text-newTextColor'
                 )}
               >
@@ -290,7 +290,7 @@ export const MoveToClient: FC<{
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="h-[36px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-[13px] font-[600] whitespace-nowrap hover:bg-boxHover disabled:opacity-50 disabled:pointer-events-none"
+        className="h-[36px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-[13px] font-[600] whitespace-nowrap hover:bg-btnHover disabled:opacity-50 disabled:pointer-events-none"
       >
         {t('move_to_client', 'Move to client')}
       </button>

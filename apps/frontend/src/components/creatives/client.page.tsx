@@ -317,7 +317,7 @@ const CreativeCard: FC<{
                     'w-[38px] h-[32px] rounded-[9px] border flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
                     item === channel
                       ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused'
-                      : 'border-newBorder hover:bg-boxHover'
+                      : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
                   )}
                 >
                   <PlatformIcon

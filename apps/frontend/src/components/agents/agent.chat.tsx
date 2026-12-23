@@ -393,7 +393,7 @@ const Messages: FC<MessagesProps> = ({
             type="button"
             onClick={scrollToBottom}
             aria-label={t('agent_latest', 'Go to the latest message')}
-            className="absolute bottom-[10px] start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-[36px] h-[36px] rounded-full bg-newBgColorInner border border-newBorder shadow-menu flex items-center justify-center text-textItemBlur hover:text-newTextColor"
+            className="absolute bottom-[10px] start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-[36px] h-[36px] rounded-full bg-btnSimple border border-btnBorder shadow-menu flex items-center justify-center text-textItemBlur hover:text-newTextColor"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 5v14M5 12l7 7 7-7" />
@@ -850,7 +850,7 @@ const StartCards: FC<{ text: string; cards: StartCard[] }> = ({
                   ? composer.current?.send(card.send)
                   : composer.current?.fill(card.fill || '')
               }
-              className="flex flex-col gap-[12px] p-[16px] mobile:p-[12px] rounded-[14px] border border-newBorder bg-newBgColorInner text-start hover:bg-boxHover transition-colors"
+              className="flex flex-col gap-[12px] p-[16px] mobile:p-[12px] rounded-[14px] border border-btnBorder bg-newBgColorInner text-start hover:bg-boxHover transition-colors"
             >
               <span
                 className={clsx(

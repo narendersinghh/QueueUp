@@ -32,7 +32,7 @@ export function Forgot() {
         provider: 'LOCAL',
       }),
     }).catch((): null => null);
-    if (response?.ok) {
+    if (response?.ok && (await response.json()).forgot) {
       setSentTo(data.email);
     } else {
       form.setError('email', {
@@ -88,7 +88,7 @@ export function Forgot() {
                 className="text-start text-[14px] leading-[21px] text-textItemBlur [overflow-wrap:anywhere]">
                 {t(
                   'password_reset_sent',
-                  'If {{email}} has an account with a password, an email with a link to change it is on its way. The link works for 20 minutes. Look in the spam folder too.',
+                  'If {{email}} has an account, an email with a link to set a new password is on its way. The link works for 20 minutes. Look in the spam folder too.',
                   { email: sentTo, interpolation: { escapeValue: false } }
                 )}
               </div>

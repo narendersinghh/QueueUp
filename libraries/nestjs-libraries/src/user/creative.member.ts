@@ -13,6 +13,8 @@ export interface CreativeViewer {
   userId: string;
   creativeOnly: boolean;
   customerIds: string[];
+  // the super admin who views the app as them
+  viewedBy?: string;
 }
 
 export const isCreativeOnly = (
@@ -35,6 +37,7 @@ export const creativeViewer = (request: any): CreativeViewer => {
     userId: request.user?.id,
     creativeOnly: !request.user?.isSuperAdmin && isCreativeOnly(member),
     customerIds: member?.customerIds || [],
+    ...(request.viewedBy ? { viewedBy: request.viewedBy.id } : {}),
   };
 };
 

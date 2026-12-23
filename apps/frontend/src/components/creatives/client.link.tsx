@@ -24,7 +24,7 @@ const ShareLink: FC<{ token: string }> = ({ token }) => {
     { url, interpolation: { escapeValue: false } }
   );
   const share =
-    'h-[36px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple hover:bg-boxHover flex items-center justify-center text-[13px] font-[600] text-newTextColor';
+    'h-[36px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex items-center justify-center text-[13px] font-[600] text-newTextColor';
   return (
     <>
       <div className="flex gap-[8px] mobile:flex-col">

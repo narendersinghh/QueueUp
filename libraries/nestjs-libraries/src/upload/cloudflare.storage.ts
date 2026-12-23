@@ -244,6 +244,15 @@ class CloudflareStorage implements IUploadProvider {
     );
   }
 
+  // removeFile only looks at the name, so the address is checked here
+  isStored(filePath: string) {
+    const start = `${this._uploadUrl}/`;
+    return (
+      filePath.startsWith(start) &&
+      /^[^/?#]+$/.test(filePath.slice(start.length))
+    );
+  }
+
   // Accepts either the public URL or the bare key
   async removeFile(filePath: string): Promise<void> {
     const fileName = filePath.split('/').pop();

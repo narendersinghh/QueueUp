@@ -170,7 +170,7 @@ export const CommandPalette: FC = () => {
         onMouseEnter={loadDialog}
         aria-label={t('search_or_jump', 'Search or jump to')}
         aria-haspopup="dialog"
-        className="h-[36px] ps-[10px] pe-[6px] mobile:p-0 mobile:w-[36px] mobile:justify-center rounded-[10px] border border-newBorder mobile:border-transparent bg-newBgColor mobile:bg-transparent text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex items-center gap-[8px] transition-colors"
+        className="h-[36px] ps-[10px] pe-[6px] mobile:p-0 mobile:w-[36px] mobile:justify-center rounded-[10px] border border-btnBorder mobile:border-transparent bg-newBgColor mobile:bg-transparent text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex items-center gap-[8px] transition-colors"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />

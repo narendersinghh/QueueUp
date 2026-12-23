@@ -20,6 +20,7 @@ import {
   SettingsIcon,
   SettingsItem,
   SettingsSection,
+  SettingsSteps,
   dangerButton,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -96,9 +97,24 @@ export const SignaturesComponent: FC<{
         <SettingsHeader
           title={t('signatures', 'Signatures')}
           description={t(
-            'you_can_add_signatures_to_your_account_to_be_used_in_your_posts',
-            'You can add signatures to your account to be used in your posts.'
+            'signatures_description',
+            'A signature is the text that ends your posts, like your website, phone number or slogan. Write it once and use it in every post.'
           )}
+        />
+      )}
+      {!appendSignature && (
+        <SettingsSteps
+          steps={[
+            t('signatures_step_1', 'Write a signature here.'),
+            t(
+              'signatures_step_2',
+              'Let QueueUp add it to every new post by itself.'
+            ),
+            t(
+              'signatures_step_3',
+              'Or add it to one post, with the signature button under the text.'
+            ),
+          ]}
         />
       )}
       <SettingsSection

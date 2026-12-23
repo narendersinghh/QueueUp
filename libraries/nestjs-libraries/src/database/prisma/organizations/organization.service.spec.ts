@@ -48,6 +48,7 @@ const setup = (invite: any = {}, emailProvider = true) => {
     deleteTeamMember: vi.fn(),
     inviteEmailed: vi.fn(),
     getUsersByEmail: vi.fn(async (): Promise<any[]> => []),
+    getMemberToView: vi.fn(async (orgId: string, id: string) => ({ orgId, id })),
   };
   const notifications = {
     sendEmail: vi.fn(),
@@ -225,5 +226,128 @@ describe('team invitations', () => {
       { providerName: 'GOOGLE', deletedAt: null },
     ]);
     expect(await service.getSocialLogin('dina@example.com')).toBe('Google');
+  });
+});
+
+describe('workspaces', () => {
+  const org = (id: string, role = 'SUPERADMIN', more: any = {}) => ({
+    id,
+    name: id,
+    apiKey: 'secret',
+    users: [{ role, disabled: false }],
+    subscription: null as any,
+    ...more,
+  });
+  const workspaces = (orgs: any[], channels: Record<string, number> = {}) => {
+    const repository = {
+      getOrgsByUserId: vi.fn(async () => orgs),
+      getOldestOrganization: vi.fn(async () => ({ id: 'first' })),
+      countChannels: vi.fn(async (ids: string[]) =>
+        ids.map((id) => ({ id, _count: { Integration: channels[id] || 0 } }))
+      ),
+      deleteOrganization: vi.fn(),
+      renameOrganization: vi.fn(async (id: string, name: string) => ({
+        id,
+        name,
+      })),
+      updateApiKey: vi.fn(),
+    };
+    return {
+      repository,
+      service: new OrganizationService(repository as any, {} as any),
+    };
+  };
+
+  it('shows the channels to the admins only, and never the api key', async () => {
+    const { service } = workspaces(
+      [
+        org('first'),
+        org('second', 'USER'),
+        org('off', 'USER', { users: [{ role: 'USER', disabled: true }] }),
+      ],
+      { first: 2, second: 3 }
+    );
+    const list = await service.getWorkspaces('user');
+    expect(list.map((p) => [p.id, p.channels])).toEqual([
+      ['first', 2],
+      ['second', undefined],
+    ]);
+    expect(JSON.stringify(list)).not.toContain('secret');
+  });
+
+  it('is only renamed, or given a new api key, by an admin', async () => {
+    const { service, repository } = workspaces([]);
+    expect(
+      await service.renameOrganization(org('second', 'ADMIN') as any, 'New')
+    ).toEqual({ id: 'second', name: 'New' });
+    for (const change of [
+      () => service.renameOrganization(org('second', 'USER') as any, 'New'),
+      () => service.rotateApiKey(org('second', 'USER') as any),
+    ]) {
+      expect(change).toThrow('Only an admin');
+    }
+    expect(repository.updateApiKey).not.toHaveBeenCalled();
+  });
+
+  it('deletes an empty one that is not open', async () => {
+    const { service, repository } = workspaces([org('first'), org('second')]);
+    expect(await service.deleteOrganization('user', 'first', 'second')).toEqual(
+      { id: 'second' }
+    );
+    expect(repository.deleteOrganization).toHaveBeenCalledWith('second');
+  });
+
+  it('says why one cannot be deleted', async () => {
+    const { service, repository } = workspaces(
+      [org('first'), org('second'), org('admin', 'ADMIN'), org('busy')],
+      { busy: 1 }
+    );
+    for (const [open, id, message] of [
+      ['first', 'other', 'not found'],
+      ['first', 'admin', 'Only the owner'],
+      ['second', 'second', 'is open'],
+      ['second', 'first', 'first workspace'],
+      ['first', 'busy', 'still has channels'],
+    ]) {
+      const refused = service.deleteOrganization('user', open, id);
+      await expect(refused).rejects.toThrow(message);
+      await expect(refused).rejects.toMatchObject({ status: 400 });
+    }
+    expect(repository.deleteOrganization).not.toHaveBeenCalled();
+  });
+
+  it('keeps one that is still paid for', async () => {
+    vi.stubEnv('STRIPE_PUBLISHABLE_KEY', 'pk');
+    const { service, repository } = workspaces([
+      org('second', 'SUPERADMIN', { subscription: {} }),
+    ]);
+    await expect(
+      service.deleteOrganization('user', 'first', 'second')
+    ).rejects.toThrow('cancel the plan');
+    expect(repository.deleteOrganization).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+});
+
+describe('viewing the app as a member', () => {
+  const as = (role: string) => ({ id: 'org', users: [{ role }] } as any);
+
+  it('is only for the super admin, in their own workspace', async () => {
+    const { service, repository } = setup();
+    expect(await service.getMemberToView(as('USER'), 'm')).toBeNull();
+    expect(await service.getMemberToView(as('ADMIN'), 'm')).toBeNull();
+    expect(repository.getMemberToView).not.toHaveBeenCalled();
+    expect(await service.getMemberToView(as('SUPERADMIN'), 'm')).toEqual({
+      orgId: 'org',
+      id: 'm',
+    });
+  });
+
+  it('refuses an id that is not a text', async () => {
+    const { service, repository } = setup();
+    expect(
+      await service.getMemberToView(as('SUPERADMIN'), { not: '' } as any)
+    ).toBeNull();
+    expect(repository.getMemberToView).not.toHaveBeenCalled();
   });
 });

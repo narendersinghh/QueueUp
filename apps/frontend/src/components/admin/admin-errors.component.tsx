@@ -221,7 +221,7 @@ export const AdminErrorsComponent: FC = () => {
   const fieldClass =
     'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
   const smallButton =
-    'h-[32px] px-[12px] rounded-[8px] text-[13px] font-[500] border border-newBorder bg-btnSimple hover:bg-boxHover transition-colors whitespace-nowrap';
+    'h-[32px] px-[12px] rounded-[8px] text-[13px] font-[500] border border-btnBorder bg-btnSimple hover:bg-btnHover transition-colors whitespace-nowrap';
   const columns =
     'grid grid-cols-[170px_110px_200px_minmax(240px,1fr)_140px] gap-[16px]';
 
@@ -243,7 +243,7 @@ export const AdminErrorsComponent: FC = () => {
               setPage(0);
               setPlatform(e.target.value);
             }}
-            className={`${fieldClass} min-w-[180px]`}
+            className={`${fieldClass} min-w-[180px] !border-btnBorder focus:!border-btnPrimary`}
           >
             <option value="">All platforms</option>
             {(platforms || []).map((p) => (
@@ -278,7 +278,7 @@ export const AdminErrorsComponent: FC = () => {
               setPage(0);
               setLimit(parseInt(e.target.value, 10));
             }}
-            className={fieldClass}
+            className={`${fieldClass} !border-btnBorder focus:!border-btnPrimary`}
           >
             {[10, 20, 50, 100].map((n) => (
               <option key={n} value={n}>

@@ -214,7 +214,7 @@ export const CreativeUploader: FC<{
           <CanvaButton
             onChange={addFromCanva}
             formats={imagesOnly ? ['png'] : undefined}
-            className="h-[36px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover flex items-center gap-[8px] text-[13px] font-[600] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+            className="h-[36px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover flex items-center gap-[8px] text-[13px] font-[600] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           />
         </div>
       )}
@@ -295,7 +295,7 @@ export const CreativeUploader: FC<{
           <button
             type="button"
             onClick={open}
-            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-btnBorder bg-btnSimple text-textItemBlur hover:text-newTextColor hover:bg-btnHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           >
             <CreativeIcon name="plus" />
             {single ? t('replace', 'Replace') : t('add_more', 'Add more')}
@@ -304,7 +304,7 @@ export const CreativeUploader: FC<{
             onChange={addFromCanva}
             formats={imagesOnly ? ['png'] : undefined}
             iconClassName="w-[18px] h-[18px]"
-            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-btnBorder bg-btnSimple text-textItemBlur hover:text-newTextColor hover:bg-btnHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           />
         </div>
       )}

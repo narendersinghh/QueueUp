@@ -158,6 +158,14 @@ export class LocalStorage implements IUploadProvider {
     return localPath;
   }
 
+  isStored(filePath: string) {
+    try {
+      return !!this.toLocalPath(filePath);
+    } catch (err) {
+      return false;
+    }
+  }
+
   async fileInfo(filePath: string) {
     const localPath = this.toLocalPath(filePath);
     const { size } = await stat(localPath);

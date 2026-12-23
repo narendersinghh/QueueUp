@@ -144,6 +144,26 @@ export class OrganizationRepository {
     });
   }
 
+  // a member someone above them can look through the eyes of
+  getMemberToView(orgId: string, id: string) {
+    return this._userOrg.model.userOrganization.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+        disabled: false,
+        role: { not: Role.SUPERADMIN },
+        user: { activated: true, deletedAt: null, isSuperAdmin: false },
+      },
+      select: {
+        disabled: true,
+        role: true,
+        teamRoles: true,
+        customerIds: true,
+        user: true,
+      },
+    });
+  }
+
   getImpersonateUser(name: string) {
     return this._userOrg.model.userOrganization.findMany({
       where: {
@@ -265,6 +285,10 @@ export class OrganizationRepository {
             userId,
           },
         },
+      },
+      // the first one is opened when none is selected, never a newer one
+      orderBy: {
+        createdAt: 'asc',
       },
       include: {
         users: {
@@ -664,6 +688,82 @@ export class OrganizationRepository {
             user: true,
           },
         },
+      },
+    });
+  }
+
+  // Another workspace for someone who has an account. Without a plan and
+  // without a trial: with billing it starts on the free plan
+  createOrganization(userId: string, name: string) {
+    return this._organization.model.organization.create({
+      data: {
+        name,
+        apiKey: AuthService.fixedEncryption(makeSecureId(20)),
+        users: {
+          create: {
+            role: Role.SUPERADMIN,
+            user: {
+              connect: {
+                id: userId,
+              },
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+  }
+
+  renameOrganization(orgId: string, name: string) {
+    return this._organization.model.organization.update({
+      where: {
+        id: orgId,
+      },
+      data: {
+        name,
+      },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+  }
+
+  countChannels(orgIds: string[]) {
+    return this._organization.model.organization.findMany({
+      where: {
+        id: {
+          in: orgIds,
+        },
+      },
+      select: {
+        id: true,
+        _count: {
+          select: {
+            Integration: {
+              where: {
+                deletedAt: null,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  getOldestOrganization() {
+    return this._organization.model.organization.findFirst({
+      where: {
+        deletedAt: null,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+      select: {
+        id: true,
       },
     });
   }

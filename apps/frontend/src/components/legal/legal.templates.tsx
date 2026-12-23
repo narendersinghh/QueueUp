@@ -203,7 +203,7 @@ export const DataDeletionTemplate: FC<{ s: LegalPages; company: string; appUrl: 
     </UL>
     <H>Delete your whole account</H>
     <P>
-      Go to Settings → General and use the delete account option, or email {email(s)} from the address on your account with
+      Go to Settings → My account and use the delete account option, or email {email(s)} from the address on your account with
       the subject &quot;Delete my data&quot;. We delete your account, connected channels, tokens, posts and media within 30
       days and confirm by email. Copies in backups are removed when those backups expire.
     </P>

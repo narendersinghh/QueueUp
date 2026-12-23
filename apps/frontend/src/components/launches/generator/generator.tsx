@@ -182,7 +182,6 @@ const FirstStep: FC = (props) => {
           removeLayout: true,
           closeOnEscape: false,
           withCloseButton: false,
-          askClose: true,
           fullScreen: true,
           classNames: {
             modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -199,6 +198,7 @@ const FirstStep: FC = (props) => {
               date={fromUtc(load.date)}
               reopenModal={() => ({})}
               onlyValues={messages}
+              unsaved={true}
             />
           ),
           size: '80%',
@@ -359,7 +359,7 @@ export const GeneratorComponent = () => {
       aria-label={t('generate_posts', 'Generate Posts')}
       data-tooltip-id="tooltip"
       data-tooltip-content={t('generate_posts', 'Generate Posts')}
-      className="h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] group-[.sidebar]:w-full text-newTableTextFocused bg-btnSimple border border-newBorder hover:bg-boxHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
+      className="h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] group-[.sidebar]:w-full text-newTableTextFocused bg-btnSimple border border-btnBorder hover:bg-btnHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
       onClick={generate}
     >
       <svg

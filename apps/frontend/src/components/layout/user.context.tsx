@@ -16,6 +16,8 @@ export const UserContext = createContext<
       totalChannels: number;
       isLifetime?: boolean;
       impersonate: boolean;
+      // the super admin who views the app as this person
+      viewedBy?: string | null;
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;

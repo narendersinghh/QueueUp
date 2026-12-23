@@ -125,20 +125,23 @@ export class NotificationsRepository {
   async getNotifications(
     organizationId: string,
     userId: string,
-    onlyOwn = false
+    onlyOwn = false,
+    markRead = true
   ) {
     const { lastReadNotifications } = (await this.getLastReadNotification(
       userId
     ))!;
 
-    await this._user.model.user.update({
-      where: {
-        id: userId,
-      },
-      data: {
-        lastReadNotifications: new Date(),
-      },
-    });
+    if (markRead) {
+      await this._user.model.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          lastReadNotifications: new Date(),
+        },
+      });
+    }
 
     return {
       lastReadNotifications,

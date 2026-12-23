@@ -20,7 +20,7 @@ import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/a
 
 // the triggers of the admin bar
 const adminAction =
-  'h-[32px] px-[12px] rounded-[8px] border border-newBorder bg-btnSimple text-newTextColor text-[13px] font-[500] flex items-center cursor-pointer whitespace-nowrap hover:bg-boxHover transition-colors';
+  'h-[32px] px-[12px] rounded-[8px] border border-btnBorder bg-btnSimple text-newTextColor text-[13px] font-[500] flex items-center cursor-pointer whitespace-nowrap hover:bg-btnHover transition-colors';
 
 interface Charge {
   id: string;

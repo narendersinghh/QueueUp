@@ -92,7 +92,7 @@ export const CustomSelect: FC<{
       )}
       <div
         className={clsx(
-          'bg-newBgColorInner h-[40px] border-newBorder border rounded-[10px] text-newTextColor items-center justify-center flex cursor-pointer transition-[border-color,box-shadow] duration-150 hover:border-newSep',
+          'bg-newBgColorInner h-[40px] border-btnBorder border rounded-[10px] text-newTextColor items-center justify-center flex cursor-pointer transition-[border-color,box-shadow] duration-150 hover:border-newSep',
           isOpen && '!border-btnPrimary ring-[3px] ring-brand-blue/15 dark:ring-brand-blue/30'
         )}
         onClick={changeOpen}

@@ -144,7 +144,7 @@ const StagePage: FC<{
         <button
           type="button"
           onClick={onMore}
-          className="h-[36px] rounded-[10px] border border-newBorder text-[13px] font-[600] text-newTextColor hover:bg-boxHover col-span-full"
+          className="h-[36px] rounded-[10px] border border-btnBorder bg-btnSimple text-[13px] font-[600] text-newTextColor hover:bg-btnHover col-span-full"
         >
           {t('show_more_creatives', 'Show more')}
         </button>

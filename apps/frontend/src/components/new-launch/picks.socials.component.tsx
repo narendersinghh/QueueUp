@@ -182,7 +182,7 @@ export const PicksSocialsComponent: FC<{
                   named &&
                     (isSelected(integration)
                       ? 'border-newTableTextFocused bg-boxFocused'
-                      : 'border-newBorder hover:bg-boxHover')
+                      : 'border-btnBorder bg-btnSimple hover:bg-btnHover')
                 )}
                 {...(toolTip &&
                   !named && {

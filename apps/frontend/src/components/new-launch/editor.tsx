@@ -439,7 +439,7 @@ export const EditorWrapper: FC<{
       </div>
       {!!internal && !existingData?.integration && (
         <div
-          className="mt-[12px] flex gap-[20px] items-center cursor-pointer select-none mobile:mt-0 mobile:w-[40px] mobile:h-[40px] mobile:justify-center mobile:rounded-[8px] mobile:bg-btnSimple"
+          className="mt-[12px] flex gap-[20px] items-center cursor-pointer select-none mobile:mt-0 mobile:w-[40px] mobile:h-[40px] mobile:justify-center mobile:rounded-[8px] mobile:border mobile:border-btnBorder mobile:bg-btnSimple"
           {...clickable(goBackToGlobal)}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
@@ -1101,7 +1101,7 @@ export const Editor: FC<{
                               'insert_emoji',
                               'Insert Emoji'
                             )}
-                            className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+                            className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex justify-center items-center"
                             {...clickable(() => setEmojiPickerOpen(!emojiPickerOpen), t('insert_emoji', 'Insert Emoji'))}
                           >
                             <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />

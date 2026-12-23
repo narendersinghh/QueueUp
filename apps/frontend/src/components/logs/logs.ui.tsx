@@ -14,7 +14,7 @@ export const focusRing =
   'outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary focus-visible:ring-offset-1 focus-visible:ring-offset-newBgColorInner';
 
 export const ghostButton = clsx(
-  'h-[40px] px-[14px] rounded-[10px] text-[14px] font-[500] flex items-center justify-center gap-[6px] border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
+  'h-[40px] px-[14px] rounded-[10px] text-[14px] font-[500] flex items-center justify-center gap-[6px] border border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
   focusRing
 );
 
@@ -61,7 +61,7 @@ export const Segmented = <T extends string>({
             : 'h-[34px] px-[12px] text-[13px]',
           focusRing,
           value === option.value
-            ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+            ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
             : 'text-textItemBlur hover:text-newTextColor'
         )}
       >
@@ -86,8 +86,8 @@ export const Chip: FC<{
       'h-[30px] px-[12px] rounded-full text-[13px] font-[500] border flex items-center gap-[6px] whitespace-nowrap transition-colors',
       focusRing,
       active
-        ? 'bg-boxFocused text-textItemFocused border-transparent'
-        : 'border-newBorder bg-newBgColorInner text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
+        ? 'bg-boxFocused text-textItemFocused border-btnPrimary dark:border-newTableTextFocused'
+        : 'border-btnBorder bg-btnSimple text-textItemBlur hover:text-newTextColor hover:bg-btnHover'
     )}
   >
     {children}

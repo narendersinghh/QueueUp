@@ -5,7 +5,7 @@ import copy from 'copy-to-clipboard';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 const smallAction =
-  'cursor-pointer h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors text-[13px] font-[500] inline-flex items-center justify-center shrink-0';
+  'cursor-pointer h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder hover:bg-btnHover text-newTextColor transition-colors text-[13px] font-[500] inline-flex items-center justify-center shrink-0';
 
 export const CopyButton: FC<{ text: string; label?: string }> = ({
   text,

@@ -1,15 +1,7 @@
 'use client';
 
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import React, {
-  FC,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import clsx from 'clsx';
-import { TeamsComponent } from '@gitroom/frontend/components/settings/teams.component';
+import React, { FC, useCallback, useMemo } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { LogoutComponent } from '@gitroom/frontend/components/layout/logout.component';
 import { useSearchParams } from 'next/navigation';
@@ -17,54 +9,56 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { PublicComponent } from '@gitroom/frontend/components/public-api/public.component';
 import Link from 'next/link';
 import { Webhooks } from '@gitroom/frontend/components/webhooks/webhooks';
-import { Sets } from '@gitroom/frontend/components/sets/sets';
-import { SignaturesComponent } from '@gitroom/frontend/components/settings/signatures.component';
-import { HashtagGroupsComponent } from '@gitroom/frontend/components/settings/hashtag.groups.component';
-import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LegalPagesSettings } from '@gitroom/frontend/components/settings/legal.pages.component';
 import { AiSettingsComponent } from '@gitroom/frontend/components/settings/ai.settings.component';
 import { IntegrationsSettings } from '@gitroom/frontend/components/settings/canva.settings.component';
 import { SetupCheckSettings } from '@gitroom/frontend/components/settings/setup.check.component';
 import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
-import { CreativesSettings } from '@gitroom/frontend/components/creatives/creatives.settings';
-import { LogRetentionSettings } from '@gitroom/frontend/components/logs/logs.component';
 import {
   UpdaterSettings,
   useUpdaterAccess,
 } from '@gitroom/frontend/components/settings/updater.component';
 import { GlobalSettings } from '@gitroom/frontend/components/settings/global.settings';
-import { AppsComponent } from '@gitroom/frontend/components/settings/apps.component';
-import { Plugs } from '@gitroom/frontend/components/plugs/plugs';
+import { WorkspaceSettings } from '@gitroom/frontend/components/settings/workspace.component';
+import { StorageSettings } from '@gitroom/frontend/components/settings/storage.component';
+import { ConnectedApps } from '@gitroom/frontend/components/settings/apps.component';
 import {
-  SettingsIcon,
-  SettingsIconName,
+  SectionBody,
+  SectionGroup,
+  SectionNav,
+  useSectionTab,
 } from '@gitroom/frontend/components/settings/settings.ui';
+
+// tabs that are part of another one now, old links still work
+const MOVED: Record<string, string> = {
+  canva: 'integrations',
+  creatives: 'storage',
+  logs: 'storage',
+};
+
 // the settings tabs this user can open, also listed by the command palette
 export const useSettingsGroups = (showLogout: boolean) => {
   const { isGeneral } = useVariables();
   const user = useUser();
   const t = useT();
-  const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
   const { data: updaterAccess } = useUpdaterAccess();
   const isInstanceAdmin = !!updaterAccess?.allowed;
-  const paid = user?.tier?.current !== 'FREE';
   const groups = useMemo(() => {
-    const g: {
-      name: string;
-      items: { tab: string; label: string; icon: SettingsIconName }[];
-    }[] = [
+    const g: SectionGroup[] = [
       {
-        name: t('settings_group_account', 'Account'),
+        name: t('settings_group_you', 'You'),
         items: [
           {
             tab: 'global_settings',
-            label: t('general', 'General'),
+            label: t('my_account', 'My account'),
+            description: t('my_account_hint', 'Name, password, emails'),
             icon: 'general',
           },
           {
             tab: 'appearance',
             label: t('appearance', 'Appearance'),
+            description: t('appearance_hint', 'Light, dark or mixed colours'),
             icon: 'appearance',
           },
         ],
@@ -76,343 +70,157 @@ export const useSettingsGroups = (showLogout: boolean) => {
             ? [
                 {
                   tab: 'teams',
-                  label: t('teams', 'Teams'),
+                  label: t('workspace_and_team', 'Workspace & team'),
+                  description: t(
+                    'workspace_and_team_hint',
+                    'Members, roles, invitations'
+                  ),
                   icon: 'teams' as const,
                 },
               ]
             : []),
           {
-            tab: 'creatives',
-            label: t('creatives', 'Creatives'),
-            icon: 'creatives' as const,
+            tab: 'storage',
+            label: t('storage_and_cleanup', 'Storage & clean-up'),
+            description: t(
+              'storage_and_cleanup_hint',
+              'How long files and logs are kept'
+            ),
+            icon: 'storage',
           },
-          ...(paid
-            ? [
-                {
-                  tab: 'signatures',
-                  label: t('signatures', 'Signatures'),
-                  icon: 'signatures' as const,
-                },
-                {
-                  tab: 'hashtag_groups',
-                  label: t('hashtag_groups', 'Hashtag groups'),
-                  icon: 'hashtag_groups' as const,
-                },
-                { tab: 'sets', label: t('sets', 'Post templates'), icon: 'sets' as const },
-              ]
-            : []),
-        ],
-      },
-      {
-        name: t('settings_group_publishing', 'Automation'),
-        items: [
-          ...(user?.tier?.autoPost
-            ? [
-                {
-                  tab: 'autopost',
-                  label: t('auto_post', 'Auto Post'),
-                  icon: 'autopost' as const,
-                },
-              ]
-            : []),
-          { tab: 'plugs', label: t('plugs', 'Auto actions'), icon: 'plugs' },
         ],
       },
       {
         name: t('settings_group_connections', 'Connections'),
         items: [
-          {
-            tab: 'integrations',
-            label: t('integrations', 'Integrations'),
-            icon: 'integrations',
-          },
-          ...(user?.tier?.webhooks
-            ? [
-                {
-                  tab: 'webhooks',
-                  label: t('webhooks_1', 'Webhooks'),
-                  icon: 'webhooks' as const,
-                },
-              ]
-            : []),
-          { tab: 'apps', label: t('apps', 'Apps'), icon: 'apps' },
-          ...(user?.tier?.public_api && isGeneral && showLogout
-            ? [
-                {
-                  tab: 'agents',
-                  label: t('api_and_developers', 'API & developers'),
-                  icon: 'agents' as const,
-                },
-              ]
-            : []),
-        ],
-      },
-      {
-        name: t('settings_group_system', 'System'),
-        items: [
-          ...(isOrgAdmin
-            ? [
-                {
-                  tab: 'logs',
-                  label: t('logs_retention', 'Logs & retention'),
-                  icon: 'logs' as const,
-                },
-              ]
-            : []),
           ...(isInstanceAdmin
             ? [
                 {
                   tab: 'ai',
                   label: t('ai_assistant', 'AI assistant'),
+                  description: t('ai_assistant_hint', 'For texts and images'),
                   icon: 'ai' as const,
-                },
-                {
-                  tab: 'setup_check',
-                  label: t('setup_check', 'Setup check'),
-                  icon: 'setup' as const,
-                },
-                {
-                  tab: 'legal',
-                  label: t('legal_pages', 'Legal pages'),
-                  icon: 'legal' as const,
-                },
-                {
-                  tab: 'updates',
-                  label: t('updates', 'Updates'),
-                  icon: 'updates' as const,
                 },
               ]
             : []),
+          {
+            tab: 'integrations',
+            label: t('design_and_media_tools', 'Design & media tools'),
+            description: t(
+              'design_and_media_tools_hint',
+              'Canva and video tools'
+            ),
+            icon: 'integrations',
+          },
+          ...(user?.tier?.public_api && isGeneral && showLogout
+            ? [
+                {
+                  tab: 'agents',
+                  label: t('api_and_developers', 'API & developers'),
+                  description: t(
+                    'api_and_developers_hint',
+                    'Let other tools post'
+                  ),
+                  icon: 'agents' as const,
+                },
+              ]
+            : []),
+          ...(user?.tier?.webhooks
+            ? [
+                {
+                  tab: 'webhooks',
+                  label: t('webhooks_1', 'Webhooks'),
+                  description: t('webhooks_hint', 'Tell tools a post is out'),
+                  icon: 'webhooks' as const,
+                },
+              ]
+            : []),
+          {
+            tab: 'apps',
+            label: t('connected_apps', 'Connected apps'),
+            description: t('connected_apps_hint', 'Apps you gave access'),
+            icon: 'apps',
+          },
         ],
+      },
+      {
+        name: t('settings_group_server', 'This server'),
+        items: isInstanceAdmin
+          ? [
+              {
+                tab: 'setup_check',
+                label: t('setup_check', 'Setup check'),
+                description: t('setup_check_hint', 'Networks ready to use'),
+                icon: 'setup',
+              },
+              {
+                tab: 'legal',
+                label: t('legal_pages', 'Legal pages'),
+                description: t('legal_pages_hint', 'Privacy policy and terms'),
+                icon: 'legal',
+              },
+              {
+                tab: 'updates',
+                label: t('updates', 'Updates'),
+                description: t('updates_hint', 'Get the newest version'),
+                icon: 'updates',
+              },
+            ]
+          : [],
       },
     ];
     // designers and content creators only have their own account
     return (user?.creativeOnly ? g.slice(0, 1) : g).filter(
       (p) => p.items.length
     );
-  }, [user, isGeneral, showLogout, paid, isOrgAdmin, isInstanceAdmin, t]);
+  }, [user, isGeneral, showLogout, isInstanceAdmin, t]);
   return { groups, isInstanceAdmin };
 };
 
 export const SettingsPopup: FC = () => {
-  const { isGeneral } = useVariables();
   const user = useUser();
   const t = useT();
   const url = useSearchParams();
   const showLogout = !url.get('onboarding') || user?.tier?.current === 'FREE';
-  const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
   const { groups, isInstanceAdmin } = useSettingsGroups(showLogout);
-  const list = useMemo(() => groups.flatMap((p) => p.items), [groups]);
-
-  // Canva had its own tab before
-  const requestedTab =
-    url.get('tab') === 'canva' ? 'integrations' : url.get('tab');
-  const [tab, setTabState] = useState(() =>
-    list.some((p) => p.tab === requestedTab) ? requestedTab! : 'global_settings'
+  const requested = url.get('tab');
+  // only a tab of the menu can be open, so nothing here checks the access again
+  const [tab, setTab] = useSectionTab(
+    groups,
+    (requested && MOVED[requested]) || requested
   );
-  // keep ?tab= in the address bar so a section can be linked to
-  const setTab = useCallback(
-    (next: string) => {
-      setTabState(next);
-      const u = new URL(window.location.href);
-      u.searchParams.set('tab', next);
-      window.history.replaceState(null, '', u.toString());
-    },
-    []
-  );
-
-  // on phones the tabs are a scrolling row: keep the open one in view
-  useEffect(() => {
-    document
-      .querySelector(`[data-settings-tab="${tab}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [tab]);
-
-  // ?tab= can change while the page is open (from the command palette), and
-  // Updates is only known to be allowed once /updater/access answers
-  useEffect(() => {
-    if (requestedTab && list.some((p) => p.tab === requestedTab)) {
-      setTabState(requestedTab);
-    }
-  }, [requestedTab, list]);
 
   return (
     <>
-      <nav
-        aria-label={t('settings', 'Settings')}
-        className="bg-newBgColorInner text-newTextColor w-[248px] shrink-0 p-[12px] mobile:w-full mobile:px-[16px] mobile:py-[10px] flex flex-col"
-      >
-        <div className="sticky top-[70px] max-h-[calc(100vh-76px)] overflow-y-auto -m-[6px] p-[6px] flex flex-col gap-[20px] mobile:static mobile:max-h-none mobile:overflow-y-hidden mobile:my-0 mobile:py-0 mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:overflow-x-auto mobile:-mx-[16px] mobile:px-[16px] scrollbar-none">
-          {groups.map((group) => (
-            <div
-              key={group.name}
-              role="group"
-              aria-label={group.name}
-              className="flex flex-col gap-[2px] mobile:flex-row mobile:gap-[6px] mobile:shrink-0"
-            >
-              <div className="px-[10px] pb-[6px] text-[11px] leading-[14px] font-[600] uppercase tracking-[0.07em] text-textItemBlur mobile:hidden">
-                {group.name}
-              </div>
-              {group.items.map(({ tab: tabKey, label, icon }) => (
-                <button
-                  type="button"
-                  key={tabKey}
-                  data-settings-tab={tabKey}
-                  aria-current={tabKey === tab ? 'page' : undefined}
-                  className={clsx(
-                    'group relative flex items-center gap-[10px] text-start h-[36px] px-[10px] rounded-[8px] text-[14px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
-                    'mobile:shrink-0 mobile:whitespace-nowrap mobile:h-[34px] mobile:px-[12px] mobile:gap-[8px] mobile:rounded-full mobile:border mobile:text-[13px]',
-                    tabKey === tab
-                      ? 'bg-boxFocused text-textItemFocused mobile:border-transparent'
-                      : 'text-textItemBlur hover:bg-boxHover hover:text-newTextColor mobile:border-newBorder'
-                  )}
-                  onClick={() => setTab(tabKey)}
-                >
-                  {tabKey === tab && (
-                    <span className="absolute start-0 top-[9px] bottom-[9px] w-[3px] rounded-e-[3px] bg-brand-yellow mobile:hidden" />
-                  )}
-                  <SettingsIcon
-                    name={icon}
-                    className={clsx(
-                      'shrink-0 mobile:w-[16px] mobile:h-[16px]',
-                      tabKey !== tab && 'opacity-80 group-hover:opacity-100'
-                    )}
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-          {showLogout && (
+      <SectionNav
+        label={t('settings', 'Settings')}
+        groups={groups}
+        tab={tab}
+        setTab={setTab}
+        footer={
+          showLogout && (
             <div className="border-t border-newTableBorder pt-[12px] mobile:border-t-0 mobile:pt-0 mobile:shrink-0">
               <LogoutComponent asMenuItem={true} />
             </div>
-          )}
-        </div>
-      </nav>
-      <div className="bg-newBgColor flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[16px]">
-        <div className="w-full max-w-[960px] mx-auto gap-[24px] flex flex-col relative">
-          {tab === 'global_settings' && (
-            <div>
-              <GlobalSettings />
-            </div>
-          )}
-          {tab === 'appearance' && (
-            <div>
-              <AppearanceSettings />
-            </div>
-          )}
-
-          {tab === 'logs' && isOrgAdmin && (
-            <div>
-              <LogRetentionSettings />
-            </div>
-          )}
-
-          {tab === 'ai' && isInstanceAdmin && (
-            <div>
-              <AiSettingsComponent />
-            </div>
-          )}
-
-          {tab === 'setup_check' && isInstanceAdmin && (
-            <div>
-              <SetupCheckSettings />
-            </div>
-          )}
-
-          {tab === 'legal' && isInstanceAdmin && (
-            <div>
-              <LegalPagesSettings />
-            </div>
-          )}
-
-          {tab === 'updates' && isInstanceAdmin && (
-            <div>
-              <UpdaterSettings />
-            </div>
-          )}
-
-          {tab === 'creatives' && (
-            <div>
-              <CreativesSettings />
-            </div>
-          )}
-
-          {tab === 'teams' &&
-            !!user?.tier?.team_members &&
-            isGeneral &&
-            user?.role !== 'USER' && (
-              <div>
-                <TeamsComponent />
-              </div>
-            )}
-
-          {tab === 'webhooks' && !!user?.tier?.webhooks && (
-            <div>
-              <Webhooks />
-            </div>
-          )}
-
-          {tab === 'autopost' && !!user?.tier?.autoPost && (
-            <div>
-              <Autopost />
-            </div>
-          )}
-
-          {tab === 'sets' && user?.tier.current !== 'FREE' && (
-            <div>
-              <Sets />
-            </div>
-          )}
-
-          {tab === 'signatures' && user?.tier.current !== 'FREE' && (
-            <div>
-              <SignaturesComponent />
-            </div>
-          )}
-
-          {tab === 'hashtag_groups' && user?.tier.current !== 'FREE' && (
-            <div>
-              <HashtagGroupsComponent />
-            </div>
-          )}
-
-          {tab === 'integrations' && (
-            <div>
-              <IntegrationsSettings canSetUp={isInstanceAdmin} />
-            </div>
-          )}
-
-          {tab === 'plugs' && (
-            <div>
-              <Plugs />
-            </div>
-          )}
-
-          {tab === 'agents' &&
-            !!user?.tier?.public_api &&
-            isGeneral &&
-            showLogout && (
-              <div>
-                <PublicComponent />
-              </div>
-            )}
-
-          {tab === 'apps' && (
-            <div>
-              <AppsComponent
-                canManageApps={
-                  !!user?.tier?.public_api &&
-                  isGeneral &&
-                  showLogout &&
-                  user?.role !== 'USER'
-                }
-              />
-            </div>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
+      <SectionBody>
+        {tab === 'global_settings' && <GlobalSettings />}
+        {tab === 'appearance' && <AppearanceSettings />}
+        {tab === 'teams' && <WorkspaceSettings canCreate={isInstanceAdmin} />}
+        {tab === 'storage' && <StorageSettings />}
+        {tab === 'ai' && <AiSettingsComponent />}
+        {tab === 'integrations' && (
+          <IntegrationsSettings canSetUp={isInstanceAdmin} />
+        )}
+        {tab === 'agents' && <PublicComponent />}
+        {tab === 'webhooks' && <Webhooks />}
+        {tab === 'apps' && <ConnectedApps />}
+        {tab === 'setup_check' && <SetupCheckSettings />}
+        {tab === 'legal' && <LegalPagesSettings />}
+        {tab === 'updates' && <UpdaterSettings />}
+      </SectionBody>
     </>
   );
 };

@@ -227,7 +227,6 @@ export const ShowMediaBoxModal: FC = () => {
     showModalEmitter.on('show-modal', (cCallback) => {
       modals.openModal({
         title: t('media_library', 'Media Library'),
-        askClose: false,
         closeOnEscape: true,
         fullScreen: true,
         size: mediaLibrarySize(),
@@ -501,8 +500,8 @@ export const MediaBox: FC<{
       if (
         !(await deleteDialog(
           t(
-            'delete_media_file_confirm',
-            'Are you sure you want to delete this file?'
+            'delete_media_file_for_good',
+            'It leaves the library now and is removed from the server after 30 days. Posts and creatives that use it keep it.'
           )
         ))
       ) {
@@ -599,7 +598,7 @@ export const MediaBox: FC<{
         formats={
           type === 'video' ? ['mp4'] : type ? ['png'] : ['png', 'pdf', 'mp4']
         }
-        className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-boxHover transition-colors"
+        className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-btnBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-btnHover transition-colors"
       />
     </>
   );
@@ -638,7 +637,7 @@ export const MediaBox: FC<{
                 onClick={() =>
                   selecting ? stopSelecting() : setSelecting(true)
                 }
-                className="h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-boxHover transition-colors"
+                className="h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-btnHover transition-colors"
               >
                 {selecting ? t('done', 'Done') : t('select', 'Select')}
               </button>
@@ -995,7 +994,7 @@ export const MediaBox: FC<{
             <button
               type="button"
               onClick={() => modals.closeCurrent()}
-              className="cursor-pointer h-[40px] px-[14px] items-center justify-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] hover:bg-boxHover flex mobile:hidden"
+              className="cursor-pointer h-[40px] px-[14px] items-center justify-center rounded-[10px] border border-btnBorder bg-btnSimple text-[14px] font-[500] hover:bg-btnHover flex mobile:hidden"
             >
               {t('cancel', 'Cancel')}
             </button>
@@ -1117,7 +1116,6 @@ export const MultiMediaComponent: FC<{
   const showModal = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
-      askClose: false,
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),
@@ -1237,7 +1235,7 @@ export const MultiMediaComponent: FC<{
               <div className="flex py-[10px] mobile:py-0 mobile:shrink-0 b2 items-center gap-[4px]">
                 <div
                   {...clickable(showModal, t('insert_media', 'Insert Media'))}
-                  className="cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]"
+                  className="cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex border border-btnBorder bg-btnSimple hover:bg-btnHover px-[8px]"
                 >
                   <div className="flex gap-[8px] items-center">
                     <div>
@@ -1264,7 +1262,7 @@ export const MultiMediaComponent: FC<{
                   onChange={changeMedia}
                   formats={insertInContent ? ['png'] : undefined}
                   iconClassName="w-[16px] h-[16px] mobile:w-[20px] mobile:h-[20px]"
-                  className="cursor-pointer h-[30px] mobile:h-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex gap-[5px] bg-newColColor mobile:bg-newSettings px-[8px] text-[10px] font-[600]"
+                  className="cursor-pointer h-[30px] mobile:h-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex gap-[5px] border border-btnBorder bg-btnSimple hover:bg-btnHover px-[8px] text-[10px] font-[600]"
                 />
               </div>
             )}
@@ -1342,7 +1340,6 @@ export const MediaComponent: FC<{
   const showModal = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
-      askClose: false,
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),

@@ -7,7 +7,10 @@ import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useModals,
+  useUnsavedChanges,
+} from '@gitroom/frontend/components/layout/new-modal';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import {
   fromUtc,
@@ -136,7 +139,7 @@ const ChannelPicker: FC<{
                   'h-[44px] ps-[8px] pe-[12px] max-w-full rounded-[10px] border flex items-center gap-[10px] text-[13px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
                   selected
                     ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
-                    : 'border-newBorder text-newTextColor hover:bg-boxHover'
+                    : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
                 )}
               >
                 <ChannelAvatar channel={channel} size={26} />
@@ -296,6 +299,7 @@ export const SubmitCreative: FC<{
   const [media, setMedia] = useState<CreativeMedia[]>(first ? [first] : []);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
+  useUnsavedChanges([title, content, note, publishDate, media]);
 
   const submit = useCallback(async () => {
     const missing = !clients.client
@@ -447,7 +451,7 @@ export const PeoplePicker: FC<{
       <div className="text-[13px] text-textItemBlur">
         {t(
           'no_creative_team',
-          'Invite graphic designers and content creators in Settings → Teams, then assign them here.'
+          'Invite graphic designers and content creators in Settings → Workspace & team, then assign them here.'
         )}
       </div>
     );
@@ -473,7 +477,7 @@ export const PeoplePicker: FC<{
                 'flex items-center gap-[8px] ps-[8px] pe-[12px] py-[6px] rounded-[10px] border text-start transition-colors',
                 selected
                   ? 'bg-boxFocused border-btnPrimary'
-                  : 'border-newBorder hover:bg-boxHover'
+                  : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
               )}
             >
               <PersonAvatar person={person} size={26} />
@@ -551,6 +555,7 @@ export const RequestCreative: FC<{
       : ''
   );
   const [loading, setLoading] = useState(false);
+  useUnsavedChanges([title, brief, assignees, dueDate, publishDate]);
 
   const submit = useCallback(async () => {
     const missing = !clients.client
@@ -743,6 +748,7 @@ export const NewVersion: FC<{
   const [fixed, setFixed] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
+  useUnsavedChanges([content, media, note, fixed]);
 
   // a manager who fixes a typo doesn't have to review it again
   const submit = useCallback(
@@ -934,6 +940,7 @@ export const EditClient: FC<{
   const { data: brand } = useClientBrand(client.id);
   // only what was changed here, a removed font also changes the saved ones
   const [draft, setDraft] = useState<Partial<BrandDraft>>({});
+  useUnsavedChanges([website, about, brandNotes, draft]);
 
   const submit = useCallback(async () => {
     setLoading(true);
@@ -1028,9 +1035,6 @@ export const useCreativeForms = () => {
         id,
         title,
         size: 640,
-        // a click outside doesn't lose what was typed, the form itself closes
-        // without asking
-        askClose: true,
         children: () => children(() => modals.closeById(id)),
       });
     },

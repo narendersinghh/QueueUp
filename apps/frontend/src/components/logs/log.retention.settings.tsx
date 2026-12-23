@@ -20,17 +20,14 @@ import {
   inputClass,
   primaryButton,
 } from '@gitroom/frontend/components/logs/logs.ui';
-import {
-  SettingsHeader,
-  SettingsSection,
-} from '@gitroom/frontend/components/settings/settings.ui';
+import { SettingsSection } from '@gitroom/frontend/components/settings/settings.ui';
 
 const isValid = (value: number) =>
   Number.isInteger(value) &&
   value >= LOG_RETENTION_MIN &&
   value <= LOG_RETENTION_MAX;
 
-// How long the activity and the error logs are kept (Settings > Logs)
+// How long the activity and the error logs are kept (Settings > Storage)
 export const LogRetentionSettings: FC = () => {
   const t = useT();
   const fetch = useFetch();
@@ -85,85 +82,80 @@ export const LogRetentionSettings: FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <SettingsHeader
-        title={t('logs_retention', 'Logs & retention')}
-        description={
-          <>
-        {t(
-          'logs_retention_description',
-          'Choose how long the activity log and the error log are kept. Older entries are removed every day.'
-        )}{' '}
-        <Link
-          href="/logs"
-          className={clsx(
-            'text-newTableTextFocused hover:underline underline-offset-2 rounded-[4px]',
-            focusRing
-          )}
-        >
-          {t('logs_open_logs', 'Open the logs')}
-        </Link>
-          </>
-        }
-      />
-      <SettingsSection
-        title={t('logs_retention_title', 'Retention')}
-      >
-        {isLoading || !data ? (
-          <div className="flex flex-col gap-[16px] py-[16px]">
-            <Skeleton className="h-[40px] w-full" />
-            <Skeleton className="h-[40px] w-full" />
-          </div>
-        ) : (
-          <>
-            <RetentionField
-              id="activity-retention"
-              title={t('logs_activity_log', 'Activity Log')}
-              description={t(
-                'logs_activity_retention_description',
-                'What people did: sign-ins, posts, channels, team and settings changes.'
-              )}
-              value={values.activity}
-              onChange={(activity) => setValues((p) => ({ ...p, activity }))}
-              onEnter={save}
-            />
-            <RetentionField
-              id="error-retention"
-              title={t('logs_error_logs', 'Error Logs')}
-              description={t(
-                'logs_error_retention_description',
-                'Errors from the app, the API, the workers and the channels.'
-              )}
-              value={values.errors}
-              onChange={(errors) => setValues((p) => ({ ...p, errors }))}
-              onEnter={save}
-            />
-            <div className="flex items-center justify-end gap-[12px] py-[14px] mobile:flex-col-reverse mobile:items-stretch">
-              {!valid && (
-                <div
-                  className="text-[13px] text-red-600 dark:text-red-400 me-auto"
-                  role="alert"
-                >
-                  {t(
-                    'logs_retention_range',
-                    'Pick a number of days between {{min}} and {{max}}',
-                    { min: LOG_RETENTION_MIN, max: LOG_RETENTION_MAX }
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={!valid || !changed || saving}
-                onClick={save}
+    <SettingsSection
+      title={t('logs', 'Logs')}
+      description={
+        <>
+          {t(
+            'logs_retention_description',
+            'Choose how long the activity log and the error log are kept. Older entries are removed every day.'
+          )}{' '}
+          <Link
+            href="/logs"
+            className={clsx(
+              'text-newTableTextFocused hover:underline underline-offset-2 rounded-[4px]',
+              focusRing
+            )}
+          >
+            {t('logs_open_logs', 'Open the logs')}
+          </Link>
+        </>
+      }
+    >
+      {isLoading || !data ? (
+        <div className="flex flex-col gap-[16px] py-[16px]">
+          <Skeleton className="h-[40px] w-full" />
+          <Skeleton className="h-[40px] w-full" />
+        </div>
+      ) : (
+        <>
+          <RetentionField
+            id="activity-retention"
+            title={t('logs_activity_log', 'Activity Log')}
+            description={t(
+              'logs_activity_retention_description',
+              'What people did: sign-ins, posts, channels, team and settings changes.'
+            )}
+            value={values.activity}
+            onChange={(activity) => setValues((p) => ({ ...p, activity }))}
+            onEnter={save}
+          />
+          <RetentionField
+            id="error-retention"
+            title={t('logs_error_logs', 'Error Logs')}
+            description={t(
+              'logs_error_retention_description',
+              'Errors from the app, the API, the workers and the channels.'
+            )}
+            value={values.errors}
+            onChange={(errors) => setValues((p) => ({ ...p, errors }))}
+            onEnter={save}
+          />
+          <div className="flex items-center justify-end gap-[12px] py-[14px] mobile:flex-col-reverse mobile:items-stretch">
+            {!valid && (
+              <div
+                className="text-[13px] text-red-600 dark:text-red-400 me-auto"
+                role="alert"
               >
-                {t('save', 'Save')}
-              </button>
-            </div>
-          </>
-        )}
-      </SettingsSection>
-    </div>
+                {t(
+                  'logs_retention_range',
+                  'Pick a number of days between {{min}} and {{max}}',
+                  { min: LOG_RETENTION_MIN, max: LOG_RETENTION_MAX }
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!valid || !changed || saving}
+              onClick={save}
+            >
+              {t('save', 'Save')}
+            </button>
+          </div>
+        </>
+      )}
+    </SettingsSection>
   );
 };
 

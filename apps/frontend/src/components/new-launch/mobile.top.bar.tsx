@@ -18,7 +18,7 @@ export interface MobileTopBarAction {
 const actionColors = {
   primary: 'bg-btnPrimary text-white',
   secondary: 'bg-[#101EC5] text-white',
-  tertiary: 'bg-btnSimple text-btnText',
+  tertiary: 'border border-btnBorder bg-btnSimple text-btnText',
 };
 
 // the composer header on phones, a single action is triggered directly,
@@ -49,7 +49,7 @@ export const MobileTopBar: FC<{
           disabled={disabled}
           onClick={() => (single ? actions[0].onClick() : setOpen(!open))}
           className={clsx(
-            'relative min-w-[92px] h-[34px] rounded-[6px] flex justify-center items-center gap-[8px] text-[13px] font-[600] bg-btnPrimary text-white disabled:bg-btnSimple disabled:text-textItemBlur disabled:cursor-not-allowed',
+            'relative min-w-[92px] h-[34px] rounded-[6px] flex justify-center items-center gap-[8px] text-[13px] font-[600] bg-btnPrimary text-white disabled:bg-newBgLineColor disabled:text-textItemBlur disabled:cursor-not-allowed',
             single ? 'px-[16px]' : 'ps-[24px] pe-[12px]'
           )}
         >

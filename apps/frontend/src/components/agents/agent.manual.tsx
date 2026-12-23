@@ -136,7 +136,6 @@ const ManualPostingCard: FC<{
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         size: '80%',
         title: ``,

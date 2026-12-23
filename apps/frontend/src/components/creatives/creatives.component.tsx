@@ -115,7 +115,7 @@ const FirstCreative: FC<{
         <p className="text-[13px] leading-[19px] text-textItemBlur text-center">
           {t(
             'creatives_invite_hint',
-            'Invite designers and content creators in Settings > Teams.'
+            'Invite designers and content creators in Settings > Workspace & team.'
           )}
         </p>
       )}
@@ -206,7 +206,7 @@ export const CreativesComponent: FC = () => {
               className={clsx(
                 'h-[34px] px-[16px] rounded-[8px] text-[14px] font-[600] transition-colors',
                 tab.active
-                  ? 'bg-newBgColorInner dark:bg-boxFocused text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
+                  ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
                   : 'text-textItemBlur hover:text-newTextColor'
               )}
             >
@@ -320,8 +320,8 @@ export const CreativesComponent: FC = () => {
                 className={clsx(
                   'h-[36px] px-[14px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
                   on
-                    ? 'border-transparent bg-boxFocused text-textItemFocused'
-                    : 'border-newBorder bg-newBgColorInner text-newTextColor hover:bg-boxHover'
+                    ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+                    : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
                 )}
               >
                 {on && <CreativeIcon name="check" size={15} />}
@@ -366,8 +366,8 @@ export const CreativesComponent: FC = () => {
                     className={clsx(
                       'h-[36px] px-[12px] shrink-0 rounded-full border text-[13px] font-[600] flex items-center gap-[7px] whitespace-nowrap',
                       status === stage
-                        ? 'border-transparent bg-boxFocused text-textItemFocused'
-                        : 'border-newBorder bg-newBgColorInner text-newTextColor'
+                        ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+                        : 'border-btnBorder bg-btnSimple text-newTextColor'
                     )}
                   >
                     <StageDot status={status} />

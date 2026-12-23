@@ -85,7 +85,6 @@ export const DeveloperComponent: FC = () => {
   const openMedia = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
-      askClose: false,
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),

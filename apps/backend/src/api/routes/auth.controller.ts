@@ -248,7 +248,7 @@ export class AuthController {
     );
   }
 
-  // for those who go on with Google or the sign-in page: joins them there
+  // for those who go on with another service or the sign-in page: joins them there
   @UseGuards(ThrottlerRealIpGuard)
   @Throttle({ default: { limit: 300, ttl: 3600000 } })
   @Post('/invite/:token/keep')

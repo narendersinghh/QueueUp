@@ -17,6 +17,7 @@ import {
   SettingsIcon,
   SettingsItem,
   SettingsSection,
+  SettingsSteps,
   dangerButton,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -108,7 +109,6 @@ export const Sets: FC = () => {
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -208,6 +208,19 @@ export const Sets: FC = () => {
           'post_templates_description',
           'Ready-made posts with their channels, text, media and tags, to start new posts from.'
         )}
+      />
+      <SettingsSteps
+        steps={[
+          t(
+            'post_templates_step_1',
+            'Make a template: choose the channels and write what always stays the same.'
+          ),
+          t(
+            'post_templates_step_2',
+            'Create a post in the calendar and pick the template.'
+          ),
+          t('post_templates_step_3', 'Change what is new and schedule it.'),
+        ]}
       />
       <SettingsSection
         title={t('your_templates', 'Your templates')}

@@ -17,7 +17,7 @@ export const AutomationButton: FC<{
       type="button"
       onClick={onClick}
       className={clsx(
-        'h-[36px] px-[12px] inline-flex items-center gap-[6px] shrink-0 self-start rounded-[8px] border border-newTableBorder bg-newBgColorInner text-[13px] font-[500] hover:border-newTextColor/60 transition-colors',
+        'h-[36px] px-[12px] inline-flex items-center gap-[6px] shrink-0 self-start rounded-[8px] border border-btnBorder bg-btnSimple text-[13px] font-[500] hover:bg-btnHover transition-colors',
         className
       )}
     >

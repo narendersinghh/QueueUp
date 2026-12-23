@@ -1,5 +1,12 @@
-import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import {
+  fileMark,
   MediaFilters,
   MediaRepository,
 } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
@@ -23,12 +30,17 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { MediaProcessorJob } from '@gitroom/nestjs-libraries/upload/media.processor.interface';
 import { extname } from 'path';
 import { randomBytes } from 'crypto';
+import dayjs from 'dayjs';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import {
   getMaxSize,
   uploadStreamToStorage,
 } from '@gitroom/nestjs-libraries/upload/custom.upload.validation';
+
+// how long a deleted file stays in the storage
+export const DELETED_FILES_DAYS = 30;
+const CLEANUP_INTERVAL = 60 * 60 * 1000;
 
 // What every upload is normalized to before a provider ever sees it. The
 // service applies exactly these, so a platform-specific need belongs in the
@@ -86,9 +98,10 @@ const USABLE_AS_IS = new Set([
 ]);
 
 @Injectable()
-export class MediaService {
+export class MediaService implements OnModuleInit, OnModuleDestroy {
   private storage = UploadFactory.createStorage();
   private processor = UploadFactory.createProcessor();
+  private _cleanupTimer?: NodeJS.Timeout;
 
   constructor(
     private _mediaRepository: MediaRepository,
@@ -98,8 +111,103 @@ export class MediaService {
     private _temporalService: TemporalService
   ) {}
 
+  onModuleInit() {
+    this._cleanupTimer = setInterval(() => {
+      this.deleteOldFiles().catch((err) => {
+        console.error('Could not clean up the deleted media:', err);
+      });
+    }, CLEANUP_INTERVAL);
+    this._cleanupTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this._cleanupTimer) {
+      clearInterval(this._cleanupTimer);
+    }
+  }
+
   async deleteMedia(org: string, id: string) {
     return this._mediaRepository.deleteMedia(org, id);
+  }
+
+  // Daily, on one instance only (redis lock): the files that were deleted from
+  // the media library a while ago leave the storage, when nothing uses them
+  async deleteOldFiles() {
+    const lock = await ioRedis.set(
+      'media:files:cleanup',
+      '1',
+      'EX',
+      24 * 60 * 60 - 600,
+      'NX'
+    );
+    if (lock !== 'OK') {
+      return;
+    }
+
+    const before = dayjs().subtract(DELETED_FILES_DAYS, 'day').toDate();
+    const files = (await this._mediaRepository.getOldDeleted(before)).map(
+      (file) => ({
+        ...file,
+        mark: fileMark(file.path),
+        thumbnailMark: file.thumbnail && fileMark(file.thumbnail),
+      })
+    );
+    if (!files.length) {
+      return;
+    }
+
+    const used = await this._mediaRepository.getUsedMarks(
+      new Set(
+        files
+          .flatMap((p) => [p.id, p.mark, p.thumbnailMark])
+          .filter((p): p is string => !!p)
+      ),
+      before
+    );
+
+    // a file that stays keeps the others with the same file or thumbnail
+    let unused = files;
+    let left: number;
+    do {
+      left = unused.length;
+      unused = unused.filter((file) => {
+        const isUsed = file.mark
+          ? used.has(file.id) || used.has(file.mark)
+          : // it can't be looked for, only one that isn't ours can go
+            used.has(file.id) || this.storage.isStored(file.path);
+        if (isUsed) {
+          [file.mark, file.thumbnailMark].forEach((p) => p && used.add(p));
+        }
+        return !isUsed;
+      });
+    } while (unused.length < left);
+
+    for (const file of unused) {
+      try {
+        await this.removeStored(file.path);
+        if (file.thumbnailMark && !used.has(file.thumbnailMark)) {
+          await this.removeStored(file.thumbnail!);
+        }
+        await this._mediaRepository.deleteOld(file.id, before);
+      } catch (err) {
+        // the row stays, so it is tried again. The others still go on
+        console.error(`Could not delete the media file ${file.id}:`, err);
+      }
+    }
+  }
+
+  private async removeStored(path: string) {
+    if (!this.storage.isStored(path)) {
+      return;
+    }
+    try {
+      await this.storage.removeFile(path);
+    } catch (err: any) {
+      // gone already
+      if (err?.code !== 'ENOENT') {
+        throw err;
+      }
+    }
   }
 
   getMediaById(id: string) {

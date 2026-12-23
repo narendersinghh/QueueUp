@@ -115,7 +115,7 @@ export const RepeatComponent: FC<{
       ref={ref}
       className={clsx(
         'border rounded-[10px] justify-center flex items-center relative h-[40px] text-[14px] font-[600] select-none transition-colors hover:bg-boxHover',
-        isOpen ? 'border-btnPrimary' : 'border-newBorder',
+        isOpen ? 'border-btnPrimary' : 'border-btnBorder bg-btnSimple',
       )}
     >
       <div

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
+import {
+  fileMark,
+  MediaRepository,
+} from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 
 const media = [
   { id: 'explicit', path: 'https://cdn/explicit.png', customerId: 'client-a' },
@@ -62,7 +65,8 @@ describe('Media filters', () => {
     { model: { post: { findMany: findPosts } } } as any,
     { model: { creative: { findMany: findCreatives } } } as any,
     { model: { integration: { findMany: findIntegrations } } } as any,
-    { model: { customer: { findFirst: vi.fn() } } } as any
+    { model: { customer: { findFirst: vi.fn() } } } as any,
+    {} as any
   );
   const idsOf = async (filters: any) =>
     (await repository.getMedia('org', 1, undefined, filters)).results.map(
@@ -182,5 +186,97 @@ describe('Media filters', () => {
       where: { id: { in: ['by-id'] }, organizationId: 'org', deletedAt: null },
       data: { customerId: null },
     });
+  });
+});
+
+describe('Files that are used', () => {
+  const owners = [
+    'post',
+    'comments',
+    'creative',
+    'creativeDesign',
+    'customer',
+    'integration',
+    'sets',
+    'signatures',
+    'autoPost',
+    'plugs',
+    'automation',
+    'clipping',
+    'announcement',
+    'instanceSetting',
+  ];
+  const before = new Date();
+  const usedIn = async (rows: Record<string, any[]>) => {
+    const table = (name: string) => ({
+      // a page at a time, like the database
+      findMany: vi.fn(async ({ where, take }: any) =>
+        (rows[name] || [])
+          .filter((p) => !where?.id || p.id > where.id.gt)
+          .slice(0, take)
+      ),
+    });
+    const repository = new MediaRepository(
+      { model: { media: table('media') } } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        model: Object.fromEntries(owners.map((p) => [p, table(p)])),
+      } as any
+    );
+    return [
+      ...(await repository.getUsedMarks(
+        new Set(['0a1b2c3d4e5f', 'media-id-1234']),
+        before
+      )),
+    ];
+  };
+
+  it('knows a file by its name', () => {
+    expect(fileMark('https://a.com/uploads/2026/01/01/0a1b2c3d4e5f.png')).toBe(
+      '0a1b2c3d4e5f'
+    );
+    expect(fileMark('https://a.com/AbCdEfGhIj.mp4?x=/1.png')).toBe(
+      'AbCdEfGhIj'
+    );
+    expect(fileMark('https://a.com/my photo.png')).toBeNull();
+    expect(fileMark('https://a.com/a.png')).toBeNull();
+  });
+
+  it('finds the name or the id anywhere', async () => {
+    const path = 'https://old.example/uploads/2026/01/01/0a1b2c3d4e5f.png';
+    for (const [name, row, mark] of [
+      ['media', { thumbnail: path }, '0a1b2c3d4e5f'],
+      ['post', { image: JSON.stringify([{ id: 'own', path }]) }, '0a1b2c3d4e5f'],
+      ['post', { settings: JSON.stringify({ a: [{ path }] }) }, '0a1b2c3d4e5f'],
+      ['post', { content: `<p>${path}</p>` }, '0a1b2c3d4e5f'],
+      ['creative', { mediaIds: ['media-id-1234'] }, 'media-id-1234'],
+      ['creative', { versions: [{ media: [{ path }] }] }, '0a1b2c3d4e5f'],
+      ['creativeDesign', { images: [{ name: 'photo1', path }] }, '0a1b2c3d4e5f'],
+      ['customer', { logoId: 'media-id-1234' }, 'media-id-1234'],
+      [
+        'integration',
+        { picture: `/image?url=${encodeURIComponent(path)}` },
+        '0a1b2c3d4e5f',
+      ],
+      ['sets', { content: JSON.stringify({ path }) }, '0a1b2c3d4e5f'],
+      ['clipping', { clips: [{ path }] }, '0a1b2c3d4e5f'],
+      ['instanceSetting', { value: path }, '0a1b2c3d4e5f'],
+    ] as [string, any, string][]) {
+      expect([name, await usedIn({ [name]: [{ id: 'row', ...row }] })]).toEqual(
+        [name, [mark]]
+      );
+    }
+    expect(await usedIn({ post: [{ id: 'row', content: 'x' }] })).toEqual([]);
+  });
+
+  it('reads further than the first page', async () => {
+    const posts = Array.from({ length: 1201 }, (_, index) => ({
+      id: String(index).padStart(5, '0'),
+      image: index === 1200 ? '"/0a1b2c3d4e5f.png"' : '[]',
+    }));
+    expect(await usedIn({ post: posts })).toEqual(['0a1b2c3d4e5f']);
   });
 });

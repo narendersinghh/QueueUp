@@ -42,7 +42,7 @@ const graphicsInstructions = (connections: string[] = []) => `
         - After they changed a design in Canva, or to use one they have, bring it into the media library with canvaMediaTool. Only then it can be posted or sent for review.
         - Always give the editUrl as a link, so they can open it in Canva.
         - You can not change single elements of a design that is in Canva, or use the AI of Canva: say so and give the link.`
-          : '- Canva is not connected for this user. When they ask for it, tell them to click Canva in the media library first (the admin sets it up in Settings → Integrations).'
+          : '- Canva is not connected for this user. When they ask for it, tell them to click Canva in the media library first (the admin sets it up in Settings → Design & media tools).'
       }`;
 
 const creativeInstructions = (connections?: string[]) => `

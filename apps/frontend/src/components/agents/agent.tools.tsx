@@ -88,7 +88,6 @@ export const useOpenEditor = () => {
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -152,7 +151,7 @@ const textButton =
   'shrink-0 h-[30px] px-[10px] rounded-[8px] flex items-center text-[13px] font-[500] text-newTableTextFocused hover:bg-boxHover transition-colors';
 
 export const smallButton =
-  'h-[34px] px-[12px] rounded-[9px] border border-newBorder bg-btnSimple text-newTextColor text-[13px] font-[500] flex items-center justify-center hover:bg-boxHover transition-colors';
+  'h-[34px] px-[12px] rounded-[9px] border border-btnBorder bg-btnSimple text-newTextColor text-[13px] font-[500] flex items-center justify-center hover:bg-btnHover transition-colors';
 
 // "Reading your posts..." and a tick once it is done
 export const ToolLine: FC<{

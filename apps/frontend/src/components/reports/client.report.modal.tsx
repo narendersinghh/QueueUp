@@ -223,7 +223,7 @@ export const ClientReportModal: FC<{
               id="client-report-customer"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               <option value={ALL_CLIENTS}>
                 {customers.length
@@ -251,7 +251,7 @@ export const ClientReportModal: FC<{
               id="client-report-month"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               {months.map((date) => (
                 <option key={date.format('YYYY-MM')} value={date.format('YYYY-MM')}>

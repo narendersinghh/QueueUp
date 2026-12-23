@@ -25,7 +25,7 @@ export const fieldClassName =
   'bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full';
 
 const secondaryButtonClassName =
-  'h-[40px] px-[16px] rounded-[8px] border border-newTableBorder bg-newBgColorInner text-textColor text-[14px] font-[500] flex items-center justify-center gap-[8px] hover:bg-boxHover';
+  'h-[40px] px-[16px] rounded-[8px] border border-btnBorder bg-btnSimple text-textColor text-[14px] font-[500] flex items-center justify-center gap-[8px] hover:bg-btnHover';
 
 export const InviteClientModal: FC<{
   identifier: string;
@@ -132,7 +132,7 @@ export const InviteClientModal: FC<{
               id="invite-client-customer"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               <option value="">
                 {t('invite_client_no_customer', 'No client')}
@@ -162,7 +162,7 @@ export const InviteClientModal: FC<{
               id="invite-client-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(+e.target.value)}
-              className={fieldClassName}
+              className={`${fieldClassName} !border-btnBorder focus:!border-btnPrimary`}
             >
               {expiryOptions.map((days) => (
                 <option key={days} value={days}>

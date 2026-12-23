@@ -107,12 +107,12 @@ export const OAuthSelfHosted: FC<{
           removeError={true}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="Settings > Agents / Dev on your instance"
+          placeholder="Settings > API & developers on your instance"
           autoComplete="off"
           spellCheck={false}
         />
         <div className="text-[12px] text-textItemBlur">
-          You can also paste the MCP URL from Settings &gt; Agents (Developers or
+          You can also paste the MCP URL from Settings &gt; API &amp; developers (Developers or
           Public API on older versions) in the Instance URL, it includes the key.
         </div>
       </div>
@@ -152,7 +152,7 @@ export const OAuthSelfHosted: FC<{
           type="button"
           onClick={onBack}
           disabled={submitting}
-          className="flex-1 h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor text-[14px] font-[600] hover:bg-boxHover disabled:opacity-50 transition-colors"
+          className="flex-1 h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-newTextColor text-[14px] font-[600] hover:bg-btnHover disabled:opacity-50 transition-colors"
         >
           Back
         </button>

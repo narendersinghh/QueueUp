@@ -166,10 +166,10 @@ export const ThirdPartyComponent: FC<{
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('integrations', 'Integrations')}
+        title={t('design_and_media_tools', 'Design & media tools')}
         description={t(
-          'integrations_description',
-          'Connect outside services, like AI video and media tools, and use them while you write posts.'
+          'design_and_media_tools_description',
+          'Tools you make images and videos with. Once a tool is added, you find it where you add images and videos to a post.'
         )}
       />
       {!isLoading && (
@@ -219,7 +219,7 @@ export const ThirdPartyComponent: FC<{
       )}
       <div className="flex flex-col gap-[12px]">
         <div className="text-[14px] font-[600] text-newTextColor">
-          {t('available_integrations', 'Available integrations')}
+          {t('tools_you_can_add', 'Tools you can add')}
         </div>
         <ThirdPartyListComponent reload={mutate}>
           {available}

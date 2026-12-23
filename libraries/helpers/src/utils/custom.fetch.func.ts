@@ -43,6 +43,14 @@ export const customFetch = (
             .find((p) => p.includes('impersonate='))
             ?.split('=')[1];
 
+    const authNonSecuredViewAs =
+      typeof document === 'undefined'
+        ? null
+        : document.cookie
+            .split(';')
+            .find((p) => p.includes('viewas='))
+            ?.split('=')[1];
+
     const fetchRequest = await fetch(params.baseUrl + url, {
       ...(secured ? { credentials: 'include' } : {}),
       ...(newRequestObject || options),
@@ -66,6 +74,7 @@ export const customFetch = (
         ...(authNonSecuredImpersonate
           ? { impersonate: authNonSecuredImpersonate }
           : {}),
+        ...(authNonSecuredViewAs ? { viewas: authNonSecuredViewAs } : {}),
       },
       // @ts-ignore
       ...(!options.next && options.cache !== 'force-cache'

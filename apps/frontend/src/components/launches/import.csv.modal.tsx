@@ -275,7 +275,7 @@ const Steps: FC<{ current: number }> = ({ current }) => {
 };
 
 const secondaryButton =
-  'h-[40px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor text-[14px] font-[500] flex items-center justify-center gap-[8px] hover:bg-boxHover transition-colors disabled:opacity-50 disabled:pointer-events-none';
+  'h-[40px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-newTextColor text-[14px] font-[500] flex items-center justify-center gap-[8px] hover:bg-btnHover transition-colors disabled:opacity-50 disabled:pointer-events-none';
 const primaryButton =
   'h-[40px] px-[16px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center justify-center gap-[8px] hover:brightness-[1.15] transition-[filter] disabled:opacity-50 disabled:pointer-events-none';
 
@@ -909,7 +909,7 @@ export const ImportCsvModal: FC<{
               'flex flex-col items-center justify-center gap-[8px] rounded-[12px] border border-dashed px-[16px] py-[28px] text-center cursor-pointer transition-colors',
               dragging
                 ? 'border-btnPrimary bg-boxFocused'
-                : 'border-newBorder hover:bg-boxHover'
+                : 'border-btnBorder hover:bg-boxHover'
             )}
           >
             <div className="w-[40px] h-[40px] rounded-[10px] bg-newBgLineColor text-textItemBlur flex items-center justify-center">

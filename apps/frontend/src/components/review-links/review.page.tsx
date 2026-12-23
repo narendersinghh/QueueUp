@@ -564,7 +564,7 @@ const PostCard: FC<{
                   'h-[36px] px-[12px] rounded-[10px] border text-[13px] font-[600] flex items-center justify-center gap-[6px] disabled:opacity-50 mobile:flex-1',
                   changes
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                    : 'border-newBorder bg-btnSimple hover:bg-boxHover'
+                    : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
                 )}
               >
                 <ChangesIcon size={16} />
@@ -627,7 +627,7 @@ const PostCard: FC<{
                   setRequesting(false);
                   setComment('');
                 }}
-                className="h-[36px] px-[12px] rounded-[10px] border border-newBorder bg-btnSimple hover:bg-boxHover text-[13px] font-[600]"
+                className="h-[36px] px-[12px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover text-[13px] font-[600]"
               >
                 {t('cancel', 'Cancel')}
               </button>

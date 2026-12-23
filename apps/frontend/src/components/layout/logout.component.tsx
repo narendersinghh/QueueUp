@@ -29,6 +29,7 @@ export const LogoutComponent: FC<{ isIcon?: boolean; asMenuItem?: boolean }> = (
         // the next person on this computer starts in their own workspace
         setCookie('showorg', '', -10);
         setCookie('impersonate', '', -10);
+        setCookie('viewas', '', -10);
       } else {
         await fetch('/user/logout', {
           method: 'POST',

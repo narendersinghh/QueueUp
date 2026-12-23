@@ -95,8 +95,8 @@ const Choice: FC<{
       className={clsx(
         'flex-1 flex items-start gap-[10px] text-start p-[12px] rounded-[8px] border transition-colors min-h-[44px]',
         selected
-          ? 'border-newTextColor/60 bg-boxHover'
-          : 'border-newTableBorder hover:bg-boxHover'
+          ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused'
+          : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
       )}
     >
       <span
@@ -194,7 +194,7 @@ const WordsInput: FC<{
       {words.map((word) => (
         <span
           key={word}
-          className="flex items-center gap-[2px] h-[30px] ps-[10px] pe-[2px] rounded-[6px] bg-btnSimple text-[13px] font-[500] max-w-full"
+          className="flex items-center gap-[2px] h-[30px] ps-[10px] pe-[2px] rounded-[6px] bg-newBgLineColor text-[13px] font-[500] max-w-full"
         >
           <span className="truncate">{word}</span>
           <button
@@ -704,8 +704,8 @@ export const AutomationModal: FC<{
                           className={clsx(
                             'flex items-center gap-[8px] h-[40px] ps-[6px] pe-[12px] rounded-full border text-[13px] max-w-full',
                             selected
-                              ? 'border-newTextColor/60 bg-boxHover'
-                              : 'border-newTableBorder hover:bg-boxHover'
+                              ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused'
+                              : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
                           )}
                         >
                           <ImageWithFallback

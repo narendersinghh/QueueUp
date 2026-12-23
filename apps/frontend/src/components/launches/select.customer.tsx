@@ -134,8 +134,8 @@ export const SelectCustomer: FC<{
         {...clickable(openClose)}
         aria-expanded={open}
         className={clsx(
-          'relative z-[20] cursor-pointer h-[36px] rounded-[10px] ps-[12px] pe-[10px] gap-[8px] border flex items-center bg-newBgColorInner hover:bg-boxHover transition-colors',
-          open ? 'border-btnPrimary' : 'border-newBorder'
+          'relative z-[20] cursor-pointer h-[36px] rounded-[10px] ps-[12px] pe-[10px] gap-[8px] border flex items-center bg-btnSimple hover:bg-btnHover transition-colors',
+          open ? 'border-btnPrimary' : 'border-btnBorder'
         )}
       >
         <div className="text-textItemBlur flex items-center">

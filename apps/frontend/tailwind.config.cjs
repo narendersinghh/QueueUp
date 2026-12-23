@@ -87,6 +87,8 @@ module.exports = {
         newTextColor: 'rgb(var(--new-textColor) / <alpha-value>)',
         blockSeparator: 'var(--new-blockSeparator)',
         btnSimple: 'var(--new-btn-simple)',
+        btnBorder: 'var(--new-btn-border)',
+        btnHover: 'var(--new-btn-hover)',
         btnText: 'var(--new-btn-text)',
         btnPrimary: 'var(--new-btn-primary)',
         ai: 'var(--new-ai-btn)',

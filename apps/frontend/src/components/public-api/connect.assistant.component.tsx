@@ -244,7 +244,7 @@ const ReadyMadeConnector: FC<{ apiKey: string }> = ({ apiKey }) => {
                   href={url}
                   target="_blank"
                   rel="noreferrer"
-                  className="h-[36px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors text-[13px] font-[500] flex items-center gap-[8px]"
+                  className="h-[36px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder hover:bg-btnHover text-newTextColor transition-colors text-[13px] font-[500] flex items-center gap-[8px]"
                 >
                   <McpClientIcon client={client} />
                   {client}

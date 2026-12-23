@@ -301,7 +301,7 @@ export const TagsComponentInner: FC<{
       ref={ref}
       className={clsx(
         'border rounded-[10px] justify-center flex items-center relative h-[40px] text-[14px] font-[600] select-none transition-colors hover:bg-boxHover',
-        isOpen ? 'border-btnPrimary' : 'border-newBorder'
+        isOpen ? 'border-btnPrimary' : 'border-btnBorder bg-btnSimple'
       )}
     >
       <div
@@ -394,7 +394,7 @@ export const Check: FC<{
     <div
       onClick={() => onChange(!value)}
       className={clsx(
-        'text-[10px] font-[500] text-center flex border border-btnSimple rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center',
+        'text-[10px] font-[500] text-center flex border border-btnBorder rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center',
         value && 'bg-[#101EC5]'
       )}
     >

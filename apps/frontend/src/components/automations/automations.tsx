@@ -627,7 +627,7 @@ const AutomationsList: FC<{
                   className={clsx(
                     'h-[30px] px-[12px] min-w-[80px] text-center rounded-[8px] transition-colors mobile:flex-1 mobile:min-w-0',
                     status === tab.id
-                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                       : 'text-textItemBlur hover:text-newTextColor'
                   )}
                 >

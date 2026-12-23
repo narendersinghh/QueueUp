@@ -27,6 +27,7 @@ import {
   SettingsIcon,
   SettingsItem,
   SettingsSection,
+  SettingsSteps,
   dangerButton,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -84,8 +85,10 @@ export const HashtagChips: FC<{ hashtags: string[] }> = ({ hashtags }) => {
 export const HashtagGroupsComponent: FC<{
   customer?: string;
   appendHashtags?: (hashtags: string[]) => void;
+  // the hashtags of the open post, to save them as a group
+  postHashtags?: string[];
 }> = (props) => {
-  const { customer, appendHashtags } = props;
+  const { customer, appendHashtags, postHashtags } = props;
   const fetch = useFetch();
   const modal = useModals();
   const toaster = useToaster();
@@ -105,13 +108,20 @@ export const HashtagGroupsComponent: FC<{
   }, [data, search]);
 
   const addGroup = useCallback(
-    (group?: HashtagGroup) => () => {
+    (group?: HashtagGroup, hashtags?: string[]) => () => {
       modal.openModal({
         title: group
           ? t('edit_hashtag_group', 'Edit Hashtag Group')
           : t('add_hashtag_group', 'Add Hashtag Group'),
         withCloseButton: true,
-        children: <AddOrEditHashtagGroup data={group} reload={mutate} />,
+        children: (
+          <AddOrEditHashtagGroup
+            data={group}
+            hashtags={hashtags}
+            customer={customer}
+            reload={mutate}
+          />
+        ),
       });
     },
     [mutate, t]
@@ -161,10 +171,49 @@ export const HashtagGroupsComponent: FC<{
         <SettingsHeader
           title={t('hashtag_groups', 'Hashtag groups')}
           description={t(
-            'hashtag_groups_clients_description',
-            'Save sets of hashtags, for all your clients or for one of them, and add them to your posts in one click.'
+            'hashtag_groups_explained',
+            'A hashtag group is a list of hashtags with a name, like "Summer sale". Save it once, for all your clients or for one of them, and you never have to type or look up those hashtags again.'
           )}
         />
+      )}
+      {!appendHashtags && (
+        <SettingsSteps
+          steps={[
+            t(
+              'hashtag_groups_step_1',
+              'Save the hashtags you use often as a group.'
+            ),
+            t(
+              'hashtag_groups_step_2',
+              'Write a post and choose "Hashtags" under the text.'
+            ),
+            t(
+              'hashtag_groups_step_3',
+              'Pick a group. Its hashtags are added to the post.'
+            ),
+          ]}
+        />
+      )}
+      {!!appendHashtags && !!postHashtags?.length && (
+        <SettingsSection>
+          <SettingsItem
+            title={t('hashtags_of_this_post', 'Hashtags of this post')}
+            description={
+              <div className="pt-[4px]">
+                <HashtagChips hashtags={postHashtags} />
+              </div>
+            }
+            actions={
+              <Button
+                secondary={true}
+                className={smallButton}
+                onClick={addGroup(undefined, postHashtags)}
+              >
+                {t('save_as_group', 'Save as a group')}
+              </Button>
+            }
+          />
+        </SettingsSection>
       )}
       <SettingsSection
         title={t('your_hashtag_groups', 'Your hashtag groups')}
@@ -262,9 +311,11 @@ const details = object().shape({
 
 const AddOrEditHashtagGroup: FC<{
   data?: HashtagGroup;
+  hashtags?: string[];
+  customer?: string;
   reload: () => void;
 }> = (props) => {
-  const { data, reload } = props;
+  const { data, hashtags, customer, reload } = props;
   const toast = useToaster();
   const fetch = useFetch();
   const modal = useModals();
@@ -274,8 +325,8 @@ const AddOrEditHashtagGroup: FC<{
     resolver: yupResolver(details),
     values: {
       name: data?.name || '',
-      customerId: data?.customerId || '',
-      hashtags: data?.hashtags || '',
+      customerId: (data ? data.customerId : customer) || '',
+      hashtags: data?.hashtags || hashtags?.join(' ') || '',
     },
   });
 

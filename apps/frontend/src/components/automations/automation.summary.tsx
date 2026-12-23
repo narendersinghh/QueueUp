@@ -27,7 +27,7 @@ export const AutomationSummary: FC<{
           {keywords.slice(0, 3).map((keyword) => (
             <span
               key={keyword}
-              className="px-[6px] h-[20px] leading-[20px] rounded-[4px] bg-btnSimple text-newTextColor text-[12px] font-[500] truncate max-w-[140px]"
+              className="px-[6px] h-[20px] leading-[20px] rounded-[4px] bg-newBgLineColor text-newTextColor text-[12px] font-[500] truncate max-w-[140px]"
             >
               {keyword}
             </span>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, ReactNode } from 'react';
+import React, { FC, ReactNode, useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 
 // Shared bits of the settings tabs: page header, cards and label/control rows
@@ -36,6 +36,151 @@ export const SettingsHeader: FC<{
       </div>
     )}
   </div>
+);
+
+export interface SectionGroup {
+  name: string;
+  items: {
+    tab: string;
+    label: string;
+    description: string;
+    icon: SettingsIconName;
+  }[];
+}
+
+// The open section of a page with a side menu. It is kept in ?tab=, so a
+// section can be linked to.
+export const useSectionTab = (
+  groups: SectionGroup[],
+  requested: string | null
+) => {
+  const has = (tab: string | null) =>
+    groups.some((group) => group.items.some((p) => p.tab === tab));
+  const [tab, setTabState] = useState(() =>
+    has(requested) ? requested! : groups[0]?.items[0]?.tab
+  );
+  const setTab = useCallback((next: string) => {
+    setTabState(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.replaceState(null, '', url.toString());
+  }, []);
+
+  // ?tab= can change while the page is open (from the command palette), and
+  // some sections are only known to be allowed after a request
+  useEffect(() => {
+    if (has(requested)) {
+      setTabState(requested!);
+    }
+  }, [requested, groups]);
+
+  // on phones the sections are a scrolling row: keep the open one in view
+  useEffect(() => {
+    document
+      .querySelector(`[data-settings-tab="${tab}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
+
+  return [tab, setTab] as const;
+};
+
+// The side menu of Settings and Post tools: every section with what it is for
+export const SectionNav: FC<{
+  label: string;
+  groups: SectionGroup[];
+  tab: string;
+  setTab: (tab: string) => void;
+  footer?: ReactNode;
+}> = ({ label, groups, tab, setTab, footer }) => (
+  <nav
+    aria-label={label}
+    className="bg-newBgColorInner text-newTextColor w-[272px] shrink-0 p-[12px] mobile:w-full mobile:px-[16px] mobile:py-[10px] flex flex-col"
+  >
+    <div className="sticky top-[70px] max-h-[calc(100vh-76px)] overflow-y-auto -m-[6px] p-[6px] flex flex-col gap-[18px] mobile:static mobile:max-h-none mobile:overflow-y-hidden mobile:my-0 mobile:py-0 mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:overflow-x-auto mobile:-mx-[16px] mobile:px-[16px] scrollbar-none">
+      {groups.map((group) => (
+        <div
+          key={group.name}
+          role="group"
+          aria-label={group.name}
+          className="flex flex-col gap-[2px] mobile:flex-row mobile:gap-[6px] mobile:shrink-0"
+        >
+          <div className="px-[10px] pb-[6px] text-[11px] leading-[14px] font-[600] uppercase tracking-[0.07em] text-textItemBlur mobile:hidden">
+            {group.name}
+          </div>
+          {group.items.map((item) => (
+            <button
+              type="button"
+              key={item.tab}
+              data-settings-tab={item.tab}
+              aria-current={item.tab === tab ? 'page' : undefined}
+              className={clsx(
+                'group relative flex items-start gap-[10px] text-start py-[8px] px-[10px] rounded-[8px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+                'mobile:items-center mobile:shrink-0 mobile:whitespace-nowrap mobile:h-[34px] mobile:py-0 mobile:px-[12px] mobile:gap-[8px] mobile:rounded-full mobile:border',
+                item.tab === tab
+                  ? 'bg-boxFocused text-textItemFocused mobile:border-transparent'
+                  : 'text-newTextColor hover:bg-boxHover mobile:border-newBorder'
+              )}
+              onClick={() => setTab(item.tab)}
+            >
+              {item.tab === tab && (
+                <span className="absolute start-0 top-[9px] bottom-[9px] w-[3px] rounded-e-[3px] bg-brand-yellow mobile:hidden" />
+              )}
+              <SettingsIcon
+                name={item.icon}
+                className={clsx(
+                  'shrink-0 mt-[1px] mobile:mt-0 mobile:w-[16px] mobile:h-[16px]',
+                  item.tab !== tab && 'text-textItemBlur'
+                )}
+              />
+              <span className="flex flex-col min-w-0">
+                <span className="text-[14px] leading-[20px] font-[500] mobile:text-[13px]">
+                  {item.label}
+                </span>
+                <span
+                  className={clsx(
+                    'text-[12px] leading-[16px] mobile:hidden',
+                    item.tab === tab ? 'opacity-80' : 'text-textItemBlur'
+                  )}
+                >
+                  {item.description}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+      {footer}
+    </div>
+  </nav>
+);
+
+// The open section, beside the menu
+export const SectionBody: FC<{ children: ReactNode }> = ({ children }) => (
+  <div className="bg-newBgColor flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[16px]">
+    <div className="w-full max-w-[960px] mx-auto flex flex-col relative">
+      {children}
+    </div>
+  </div>
+);
+
+// How a tool works, in a few numbered steps
+export const SettingsSteps: FC<{ steps: ReactNode[] }> = ({ steps }) => (
+  <ol className="grid grid-cols-3 tablet:grid-cols-1 gap-[12px]">
+    {steps.map((step, index) => (
+      <li
+        key={index}
+        className={clsx(
+          settingsCard,
+          'flex items-start gap-[10px] px-[14px] py-[12px] text-[13px] leading-[19px] text-newTextColor'
+        )}
+      >
+        <span className="w-[22px] h-[22px] shrink-0 rounded-full bg-boxFocused text-textItemFocused text-[12px] font-[600] flex items-center justify-center">
+          {index + 1}
+        </span>
+        <span className="pt-[1px] min-w-0">{step}</span>
+      </li>
+    ))}
+  </ol>
 );
 
 // A titled card. Rows inside it are separated by hairlines.
@@ -115,8 +260,7 @@ export const SettingsRow: FC<{
   <div
     className={clsx(
       'flex items-center justify-between gap-[24px] py-[16px] border-b border-newTableBorder last:border-b-0',
-      !inline &&
-        'mobile:flex-col mobile:items-stretch mobile:gap-[10px]'
+      !inline && 'mobile:flex-col mobile:items-stretch mobile:gap-[10px]'
     )}
   >
     <div className="flex flex-col gap-[2px] min-w-0 flex-1">
@@ -192,8 +336,10 @@ export const SettingsBadge: FC<{
       'inline-flex items-center h-[20px] px-[8px] rounded-full text-[12px] font-[500] whitespace-nowrap',
       tone === 'neutral' && 'bg-newBgLineColor text-textItemBlur',
       tone === 'brand' && 'bg-boxFocused text-textItemFocused',
-      tone === 'success' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-      tone === 'warning' && 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+      tone === 'success' &&
+        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+      tone === 'warning' &&
+        'bg-amber-500/10 text-amber-700 dark:text-amber-400',
       tone === 'danger' && 'bg-red-500/10 text-red-600 dark:text-red-400'
     )}
   >
@@ -372,6 +518,20 @@ const iconPaths = {
     <>
       <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1L20.5 8.5" />
       <path d="M20.5 3.5v5h-5" />
+    </>
+  ),
+  storage: (
+    <>
+      <path d="M4.5 7h15" />
+      <path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" />
+      <path d="M6.5 7l.8 11.6a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9L17.5 7" />
+    </>
+  ),
+  links: (
+    <>
+      <path d="M9.5 14.5l5-5" />
+      <path d="M11 6.5l1.6-1.6a4.6 4.6 0 0 1 6.5 6.5L17.5 13" />
+      <path d="M13 17.5l-1.6 1.6a4.6 4.6 0 0 1-6.5-6.5L6.5 11" />
     </>
   ),
   plus: (

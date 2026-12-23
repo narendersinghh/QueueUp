@@ -211,8 +211,8 @@ const FileDetails: FC<{
     if (
       !(await deleteDialog(
         t(
-          'delete_media_file_confirm',
-          'Are you sure you want to delete this file?'
+          'delete_media_file_for_good',
+          'It leaves the library now and is removed from the server after 30 days. Posts and creatives that use it keep it.'
         )
       ))
     ) {

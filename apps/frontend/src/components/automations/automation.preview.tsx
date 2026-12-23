@@ -32,7 +32,7 @@ const Avatar: FC<{ picture?: string; letter?: string; size?: number }> = (
     />
   ) : (
     <div
-      className="rounded-full shrink-0 bg-btnSimple text-[12px] font-[600] flex items-center justify-center uppercase"
+      className="rounded-full shrink-0 bg-newBgLineColor text-[12px] font-[600] flex items-center justify-center uppercase"
       style={{ width: size, height: size }}
     >
       {letter}
@@ -119,7 +119,7 @@ export const AutomationPreview: FC<{
                 <Avatar picture={channel?.picture} letter={name[0]} size={22} />
                 <span className="text-[13px] font-[600] truncate">{name}</span>
               </div>
-              <div className="self-start max-w-[90%] rounded-[18px] rounded-ss-[4px] bg-btnSimple px-[12px] py-[8px] text-[13px] leading-[18px] break-words whitespace-pre-wrap">
+              <div className="self-start max-w-[90%] rounded-[18px] rounded-ss-[4px] bg-newBgLineColor px-[12px] py-[8px] text-[13px] leading-[18px] break-words whitespace-pre-wrap">
                 {withLinks(dm, true)}
               </div>
               {variationsNote(dmVariations)}

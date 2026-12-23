@@ -19,6 +19,7 @@ import {
   SettingsHeader,
   SettingsIcon,
   SettingsSection,
+  SettingsSteps,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
@@ -102,6 +103,19 @@ export const Plugs = () => {
           'plugs_description',
           'Auto actions work on your published posts for you, like reposting or replying once a post reaches a number of likes.'
         )}
+      />
+      <SettingsSteps
+        steps={[
+          t('auto_actions_step_1', 'Choose a channel.'),
+          t(
+            'auto_actions_step_2',
+            'Turn on an action and say from how many likes it should run.'
+          ),
+          t(
+            'auto_actions_step_3',
+            'QueueUp checks your published posts and does the rest.'
+          ),
+        ]}
       />
       {!sortedIntegrations.length ? (
         <SettingsSection>

@@ -72,7 +72,7 @@ function Choice<T extends string>({
             'min-h-[44px] px-[10px] py-[7px] rounded-[10px] border text-[13px] leading-[18px] font-[600] flex flex-col items-center justify-center text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary disabled:opacity-50 disabled:pointer-events-none',
             option.value === value
               ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
-              : 'border-newBorder text-newTextColor hover:bg-boxHover'
+              : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
           )}
         >
           {option.label}
@@ -103,7 +103,6 @@ const BrandLine: FC<{ client: { id: string; name: string } }> = ({
       id,
       title: client.name,
       size: 640,
-      askClose: true,
       children: () => (
         <EditClient
           client={
@@ -601,7 +600,6 @@ export const useDesignStudio = () => {
         id,
         title: t('design_with_ai', 'Design with AI'),
         size: 960,
-        askClose: false,
         closeOnEscape: true,
         children: () => (
           <DesignStudio {...props} close={() => modals.closeById(id)} />

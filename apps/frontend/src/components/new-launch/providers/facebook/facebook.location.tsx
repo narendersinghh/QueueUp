@@ -155,7 +155,7 @@ export const FacebookLocationSelector: FC<{
       ) : !open ? (
         <div>
           <div
-            className="h-[42px] px-[16px] inline-flex items-center cursor-pointer bg-newBgColorInner border-newTableBorder border rounded-[8px] text-[14px]"
+            className="h-[42px] px-[16px] inline-flex items-center cursor-pointer bg-btnSimple hover:bg-btnHover border-btnBorder border rounded-[8px] text-[14px]"
             onClick={() => setOpen(true)}
           >
             {t('meta_add_location', 'Add location')}
@@ -183,7 +183,7 @@ export const FacebookLocationSelector: FC<{
               />
             </div>
             <div
-              className="h-[42px] px-[16px] flex items-center cursor-pointer bg-newBgColorInner border-newTableBorder border rounded-[8px] text-[14px]"
+              className="h-[42px] px-[16px] flex items-center cursor-pointer bg-btnSimple hover:bg-btnHover border-btnBorder border rounded-[8px] text-[14px]"
               onClick={() => {
                 setOpen(false);
                 setQuery('');

@@ -164,6 +164,10 @@ export class AuthService {
       role: invite.role,
       teamRoles: invite.teamRoles,
       hasAccount,
+      needsPassword:
+        !!invite.email &&
+        !hasAccount &&
+        !!(await this._userService.getUserWithoutPassword(invite.email)),
       socialLogin:
         invite.email && !hasAccount
           ? await this._organizationService.getSocialLogin(invite.email)
@@ -226,7 +230,9 @@ export class AuthService {
       const social = await this._organizationService.getSocialLogin(email);
       if (social) {
         throw new Error(
-          `This email has an account with ${social}. Continue with ${social} to join`
+          (await this._userService.getUserWithoutPassword(email))
+            ? 'This email has an account without a password. Set one with "Forgot password" on the sign-in page, then open this invitation again'
+            : `This email has an account with ${social}. Continue with ${social} to join`
         );
       }
       if (!body.name?.trim()) {
@@ -363,8 +369,15 @@ export class AuthService {
   }
 
   async forgot(email: string) {
-    const user = await this._userService.getUserByEmail(email);
-    if (!user || user.providerName !== Provider.LOCAL) {
+    // nobody should wait for an email that can't be sent
+    if (!this._emailService.hasProvider()) {
+      throw new Error('Email is not set up');
+    }
+
+    const user =
+      (await this._userService.getUserByEmail(email)) ||
+      (await this._userService.getUserWithoutPassword(email));
+    if (!user) {
       return false;
     }
 
@@ -397,7 +410,7 @@ export class AuthService {
       return false;
     }
 
-    return this._userService.updatePassword(user.id, body.password);
+    return this._userService.resetPassword(user.id, body.password);
   }
 
   async activate(code: string, tracking: string) {

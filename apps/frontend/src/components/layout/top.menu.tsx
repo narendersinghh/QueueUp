@@ -121,6 +121,16 @@ export const useMenuItem = () => {
       ),
       path: '/media',
     },
+    {
+      name: t('post_tools', 'Post tools'),
+      icon: menuIcon(
+        <>
+          <path d="M4 20.5 14.2 10.3M12.6 8.7l2.7 2.7" />
+          <path d="M17.5 3.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3ZM8 4c.2 1.3.7 1.8 2 2-1.3.2-1.8.7-2 2-.2-1.3-.7-1.8-2-2 1.3-.2 1.8-.7 2-2ZM18.5 14.5c.2 1.3.7 1.8 2 2-1.3.2-1.8.7-2 2-.2-1.3-.7-1.8-2-2 1.3-.2 1.8-.7 2-2Z" />
+        </>
+      ),
+      path: '/post-tools',
+    },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
 
   const secondMenu = [

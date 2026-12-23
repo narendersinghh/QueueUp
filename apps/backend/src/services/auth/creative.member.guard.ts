@@ -21,6 +21,8 @@ export const creativeMemberRoutes = [
   'POST /user/email-notifications',
   'POST /user/timezone',
   'POST /user/logout',
+  // the way back for who views the app as them
+  'POST /user/view-as',
   'GET /user/organizations',
   'POST /user/change-org',
   'POST /user/join-org',

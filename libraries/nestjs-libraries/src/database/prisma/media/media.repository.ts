@@ -10,6 +10,8 @@ import {
 const PAGE_SIZE = 18;
 // how many posts are read, and how many files are looked up, in one query
 const BATCH_SIZE = 2000;
+// fewer, the whole texts are read
+const USAGE_BATCH_SIZE = 500;
 
 export interface MediaFilters {
   // a client, or NO_CLIENT for the files that belong to none
@@ -24,6 +26,30 @@ interface MediaRow {
   createdAt: Date;
 }
 
+// what can have a file of the media library, besides the media itself
+type FileOwner =
+  | 'post'
+  | 'comments'
+  | 'creative'
+  | 'creativeDesign'
+  | 'customer'
+  | 'integration'
+  | 'sets'
+  | 'signatures'
+  | 'autoPost'
+  | 'plugs'
+  | 'automation'
+  | 'clipping'
+  | 'announcement'
+  | 'instanceSetting';
+
+// How a file is recognized anywhere: its name without the extension. Every
+// name the storage gives fits, null for one that can't be looked for
+export const fileMark = (path: string) => {
+  const mark = path.split(/[?#]/)[0].split('/').pop()!.split('.')[0];
+  return /^[\w-]{8,}$/.test(mark) ? mark : null;
+};
+
 @Injectable()
 export class MediaRepository {
   constructor(
@@ -31,7 +57,8 @@ export class MediaRepository {
     private _post: PrismaRepository<'post'>,
     private _creative: PrismaRepository<'creative'>,
     private _integration: PrismaRepository<'integration'>,
-    private _customer: PrismaRepository<'customer'>
+    private _customer: PrismaRepository<'customer'>,
+    private _owners: PrismaRepository<FileOwner>
   ) {}
 
   saveFile(org: string, fileName: string, filePath: string, originalName?: string) {
@@ -122,6 +149,223 @@ export class MediaRepository {
         deletedAt: new Date(),
       },
     });
+  }
+
+  // every row in batches, by id
+  private async *readAll<T extends { id: string }>(
+    read: (id: { gt: string }) => Promise<T[]>
+  ) {
+    let after = '';
+    while (true) {
+      const rows = await read({ gt: after });
+      yield rows;
+      if (rows.length < USAGE_BATCH_SIZE) {
+        return;
+      }
+      after = rows[rows.length - 1].id;
+    }
+  }
+
+  // deleted before that date, and not the picture of a user, agency or app
+  private oldWhere(before: Date): Prisma.MediaWhereInput {
+    return {
+      deletedAt: { lt: before },
+      userPicture: { none: {} },
+      agencies: { none: {} },
+      oauthApps: { none: {} },
+    };
+  }
+
+  // the opposite of oldWhere. Not written as NOT, that leaves out the rows
+  // without a deletedAt
+  private keptWhere(before: Date): Prisma.MediaWhereInput {
+    return {
+      OR: [
+        { deletedAt: null },
+        { deletedAt: { gte: before } },
+        { userPicture: { some: {} } },
+        { agencies: { some: {} } },
+        { oauthApps: { some: {} } },
+      ],
+    };
+  }
+
+  async getOldDeleted(before: Date) {
+    const files: { id: string; path: string; thumbnail: string | null }[] = [];
+    for await (const rows of this.readAll((id) =>
+      this._media.model.media.findMany({
+        where: { id, ...this.oldWhere(before) },
+        orderBy: { id: 'asc' },
+        take: USAGE_BATCH_SIZE,
+        select: { id: true, path: true, thumbnail: true },
+      })
+    )) {
+      files.push(...rows);
+    }
+    return files;
+  }
+
+  deleteOld(id: string, before: Date) {
+    return this._media.model.media.deleteMany({
+      where: { id, ...this.oldWhere(before) },
+    });
+  }
+
+  // Which of these marks (the id of a media or its fileMark) are used by
+  // anything in any organization. Everything is read once, that is a lot less
+  // work than a search for every file
+  async getUsedMarks(marks: Set<string>, before: Date) {
+    const used = new Set<string>();
+    const {
+      post,
+      comments,
+      creative,
+      creativeDesign,
+      customer,
+      integration,
+      sets,
+      signatures,
+      autoPost,
+      plugs,
+      automation,
+      clipping,
+      announcement,
+      instanceSetting,
+    } = this._owners.model;
+    const page = {
+      orderBy: { id: 'asc' as const },
+      take: USAGE_BATCH_SIZE,
+    };
+    const sources: ((id: { gt: string }) => Promise<{ id: string }[]>)[] = [
+      // the other entries of the media library
+      (id) =>
+        this._media.model.media.findMany({
+          where: { id, ...this.keptWhere(before) },
+          select: { id: true, path: true, thumbnail: true },
+          ...page,
+        }),
+      // published ones too, they are still shown in the calendar
+      (id) =>
+        post.findMany({
+          where: { id, deletedAt: null },
+          select: { id: true, content: true, image: true, settings: true },
+          ...page,
+        }),
+      (id) =>
+        comments.findMany({
+          where: { id, deletedAt: null },
+          select: { id: true, content: true },
+          ...page,
+        }),
+      (id) =>
+        creative.findMany({
+          where: { id, deletedAt: null },
+          select: {
+            id: true,
+            brief: true,
+            mediaIds: true,
+            versions: { select: { content: true, media: true, note: true } },
+            events: { select: { message: true } },
+          },
+          ...page,
+        }),
+      (id) =>
+        creativeDesign.findMany({
+          where: { id },
+          select: {
+            id: true,
+            html: true,
+            images: true,
+            path: true,
+            mediaId: true,
+          },
+          ...page,
+        }),
+      (id) =>
+        customer.findMany({
+          where: { id },
+          select: {
+            id: true,
+            logoId: true,
+            website: true,
+            about: true,
+            brandNotes: true,
+          },
+          ...page,
+        }),
+      (id) =>
+        integration.findMany({
+          where: { id },
+          select: { id: true, picture: true, additionalSettings: true },
+          ...page,
+        }),
+      (id) =>
+        sets.findMany({
+          where: { id },
+          select: { id: true, content: true },
+          ...page,
+        }),
+      (id) =>
+        signatures.findMany({
+          where: { id, deletedAt: null },
+          select: { id: true, content: true },
+          ...page,
+        }),
+      (id) =>
+        autoPost.findMany({
+          where: { id, deletedAt: null },
+          select: { id: true, content: true },
+          ...page,
+        }),
+      (id) =>
+        plugs.findMany({
+          where: { id },
+          select: { id: true, data: true },
+          ...page,
+        }),
+      (id) =>
+        automation.findMany({
+          where: { id, deletedAt: null },
+          select: { id: true, data: true },
+          ...page,
+        }),
+      (id) =>
+        clipping.findMany({
+          where: { id, deletedAt: null },
+          select: {
+            id: true,
+            url: true,
+            thumbnail: true,
+            clips: { select: { mediaId: true, path: true, thumbnail: true } },
+          },
+          ...page,
+        }),
+      (id) =>
+        announcement.findMany({
+          where: { id },
+          select: { id: true, description: true },
+          ...page,
+        }),
+    ];
+
+    const collect = (rows: unknown) => {
+      // an address can be inside of another one, encoded
+      const text = JSON.stringify(rows).replace(/%2F/gi, '/');
+      for (const [word] of text.matchAll(/[\w-]{8,}/g)) {
+        if (marks.has(word)) {
+          used.add(word);
+        }
+      }
+    };
+    for (const source of sources) {
+      for await (const rows of this.readAll(source)) {
+        collect(rows);
+      }
+    }
+    // the texts of the legal pages
+    collect(await instanceSetting.findMany({ select: { value: true } }));
+
+    return used;
   }
 
   saveMediaInformation(org: string, data: SaveMediaInformationDto) {

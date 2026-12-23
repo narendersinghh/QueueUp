@@ -65,7 +65,7 @@ export const Select: FC<
         ref={ref}
         {...(disableForm ? {} : form.register(props.name, extraForm))}
         className={clsx(
-          'h-[40px] bg-newBgColorInner ps-[12px] pe-[36px] outline-none border-newBorder border rounded-[10px] text-[14px] text-newTextColor appearance-none cursor-pointer bg-no-repeat bg-[length:16px_16px] bg-[position:right_12px_center] rtl:bg-[position:left_12px_center] transition-[border-color,box-shadow] duration-150 hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30 disabled:opacity-60 disabled:cursor-default',
+          'h-[40px] bg-newBgColorInner ps-[12px] pe-[36px] outline-none border-btnBorder border rounded-[10px] text-[14px] text-newTextColor appearance-none cursor-pointer bg-no-repeat bg-[length:16px_16px] bg-[position:right_12px_center] rtl:bg-[position:left_12px_center] transition-[border-color,box-shadow] duration-150 hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30 disabled:opacity-60 disabled:cursor-default',
           className
         )}
         {...rest}

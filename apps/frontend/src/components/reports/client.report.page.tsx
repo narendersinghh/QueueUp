@@ -321,7 +321,7 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
             type="button"
             disabled={!data}
             onClick={() => data && downloadReportCsv(data)}
-            className="h-[36px] px-[12px] rounded-[10px] border border-newBorder bg-newBgColorInner hover:bg-boxHover text-[13px] font-[500] transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            className="h-[36px] px-[12px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover text-[13px] font-[500] transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             {t('client_report_download_csv', 'Download CSV')}
           </button>

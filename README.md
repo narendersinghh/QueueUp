@@ -19,17 +19,19 @@ QueueUp schedules posts to 30+ channels from one calendar, with analytics, team 
 | LinkedIn hashtags | Hashtags post as real, clickable LinkedIn hashtags |
 | Instagram / Facebook | Location tagging (search or Page ID), people tags on photos, hashtags moved to the first comment, 30-hashtag / 20-mention check before publishing |
 | Meta connect | Fewer Graph calls when connecting |
-| Hashtags | Hashtag groups per client (Settings → Hashtag groups), one-click insert in the editor, live hashtag counter |
+| Hashtags | Hashtag groups per client (Post tools → Hashtag groups), one-click insert in the editor, live hashtag counter |
 | Connecting client channels | **Invite client**: send a link. The client logs in to their own account and clicks Allow, and the channel is added under that client |
 | Client folders | Colour-coded client folders with channel counts, a channel search, and one click to show only that client on the calendar. Posts on the calendar carry their client's colour |
 | Activity and error logs | **Logs** page for admins: who did what (kept 90 days by default, configurable), and every frontend, backend, worker, database and platform error, grouped and counted. Search, filter, bulk resolve or delete, download as .txt |
 | Themes | Mix (default: dark navigation, light content), Light and Dark |
-| Settings | Grouped into Account, Workspace, Automation, Connections and System |
+| Settings | Grouped into You, Workspace, Connections and This server, each entry with a line that says what it is for |
+| Post tools | Hashtag groups, signatures, post templates, short links, Auto Post and Auto actions on one page of the main menu, each with how it works |
+| Workspaces | The instance admin creates separate, empty workspaces, for example for the reviewer of an app |
 | Policy pages | Settings → Legal pages publishes a privacy policy, terms of service and data-deletion page at `/legal/*`, ready to paste into Meta, X and LinkedIn app settings |
 | Client approval | **Share for review**: a link where a client approves posts or asks for changes, with badges on the calendar |
 | Bulk scheduling | CSV import with a template and a review step before anything is created; CSV export |
 | Speed of use | Ctrl/⌘ K command palette, calendar keyboard shortcuts, status filter and a failed-posts badge |
-| Platform setup | Settings → System → Setup check lists every platform's keys (set or missing, names only) and the callback URL to register. Platforms without keys are hidden from Add channel |
+| Platform setup | Settings → Setup check lists every platform's keys (set or missing, names only) and the callback URL to register. Platforms without keys are hidden from Add channel |
 | Instagram without a Facebook Page | Named **Instagram (without Facebook Page)**: Business and Creator accounts log in with Instagram, no Page needed (`INSTAGRAM_APP_ID`) |
 | Updates | Settings → Updates checks the GitHub repo for new commits or releases and updates through Watchtower |
 

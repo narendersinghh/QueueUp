@@ -71,7 +71,7 @@ const ActionLink: FC<{
     aria-label={label}
     data-tooltip-id="tooltip"
     data-tooltip-content={label}
-    className="w-[36px] h-[36px] rounded-[8px] border border-newTableBorder flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
+    className="w-[36px] h-[36px] rounded-[8px] border border-btnBorder bg-btnSimple flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-btnHover transition-colors"
   >
     {icon}
   </a>
@@ -266,7 +266,7 @@ export const BillingHistory: FC<{ modal?: boolean }> = ({ modal }) => {
             type="button"
             onClick={exportCsv}
             disabled={!filtered.length}
-            className="h-[42px] px-[16px] rounded-[8px] border border-newTableBorder bg-newBgColorInner flex items-center gap-[8px] text-[14px] font-[500] hover:bg-boxHover transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            className="h-[42px] px-[16px] rounded-[8px] border border-btnBorder bg-btnSimple flex items-center gap-[8px] text-[14px] font-[500] hover:bg-btnHover transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

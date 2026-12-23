@@ -181,7 +181,7 @@ export const InstagramAudioSelector: FC<{
               'instagram_audio_facebook_login_only',
               'Only available on Instagram with Facebook Login'
             )}
-            className="h-[42px] px-[16px] inline-flex items-center cursor-not-allowed opacity-50 bg-newBgColorInner border-newTableBorder border rounded-[8px] text-[14px]"
+            className="h-[42px] px-[16px] inline-flex items-center cursor-not-allowed opacity-50 bg-btnSimple border-btnBorder border rounded-[8px] text-[14px]"
           >
             {t('instagram_add_audio', 'Add audio')}
           </div>
@@ -275,7 +275,7 @@ export const InstagramAudioSelector: FC<{
       ) : !open ? (
         <div>
           <div
-            className="h-[42px] px-[16px] inline-flex items-center cursor-pointer bg-newBgColorInner border-newTableBorder border rounded-[8px] text-[14px]"
+            className="h-[42px] px-[16px] inline-flex items-center cursor-pointer bg-btnSimple hover:bg-btnHover border-btnBorder border rounded-[8px] text-[14px]"
             onClick={() => setOpen(true)}
           >
             {t('instagram_add_audio', 'Add audio')}
@@ -311,7 +311,7 @@ export const InstagramAudioSelector: FC<{
               />
             </div>
             <div
-              className="h-[42px] px-[16px] flex items-center cursor-pointer bg-newBgColorInner border-newTableBorder border rounded-[8px] text-[14px]"
+              className="h-[42px] px-[16px] flex items-center cursor-pointer bg-btnSimple hover:bg-btnHover border-btnBorder border rounded-[8px] text-[14px]"
               onClick={() => {
                 stopPreview();
                 setOpen(false);

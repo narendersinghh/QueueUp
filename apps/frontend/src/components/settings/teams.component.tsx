@@ -20,10 +20,10 @@ import clsx from 'clsx';
 import { useCreativeClients } from '@gitroom/frontend/components/creatives/use.creatives';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.ui';
+import { useViewAs } from '@gitroom/frontend/components/layout/view.as';
 import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsBadge,
-  SettingsHeader,
   SettingsIcon,
   SettingsItem,
   SettingsSection,
@@ -769,11 +769,15 @@ const PendingInvite: FC<{ invite: TeamInvite; onChanged: () => void }> = ({
   );
 };
 
+const memberName = ({ user }: TeamMember) =>
+  user.name || capitalize(user.email.split('@')[0]).split('.')[0];
+
 export const TeamsComponent = () => {
   const request = useSettingsRequest();
   const user = useUser();
   const modals = useModals();
   const toast = useToaster();
+  const viewAs = useViewAs();
   const t = useT();
   const myLevel = user?.role === 'USER' ? 0 : user?.role === 'ADMIN' ? 1 : 2;
   const isAdmin = !!user?.role && user.role !== 'USER';
@@ -798,7 +802,7 @@ export const TeamsComponent = () => {
       classNames: {
         modal: 'bg-transparent text-textColor',
       },
-      title: t('top_title_add_member', 'Add Member'),
+      title: t('invite_someone', 'Invite someone'),
       withCloseButton: true,
       size: 520,
       children: <AddMember onSaved={refresh} />,
@@ -838,14 +842,7 @@ export const TeamsComponent = () => {
   );
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <SettingsHeader
-        title={t('team_members', 'Team Members')}
-        description={t(
-          'invite_your_assistant_or_team_member_to_manage_your_account',
-          'Invite your assistant or team member to manage your account'
-        )}
-      />
+    <>
       {isAdmin && (!!invites?.length || (!invites && !!invitesError)) && (
         <SettingsSection
           title={`${t('waiting_to_join', 'Waiting to join')}${
@@ -882,7 +879,7 @@ export const TeamsComponent = () => {
             <Button className={smallButton} onClick={addMember}>
               <span className="flex items-center gap-[6px]">
                 <SettingsIcon name="plus" size={16} />
-                {t('add_another_member', 'Add another member')}
+                {t('invite_someone', 'Invite someone')}
               </span>
             </Button>
           )
@@ -898,8 +895,7 @@ export const TeamsComponent = () => {
             }
             title={
               <>
-                {p.user.name ||
-                  capitalize(p.user.email.split('@')[0]).split('.')[0]}
+                {memberName(p)}
                 {p.user.id === user?.id && (
                   <span className="text-textItemBlur font-[400]">
                     {' '}
@@ -948,6 +944,20 @@ export const TeamsComponent = () => {
             actions={
               isAdmin && +myLevel > +getLevel(p.role) ? (
                 <>
+                  {user?.role === 'SUPERADMIN' &&
+                    !user.impersonate &&
+                    p.user.activated !== false && (
+                      <Button
+                        className={smallButton}
+                        onClick={() => viewAs(p.id)}
+                        secondary={true}
+                      >
+                        {t('view_as_member', 'View as {{name}}', {
+                          name: memberName(p).split(' ')[0],
+                          interpolation: { escapeValue: false },
+                        })}
+                      </Button>
+                    )}
                   <Button
                     className={smallButton}
                     onClick={edit(p)}
@@ -987,6 +997,6 @@ export const TeamsComponent = () => {
           </div>
         )}
       </SettingsSection>
-    </div>
+    </>
   );
 };

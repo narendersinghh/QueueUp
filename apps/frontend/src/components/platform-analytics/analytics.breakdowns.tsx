@@ -121,7 +121,7 @@ const BreakdownPanel: FC<{
                 className={clsx(
                   'h-[24px] px-[10px] rounded-[7px] transition-colors',
                   position === index
-                    ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                    ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                     : 'text-textItemBlur hover:text-newTextColor'
                 )}
               >

@@ -117,6 +117,7 @@ export class ReviewLinksRepository {
     return this._reviewLink.model.reviewLink.findUnique({
       where: {
         token,
+        organization: { deletedAt: null },
       },
       select: {
         id: true,

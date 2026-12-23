@@ -85,10 +85,10 @@ export const SelectCurrent: FC = () => {
               }, t('all_channels', 'All channels'))}
               aria-pressed={current === 'global'}
               className={clsx(
-                'cursor-pointer flex gap-[8px] rounded-[8px] px-[12px] h-[40px] mobile:px-0 mobile:w-[44px] mobile:h-[44px] shrink-0 justify-center items-center bg-newBgLineColor mobile:bg-newSettings',
+                'cursor-pointer flex gap-[8px] rounded-[8px] px-[12px] h-[40px] mobile:px-0 mobile:w-[44px] mobile:h-[44px] shrink-0 justify-center items-center border mobile:border-[1.5px]',
                 current !== 'global'
-                  ? 'text-[#A3A3A3]'
-                  : 'border mobile:border-[1.5px] border-newTableTextFocused text-newTableTextFocused',
+                  ? 'border-btnBorder bg-btnSimple text-textItemBlur hover:bg-btnHover'
+                  : 'border-newTableTextFocused bg-boxFocused text-newTableTextFocused',
                 locked && 'opacity-50'
               )}
             >
@@ -112,14 +112,14 @@ export const SelectCurrent: FC = () => {
               }, integration.name)}
               aria-pressed={current === integration.id}
               className={clsx(
-                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] h-[40px] mobile:h-[44px] shrink-0 rounded-[8px] items-center bg-newBgLineColor mobile:bg-newSettings justify-center',
+                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] h-[40px] mobile:h-[44px] shrink-0 rounded-[8px] items-center justify-center',
                 isBrandMark(integration.identifier)
                   ? 'px-[6px] shrink-0'
                   : 'w-[40px] mobile:w-[44px]',
                 !isBrandMark(integration.identifier) && locked && 'opacity-50',
                 current === integration.id
-                  ? 'border-newTableTextFocused text-newTableTextFocused'
-                  : 'border-transparent'
+                  ? 'border-newTableTextFocused bg-boxFocused text-newTableTextFocused'
+                  : 'border-btnBorder bg-btnSimple hover:bg-btnHover'
               )}
             >
               {/* an existing post keeps its channels, each with its own content */}
@@ -130,7 +130,7 @@ export const SelectCurrent: FC = () => {
                       removeSocial(integration),
                       `${t('remove', 'Remove')} ${integration.name}`
                     )}
-                    className="absolute z-[11] justify-center items-center flex mobile:hidden w-[15px] h-[15px] top-[1px] start-[1px] bg-newBgColorInner border border-newBorder rounded-full text-textItemBlur hover:text-red-500 text-[10px] leading-none"
+                    className="absolute z-[11] justify-center items-center flex mobile:hidden w-[15px] h-[15px] top-[1px] start-[1px] bg-btnSimple border border-btnBorder rounded-full text-textItemBlur hover:text-red-500 text-[10px] leading-none"
                   >
                     ×
                   </div>

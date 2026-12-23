@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useVisibleMenuItems } from '@gitroom/frontend/components/layout/top.menu';
 import { useSettingsGroups } from '@gitroom/frontend/components/layout/settings.component';
+import { usePostToolsGroups } from '@gitroom/frontend/components/post-tools/post.tools.component';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useThemeMode } from '@gitroom/frontend/components/layout/mode.component';
 import { THEME_MODES } from '@gitroom/frontend/components/layout/theme.mode';
@@ -110,6 +111,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const { firstMenu, secondMenu } = useVisibleMenuItems();
   const { groups: settingsGroups } = useSettingsGroups(true);
+  const toolsGroups = usePostToolsGroups();
   const [mode, setMode] = useThemeMode();
   const { data: integrations } = useIntegrationList();
   const openShortcuts = useShortcutsHelp();
@@ -257,16 +259,21 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
         ),
         run: () => setMode(m),
       })),
-      ...settingsGroups.flatMap((settingsGroup) =>
-        settingsGroup.items.map((item) => ({
-          id: `settings-${item.tab}`,
-          group: actionsGroup,
-          label: `${t('settings', 'Settings')}: ${item.label}`,
-          keywords: `${settingsGroup.name} preferences`,
-          searchOnly: true,
-          icon: <SettingsIcon name={item.icon} />,
-          run: () => router.push(`/settings?tab=${item.tab}`),
-        }))
+      ...[
+        { page: t('settings', 'Settings'), path: '/settings', groups: settingsGroups },
+        { page: t('post_tools', 'Post tools'), path: '/post-tools', groups: toolsGroups },
+      ].flatMap(({ page, path, groups }) =>
+        groups.flatMap((sectionGroup) =>
+          sectionGroup.items.map((item) => ({
+            id: `settings-${item.tab}`,
+            group: actionsGroup,
+            label: `${page}: ${item.label}`,
+            keywords: `${sectionGroup.name} ${item.description} preferences settings`,
+            searchOnly: true,
+            icon: <SettingsIcon name={item.icon} />,
+            run: () => router.push(`${path}?tab=${item.tab}`),
+          }))
+        )
       ),
       ...[...firstMenu, ...secondMenu].map((item) => ({
         id: `page-${item.path}`,
@@ -390,6 +397,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     mode,
     setMode,
     settingsGroups,
+    toolsGroups,
     firstMenu,
     secondMenu,
     router,

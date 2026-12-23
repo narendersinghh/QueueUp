@@ -242,7 +242,7 @@ export const FirstBillingComponent = () => {
                   className={clsx(
                     'h-[32px] mobile:flex-1 rounded-[8px] px-[14px] flex justify-center items-center transition-colors',
                     period === 'MONTHLY'
-                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                       : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
                   )}
                   onClick={() => setPeriod('MONTHLY')}
@@ -253,7 +253,7 @@ export const FirstBillingComponent = () => {
                   className={clsx(
                     'gap-[8px] h-[32px] mobile:flex-1 rounded-[8px] px-[14px] flex justify-center items-center transition-colors',
                     period === 'YEARLY'
-                      ? 'bg-newBgColorInner text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
+                      ? 'bg-newBgColorInner dark:bg-btnSimple text-newTextColor shadow-[0_1px_2px_rgba(16,24,40,0.08)]'
                       : 'cursor-pointer text-textItemBlur hover:text-newTextColor'
                   )}
                   onClick={() => setPeriod('YEARLY')}
@@ -275,7 +275,7 @@ export const FirstBillingComponent = () => {
                       'cursor-pointer select-none w-[266px] h-[138px] tablet:w-full tablet:h-[124px] p-[20px] tablet:p-[15px] rounded-[12px] flex flex-col gap-[4px] bg-newBgColorInner transition-colors',
                       key === tier
                         ? 'border border-btnPrimary ring-[3px] ring-boxFocused'
-                        : 'border border-newBorder hover:bg-boxHover'
+                        : 'border border-btnBorder hover:bg-boxHover'
                     )}
                   >
                     <div className="text-[14px] font-[600]">

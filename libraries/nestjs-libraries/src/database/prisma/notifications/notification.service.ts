@@ -34,11 +34,17 @@ export class NotificationService {
     );
   }
 
-  getNotifications(organizationId: string, userId: string, onlyOwn = false) {
+  getNotifications(
+    organizationId: string,
+    userId: string,
+    onlyOwn = false,
+    markRead = true
+  ) {
     return this._notificationRepository.getNotifications(
       organizationId,
       userId,
-      onlyOwn
+      onlyOwn,
+      markRead
     );
   }
 

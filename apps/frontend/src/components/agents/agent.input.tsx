@@ -183,7 +183,6 @@ ${
   const openLibrary = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
-      askClose: false,
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),
@@ -233,7 +232,7 @@ ${
                   onClick={() =>
                     setMedia(media.filter((p) => p.path !== item.path))
                   }
-                  className="absolute -top-[6px] -end-[6px] w-[20px] h-[20px] rounded-full bg-newBgColorInner border border-newBorder flex items-center justify-center text-newTextColor hover:bg-boxHover"
+                  className="absolute -top-[6px] -end-[6px] w-[20px] h-[20px] rounded-full bg-btnSimple border border-btnBorder flex items-center justify-center text-newTextColor hover:bg-btnHover"
                 >
                   <CloseIconSmall className="w-[9px] h-[9px]" />
                 </button>
@@ -389,7 +388,7 @@ ${
                 disabled={disabled}
                 onClick={() => setChannelsOpen(true)}
                 className={clsx(
-                  'h-[28px] px-[9px] shrink-0 rounded-full bg-newBgLineColor text-[12px] font-[600] tabular-nums text-newTextColor',
+                  'h-[28px] px-[9px] shrink-0 rounded-full border border-btnBorder bg-btnSimple hover:bg-btnHover text-[12px] font-[600] tabular-nums text-newTextColor',
                   properties.length <= MAX_CHIPS && 'hidden mobile:block'
                 )}
               >

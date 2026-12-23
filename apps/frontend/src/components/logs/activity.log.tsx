@@ -211,7 +211,7 @@ export const ActivityLog: FC = () => {
           aria-label={t('logs_filter_user', 'User')}
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
-          className={clsx(inputClass, 'min-w-[160px] max-w-[240px] mobile:max-w-none mobile:flex-1')}
+          className={clsx(inputClass, '!border-btnBorder focus:!border-btnPrimary min-w-[160px] max-w-[240px] mobile:max-w-none mobile:flex-1')}
         >
           <option value="">{t('logs_all_users', 'All users')}</option>
           {(data?.users || []).map((user) => (

@@ -78,8 +78,8 @@ const StatusOptions: FC<{
         className={clsx(
           'h-[32px] px-[12px] rounded-full border text-[13px] font-[500] flex items-center gap-[7px] transition-colors',
           option.value === value
-            ? 'bg-boxFocused border-transparent text-textItemFocused'
-            : 'border-newBorder text-newTextColor hover:bg-boxHover'
+            ? 'bg-boxFocused border-btnPrimary dark:border-newTableTextFocused text-textItemFocused'
+            : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
         )}
       >
         {option.dot && (
@@ -484,7 +484,7 @@ export const Filters = () => {
             type="button"
             onClick={setToday}
             {...shortcutHint(t('today', 'Today'), 'T')}
-            className="h-[36px] px-[12px] rounded-[10px] border border-newBorder bg-btnSimple text-[13px] font-[600] text-newTextColor hover:bg-boxHover transition-colors me-[4px] mobile:me-0 mobile:ms-[4px] mobile:order-4"
+            className="h-[36px] px-[12px] rounded-[10px] border border-btnBorder bg-btnSimple text-[13px] font-[600] text-newTextColor hover:bg-btnHover transition-colors me-[4px] mobile:me-0 mobile:ms-[4px] mobile:order-4"
           >
             {t('today', 'Today')}
           </button>
@@ -666,10 +666,10 @@ export const Filters = () => {
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
           className={clsx(
-            'h-[36px] px-[12px] mobile:px-0 mobile:w-[36px] rounded-[10px] border flex items-center justify-center gap-[7px] text-[13px] font-[500] bg-newBgColorInner hover:bg-boxHover transition-colors',
+            'h-[36px] px-[12px] mobile:px-0 mobile:w-[36px] rounded-[10px] border flex items-center justify-center gap-[7px] text-[13px] font-[500] bg-btnSimple hover:bg-btnHover transition-colors',
             activeFilters.length
               ? 'border-btnPrimary text-textItemFocused'
-              : 'border-newBorder text-newTextColor'
+              : 'border-btnBorder text-newTextColor'
           )}
         >
           <FilterIcon size={16} />

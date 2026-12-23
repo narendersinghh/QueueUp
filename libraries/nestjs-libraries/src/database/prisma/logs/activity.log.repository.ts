@@ -78,6 +78,11 @@ export class ActivityLogRepository {
           deletedAt: null,
         },
       },
+      orderBy: {
+        organization: {
+          createdAt: 'asc',
+        },
+      },
       select: {
         organizationId: true,
       },

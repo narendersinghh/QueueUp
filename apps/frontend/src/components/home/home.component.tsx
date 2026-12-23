@@ -128,7 +128,7 @@ const Action: FC<{
     'relative flex flex-col gap-[14px] mobile:flex-row mobile:items-center p-[18px] mobile:p-[14px] rounded-[14px] border text-start transition-[background-color,filter,border-color] outline-none focus-visible:ring-[3px] focus-visible:ring-boxFocused',
     primary
       ? 'bg-btnPrimary border-transparent text-white hover:brightness-[1.15]'
-      : 'bg-newBgColorInner border-newBorder text-newTextColor hover:bg-boxHover'
+      : 'bg-newBgColorInner border-btnBorder text-newTextColor hover:bg-boxHover'
   );
   const content = (
     <>

@@ -216,6 +216,40 @@ export class UsersRepository {
     });
   }
 
+  // someone whose way to sign in is gone and who has no password. The other
+  // services still have their button, they would not find a changed account
+  getUserWithoutPassword(email: string) {
+    return this._user.model.user.findFirst({
+      where: {
+        email: {
+          equals: email,
+          mode: 'insensitive',
+        },
+        providerName: Provider.GOOGLE,
+        deletedAt: null,
+      },
+      orderBy: {
+        lastOnline: 'desc',
+      },
+      select: { id: true, email: true, providerName: true },
+    });
+  }
+
+  // from then on they sign in with email and password
+  setFirstPassword(id: string, password: string) {
+    return this._user.model.user.update({
+      where: {
+        id,
+        deletedAt: null,
+      },
+      data: {
+        providerName: Provider.LOCAL,
+        password: AuthService.hashPassword(password),
+      },
+      select: { id: true },
+    });
+  }
+
   updatePassword(id: string, password: string) {
     return this._user.model.user.update({
       where: {

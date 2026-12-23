@@ -1,4 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Req } from '@nestjs/common';
+import { Request } from 'express';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { Organization, User } from '@prisma/client';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -30,12 +31,16 @@ export class NotificationsController {
   async notifications(
     @GetUserFromRequest() user: User,
     @GetOrgFromRequest() organization: Organization,
-    @GetCreativeViewer() { creativeOnly }: CreativeViewer
+    @GetCreativeViewer() { creativeOnly }: CreativeViewer,
+    @Req() req: Request
   ) {
     return this._notificationsService.getNotifications(
       organization.id,
       user.id,
-      creativeOnly
+      creativeOnly,
+      // still new for the person themselves
+      // @ts-ignore
+      !req.viewedBy
     );
   }
 }

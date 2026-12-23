@@ -4,6 +4,15 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Settings are rearranged** into *You*, *Workspace*, *Connections* and *This server*, and every entry says what it is for. The name of the workspace, its members and invitations are on one page (*Workspace & team*). The AI assistant is with the other connections. Everything that is deleted by itself is on one page (*Storage & clean-up*). Old links still open the right page.
+- **Post tools** is a new page in the main menu: hashtag groups, signatures, post templates, short links, Auto Post and Auto actions moved there from Settings, each with how it works in three steps. In the post editor the hashtag button has its name, and *Save as a group* saves the hashtags of the open post.
+- **Separate workspaces:** the instance admin creates an empty workspace in Settings → Workspace & team, also with `DISABLE_REGISTRATION` on, so the reviewer of an app can test without seeing client data. A workspace can be renamed, and deleted when it has no channels.
+- **Deleted media files are really removed:** 30 days after a file is deleted in Media, it is removed from the storage too, unless a post, a creative or a setting such as a brand logo still uses it. This also cleans up files that were deleted earlier.
+- **Buttons are easier to see:** they no longer have the colour of the page behind them, in all three themes.
+- **Analytics** shows the clients and channels in the same panel as the calendar.
+- **No sign-in with Google:** the button is gone from the sign-in, sign-up and invitation pages. An account that was made with it gets a password through *Forgot password* and stays the same account.
+- **View as a member:** the super admin of a workspace clicks *View as …* next to a member in Settings → Workspace & team and sees and does what that person can, with *Back to my view* on top of every page. The activity log says who really did it. Profile, password, notifications, sign-ins of other apps and the Canva account of the person stay closed.
+- **Windows close without a question** when nothing in them was changed. Only a post, form, import or posting times with changes that are not saved ask first.
 - **Media loads fast:** the library, the post editor, Creatives and Analytics show small versions of pictures instead of the full files. They are made from the uploads that are there already; the originals are still what gets published. Only with local storage.
 - **Media:** a PDF is shown large enough to read (with a link where the browser can't show one, such as Android), *Create Post* starts a post from one or more files, and the file details have arrows to the next file and the real size of a picture.
 - **Calendar:** repeating posts are in the list view, once, on their next date. A post has a menu with its actions on phones. Dragging in the month view keeps the time, a failed move says so, and drafts whose date passed stay in the list for 30 days.

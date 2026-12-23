@@ -36,7 +36,7 @@ The single sign-on variables are named `QUEUEUP_GENERIC_OAUTH`, `QUEUEUP_OAUTH_*
 
 `X_API_KEY` / `X_API_SECRET` and `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` keep their old meaning.
 
-Every platform's keys and callback URL are listed in section 13, and *Settings → System → Setup check* shows which ones this server has.
+Every platform's keys and callback URL are listed in section 13, and *Settings → Setup check* shows which ones this server has.
 
 ## 3. Per-platform notes
 
@@ -55,8 +55,8 @@ Every platform's keys and callback URL are listed in section 13, and *Settings �
 See section 4. For Instagram accounts that have no Facebook Page, see section 4.1.
 
 ### Hashtag groups
-- Go to *Settings → Hashtag groups* and create named sets, up to 30 hashtags each. A group can belong to one client or to all clients.
-- In the post editor, the **#** button next to the signature button inserts a group and skips any hashtags already in the post. The editor only lists groups for the client whose channels are selected.
+- Go to *Post tools → Hashtag groups* and create named sets, up to 30 hashtags each. A group can belong to one client or to all clients.
+- In the post editor, the **# Hashtags** button inserts a group and skips any hashtags already in the post. *Save as a group* there saves the hashtags of the open post as a new group. The editor only lists groups for the client whose channels are selected.
 - A counter next to the character count shows how many hashtags the post has, and turns red above 30 (Instagram's limit).
 
 ## 4. Meta: Instagram and Facebook
@@ -101,7 +101,7 @@ Instagram Login setup (developers.facebook.com, the same Meta app as Facebook):
    - under **OAuth redirect URIs**, add `<FRONTEND_URL>/integrations/social/instagram-standalone`, exactly, with `https`. Meta may add a trailing slash: check that it matches.
 3. Permissions: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments` and `instagram_business_manage_insights` (and `instagram_business_manage_messages` for automations).
 4. While the app is in Development mode, only accounts added under *Generate access tokens → Add account* (Instagram testers, who accept the invitation in Instagram: *Settings → Website permissions → Apps and websites → Tester invites*) can log in. To let any client connect, the app needs Business Verification, Advanced Access for those permissions in App Review, and Live mode (section 6).
-5. Leave `INSTAGRAM_CONFIG_ID` empty, restart QueueUp, and check *Settings → System → Setup check*.
+5. Leave `INSTAGRAM_CONFIG_ID` empty, restart QueueUp, and check *Settings → Setup check*.
 
 Unified Login setup (only if you want clients to be able to log in with Facebook too, or need Meta's newer features):
 
@@ -148,7 +148,9 @@ Admins (workspace ADMIN or SUPERADMIN) get **Logs** in the side menu.
 
 - **Activity Log**: sign-ins, posts scheduled, edited or deleted, channels connected, settings changed, API calls. Request bodies are never stored, only what happened and who did it.
 - **Error Logs**: errors from the browser (crashes, failed requests), the API, background workers, the database and the social platforms (a post that failed to publish). The same error is grouped into one row with a count. Select rows to mark them resolved, reopen or delete them, or download them as a .txt file.
-- **Retention**: activity and errors are kept 90 days by default. Change it in Settings → Logs & retention (7 to 365 days). Old rows are removed every hour.
+- **Retention**: activity and errors are kept 90 days by default. Change it in Settings → Storage & clean-up (7 to 365 days). Old rows are removed every hour.
+- The same page has the period after which the files of creatives are deleted (90 days by default).
+- **Deleted media**: a file deleted in Media leaves the library at once and is removed from the storage 30 days later, together with files deleted before this existed. A file that a post, a creative or anything else still uses is kept.
 - The instance admin (a user with the super-admin flag) also sees system errors that don't belong to a workspace, and can switch to *All workspaces*.
 
 ## 8. Updates
@@ -225,7 +227,7 @@ Meta, X and LinkedIn ask for a privacy policy, terms of service and a data-delet
 | Terms of service | `https://<your domain>/legal/terms` |
 | Data deletion | `https://<your domain>/legal/data-deletion` |
 
-The pages are public (no login) and linked from the login screen. The instance admin fills in the company name, contact email, website, address and effective date under **Settings → System → Legal pages**; until then the values of `LEGAL_COMPANY_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_ADDRESS`, `LEGAL_WEBSITE` and `LEGAL_EFFECTIVE_DATE` (YYYY-MM-DD) in the compose file are used, and without those the company name falls back to the domain. A value saved in Settings always wins over the compose file. Each page has a built-in template that covers Meta, X, LinkedIn and Google/YouTube (including Google's Limited Use rules), and can be replaced with your own text (`## ` for headings, `- ` for list items, up to 20,000 characters a page).
+The pages are public (no login) and linked from the login screen. The instance admin fills in the company name, contact email, website, address and effective date under **Settings → Legal pages**; until then the values of `LEGAL_COMPANY_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_ADDRESS`, `LEGAL_WEBSITE` and `LEGAL_EFFECTIVE_DATE` (YYYY-MM-DD) in the compose file are used, and without those the company name falls back to the domain. A value saved in Settings always wins over the compose file. Each page has a built-in template that covers Meta, X, LinkedIn and Google/YouTube (including Google's Limited Use rules), and can be replaced with your own text (`## ` for headings, `- ` for list items, up to 20,000 characters a page).
 
 Where to paste them:
 
@@ -278,7 +280,7 @@ The status filter next to the client filter shows only scheduled, draft, publish
 
 ### Setup check
 
-*Settings → System → Setup check* (instance admin only, like *Updates* and *Legal pages*) lists every platform with:
+*Settings → Setup check* (instance admin only, like *Updates* and *Legal pages*) lists every platform with:
 
 - the environment variables it needs, each marked set or missing. Only the names are shown, never the values;
 - the callback URL to paste in the platform's developer console, with a copy button;
@@ -375,14 +377,31 @@ The page pickers of Facebook, Instagram and LinkedIn Pages take several pages: t
 
 *Create post* starts with the client picker: *All clients* or one client, whose channels are then the only ones offered (channels of other clients are unselected). When a selected channel has a location setting (Facebook, Instagram, TikTok), *Add location* above the editor opens the channel settings at it.
 
+### Separate workspaces
+
+With `DISABLE_REGISTRATION=true` nobody can sign up, and an invited person joins the workspace that invites them. For someone who must not see your clients, such as the reviewer of a Canva or Meta app, the instance admin creates a separate workspace in **Settings → Workspace & team → New workspace**. It starts empty and opens right away. Then choose *Invite someone* there.
+
+- The new workspace has its own clients, channels, posts, media, creatives, logs, API key and team. The instance admin is its first member.
+- Switch between workspaces at the top of the page, or in *Your workspaces* on the same settings page.
+- A workspace can be deleted there when it is not the open one and has no channels. People who only were in that workspace can't sign in anymore.
+- The AI service, Canva and the keys of the platforms belong to the server, so they also work in the new workspace.
+
 ### Team invitations
 
-An admin invites people in **Settings → Teams → Add another member**: by email, or with a link to send yourself. Everyone who did not join yet is listed under *Waiting to join*.
+An admin invites people in **Settings → Workspace & team → Invite someone**: by email, or with a link to send yourself. Everyone who did not join yet is listed under *Waiting to join*.
 
-- The link opens `/join/…`. New people enter their name and a password there and are in the team; they get no company of their own. People with a QueueUp account enter their password. Google works too, with the invited address.
+- The link opens `/join/…`. New people enter their name and a password there and are in the team; they get no company of their own. People with a QueueUp account enter their password.
+- There is no sign-in with Google. Someone whose account was made with it clicks *Forgot password* once, sets a password from the email and signs in with that; the account, workspaces and posts stay the same.
 - It works once and for 7 days. *Send again* gives it 7 more days. With an email address on it, nobody else can use it.
 - A link opened from the email needs no activation email. A copied link does (when the server sends emails), because it does not prove the address.
 - Someone removed from their only team can't sign in until they are invited again. Their account stays.
+
+### View the app as a member
+
+The super admin of a workspace has *View as …* next to every member in **Settings → Workspace & team**, except other super admins and people who manage the server. The app then has the menus, clients and rights of that person, and what is done there is done in their name. The yellow bar on top has *Back to my view*; closing the browser or signing out ends it too.
+
+- The activity log shows the action under that person, with "(by …, viewing as this person)" behind it.
+- What is personal stays closed: profile, password, email settings, their Canva account, their other workspaces, and access for other apps. Notifications stay unread for them.
 
 ### Designs with AI
 
@@ -408,7 +427,7 @@ The AI's page is opened by a browser on the server without scripts, without netw
 - **Your own fonts:** upload TTF, OTF, WOFF or WOFF2 files (5 MB each, 12 per client), one for each weight. The name and the weight come from the file name, like `Gilroy-Bold.otf`. Only that client's designs use them. Upload only fonts whose license allows it.
 
 ### Canva
-Settings → Integrations (instance admins) has Canva with the steps to create an app there (the Canva account needs MFA, and MFA a password), the scopes to tick and the redirect URL to paste there (`FRONTEND_URL` + `/canva/callback`). The client secret and the sign-ins of the members are stored encrypted. Each member, also designers and content creators, connects their own Canva account with the *Canva* button and can disconnect it there. When the scopes change, everyone has to connect again.
+Settings → Design & media tools (instance admins) has Canva with the steps to create an app there (the Canva account needs MFA, and MFA a password), the scopes to tick and the redirect URL to paste there (`FRONTEND_URL` + `/canva/callback`). The client secret and the sign-ins of the members are stored encrypted. Each member, also designers and content creators, connects their own Canva account with the *Canva* button and can disconnect it there. When the scopes change, everyone has to connect again.
 
 A design is added as PNG (one image per page, at most 35 pages), PDF or MP4 and saved in the media library. Later changes in Canva are not taken over: choose the design again. Changing the Client ID or removing the app disconnects everyone.
 
@@ -422,7 +441,7 @@ The chats of managers are shared in the organization, also the titles of designs
 
 ### AI assistant
 
-The Agent page and the AI text and image buttons use the AI service chosen by the instance admin. It is set up once, in **Settings → System → AI assistant** or right on the Agent page, in three steps:
+The Agent page and the AI text and image buttons use the AI service chosen by the instance admin. It is set up once, in **Settings → AI assistant** or right on the Agent page, in three steps:
 
 1. **Choose a service.** OpenAI, OpenRouter, Google (Gemini) and xAI (Grok) write texts and make images with one key. Anthropic (Claude), Mistral, DeepSeek and Groq only write; with them you can still make designs, see below. *Another service* is any with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM).
 2. **Get a key and paste it.** The page links to where the key is made and where credit is added.

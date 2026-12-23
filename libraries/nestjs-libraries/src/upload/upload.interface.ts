@@ -19,6 +19,8 @@ export interface IUploadProvider {
     ext: string
   ): Promise<UploadedStream>;
   removeFile(filePath: string): Promise<void>;
+  // false for an address somewhere else, removeFile is not for those
+  isStored(filePath: string): boolean;
   // Only where it can be read without downloading the file
   fileInfo?(
     filePath: string

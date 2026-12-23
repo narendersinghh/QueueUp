@@ -83,7 +83,7 @@ const PublicLink: FC<{ title: string; url: string; description: string }> = ({
             copy(url);
             toaster.show(t('copied', 'Copied'), 'success');
           }}
-          className="h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder text-[13px] font-[500] hover:bg-boxHover shrink-0"
+          className="h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder text-[13px] font-[500] hover:bg-btnHover shrink-0"
         >
           {t('copy_link', 'Copy link')}
         </button>

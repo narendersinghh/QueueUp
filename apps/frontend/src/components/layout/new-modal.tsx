@@ -13,6 +13,7 @@ import React, {
   useRef,
 } from 'react';
 import { Button } from '@gitroom/react/form/button';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useHotkeys } from 'react-hotkeys-hook';
 import clsx from 'clsx';
 import { EventEmitter } from 'events';
@@ -26,7 +27,6 @@ interface OpenModalInterface {
   closeOnEscape?: boolean;
   withCloseButton?: boolean;
   destructive?: boolean;
-  askClose?: boolean;
   onClose?: () => void;
   children: ReactNode | ((close: () => void) => ReactNode);
   classNames?: {
@@ -75,6 +75,29 @@ export const isModalOpen = () =>
   useModalStore.getState().modalManager.length > 0;
 
 const CurrentModalContext = createContext({ id: '' });
+
+// closing asks only while the content of the modal has something to lose
+const UnsavedContext = createContext<{ current: () => boolean }>({
+  current: () => false,
+});
+
+export const useAskBeforeClose = (unsaved: () => boolean) => {
+  const ref = useContext(UnsavedContext);
+  useEffect(() => {
+    ref.current = unsaved;
+    return () => {
+      ref.current = () => false;
+    };
+  });
+};
+
+// for a form: the values it can lose, compared with the ones it opened with
+export const useUnsavedChanges = (values: unknown) => {
+  const now = JSON.stringify(values);
+  const started = useRef(now);
+  useAskBeforeClose(() => now !== started.current);
+  return now !== started.current;
+};
 
 interface ModalManagerInterface extends ModalManagerStoreInterface {
   closeCurrent(): void;
@@ -162,20 +185,31 @@ export const Component: FC<{
   modal: { id: string } & OpenModalInterface;
 }> = memo(({ isLast, modal, closeModal, zIndex }) => {
   const decision = useDecisionModal();
+  const t = useT();
   const dialog = useModalFocus();
+  const unsaved = useRef(() => false);
   // a click that starts in the modal and ends next to it (selecting the text of
   // a field) does not close it
   const pressedOutside = useRef(false);
   const closeModalFunction = useCallback(async () => {
-    if (modal.askClose) {
-      const open = await decision.open();
-      if (!open) {
-        return;
-      }
+    if (
+      unsaved.current() &&
+      !(await decision.open({
+        title: t('close_unsaved_title', 'Close without saving?'),
+        description: t(
+          'close_editor_question',
+          'Changes you did not save will be lost.'
+        ),
+        approveLabel: t('close_without_saving', 'Close without saving'),
+        cancelLabel: t('keep_editing', 'Keep editing'),
+        destructive: true,
+      }))
+    ) {
+      return;
     }
     modal?.onClose?.();
     closeModal(modal.id);
-  }, [modal.id, closeModal]);
+  }, [modal.id, closeModal, t]);
 
   const RenderComponent = useMemo(() => {
     return typeof modal.children === 'function'
@@ -238,9 +272,11 @@ export const Component: FC<{
               )}
               {...(modal.size && { style: { width: modal.size } })}
             >
-              {typeof modal.children === 'function'
-                ? modal.children(closeModalFunction)
-                : modal.children}
+              <UnsavedContext.Provider value={unsaved}>
+                {typeof modal.children === 'function'
+                  ? modal.children(closeModalFunction)
+                  : modal.children}
+              </UnsavedContext.Provider>
             </div>
           </div>
         </div>
@@ -346,7 +382,9 @@ export const Component: FC<{
                   !!modal.height && !!modal.size && 'flex flex-1 flex-col'
                 )}
               >
-                {RenderComponent}
+                <UnsavedContext.Provider value={unsaved}>
+                  {RenderComponent}
+                </UnsavedContext.Provider>
               </div>
             </div>
           </div>
@@ -482,7 +520,7 @@ export const decisionModalEmitter = new EventEmitter();
 
 export const areYouSure = ({
   title = 'Are you sure?',
-  description = 'Are you sure you want to close this modal?' as any,
+  description = '' as any,
   approveLabel = 'Yes',
   cancelLabel = 'No',
   destructive = false,
@@ -515,7 +553,7 @@ export const useDecisionModal = () => {
   const open = useCallback(
     ({
       title = 'Are you sure?',
-      description = 'Are you sure you want to close this modal?' as any,
+      description = '' as any,
       onlyApprove = false,
       approveLabel = 'Yes',
       cancelLabel = 'No',
@@ -525,7 +563,6 @@ export const useDecisionModal = () => {
       return new Promise<boolean>((res) => {
         modals.openModal({
           title,
-          askClose: false,
           destructive,
           // Escape or a click next to it is a no
           onClose: () => (newRes ? newRes(false) : res(false)),

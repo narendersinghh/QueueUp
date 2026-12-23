@@ -94,7 +94,6 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',

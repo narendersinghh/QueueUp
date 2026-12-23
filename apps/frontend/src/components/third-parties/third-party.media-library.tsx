@@ -160,7 +160,7 @@ const ThirdPartyMediaLibraryBrowser: FC<{
       <div className="flex justify-end gap-[8px]">
         <button
           onClick={() => modals.closeCurrent()}
-          className="cursor-pointer h-[52px] px-[20px] items-center justify-center border border-newTextColor/10 flex rounded-[10px]"
+          className="cursor-pointer h-[52px] px-[20px] items-center justify-center border border-btnBorder bg-btnSimple hover:bg-btnHover flex rounded-[10px]"
         >
           {t('cancel', 'Cancel')}
         </button>
@@ -209,7 +209,7 @@ const ThirdPartyMediaLibraryPicker: FC<{
         <div
           key={p.id}
           onClick={() => setSelected(p)}
-          className="w-full h-full p-[20px] min-h-[100px] text-[14px] bg-newTableHeader hover:bg-newTableBorder rounded-[8px] transition-all text-textColor relative flex flex-col gap-[15px] cursor-pointer"
+          className="w-full h-full p-[20px] min-h-[100px] text-[14px] bg-btnSimple border border-btnBorder hover:bg-btnHover rounded-[8px] transition-all text-textColor relative flex flex-col gap-[15px] cursor-pointer"
         >
           <div>
             <img
@@ -271,7 +271,7 @@ export const ThirdPartyMediaLibrary: FC<{
           ),
         });
       }}
-      className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-boxHover transition-colors"
+      className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-btnBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-btnHover transition-colors"
     >
       <svg
         width="14"

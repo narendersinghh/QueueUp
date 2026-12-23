@@ -48,7 +48,7 @@ export const Button: FC<
       className={clsx(
         (props.disabled || loading) && 'opacity-50 pointer-events-none',
         secondary
-          ? 'bg-btnSimple text-newTextColor border border-newBorder hover:bg-boxHover'
+          ? 'bg-btnSimple text-newTextColor border border-btnBorder shadow-[0_1px_2px_rgba(16,24,40,0.06)] hover:bg-btnHover'
           : 'bg-btnPrimary text-white shadow-[0_1px_2px_rgba(16,30,197,0.25),inset_0_1px_0_rgba(255,255,255,0.12)] hover:brightness-[1.15]',
         'px-[18px] h-[40px] rounded-[10px] text-[14px] font-[600] cursor-pointer items-center justify-center flex relative gap-[8px] transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.98] select-none',
         props?.className
