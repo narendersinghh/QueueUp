@@ -49,6 +49,41 @@ export class SettingsController {
     return this._organizationService.inviteTeamMember(org, user, body);
   }
 
+  // the people who did not join yet
+  @Get('/team/invites')
+  @CheckPolicies(
+    [AuthorizationActions.Create, Sections.TEAM_MEMBERS],
+    [AuthorizationActions.Create, Sections.ADMIN]
+  )
+  getTeamInvites(@GetOrgFromRequest() org: Organization) {
+    return this._organizationService.getTeamInvites(org);
+  }
+
+  @Post('/team/invites/:id/resend')
+  @CheckPolicies(
+    [AuthorizationActions.Create, Sections.TEAM_MEMBERS],
+    [AuthorizationActions.Create, Sections.ADMIN]
+  )
+  resendTeamInvite(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string
+  ) {
+    return this._organizationService.resendTeamInvite(org, user, id);
+  }
+
+  @Delete('/team/invites/:id')
+  @CheckPolicies(
+    [AuthorizationActions.Create, Sections.TEAM_MEMBERS],
+    [AuthorizationActions.Create, Sections.ADMIN]
+  )
+  cancelTeamInvite(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._organizationService.cancelTeamInvite(org, id);
+  }
+
   @Post('/team/add')
   async addTeamMember(
     @GetUserFromRequest() user: User,
@@ -83,9 +118,10 @@ export class SettingsController {
   )
   deleteTeamMember(
     @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
     @Param('id') id: string
   ) {
-    return this._organizationService.deleteTeamMember(org, id);
+    return this._organizationService.deleteTeamMember(org, user, id);
   }
 
   @Get('/shortlink')

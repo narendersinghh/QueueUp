@@ -304,6 +304,14 @@ export const activityRoutes: Record<string, ActivityRoute> = {
 
   // team
   'POST /settings/team': { category: 'team', action: 'Invited team member' },
+  'POST /settings/team/invites/:id/resend': {
+    category: 'team',
+    action: 'Sent an invitation again',
+  },
+  'DELETE /settings/team/invites/:id': {
+    category: 'team',
+    action: 'Cancelled an invitation',
+  },
   'POST /settings/team/add': { category: 'team', action: 'Added team member' },
   'PUT /settings/team/:id': {
     category: 'team',

@@ -276,25 +276,28 @@ export class UsersController {
   async joinOrg(
     @GetUserFromRequest() user: User,
     @Body('org') org: string,
+    @Req() req: Request,
     @Res({ passthrough: true }) response: Response
   ) {
-    const getOrgFromCookie = this._authService.getOrgFromCookie(org);
-
-    if (!getOrgFromCookie) {
-      return response.status(200).json({ id: null });
+    if (req.cookies.impersonate || req.headers.impersonate) {
+      throw new HttpException('You cannot join while impersonating', 400);
     }
 
-    const addedOrg = await this._orgService.addUserToOrg(
-      user.id,
-      getOrgFromCookie.id,
-      getOrgFromCookie.orgId,
-      getOrgFromCookie.role,
-      getOrgFromCookie
-    );
+    const invite = await this._authService.getInviteFromCookie(org);
+    const joined =
+      !!invite && (await this._orgService.joinByInvite(user, invite));
+    if (!joined) {
+      return {
+        id: null as string | null,
+        message:
+          invite && !this._orgService.isInviteFor(invite, user.email)
+            ? `This invitation is for ${invite.email}`
+            : 'This invitation does not work anymore. Ask for a new invitation',
+      };
+    }
 
-    response.status(200).json({
-      id: typeof addedOrg !== 'boolean' ? addedOrg.organizationId : null,
-    });
+    this.selectOrg(joined.organizationId, response);
+    return { id: joined.organizationId };
   }
 
   @Get('/organizations')
@@ -314,6 +317,11 @@ export class UsersController {
     @Body('id') id: string,
     @Res({ passthrough: true }) response: Response
   ) {
+    this.selectOrg(id, response);
+    response.status(200).send();
+  }
+
+  private selectOrg(id: string, response: Response) {
     response.cookie('showorg', id, {
       domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
@@ -329,8 +337,6 @@ export class UsersController {
     if (process.env.NOT_SECURED) {
       response.header('showorg', id);
     }
-
-    response.status(200).send();
   }
 
   @Get('/delete-account-info')

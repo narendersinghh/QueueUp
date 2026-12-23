@@ -46,13 +46,15 @@ export function Register() {
   const [code, setCode] = useState(getQuery?.get('code') || '');
   const [state] = useState(getQuery?.get('state') || '');
   const [show, setShow] = useState(false);
+  const [problem, setProblem] = useState('');
+  const t = useT();
   useEffect(() => {
     if (provider && code) {
       load();
     }
   }, []);
   const load = useCallback(async () => {
-    const { token } = await (
+    const { token, message } = await (
       await fetch(`/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`, {
         method: 'POST',
         body: JSON.stringify({
@@ -65,9 +67,25 @@ export function Register() {
       setCode(token);
       setShow(true);
     }
+    if (message) {
+      setProblem(message);
+    }
   }, [provider, code]);
   if (!code && !provider) {
     return <RegisterAfter token="" provider="LOCAL" />;
+  }
+  if (problem) {
+    return (
+      <div className="flex-1 text-[14px] text-newTextColor" role="alert">
+        {problem}
+        <Link
+          href="/auth/login"
+          className="block mt-[16px] text-newTableTextFocused font-[500] hover:underline underline-offset-2"
+        >
+          {t('back_to_sign_in', 'Back to sign in')}
+        </Link>
+      </div>
+    );
   }
   if (!show) {
     return <LoadingComponent />;

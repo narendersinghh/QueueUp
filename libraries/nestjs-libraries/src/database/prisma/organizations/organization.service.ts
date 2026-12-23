@@ -10,14 +10,35 @@ import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import {
   Organization,
+  Provider,
   ShortLinkPreference,
+  TeamInvite,
   TeamRole,
   User,
 } from '@prisma/client';
-import { uniq } from 'lodash';
+import { capitalize, escape, uniq } from 'lodash';
 import { TeamAccess } from '@gitroom/nestjs-libraries/user/creative.member';
 import { UpdateTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/update.team.member.dto';
 import { AutopostService } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.service';
+
+const INVITE_DAYS = 7;
+
+export interface InviteByToken extends TeamAccess {
+  id: string;
+  orgId: string;
+  organization: string;
+  email: string | null;
+  role: 'USER' | 'ADMIN';
+  invitedBy: string | null;
+  // false: a link from before the invitations were stored
+  stored: boolean;
+  // opened from the email, so the address is theirs
+  proven: boolean;
+}
+
+type InviteState =
+  | { invite: InviteByToken; problem?: undefined }
+  | { invite?: undefined; problem: 'expired' | 'used' | 'not_found' };
 
 @Injectable()
 export class OrganizationService {
@@ -42,8 +63,18 @@ export class OrganizationService {
     return this._organizationRepository.getCount();
   }
 
-  async createMaxUser(id: string, name: string, saasName: string, email: string) {
-    return this._organizationRepository.createMaxUser(id, name, saasName, email);
+  async createMaxUser(
+    id: string,
+    name: string,
+    saasName: string,
+    email: string
+  ) {
+    return this._organizationRepository.createMaxUser(
+      id,
+      name,
+      saasName,
+      email
+    );
   }
 
   async addUserToOrg(
@@ -166,32 +197,276 @@ export class OrganizationService {
     return this._organizationRepository.getOrgByCustomerId(customerId);
   }
 
-  async inviteTeamMember(org: Organization, user: User, body: AddTeamMemberDto) {
-    const timeLimit = dayjs().add(2, 'day').format('YYYY-MM-DD HH:mm:ss');
-    const id = makeId(5);
-    const access = await this.validTeamAccess(org.id, body.role, body);
-    // only the invite fields, the body can carry undeclared properties
-    const url =
-      process.env.FRONTEND_URL +
-      `/?org=${AuthService.signJWT({
-        email: body.email,
-        role: body.role,
-        orgId: org.id,
-        timeLimit,
-        id,
-        ...(access.teamRoles.length ? access : {}),
-      })}`;
-    if (body.sendEmail) {
-      const inviter = user.name
-        ? `${user.name} (${user.email})`
-        : user.email;
-      await this._notificationsService.sendEmail(
-        body.email,
-        `${user.name || user.email} invited you to join "${org.name}"`,
-        `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
-      );
+  // checked here, without billing the policies let every member through
+  private assertAdmin(org: Organization) {
+    // @ts-ignore
+    if (org.users[0].role === 'USER') {
+      throw new HttpException('Only an admin can manage the team', 403);
     }
-    return { url };
+  }
+
+  private inviteUrl(token: string) {
+    return `${process.env.FRONTEND_URL}/join/${token}`;
+  }
+
+  private inviteExpiry() {
+    return dayjs().add(INVITE_DAYS, 'day').toDate();
+  }
+
+  // false when it could not be sent: the invitation stays, with its link
+  private async sendInvite(org: Organization, user: User, invite: TeamInvite) {
+    const inviter = escape(
+      user.name ? `${user.name} (${user.email})` : user.email
+    );
+    try {
+      if (!this._notificationsService.hasEmailProvider()) {
+        throw new Error('No email provider');
+      }
+      await this._notificationsService.sendEmail(
+        invite.email!,
+        `${user.name || user.email} invited you to join "${org.name}"`,
+        `${inviter} has invited you to join the "${escape(
+          org.name
+        )}" team.<br /><a href="${this.inviteUrl(
+          invite.emailToken
+        )}">Accept the invitation</a> and choose a password to get started.<br />The link works for ${INVITE_DAYS} days, once.`
+      );
+      await this._organizationRepository.inviteEmailed(invite.id);
+      return true;
+    } catch (err) {
+      console.error('The invitation could not be emailed', err);
+      return false;
+    }
+  }
+
+  async inviteTeamMember(
+    org: Organization,
+    user: User,
+    body: AddTeamMemberDto
+  ) {
+    this.assertAdmin(org);
+    const email = body.email?.trim().toLowerCase() || null;
+    const access = await this.validTeamAccess(org.id, body.role, body);
+    if (email) {
+      if (await this._organizationRepository.isMember(org.id, email)) {
+        throw new HttpException(`${email} is in the team already`, 400);
+      }
+      await this._organizationRepository.deleteInvites(org.id, { email });
+    }
+
+    const invite = await this._organizationRepository.createInvite(org.id, {
+      ...access,
+      email,
+      role: body.role as 'USER' | 'ADMIN',
+      invitedBy: user.name || user.email,
+      expiresAt: this.inviteExpiry(),
+    });
+    return {
+      url: this.inviteUrl(invite.token),
+      emailed: body.sendEmail && (await this.sendInvite(org, user, invite)),
+    };
+  }
+
+  async getTeamInvites(org: Organization) {
+    this.assertAdmin(org);
+    // the token of the email is never shown, it proves who opened it
+    return (await this._organizationRepository.getInvites(org.id)).map((p) => ({
+      id: p.id,
+      email: p.email,
+      role: p.role,
+      teamRoles: p.teamRoles,
+      customerIds: p.customerIds,
+      createdAt: p.createdAt,
+      expiresAt: p.expiresAt,
+      expired: dayjs(p.expiresAt).isBefore(dayjs()),
+      emailed: !!p.emailedAt,
+      invitedBy: p.invitedBy,
+      url: this.inviteUrl(p.token),
+    }));
+  }
+
+  async resendTeamInvite(org: Organization, user: User, id: string) {
+    this.assertAdmin(org);
+    const invite = await this._organizationRepository.renewInvite(
+      org.id,
+      id,
+      this.inviteExpiry()
+    );
+    if (!invite) {
+      throw new HttpException('This invitation was accepted or cancelled', 400);
+    }
+    return {
+      url: this.inviteUrl(invite.token),
+      emailed: !!invite.email && (await this.sendInvite(org, user, invite)),
+    };
+  }
+
+  async cancelTeamInvite(org: Organization, id: string) {
+    this.assertAdmin(org);
+    await this._organizationRepository.deleteInvites(org.id, { id });
+    return { id };
+  }
+
+  async getInviteByToken(token: string): Promise<InviteState> {
+    const invite = await this._organizationRepository.getInviteByToken(token);
+    if (!invite || invite.organization.deletedAt) {
+      return this.getSignedInvite(token);
+    }
+    if (invite.acceptedAt) {
+      return { problem: 'used' };
+    }
+    if (dayjs(invite.expiresAt).isBefore(dayjs())) {
+      return { problem: 'expired' };
+    }
+    return {
+      invite: {
+        id: invite.id,
+        orgId: invite.organizationId,
+        organization: invite.organization.name,
+        email: invite.email,
+        role: invite.role as 'USER' | 'ADMIN',
+        teamRoles: invite.teamRoles,
+        customerIds: invite.customerIds,
+        invitedBy: invite.invitedBy,
+        stored: true,
+        proven: !!invite.email && token === invite.emailToken,
+      },
+    };
+  }
+
+  // links sent before the invitations were stored, everything is in the link
+  private async getSignedInvite(token: string): Promise<InviteState> {
+    let signed: any;
+    try {
+      signed = AuthService.verifyJWT(token);
+    } catch (err) {
+      return { problem: 'not_found' };
+    }
+    if (
+      typeof signed?.orgId !== 'string' ||
+      typeof signed.id !== 'string' ||
+      !['USER', 'ADMIN'].includes(signed.role) ||
+      !signed.timeLimit ||
+      [signed.teamRoles, signed.customerIds].some(
+        (p) => p !== undefined && !Array.isArray(p)
+      )
+    ) {
+      return { problem: 'not_found' };
+    }
+    if (dayjs(signed.timeLimit).isBefore(dayjs())) {
+      return { problem: 'expired' };
+    }
+    const [org, used] = await Promise.all([
+      this._organizationRepository.getOrgById(signed.orgId),
+      this._organizationRepository.isInviteUsed(signed.id),
+    ]);
+    if (!org || org.deletedAt || used) {
+      return { problem: used ? 'used' : 'not_found' };
+    }
+    return {
+      invite: {
+        id: signed.id,
+        orgId: org.id,
+        organization: org.name,
+        email: signed.email?.toLowerCase() || null,
+        role: signed.role,
+        teamRoles: signed.teamRoles || [],
+        customerIds: signed.customerIds || [],
+        invitedBy: null,
+        stored: false,
+        proven: false,
+      },
+    };
+  }
+
+  // how someone without a password signs in
+  async getSocialLogin(email: string) {
+    const user = (
+      await this._organizationRepository.getUsersByEmail(email)
+    ).find((p) => !p.deletedAt && p.providerName !== 'LOCAL');
+    return user ? capitalize(user.providerName) : null;
+  }
+
+  // An invitation to an address is only for the person who has it
+  isInviteFor(invite: InviteByToken, email: string) {
+    return !invite.email || invite.email === email.toLowerCase();
+  }
+
+  // Uses the invitation once, and gives it back when joining fails
+  private async useInvite<T>(invite: InviteByToken, join: () => Promise<T>) {
+    if (
+      invite.stored &&
+      !(await this._organizationRepository.claimInvite(invite.id, true))
+    ) {
+      return false as const;
+    }
+    let joined: T | undefined;
+    try {
+      joined = await join();
+    } finally {
+      if (!joined && invite.stored) {
+        await this._organizationRepository.claimInvite(invite.id, false);
+      }
+    }
+    return joined || (false as const);
+  }
+
+  async joinByInvite(
+    user: { id: string; email: string },
+    invite: InviteByToken
+  ): Promise<{ organizationId: string } | false> {
+    if (!this.isInviteFor(invite, user.email)) {
+      return false;
+    }
+    return this.useInvite(invite, async () => {
+      const member = (await this.getOrgsByUserId(user.id)).find(
+        (p) => p.id === invite.orgId
+      );
+      if (member) {
+        // switched off with the plan, an invitation does not change that
+        return !member.users[0].disabled && { organizationId: invite.orgId };
+      }
+      return this.addUserToOrg(
+        user.id,
+        invite.id,
+        invite.orgId,
+        invite.role,
+        invite
+      );
+    });
+  }
+
+  // no company of their own, only the one that invited them
+  async createInvitedUser(
+    invite: InviteByToken,
+    body: {
+      email: string;
+      name?: string;
+      password?: string;
+      provider: Provider;
+      providerId?: string;
+    },
+    ip: string,
+    userAgent: string
+  ) {
+    const access = await this.teamAccess(invite.orgId, invite.role, invite);
+    if (!access) {
+      return false as const;
+    }
+    return this.useInvite(invite, () =>
+      this._organizationRepository.createUserInOrg(
+        { ...access, id: invite.id, orgId: invite.orgId, role: invite.role },
+        {
+          ...body,
+          activated:
+            body.provider !== 'LOCAL' ||
+            invite.proven ||
+            !this._notificationsService.hasEmailProvider(),
+        },
+        ip,
+        userAgent
+      )
+    );
   }
 
   async addTeamMemberByEmail(org: Organization, body: AdminAddTeamMemberDto) {
@@ -251,11 +526,16 @@ export class OrganizationService {
     return { added: true };
   }
 
-  async deleteTeamMember(org: Organization, userId: string) {
+  async deleteTeamMember(org: Organization, user: User, userId: string) {
+    this.assertAdmin(org);
+    if (user.id === userId) {
+      throw new HttpException('You cannot remove yourself', 400);
+    }
+
     const userOrgs = await this._organizationRepository.getOrgsByUserId(userId);
     const findOrgToDelete = userOrgs.find((orgUser) => orgUser.id === org.id);
     if (!findOrgToDelete) {
-      throw new Error('User is not part of this organization');
+      throw new HttpException('User is not part of this organization', 400);
     }
 
     // @ts-ignore
@@ -265,7 +545,10 @@ export class OrganizationService {
     const userLevel = userRole === 'USER' ? 0 : userRole === 'ADMIN' ? 1 : 2;
 
     if (myLevel < userLevel) {
-      throw new Error('You do not have permission to delete this user');
+      throw new HttpException(
+        'You do not have permission to remove this user',
+        403
+      );
     }
 
     return this._organizationRepository.deleteTeamMember(org.id, userId);
@@ -277,11 +560,7 @@ export class OrganizationService {
     userId: string,
     body: UpdateTeamMemberDto
   ) {
-    // checked here too, without billing the policies let every member through
-    // @ts-ignore
-    if (org.users[0].role === 'USER') {
-      throw new HttpException('Only an admin can change a team member', 403);
-    }
+    this.assertAdmin(org);
 
     if (user.id === userId) {
       throw new HttpException('You cannot change your own role', 400);

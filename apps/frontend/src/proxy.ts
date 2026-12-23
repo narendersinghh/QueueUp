@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
 
 // This function can be marked `async` if using `await` inside
 export async function proxy(request: NextRequest) {
@@ -26,6 +25,8 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/docs/') ||
     // the review links the agency sends to its clients (no account)
     nextUrl.pathname.startsWith('/review/') ||
+    // team invitations, opened with or without an account
+    nextUrl.pathname.startsWith('/join/') ||
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
@@ -67,6 +68,14 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  // invitation links sent before they had their own page
+  const org = nextUrl.searchParams.get('org');
+  if (org) {
+    return NextResponse.redirect(
+      new URL(`/join/${encodeURIComponent(org)}`, nextUrl.href)
+    );
+  }
+
   if (
     nextUrl.pathname.startsWith('/auth/register') &&
     process.env.DISABLE_REGISTRATION === 'true'
@@ -74,7 +83,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/auth/login', nextUrl.href));
   }
 
-  const org = nextUrl.searchParams.get('org');
   const url = new URL(nextUrl).search;
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
@@ -99,56 +107,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
-    if (org) {
-      const redirect = NextResponse.redirect(new URL(`/`, nextUrl.href));
-      redirect.cookies.set('org', org, {
-        ...(!process.env.NOT_SECURED
-          ? {
-              path: '/',
-              secure: true,
-              httpOnly: true,
-              sameSite: false,
-              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-            }
-          : {}),
-        expires: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-      });
-      return redirect;
-    }
     return topResponse;
   }
   try {
-    if (org) {
-      const { id } = await (
-        await internalFetch('/user/join-org', {
-          body: JSON.stringify({
-            org,
-          }),
-          method: 'POST',
-          // joining doesn't depend on the selected org, and a stale one
-          // would be refused
-          headers: { showorg: '' },
-        })
-      ).json();
-      const redirect = NextResponse.redirect(
-        new URL(`/?added=true`, nextUrl.href)
-      );
-      if (id) {
-        redirect.cookies.set('showorg', id, {
-          ...(!process.env.NOT_SECURED
-            ? {
-                path: '/',
-                secure: true,
-                httpOnly: true,
-                sameSite: false,
-                domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-              }
-            : {}),
-          expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
-        });
-      }
-      return redirect;
-    }
     if (nextUrl.pathname === '/') {
       return NextResponse.redirect(
         new URL(

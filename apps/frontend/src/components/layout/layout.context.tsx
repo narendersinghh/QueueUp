@@ -54,6 +54,22 @@ function LayoutContextInner(params: { children: ReactNode }) {
       if (impersonate) {
         setCookie('impersonate', impersonate, 365);
       }
+      // the invitation page decides itself where to go next, only the stale
+      // org or impersonation is dropped (see the reload below)
+      if (
+        typeof window !== 'undefined' &&
+        window.location.pathname.startsWith('/join/')
+      ) {
+        if (
+          response.status === 403 &&
+          response?.headers?.get('reload') &&
+          !isSecured
+        ) {
+          setCookie('showorg', '', -10);
+          setCookie('impersonate', '', -10);
+        }
+        return true;
+      }
       if (logout && !isSecured) {
         setCookie('auth', '', -10);
         setCookie('showorg', '', -10);

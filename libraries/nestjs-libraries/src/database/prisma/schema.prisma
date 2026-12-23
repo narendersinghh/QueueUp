@@ -53,6 +53,7 @@ model Organization {
   thirdParty          ThirdParty[]
   usedCodes           UsedCodes[]
   users               UserOrganization[]
+  teamInvites         TeamInvite[]
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
@@ -175,6 +176,30 @@ model UserOrganization {
   @@unique([userId, organizationId])
   @@index([organizationId])
   @@index([disabled])
+}
+
+// An invitation to the team, kept once accepted. It works once, for the person
+// with the email when it has one
+model TeamInvite {
+  id             String       @id @default(uuid())
+  organizationId String
+  email          String?
+  role           Role         @default(USER)
+  teamRoles      TeamRole[]   @default([])
+  customerIds    String[]     @default([])
+  // of the link the admin can copy
+  token          String       @unique
+  // of the link in the email, only its reader knows it: proves the address
+  emailToken     String       @unique
+  emailedAt      DateTime?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  invitedBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, acceptedAt])
 }
 
 model GitHub {

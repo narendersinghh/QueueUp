@@ -14,6 +14,7 @@ import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/thrott
 import { Response, Request } from 'express';
 
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { AcceptInviteDto } from '@gitroom/nestjs-libraries/dtos/auth/accept.invite.dto';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
 import { AuthService } from '@gitroom/backend/services/auth/auth.service';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
@@ -65,7 +66,7 @@ export class AuthController {
     @UserAgent() userAgent: string
   ) {
     try {
-      const getOrgFromCookie = this._authService.getOrgFromCookie(
+      const invite = await this._authService.getInviteFromCookie(
         req?.cookies?.org
       );
 
@@ -74,7 +75,7 @@ export class AuthController {
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        invite
       );
 
       const activationRequired =
@@ -102,7 +103,8 @@ export class AuthController {
         response.header('auth', jwt);
       }
 
-      if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
+      if (addedOrg && addedOrg.organizationId) {
+        this.setCookie(response, 'org', '', 0);
         response.cookie('showorg', addedOrg.organizationId, {
           domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
@@ -147,7 +149,7 @@ export class AuthController {
     @UserAgent() userAgent: string
   ) {
     try {
-      const getOrgFromCookie = this._authService.getOrgFromCookie(
+      const invite = await this._authService.getInviteFromCookie(
         req?.cookies?.org
       );
 
@@ -156,7 +158,7 @@ export class AuthController {
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        invite
       );
 
       response.cookie('auth', jwt, {
@@ -175,7 +177,8 @@ export class AuthController {
         response.header('auth', jwt);
       }
 
-      if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
+      if (addedOrg && addedOrg.organizationId) {
+        this.setCookie(response, 'org', '', 0);
         response.cookie('showorg', addedOrg.organizationId, {
           domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
@@ -208,6 +211,106 @@ export class AuthController {
       });
     } catch (e: any) {
       response.status(400).type('text/plain').send(e.message);
+    }
+  }
+
+  private setCookie(
+    response: Response,
+    name: string,
+    value: string,
+    days: number
+  ) {
+    response.cookie(name, value, {
+      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      ...(!process.env.NOT_SECURED
+        ? {
+            secure: true,
+            httpOnly: true,
+            sameSite: 'none',
+          }
+        : {}),
+      expires: new Date(days && Date.now() + 1000 * 60 * 60 * 24 * days),
+    });
+
+    if (process.env.NOT_SECURED && value) {
+      response.header(name, value);
+    }
+  }
+
+  // the page of a team invitation, opened without an account
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 300, ttl: 3600000 } })
+  @Get('/invite/:token')
+  getInvite(@Req() req: Request, @Param('token') token: string) {
+    return this._authService.getInvite(
+      token,
+      (req.headers.auth as string) || req.cookies?.auth
+    );
+  }
+
+  // for those who go on with Google or the sign-in page: joins them there
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 300, ttl: 3600000 } })
+  @Post('/invite/:token/keep')
+  async keepInvite(
+    @Req() req: Request,
+    @Param('token') token: string,
+    @Res({ passthrough: false }) response: Response
+  ) {
+    // a cross-site form post cannot send json
+    if (!req.headers['content-type']?.includes('application/json')) {
+      return response.status(400).send('Invalid request');
+    }
+
+    const kept = !!(await this._authService.getInviteFromCookie(token));
+    if (kept) {
+      this.setCookie(response, 'org', token, 1);
+    }
+    return response.status(200).json({ kept });
+  }
+
+  // what the database says is not for the person who signs in
+  private joinError(err: any) {
+    return err?.code === 'P2002'
+      ? 'This email has an account already. Sign in with it'
+      : err?.name?.startsWith('PrismaClient')
+      ? 'Something went wrong. Please try again'
+      : (err?.message as string);
+  }
+
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 30, ttl: 3600000 } })
+  @Post('/invite/:token')
+  async acceptInvite(
+    @Param('token') token: string,
+    @Body() body: AcceptInviteDto,
+    @Res({ passthrough: false }) response: Response,
+    @RealIP() ip: string,
+    @UserAgent() userAgent: string
+  ) {
+    try {
+      const { activate, jwt, organizationId } =
+        await this._authService.acceptInvite(token, body, ip, userAgent);
+      this.setCookie(response, 'org', '', 0);
+      if (activate) {
+        response.status(200).json({ activate: true });
+        return;
+      }
+
+      this.setCookie(response, 'auth', jwt, 365);
+      this.setCookie(response, 'showorg', organizationId, 365);
+      this._activityLogService
+        .recordSignIn(jwt, {
+          action: 'Joined by invitation',
+          organizationId,
+          provider: Provider.LOCAL,
+          ip,
+          userAgent,
+        })
+        .catch(() => {});
+      response.status(200).json({ joined: true });
+    } catch (e: any) {
+      response.status(400).type('text/plain').send(this.joinError(e));
     }
   }
 
@@ -382,18 +485,32 @@ export class AuthController {
     // Existing-user OAuth login: this path doesn't run routeAuth, so read the
     // org invite cookie and join the org here too (when the invite is valid).
     // See register/login for the same logic.
-    const getOrgFromCookie = this._authService.getOrgFromCookie(
+    const invite = await this._authService.getInviteFromCookie(
       req?.cookies?.org
     );
 
-    const { jwt, token, addedOrg } = await this._authService.checkExists(
-      provider,
-      code,
-      redirect_uri,
-      state,
-      req?.cookies?.oauth_state,
-      getOrgFromCookie
-    );
+    const exists = await this._authService
+      .checkExists(
+        provider,
+        code,
+        redirect_uri,
+        state,
+        req?.cookies?.oauth_state,
+        invite,
+        ip,
+        userAgent
+      )
+      .catch((err) => {
+        if (invite) {
+          // the next try is an ordinary one
+          this.setCookie(response, 'org', '', 0);
+        }
+        return { error: this.joinError(err) };
+      });
+    if ('error' in exists) {
+      return response.status(400).json({ message: exists.error });
+    }
+    const { jwt, token, addedOrg } = exists;
 
     if (token) {
       return response.json({ token });
@@ -418,7 +535,8 @@ export class AuthController {
     // Joined a new org via the invite: tell the frontend to switch the active
     // org to it (mirrors register/login). showorg is also a header so the
     // NOT_SECURED setup, which can't set cross-site cookies, still works.
-    if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
+    if (addedOrg && addedOrg.organizationId) {
+      this.setCookie(response, 'org', '', 0);
       response.cookie('showorg', addedOrg.organizationId, {
         domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED

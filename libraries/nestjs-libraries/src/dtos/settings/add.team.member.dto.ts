@@ -12,9 +12,10 @@ import {
 import { TeamRole } from '@prisma/client';
 
 export class AddTeamMemberDto {
+  // without it anyone with the link can join, once
   @IsDefined()
   @IsEmail()
-  @ValidateIf((o) => o.sendEmail)
+  @ValidateIf((o) => o.sendEmail || !!o.email)
   email: string;
 
   @IsString()
@@ -31,11 +32,10 @@ export class AddTeamMemberDto {
   @IsIn(Object.values(TeamRole), { each: true })
   teamRoles?: TeamRole[];
 
-  // the clients they work for, empty = every client. The invite is kept in a
-  // cookie, more would not fit
+  // the clients they work for, empty = every client
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(1000)
   @IsString({ each: true })
   customerIds?: string[];
 }

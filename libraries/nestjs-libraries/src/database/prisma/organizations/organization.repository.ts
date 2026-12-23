@@ -1,5 +1,10 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
+import {
+  Provider,
+  Role,
+  ShortLinkPreference,
+  SubscriptionTier,
+} from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
@@ -13,7 +18,8 @@ export class OrganizationRepository {
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>,
-    private _customer: PrismaRepository<'customer'>
+    private _customer: PrismaRepository<'customer'>,
+    private _teamInvite: PrismaRepository<'teamInvite'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -410,6 +416,24 @@ export class OrganizationRepository {
     });
   }
 
+  private async canAddMembers(orgId: string) {
+    const checkForSubscription =
+      await this._organization.model.organization.findFirst({
+        where: {
+          id: orgId,
+        },
+        select: {
+          subscription: true,
+        },
+      });
+
+    return !(
+      process.env.STRIPE_PUBLISHABLE_KEY &&
+      checkForSubscription?.subscription?.subscriptionTier ===
+        SubscriptionTier.STANDARD
+    );
+  }
+
   async addUserToOrg(
     userId: string,
     id: string,
@@ -439,21 +463,7 @@ export class OrganizationRepository {
       return false;
     }
 
-    const checkForSubscription =
-      await this._organization.model.organization.findFirst({
-        where: {
-          id: orgId,
-        },
-        select: {
-          subscription: true,
-        },
-      });
-
-    if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
-      checkForSubscription?.subscription?.subscriptionTier ===
-        SubscriptionTier.STANDARD
-    ) {
+    if (!(await this.canAddMembers(orgId))) {
       return false;
     }
 
@@ -476,6 +486,143 @@ export class OrganizationRepository {
     });
 
     return create;
+  }
+
+  // someone invited: a member of that organization, without one of their own
+  async createUserInOrg(
+    invite: TeamAccess & { id: string; orgId: string; role: 'USER' | 'ADMIN' },
+    body: {
+      email: string;
+      name?: string;
+      password?: string;
+      provider: Provider;
+      providerId?: string;
+      activated: boolean;
+    },
+    ip: string,
+    userAgent: string
+  ) {
+    if (!(await this.canAddMembers(invite.orgId))) {
+      return false as const;
+    }
+
+    return this._user.model.user.create({
+      data: {
+        activated: body.activated,
+        email: body.email,
+        name: body.name,
+        password: body.password ? AuthService.hashPassword(body.password) : '',
+        providerName: body.provider,
+        providerId: body.providerId || '',
+        inviteId: invite.id,
+        timezone: 0,
+        ip,
+        agent: userAgent,
+        organizations: {
+          create: {
+            organizationId: invite.orgId,
+            role: invite.role,
+            teamRoles: invite.teamRoles,
+            customerIds: invite.customerIds,
+          },
+        },
+      },
+    });
+  }
+
+  isMember(orgId: string, email: string) {
+    return this._userOrg.model.userOrganization.findFirst({
+      where: {
+        organizationId: orgId,
+        user: {
+          email: { equals: email, mode: 'insensitive' },
+          deletedAt: null,
+        },
+      },
+      select: { id: true },
+    });
+  }
+
+  createInvite(
+    orgId: string,
+    invite: TeamAccess & {
+      email: string | null;
+      role: 'USER' | 'ADMIN';
+      invitedBy: string;
+      expiresAt: Date;
+    }
+  ) {
+    return this._teamInvite.model.teamInvite.create({
+      data: {
+        ...invite,
+        organizationId: orgId,
+        token: makeSecureId(32),
+        emailToken: makeSecureId(32),
+      },
+    });
+  }
+
+  getInvites(orgId: string) {
+    return this._teamInvite.model.teamInvite.findMany({
+      where: { organizationId: orgId, acceptedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  getInviteByToken(token: string) {
+    return this._teamInvite.model.teamInvite.findFirst({
+      where: { OR: [{ token }, { emailToken: token }] },
+      include: { organization: { select: { name: true, deletedAt: true } } },
+    });
+  }
+
+  isInviteUsed(inviteId: string) {
+    return this._user.model.user.findFirst({
+      where: { inviteId },
+      select: { id: true },
+    });
+  }
+
+  async renewInvite(orgId: string, id: string, expiresAt: Date) {
+    const invite = await this._teamInvite.model.teamInvite.findFirst({
+      where: { id, organizationId: orgId, acceptedAt: null },
+    });
+    return (
+      invite &&
+      this._teamInvite.model.teamInvite.update({
+        where: { id },
+        data: { expiresAt },
+      })
+    );
+  }
+
+  inviteEmailed(id: string) {
+    return this._teamInvite.model.teamInvite.update({
+      where: { id },
+      data: { emailedAt: new Date() },
+    });
+  }
+
+  // the older ones to the same person, or the one that was cancelled
+  deleteInvites(orgId: string, which: { id: string } | { email: string }) {
+    return this._teamInvite.model.teamInvite.deleteMany({
+      where: {
+        organizationId: orgId,
+        acceptedAt: null,
+        ...('id' in which
+          ? { id: which.id }
+          : { email: { equals: which.email, mode: 'insensitive' } }),
+      },
+    });
+  }
+
+  // true for the first one only: an invitation works once
+  async claimInvite(id: string, claim: boolean) {
+    const { count } = await this._teamInvite.model.teamInvite.updateMany({
+      where: { id, ...(claim ? { acceptedAt: null } : {}) },
+      data: { acceptedAt: claim ? new Date() : null },
+    });
+    return !!count;
   }
 
   async createOrgAndUser(
@@ -622,7 +769,11 @@ export class OrganizationRepository {
       },
       select: {
         users: {
+          orderBy: {
+            createdAt: 'asc',
+          },
           select: {
+            id: true,
             role: true,
             teamRoles: true,
             customerIds: true,
@@ -630,6 +781,9 @@ export class OrganizationRepository {
               select: {
                 email: true,
                 id: true,
+                name: true,
+                activated: true,
+                lastOnline: true,
                 sendSuccessEmails: true,
                 sendFailureEmails: true,
                 sendStreakEmails: true,

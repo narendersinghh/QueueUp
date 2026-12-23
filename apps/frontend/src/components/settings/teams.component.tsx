@@ -18,6 +18,7 @@ import copy from 'copy-to-clipboard';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import { useCreativeClients } from '@gitroom/frontend/components/creatives/use.creatives';
+import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.ui';
 import {
   SettingsBadge,
@@ -39,7 +40,25 @@ interface TeamMember {
   user: {
     email: string;
     id: string;
+    name?: string | null;
+    activated: boolean;
+    lastOnline: string;
   };
+}
+
+interface TeamInvite {
+  id: string;
+  // without it anyone with the link can join
+  email: string | null;
+  role: 'ADMIN' | 'USER';
+  teamRoles?: TeamRole[];
+  customerIds?: string[];
+  createdAt: string;
+  expiresAt: string;
+  expired: boolean;
+  emailed: boolean;
+  invitedBy: string | null;
+  url: string;
 }
 
 interface MemberAccess {
@@ -50,8 +69,8 @@ interface MemberAccess {
   limited: boolean;
 }
 
-// the invitation link carries them, see AddTeamMemberDto
-const MAX_INVITE_CLIENTS = 50;
+// names and emails are shown as they are, React escapes them
+const plain = { interpolation: { escapeValue: false } };
 
 // an empty list of clients means all of them, never save that by accident
 const isComplete = (access: MemberAccess) =>
@@ -91,6 +110,62 @@ const useTeamRoles = () => {
       },
     }),
     [t]
+  );
+};
+
+const useTeam = () => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const response = await fetch('/settings/team');
+    if (!response.ok) {
+      throw new Error('Could not load the team');
+    }
+    return (await response.json()).users as TeamMember[];
+  }, []);
+  return useSWR('/api/teams', load, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
+};
+
+const useTeamInvites = (isAdmin: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const response = await fetch('/settings/team/invites');
+    if (!response.ok) {
+      throw new Error('Could not load the invitations');
+    }
+    return (await response.json()) as TeamInvite[];
+  }, []);
+  return useSWR(isAdmin ? '/api/teams/invites' : null, load, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
+};
+
+// The answer of a change to the team, or false after showing what went wrong
+const useTeamRequest = () => {
+  const fetch = useFetch();
+  const toast = useToaster();
+  return useCallback(
+    async (url: string, options: RequestInit, error: string) => {
+      try {
+        const response = await fetch(url, options);
+        const body = await response.json().catch(() => ({} as any));
+        if (response.ok) {
+          return body;
+        }
+        toast.show(
+          (Array.isArray(body?.message) ? body.message[0] : body?.message) ||
+            error,
+          'warning'
+        );
+      } catch (err) {
+        toast.show(error, 'warning');
+      }
+      return false;
+    },
+    []
   );
 };
 
@@ -269,9 +344,11 @@ const MemberAccessFields: FC<{
   );
 };
 
-export const AddMember = () => {
+export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const modals = useModals();
-  const fetch = useFetch();
+  const request = useTeamRequest();
+  const [link, setLink] = useState('');
+  const [notSent, setNotSent] = useState(false);
   const toast = useToaster();
   const t = useT();
   const resolver = useMemo(() => {
@@ -305,44 +382,110 @@ export const AddMember = () => {
     name: 'sendEmail',
   });
   const submit = useCallback(
-    async (values: { sendEmail: boolean }) => {
-      const response = await fetch('/settings/team', {
-        method: 'POST',
-        body: JSON.stringify(values),
-      });
-      if (!response.ok) {
-        const { message } = await response.json().catch(() => ({} as any));
+    async (values: { email: string; sendEmail: boolean }) => {
+      const invite = await request(
+        '/settings/team',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...values,
+            email: values.email || undefined,
+          }),
+        },
+        t('could_not_send_invitation', 'Could not send the invitation')
+      );
+      if (!invite) {
+        return;
+      }
+      onSaved?.();
+      if (invite.emailed) {
+        modals.closeAll();
         toast.show(
-          (Array.isArray(message) ? message[0] : message) ||
-            t('could_not_send_invitation', 'Could not send the invitation'),
-          'warning'
+          t('invitation_sent_to', 'Invitation sent to {{email}}', {
+            email: values.email,
+            ...plain,
+          })
         );
         return;
       }
-      const { url } = await response.json();
-      if (values.sendEmail) {
-        modals.closeAll();
-        toast.show(t('invitation_link_sent', 'Invitation link sent'));
-        return;
-      }
-      copy(url);
-      modals.closeAll();
-      toast.show(t('link_copied_to_clipboard', 'Link copied to clipboard'));
+      setNotSent(values.sendEmail);
+      setLink(invite.url);
     },
-    []
+    [onSaved]
   );
+  const copyLink = useCallback(() => {
+    copy(link);
+    toast.show(t('link_copied_to_clipboard', 'Link copied to clipboard'));
+  }, [link]);
+
+  if (link) {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        <div className="text-[14px] leading-[20px] text-newTextColor" role="status">
+          {notSent
+            ? t(
+                'invitation_not_sent_copy_link',
+                'The email could not be sent. Send this link to {{email}} yourself. It works for 7 days.',
+                { email: form.getValues('email'), ...plain }
+              )
+            : form.getValues('email')
+            ? t(
+                'invitation_link_ready_for',
+                'The invitation is ready. Send this link to {{email}}. It works for 7 days.',
+                { email: form.getValues('email'), ...plain }
+              )
+            : t(
+                'invitation_link_ready',
+                'The invitation is ready. Send this link to the person you want to invite. It works once, for 7 days.'
+              )}
+        </div>
+        <Input
+          label="Invitation link"
+          translationKey="label_invitation_link"
+          aria-label={t('label_invitation_link', 'Invitation link')}
+          name="link"
+          disableForm={true}
+          removeError={true}
+          readOnly={true}
+          value={link}
+          onFocus={(e) => e.target.select()}
+        />
+        <div className="flex gap-[8px] [&>*]:flex-1">
+          <Button onClick={copyLink}>{t('copy_link', 'Copy Link')}</Button>
+          <Button secondary={true} onClick={modals.closeAll}>
+            {t('done', 'Done')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(submit)}>
         <div className="relative flex gap-[12px] flex-col flex-1">
-          {sendEmail && (
+          <div className="flex flex-col">
             <Input
-              label="Email"
+              label={sendEmail ? 'Email' : 'Email (optional)'}
+              translationKey={sendEmail ? 'label_email' : 'label_email_optional'}
+              aria-label={
+                sendEmail
+                  ? t('label_email', 'Email')
+                  : t('label_email_optional', 'Email (optional)')
+              }
               placeholder={t('enter_email', 'Enter email')}
               name="email"
+              type="email"
             />
-          )}
+            {!sendEmail && (
+              <div className="text-[12px] text-textItemBlur">
+                {t(
+                  'invite_email_optional_hint',
+                  'With an email only this person can use the link. Without it anyone with the link can join, once.'
+                )}
+              </div>
+            )}
+          </div>
           <MemberAccessFields value={access} onChange={changeAccess} />
           <div className="flex items-center gap-[10px] text-[14px]">
             <div>
@@ -352,26 +495,15 @@ export const AddMember = () => {
               {t('send_invitation_via_email', 'Send invitation via email?')}
             </div>
           </div>
-          {access.customerIds.length > MAX_INVITE_CLIENTS && (
-            <div className="text-[13px] text-red-500">
-              {t(
-                'too_many_invite_clients',
-                'An invitation takes up to 50 clients. Choose fewer now and add the rest once they joined.'
-              )}
-            </div>
-          )}
           <Button
             type="submit"
             className="mt-[8px]"
-            disabled={
-              !isComplete(access) ||
-              access.customerIds.length > MAX_INVITE_CLIENTS
-            }
+            disabled={!isComplete(access)}
             loading={form.formState.isSubmitting}
           >
             {sendEmail
               ? t('send_invitation_link', 'Send Invitation Link')
-              : t('copy_link', 'Copy Link')}
+              : t('create_invitation_link', 'Create invitation link')}
           </Button>
         </div>
       </form>
@@ -384,7 +516,7 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
   onSaved,
 }) => {
   const modals = useModals();
-  const fetch = useFetch();
+  const request = useTeamRequest();
   const toast = useToaster();
   const t = useT();
   const [saving, setSaving] = useState(false);
@@ -397,22 +529,20 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
 
   const save = useCallback(async () => {
     setSaving(true);
-    const response = await fetch(`/settings/team/${member.user.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        role: access.role,
-        teamRoles: access.teamRoles,
-        customerIds: access.customerIds,
-      }),
-    });
+    const saved = await request(
+      `/settings/team/${member.user.id}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          role: access.role,
+          teamRoles: access.teamRoles,
+          customerIds: access.customerIds,
+        }),
+      },
+      t('could_not_save_member', 'Could not save the changes')
+    );
     setSaving(false);
-    if (!response.ok) {
-      const { message } = await response.json().catch(() => ({} as any));
-      toast.show(
-        (Array.isArray(message) ? message[0] : message) ||
-          t('could_not_save_member', 'Could not save the changes'),
-        'warning'
-      );
+    if (!saved) {
       return;
     }
     onSaved();
@@ -430,23 +560,264 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
   );
 };
 
-export const TeamsComponent = () => {
-  const fetch = useFetch();
-  const user = useUser();
-  const modals = useModals();
+const RoleBadges: FC<{
+  role: TeamMember['role'];
+  teamRoles?: TeamRole[];
+}> = ({ role, teamRoles }) => {
   const t = useT();
   const roles = useTeamRoles();
-  const { data: clients } = useCreativeClients();
+  if (role === 'USER' && teamRoles?.length) {
+    return (
+      <>
+        {teamRoles.map((p) => (
+          <SettingsBadge key={p} tone="warning">
+            {roles[p].label}
+          </SettingsBadge>
+        ))}
+      </>
+    );
+  }
+  return (
+    <SettingsBadge tone={role === 'USER' ? 'neutral' : 'brand'}>
+      {role === 'SUPERADMIN'
+        ? t('super_admin', 'Super Admin')
+        : roles[role].label}
+    </SettingsBadge>
+  );
+};
+
+// The clients a designer or content creator is limited to
+const LimitedTo: FC<{ teamRoles?: TeamRole[]; customerIds?: string[] }> = ({
+  teamRoles,
+  customerIds,
+}) => {
+  const t = useT();
+  const { data } = useCreativeClients();
+  const names =
+    teamRoles?.length && customerIds?.length
+      ? (data?.clients || [])
+          .filter((client) => customerIds.includes(client.id))
+          .map((client) => client.name)
+          .join(', ')
+      : '';
+  if (!names) {
+    return null;
+  }
+  return (
+    <div>
+      {t('clients', 'Clients')}: {names}
+    </div>
+  );
+};
+
+const LoadError: FC<{ message: string; retry: () => void }> = ({
+  message,
+  retry,
+}) => {
+  const t = useT();
+  return (
+    <div
+      role="alert"
+      className="py-[14px] flex flex-wrap items-center justify-between gap-[12px] text-[13px] text-textItemBlur"
+    >
+      {message}
+      <Button className={smallButton} onClick={retry} secondary={true}>
+        {t('try_again', 'Try again')}
+      </Button>
+    </div>
+  );
+};
+
+const PendingInvite: FC<{ invite: TeamInvite; onChanged: () => void }> = ({
+  invite,
+  onChanged,
+}) => {
+  const request = useTeamRequest();
+  const toast = useToaster();
+  const t = useT();
+  const [loading, setLoading] = useState(false);
+
+  const copyLink = useCallback(() => {
+    copy(invite.url);
+    toast.show(t('link_copied_to_clipboard', 'Link copied to clipboard'));
+  }, [invite.url]);
+
+  const resend = useCallback(async () => {
+    setLoading(true);
+    const sent = await request(
+      `/settings/team/invites/${invite.id}/resend`,
+      { method: 'POST' },
+      t('could_not_send_invitation', 'Could not send the invitation')
+    );
+    setLoading(false);
+    if (!sent) {
+      return;
+    }
+    onChanged();
+    if (invite.email && !sent.emailed) {
+      toast.show(
+        t(
+          'invitation_not_sent',
+          'The email could not be sent. Copy the link and send it yourself'
+        ),
+        'warning'
+      );
+      return;
+    }
+    toast.show(
+      invite.email
+        ? t('invitation_sent_to', 'Invitation sent to {{email}}', {
+            email: invite.email,
+            ...plain,
+          })
+        : t('invitation_renewed', 'The link works for 7 more days')
+    );
+  }, [invite, onChanged]);
+
+  const cancel = useCallback(async () => {
+    if (
+      !(await deleteDialog(
+        t(
+          'cancel_invitation_confirm',
+          'The link stops working and this person cannot join anymore.'
+        ),
+        t('yes_cancel_invitation', 'Yes, cancel it'),
+        t('cancel_invitation_title', 'Cancel this invitation?'),
+        t('keep_invitation', 'Keep it'),
+        true
+      ))
+    ) {
+      return;
+    }
+    setLoading(true);
+    const cancelled = await request(
+      `/settings/team/invites/${invite.id}`,
+      { method: 'DELETE' },
+      t('could_not_cancel_invitation', 'Could not cancel the invitation')
+    );
+    setLoading(false);
+    if (cancelled) {
+      toast.show(t('invitation_cancelled', 'Invitation cancelled'));
+    }
+    // also when it failed: they may have joined in the meantime
+    onChanged();
+  }, [invite, onChanged]);
+
+  const time = newDayjs(invite.createdAt).fromNow();
+  return (
+    <SettingsItem
+      leading={
+        <div className="w-[32px] h-[32px] rounded-full border border-dashed border-newSep text-textItemBlur flex items-center justify-center text-[13px] font-[600] uppercase">
+          {invite.email ? (
+            invite.email.slice(0, 1)
+          ) : (
+            <SettingsIcon name="webhooks" size={15} />
+          )}
+        </div>
+      }
+      title={
+        invite.email || t('anyone_with_the_link', 'Anyone with the link')
+      }
+      meta={
+        <>
+          <RoleBadges role={invite.role} teamRoles={invite.teamRoles} />
+          {invite.expired && (
+            <SettingsBadge tone="danger">
+              {t('invitation_expired', 'Expired')}
+            </SettingsBadge>
+          )}
+        </>
+      }
+      description={
+        <>
+          <div>
+            {invite.invitedBy
+              ? t('invited_when_by', 'Invited {{time}} by {{name}}', {
+                  time,
+                  name: invite.invitedBy,
+                  ...plain,
+                })
+              : t('invited_when', 'Invited {{time}}', { time })}
+            {!invite.expired && (
+              <>
+                {' · '}
+                {t('invitation_works_until', 'link works until {{date}}', {
+                  date: newDayjs(invite.expiresAt).format('D MMM'),
+                })}
+              </>
+            )}
+            {' · '}
+            {invite.emailed
+              ? t('invitation_emailed', 'sent by email')
+              : t('invitation_not_emailed', 'not emailed, share the link')}
+          </div>
+          <LimitedTo
+            teamRoles={invite.teamRoles}
+            customerIds={invite.customerIds}
+          />
+        </>
+      }
+      actions={
+        <>
+          {!invite.expired && (
+            <Button
+              className={smallButton}
+              onClick={copyLink}
+              secondary={true}
+            >
+              {t('copy_invitation_link', 'Copy link')}
+            </Button>
+          )}
+          <Button
+            className={smallButton}
+            onClick={resend}
+            disabled={loading}
+            secondary={true}
+          >
+            {!invite.email
+              ? t('renew_invitation', 'Renew')
+              : invite.emailed
+              ? t('send_invitation_again', 'Send again')
+              : t('email_invitation', 'Send by email')}
+          </Button>
+          <Button
+            className={clsx(smallButton, dangerButton)}
+            onClick={cancel}
+            disabled={loading}
+            secondary={true}
+          >
+            {t('cancel', 'Cancel')}
+          </Button>
+        </>
+      }
+    />
+  );
+};
+
+export const TeamsComponent = () => {
+  const request = useTeamRequest();
+  const user = useUser();
+  const modals = useModals();
+  const toast = useToaster();
+  const t = useT();
   const myLevel = user?.role === 'USER' ? 0 : user?.role === 'ADMIN' ? 1 : 2;
+  const isAdmin = !!user?.role && user.role !== 'USER';
   const getLevel = useCallback(
     (role: 'USER' | 'ADMIN' | 'SUPERADMIN') =>
       role === 'USER' ? 0 : role === 'ADMIN' ? 1 : 2,
     []
   );
-  const loadTeam = useCallback(async () => {
-    return (await (await fetch('/settings/team')).json())
-      .users as TeamMember[];
-  }, []);
+  const { data, error, mutate } = useTeam();
+  const {
+    data: invites,
+    error: invitesError,
+    mutate: mutateInvites,
+  } = useTeamInvites(isAdmin);
+  // someone may have joined in the meantime, so always both
+  const refresh = useCallback(() => {
+    mutate();
+    mutateInvites();
+  }, [mutate, mutateInvites]);
   const addMember = useCallback(() => {
     modals.openModal({
       classNames: {
@@ -455,53 +826,40 @@ export const TeamsComponent = () => {
       title: t('top_title_add_member', 'Add Member'),
       withCloseButton: true,
       size: 520,
-      children: <AddMember />,
+      children: <AddMember onSaved={refresh} />,
     });
-  }, [t]);
-  const { data, mutate } = useSWR('/api/teams', loadTeam, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-  });
+  }, [t, refresh]);
   const edit = useCallback(
     (member: TeamMember) => () => {
       modals.openModal({
-        title: member.user.email,
+        title: member.user.name || member.user.email,
         withCloseButton: true,
         size: 520,
-        children: <EditMember member={member} onSaved={() => mutate()} />,
+        children: <EditMember member={member} onSaved={refresh} />,
       });
     },
-    [mutate]
+    [refresh]
   );
-  // the clients a designer or content creator is limited to
-  const limitedTo = (member: TeamMember) =>
-    member.teamRoles?.length && member.customerIds?.length
-      ? (clients?.clients || [])
-          .filter((client) => member.customerIds!.includes(client.id))
-          .map((client) => client.name)
-          .join(', ')
-      : '';
   const remove = useCallback(
-    (toRemove: {
-        user: {
-          id: string;
-        };
-      }) =>
-      async () => {
-        if (
-          !(await deleteDialog(
-            t('are_you_sure_remove_team_member', 'Are you sure you want to remove this team member?')
-          ))
-        ) {
-          return;
-        }
-        await fetch(`/settings/team/${toRemove.user.id}`, {
-          method: 'DELETE',
-        });
-        await mutate();
-      },
-    [t]
+    (toRemove: TeamMember) => async () => {
+      if (
+        !(await deleteDialog(
+          t('are_you_sure_remove_team_member', 'Are you sure you want to remove this team member?')
+        ))
+      ) {
+        return;
+      }
+      const removed = await request(
+        `/settings/team/${toRemove.user.id}`,
+        { method: 'DELETE' },
+        t('could_not_remove_member', 'Could not remove the member')
+      );
+      if (removed) {
+        toast.show(t('member_removed', 'Member removed'));
+      }
+      refresh();
+    },
+    [t, refresh]
   );
 
   return (
@@ -513,15 +871,46 @@ export const TeamsComponent = () => {
           'Invite your assistant or team member to manage your account'
         )}
       />
+      {isAdmin && (!!invites?.length || (!invites && !!invitesError)) && (
+        <SettingsSection
+          title={`${t('waiting_to_join', 'Waiting to join')}${
+            invites?.length ? ` (${invites.length})` : ''
+          }`}
+          description={t(
+            'waiting_to_join_description',
+            'You invited them, they did not join yet.'
+          )}
+        >
+          {invites ? (
+            invites.map((invite) => (
+              <PendingInvite
+                key={invite.id}
+                invite={invite}
+                onChanged={refresh}
+              />
+            ))
+          ) : (
+            <LoadError
+              message={t(
+                'could_not_load_invitations',
+                'Could not load the invitations.'
+              )}
+              retry={() => mutateInvites()}
+            />
+          )}
+        </SettingsSection>
+      )}
       <SettingsSection
-        title={t('members', 'Members')}
+        title={`${t('members', 'Members')}${data ? ` (${data.length})` : ''}`}
         action={
-          <Button className={smallButton} onClick={addMember}>
-            <span className="flex items-center gap-[6px]">
-              <SettingsIcon name="plus" size={16} />
-              {t('add_another_member', 'Add another member')}
-            </span>
-          </Button>
+          isAdmin && (
+            <Button className={smallButton} onClick={addMember}>
+              <span className="flex items-center gap-[6px]">
+                <SettingsIcon name="plus" size={16} />
+                {t('add_another_member', 'Add another member')}
+              </span>
+            </Button>
+          )
         }
       >
         {(data || []).map((p) => (
@@ -529,38 +918,60 @@ export const TeamsComponent = () => {
             key={p.user.id}
             leading={
               <div className="w-[32px] h-[32px] rounded-full bg-boxFocused text-textItemFocused flex items-center justify-center text-[13px] font-[600] uppercase">
-                {p.user.email.slice(0, 1)}
+                {(p.user.name || p.user.email).slice(0, 1)}
               </div>
             }
-            title={capitalize(p.user.email.split('@')[0]).split('.')[0]}
-            meta={
-              p.role === 'USER' && p.teamRoles?.length ? (
-                p.teamRoles.map((role) => (
-                  <SettingsBadge key={role} tone="warning">
-                    {roles[role].label}
-                  </SettingsBadge>
-                ))
-              ) : (
-                <SettingsBadge tone={p.role === 'USER' ? 'neutral' : 'brand'}>
-                  {p.role === 'SUPERADMIN'
-                    ? t('super_admin', 'Super Admin')
-                    : roles[p.role].label}
-                </SettingsBadge>
-              )
-            }
-            description={
+            title={
               <>
-                {p.user.email}
-                {!!limitedTo(p) && (
-                  <>
-                    <br />
-                    {t('clients', 'Clients')}: {limitedTo(p)}
-                  </>
+                {p.user.name ||
+                  capitalize(p.user.email.split('@')[0]).split('.')[0]}
+                {p.user.id === user?.id && (
+                  <span className="text-textItemBlur font-[400]">
+                    {' '}
+                    {t('member_is_you', '(you)')}
+                  </span>
                 )}
               </>
             }
+            meta={
+              <>
+                <RoleBadges role={p.role} teamRoles={p.teamRoles} />
+                {p.user.activated === false && (
+                  <SettingsBadge tone="danger">
+                    {t('member_not_activated', 'Not activated')}
+                  </SettingsBadge>
+                )}
+              </>
+            }
+            description={
+              <>
+                <div>
+                  {p.user.email}
+                  {p.user.activated !== false && !!p.user.lastOnline && (
+                    <>
+                      {' · '}
+                      {t('member_last_active', 'Last active {{time}}', {
+                        time: newDayjs(p.user.lastOnline).fromNow(),
+                      })}
+                    </>
+                  )}
+                </div>
+                {p.user.activated === false && (
+                  <div>
+                    {t(
+                      'member_not_activated_hint',
+                      'They still have to open the link in the email we sent them.'
+                    )}
+                  </div>
+                )}
+                <LimitedTo
+                  teamRoles={p.teamRoles}
+                  customerIds={p.customerIds}
+                />
+              </>
+            }
             actions={
-              +myLevel > +getLevel(p.role) ? (
+              isAdmin && +myLevel > +getLevel(p.role) ? (
                 <>
                   <Button
                     className={smallButton}
@@ -581,7 +992,13 @@ export const TeamsComponent = () => {
             }
           />
         ))}
-        {!data && (
+        {!data && !!error && (
+          <LoadError
+            message={t('could_not_load_members', 'Could not load the members.')}
+            retry={() => mutate()}
+          />
+        )}
+        {!data && !error && (
           <div className="py-[16px] flex flex-col gap-[12px]" aria-busy="true">
             {[0, 1].map((p) => (
               <div key={p} className="flex items-center gap-[14px]">

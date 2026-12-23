@@ -11,9 +11,10 @@ export const GoogleProvider = () => {
     window.location.href = link;
   }, []);
   return (
-    <div
+    <button
+      type="button"
       onClick={gotoLogin}
-      className={`group cursor-pointer flex-1 h-[44px] rounded-[10px] flex justify-center items-center gap-[8px] border border-newBorder bg-newBgColorInner text-newTextColor text-[14px] font-[500] hover:bg-boxHover transition-colors select-none`}
+      className={`group cursor-pointer flex-1 h-[44px] rounded-[10px] flex justify-center items-center gap-[8px] border border-newBorder bg-newBgColorInner text-newTextColor text-[14px] font-[500] hover:bg-boxHover transition-colors select-none outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary`}
     >
       <div>
         <svg
@@ -41,6 +42,6 @@ export const GoogleProvider = () => {
         </svg>
       </div>
       <div className="block xs:group-[:not(:only-child)]:hidden">{t('google', 'Google')}</div>
-    </div>
+    </button>
   );
 };

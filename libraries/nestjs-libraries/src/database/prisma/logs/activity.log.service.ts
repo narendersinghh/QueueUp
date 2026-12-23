@@ -100,7 +100,9 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
   async recordSignIn(
     jwt: string,
     details: {
-      action: 'Signed in' | 'Signed up';
+      action: 'Signed in' | 'Signed up' | 'Joined by invitation';
+      // only this one, their other organizations see a sign-in
+      organizationId?: string;
       provider?: string;
       ip?: string;
       userAgent?: string;
@@ -123,14 +125,19 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
         ? ' with email and password'
         : ` with ${providerLabel(provider)}`;
 
+      const actionIn = (organizationId: string) =>
+        details.organizationId && details.organizationId !== organizationId
+          ? 'Signed in'
+          : details.action;
+
       await Promise.all(
         orgs.slice(0, 50).map((org) =>
           this.record({
             organizationId: org.organizationId,
             userId: payload.id,
             category: 'auth',
-            action: details.action,
-            summary: `${details.action}${via}`,
+            action: actionIn(org.organizationId),
+            summary: `${actionIn(org.organizationId)}${via}`,
             ip: details.ip,
             userAgent: details.userAgent,
             ...(details.provider

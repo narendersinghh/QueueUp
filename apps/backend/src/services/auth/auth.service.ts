@@ -3,7 +3,10 @@ import { Provider, User } from '@prisma/client';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
+import {
+  InviteByToken,
+  OrganizationService,
+} from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
 import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
 import dayjs from 'dayjs';
@@ -13,13 +16,7 @@ import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newslett
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { TeamAccess } from '@gitroom/nestjs-libraries/user/creative.member';
-
-interface OrgInvite extends Partial<TeamAccess> {
-  orgId: string;
-  role: 'USER' | 'ADMIN';
-  id: string;
-}
+import { AcceptInviteDto } from '@gitroom/nestjs-libraries/dtos/auth/accept.invite.dto';
 
 @Injectable()
 export class AuthService {
@@ -46,7 +43,7 @@ export class AuthService {
     body: CreateOrgUserDto | LoginUserDto,
     ip: string,
     userAgent: string,
-    addToOrg?: boolean | OrgInvite
+    invite?: InviteByToken
   ) {
     if (provider === Provider.LOCAL) {
       if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
@@ -75,16 +72,9 @@ export class AuthService {
           .lead(create.users[0].user, body.attribution)
           .catch((err) => {});
 
-        const addedOrg =
-          addToOrg && typeof addToOrg !== 'boolean'
-            ? await this._organizationService.addUserToOrg(
-                create.users[0].user.id,
-                addToOrg.id,
-                addToOrg.orgId,
-                addToOrg.role,
-                addToOrg
-              )
-            : false;
+        const addedOrg = invite
+          ? await this._organizationService.joinByInvite(create.users[0].user, invite)
+          : false;
 
         const obj = { addedOrg, jwt: await this.jwt(create.users[0].user) };
         await this._emailService.sendEmailSync(
@@ -106,21 +96,21 @@ export class AuthService {
       // unactivated. Activation remains required to actually use it: the throw
       // below (and the auth middleware) keep an unactivated user out until they
       // verify their email.
-      const addedOrg =
-        addToOrg && typeof addToOrg !== 'boolean'
-          ? await this._organizationService.addUserToOrg(
-              user.id,
-              addToOrg.id,
-              addToOrg.orgId,
-              addToOrg.role,
-              addToOrg
-            )
-          : false;
+      const addedOrg = invite
+        ? await this._organizationService.joinByInvite(user, invite)
+        : false;
+
+      // the link of the email proves the address
+      if (addedOrg && !user.activated && invite?.proven) {
+        await this._userService.activateUser(user.id);
+        user.activated = true;
+      }
 
       if (!user.activated) {
         throw new Error('User is not activated');
       }
 
+      await this.assertHasOrg(user.id);
       return { addedOrg, jwt: await this.jwt(user) };
     }
 
@@ -131,43 +121,142 @@ export class AuthService {
       userAgent
     );
 
-    const addedOrg =
-      addToOrg && typeof addToOrg !== 'boolean'
-        ? await this._organizationService.addUserToOrg(
-            user.id,
-            addToOrg.id,
-            addToOrg.orgId,
-            addToOrg.role,
-            addToOrg
-          )
-        : false;
+    const addedOrg = invite
+      ? await this._organizationService.joinByInvite(user, invite)
+      : false;
     return { addedOrg, jwt: await this.jwt(user) };
   }
 
-  public getOrgFromCookie(cookie?: string) {
-    if (!cookie) {
-      return false;
+  // the invitation of the link they opened, kept in a cookie until they join
+  async getInviteFromCookie(cookie?: string) {
+    return cookie
+      ? (await this._organizationService.getInviteByToken(cookie)).invite
+      : undefined;
+  }
+
+  // someone removed from their only team has nothing to sign in to
+  private async assertHasOrg(userId: string) {
+    const orgs = await this._organizationService.getOrgsByUserId(userId);
+    if (!orgs.some((p) => !p.users[0].disabled)) {
+      throw new Error(
+        orgs.length
+          ? 'Your access is paused, the plan of your team does not include more members. Ask your admin'
+          : 'You are not in a team anymore. Ask your admin for a new invitation'
+      );
+    }
+  }
+
+  async getInvite(token: string, auth?: string) {
+    const { invite, problem } =
+      await this._organizationService.getInviteByToken(token);
+    if (!invite) {
+      return { valid: false, reason: problem };
     }
 
+    const hasAccount =
+      !!invite.email &&
+      !!(await this._userService.getUserByEmail(invite.email));
+    return {
+      valid: true,
+      organization: invite.organization,
+      invitedBy: invite.invitedBy,
+      email: invite.email,
+      role: invite.role,
+      teamRoles: invite.teamRoles,
+      hasAccount,
+      socialLogin:
+        invite.email && !hasAccount
+          ? await this._organizationService.getSocialLogin(invite.email)
+          : null,
+      signedInAs: await this.getSignedInEmail(auth),
+    };
+  }
+
+  private async getSignedInEmail(auth?: string) {
     try {
-      const getOrg: any = AuthChecker.verifyJWT(cookie);
-      if (
-        typeof getOrg.orgId !== 'string' ||
-        typeof getOrg.id !== 'string' ||
-        !['USER', 'ADMIN'].includes(getOrg.role) ||
-        !getOrg.timeLimit ||
-        dayjs(getOrg.timeLimit).isBefore(dayjs()) ||
-        [getOrg.teamRoles, getOrg.customerIds].some(
-          (p) => p !== undefined && !Array.isArray(p)
-        )
-      ) {
-        return false;
+      const { id } = AuthChecker.verifyJWT(auth!) as { id: string };
+      const user = await this._userService.getUserById(id);
+      if (!user?.activated) {
+        return null;
       }
-
-      return getOrg as OrgInvite & { email: string };
+      await this.assertHasOrg(user.id);
+      return user.email;
     } catch (err) {
-      return false;
+      return null;
     }
+  }
+
+  // The page of the invitation: a new account in that team, without a company
+  // of their own, or the password of the account they have.
+  async acceptInvite(
+    token: string,
+    body: AcceptInviteDto,
+    ip: string,
+    userAgent: string
+  ) {
+    const { invite } = await this._organizationService.getInviteByToken(token);
+    const failed =
+      'This invitation does not work anymore. Ask for a new invitation';
+    if (!invite) {
+      throw new Error(failed);
+    }
+    const email = invite.email || body.email?.trim().toLowerCase();
+    if (!email) {
+      throw new Error('Enter your email');
+    }
+
+    let user: User | null = await this._userService.getUserByEmail(email);
+    if (user) {
+      if (!invite.email) {
+        throw new Error(
+          'This email has an account already. Sign in with it to join'
+        );
+      }
+      if (!AuthChecker.comparePassword(body.password, user.password)) {
+        throw new Error('Wrong password');
+      }
+      if (!(await this._organizationService.joinByInvite(user, invite))) {
+        throw new Error(failed);
+      }
+      if (!user.activated && invite.proven) {
+        await this._userService.activateUser(user.id);
+        user.activated = true;
+      }
+    } else {
+      const social = await this._organizationService.getSocialLogin(email);
+      if (social) {
+        throw new Error(
+          `This email has an account with ${social}. Continue with ${social} to join`
+        );
+      }
+      if (!body.name?.trim()) {
+        throw new Error('Enter your name');
+      }
+      if (body.password.length < 8) {
+        throw new Error('Choose a password of at least 8 characters');
+      }
+      user =
+        (await this._organizationService.createInvitedUser(
+          invite,
+          {
+            email,
+            name: body.name.trim(),
+            password: body.password,
+            provider: Provider.LOCAL,
+          },
+          ip,
+          userAgent
+        )) || null;
+      if (!user) {
+        throw new Error(failed);
+      }
+    }
+
+    if (!user.activated) {
+      await this.resendActivationEmail(user.email);
+      return { activate: true as const };
+    }
+    return { jwt: await this.jwt(user), organizationId: invite.orgId };
   }
 
   private async loginOrRegisterProvider(
@@ -357,7 +446,9 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | OrgInvite
+    invite?: InviteByToken,
+    ip = '',
+    userAgent = ''
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -383,17 +474,36 @@ export class AuthService {
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
       // accounts are always activated, so there is no activation gate to clear).
-      const addedOrg =
-        addToOrg && typeof addToOrg !== 'boolean'
-          ? await this._organizationService.addUserToOrg(
-              checkExists.id,
-              addToOrg.id,
-              addToOrg.orgId,
-              addToOrg.role,
-              addToOrg
-            )
-          : false;
+      const addedOrg = invite
+        ? await this._organizationService.joinByInvite(checkExists, invite)
+        : false;
+      await this.assertHasOrg(checkExists.id);
       return { jwt: await this.jwt(checkExists), addedOrg };
+    }
+
+    // invited and new: no sign-up form that asks for a company
+    if (invite) {
+      if (!this._organizationService.isInviteFor(invite, user.email)) {
+        throw new Error(
+          `This invitation is for ${invite.email}, you signed in as ${user.email}`
+        );
+      }
+      const created = await this._organizationService.createInvitedUser(
+        invite,
+        {
+          email: user.email,
+          provider: provider.toUpperCase() as Provider,
+          providerId: user.id,
+        },
+        ip,
+        userAgent
+      );
+      if (created) {
+        return {
+          jwt: await this.jwt(created),
+          addedOrg: { organizationId: invite.orgId },
+        };
+      }
     }
 
     return { token: await this.storeProviderToken(provider, token) };
