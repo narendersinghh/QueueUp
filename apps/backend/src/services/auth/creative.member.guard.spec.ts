@@ -173,7 +173,7 @@ describe('Routes of designers and content creators', () => {
     ['GET', '/media'],
     ['GET', '/media/'],
     ['DELETE', '/media/some-id'],
-    ['POST', '/media/generate-image'],
+    ['POST', '/media/generate-image-with-prompt'],
     ['POST', '/media/upload-from-url'],
     ['POST', '/media/upload-from-url/'],
     ['POST', '/MEDIA/Generate-Video'],

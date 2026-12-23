@@ -6,8 +6,11 @@ export interface AiProvider {
   label: string;
   // empty: the admin enters it
   baseUrl: string;
-  // where a key is made
+  // where a key is made, and where credit is added
   keyUrl?: string;
+  billingUrl?: string;
+  // what else has to be known before a key of it works
+  note?: string;
   // suggested, the list is read from the provider
   model?: string;
   // sent when the models are listed, next to the usual Authorization
@@ -15,7 +18,8 @@ export interface AiProvider {
   // an address that answers only to a right key, when the models are public
   keyPath?: string;
   image?: {
-    model?: string;
+    // the best first: the next one is tried when a model was retired
+    models: string[];
     modelsPath?: string;
     path: string;
     body: (prompt: string, vertical: boolean) => Record<string, unknown>;
@@ -32,9 +36,11 @@ export const AI_PROVIDERS: AiProvider[] = [
     // a proxy of the server's own
     baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
     keyUrl: 'https://platform.openai.com/api-keys',
+    billingUrl: 'https://platform.openai.com/settings/organization/billing',
+    note: 'For images, OpenAI may ask you to verify your organization once, under Settings → Organization → General in your OpenAI account.',
     model: 'gpt-6.2-sol',
     image: {
-      model: 'chatgpt-image-latest',
+      models: ['gpt-image-2.6-flare', 'gpt-image-2.5-flare'],
       path: '/images/generations',
       // gpt-image models always return base64 (b64_json) and do not accept the
       // `response_format` parameter
@@ -49,10 +55,11 @@ export const AI_PROVIDERS: AiProvider[] = [
     label: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     keyUrl: 'https://openrouter.ai/settings/keys',
+    billingUrl: 'https://openrouter.ai/settings/credits',
     model: 'openai/gpt-6.2-sol',
     keyPath: '/key',
     image: {
-      model: 'google/gemini-nano-banana-3',
+      models: ['google/gemini-nano-banana-3', 'openai/gpt-image-2.6-flare'],
       modelsPath: '/images/models',
       path: '/images',
       body: (prompt, vertical) => ({
@@ -66,6 +73,7 @@ export const AI_PROVIDERS: AiProvider[] = [
     label: 'Anthropic (Claude)',
     baseUrl: 'https://api.anthropic.com/v1',
     keyUrl: 'https://platform.claude.com/settings/keys',
+    billingUrl: 'https://platform.claude.com/settings/billing',
     model: 'claude-sonnet-5-6',
     modelsHeaders: (key) => ({
       'x-api-key': key,
@@ -77,9 +85,10 @@ export const AI_PROVIDERS: AiProvider[] = [
     label: 'Google (Gemini)',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     keyUrl: 'https://aistudio.google.com/apikey',
+    note: 'Texts work with a free key. Images need billing, turn it on for the key in Google AI Studio.',
     model: 'gemini-3.8-flash',
     image: {
-      model: 'gemini-2.5-flash-image',
+      models: ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'],
       path: '/images/generations',
       body: (prompt, vertical) => ({
         prompt: withFormat(prompt, vertical),
@@ -92,30 +101,45 @@ export const AI_PROVIDERS: AiProvider[] = [
     label: 'xAI (Grok)',
     baseUrl: 'https://api.x.ai/v1',
     keyUrl: 'https://console.x.ai',
+    model: 'grok-4.7',
+    image: {
+      models: ['grok-imagine-image-2.0', 'grok-imagine-image'],
+      path: '/images/generations',
+      body: (prompt, vertical) => ({
+        prompt,
+        aspect_ratio: vertical ? '2:3' : '1:1',
+        response_format: 'b64_json',
+      }),
+    },
   },
   {
     id: 'mistral',
     label: 'Mistral',
     baseUrl: 'https://api.mistral.ai/v1',
     keyUrl: 'https://console.mistral.ai/api-keys',
+    model: 'mistral-large-latest',
   },
   {
     id: 'deepseek',
     label: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
     keyUrl: 'https://platform.deepseek.com/api_keys',
+    billingUrl: 'https://platform.deepseek.com/top_up',
+    model: 'deepseek-flash',
   },
   {
     id: 'groq',
     label: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     keyUrl: 'https://console.groq.com/keys',
+    model: 'openai/gpt-oss-120b',
   },
   {
     id: 'custom',
     label: 'Another service',
     baseUrl: '',
     image: {
+      models: [],
       path: '/images/generations',
       body: (prompt, vertical) => ({
         prompt: withFormat(prompt, vertical),

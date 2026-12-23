@@ -7,6 +7,8 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
+import { ImagesSetup } from '@gitroom/frontend/components/settings/ai.settings.component';
 const list = [
   'Realistic',
   'Cartoon',
@@ -34,6 +36,7 @@ const AiImageModal: FC<{
   const fetch = useFetch();
   const toaster = useToaster();
   const setLocked = useLaunchStore((p) => p.setLocked);
+  const { data: chats, isLoading } = useThreads();
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState(list[0]);
 
@@ -46,15 +49,18 @@ const AiImageModal: FC<{
       return;
     }
 
+    const failed = t(
+      'image_not_made',
+      'The image could not be made, try again'
+    );
     setLoading(true);
     close();
     setLocked(true);
     try {
-      const image = await (
-        await fetch('/media/generate-image-with-prompt', {
-          method: 'POST',
-          body: JSON.stringify({
-            prompt: `
+      const response = await fetch('/media/generate-image-with-prompt', {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: `
 <!-- description -->
 ${prompt}
 <!-- /description -->
@@ -64,16 +70,33 @@ ${style}
 <!-- /style -->
 
 `,
-          }),
-        })
-      ).json();
-      if (image) {
+        }),
+      });
+      const image = await response.json();
+      if (!response.ok) {
+        toaster.show(image.message || failed, 'warning');
+      } else if (image) {
         onChange(image);
+      } else {
+        toaster.show(
+          t('no_image_credits', 'There are no AI image credits left'),
+          'warning'
+        );
       }
-    } catch (e) {}
+    } catch (e) {
+      toaster.show(failed, 'warning');
+    }
     setLocked(false);
     setLoading(false);
   }, [prompt, style, onChange]);
+
+  if (isLoading) {
+    return <Loading height={24} width={24} color="var(--new-textItemBlur)" />;
+  }
+
+  if (chats?.images === false) {
+    return <ImagesSetup configured={chats.configured} />;
+  }
 
   return (
     <div className="flex flex-col gap-[16px]">

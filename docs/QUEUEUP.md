@@ -374,10 +374,16 @@ An admin invites people in **Settings → Teams → Add another member**: by ema
 
 ### AI assistant
 
-The Agent page and the AI text and image buttons use the AI service chosen by the instance admin in **Settings → System → AI assistant** (or on the Agent page): OpenAI, OpenRouter, Anthropic (Claude), Google (Gemini), xAI (Grok), Mistral, DeepSeek, Groq, or any other service with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM). Choose the service, paste its API key and pick a model; the models of the key are listed.
+The Agent page and the AI text and image buttons use the AI service chosen by the instance admin. It is set up once, in **Settings → System → AI assistant** or right on the Agent page, in three steps:
 
+1. **Choose a service.** OpenAI, OpenRouter, Google (Gemini) and xAI (Grok) write texts and make images with one key. Anthropic (Claude), Mistral, DeepSeek and Groq only write. *Another service* is any with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM).
+2. **Get a key and paste it.** The page links to where the key is made and where credit is added.
+3. **Check and save.** A good model is chosen already; *Use another model* lists the ones the key may use.
+
+- **Images:** when the service makes them, nothing else is needed. When it doesn't, *Images* says *Not set up* with a button to add a second service just for images. The Agent and the *AI Image* button of a post offer the same setup when an image is asked for. *Make a test image* makes a real one (a few cents) and shows the reason when it fails, for example an OpenAI account that is not verified yet or a Google key without billing.
+- When a service retires an image model, the next one in the list of that service is used.
 - The key is tried with one very small question that also offers a tool, because the Agent works with tools. It is stored encrypted in the database and used at once by the backend, and within a minute by the background jobs. Everyone on the server shares it.
-- **Images** are made by the same service when it can (OpenAI, OpenRouter, Google). For the others, choose a second service under *AI images*. When none is chosen and `OPENAI_API_KEY` is set, OpenAI makes them.
+- When no service makes images and `OPENAI_API_KEY` is set, OpenAI makes them.
 - Without a saved service, `OPENAI_API_KEY` of the compose file is used, with OpenAI.
 - An **API key** is needed. A chat subscription (ChatGPT Plus, Claude Pro or Max) has none: the API is paid separately at the same company.
 - Services are described in `libraries/nestjs-libraries/src/openai/ai.providers.ts`; a new one is an entry there.

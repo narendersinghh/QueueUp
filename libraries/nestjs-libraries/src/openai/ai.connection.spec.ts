@@ -8,6 +8,7 @@ import {
   aiStructuredModel,
   setAiConnections,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
+import { getAiProvider } from '@gitroom/nestjs-libraries/openai/ai.providers';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 
 // a service that only has the shared chat API
@@ -184,7 +185,50 @@ describe('an AI service that is not OpenAI', () => {
     });
     setAiConnections({ text: { ...connection(), provider: 'anthropic' } });
     await expect(service.generateImage('a cat')).rejects.toThrow(
-      'does not make pictures'
+      'Images are not set up'
+    );
+  });
+
+  it('takes the next image model when one was retired', async () => {
+    const image = { ...connection(), provider: 'openai', model: 'old-image' };
+    setAiConnections({ text: connection(), image });
+    const gone = {
+      status: 404,
+      body: { error: { message: 'The model does not exist' } },
+    };
+    answers = [gone, { body: { data: [{ b64_json: 'aGk=' }] } }];
+    expect(await service.generateImage('a cat')).toBe('aGk=');
+    expect(requests.map((p) => p.body.model)).toEqual([
+      'old-image',
+      getAiProvider('openai')!.image!.models[0],
+    ]);
+  });
+
+  it('says what to do when no image can be made', async () => {
+    const image = { ...connection(), provider: 'openai', model: 'some-image' };
+    setAiConnections({ text: connection(), image });
+    const fails = async (status: number, message: string) => {
+      requests = [];
+      // the client tries some of them again
+      answers = [...new Array(3)].map(() => ({
+        status,
+        body: { error: { message } },
+      }));
+      return service.generateImage('a cat').then(
+        () => '',
+        (err) => `${err.getStatus()} ${err.message}`
+      );
+    };
+    expect(
+      await fails(403, 'Your organization must be verified to use the model')
+    ).toMatch(/^400 .*verified/);
+    // one try: another model would not help
+    expect(requests).toHaveLength(1);
+    expect(await fails(429, 'Quota exceeded')).toMatch(/^400 .*billing/);
+    expect(await fails(400, 'Rejected by the safety system')).toMatch(/^422/);
+    answers = [{ body: { data: [] } }];
+    await expect(service.generateImage('a cat')).rejects.toThrow(
+      'without an image'
     );
   });
 

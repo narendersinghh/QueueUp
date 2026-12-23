@@ -53,7 +53,7 @@ export const getImageConnection = (): AiConnection | undefined => {
     return saved.image;
   }
   for (const text of [getAiConnection(), serverConnection()]) {
-    const model = text && getAiProvider(text.provider)?.image?.model;
+    const model = text && getAiProvider(text.provider)?.image?.models[0];
     if (text && model) {
       return { ...text, model };
     }

@@ -362,10 +362,6 @@ export const useBillingFeatures = (tier: string) => {
         defaultValue: 'AI Autocomplete',
       });
     }
-    list.push({
-      key: 'billing_advanced_picture_editor',
-      defaultValue: 'Advanced Picture Editor',
-    });
     if (currentPricing?.image_generator) {
       list.push({
         key: 'billing_ai_images_per_month',

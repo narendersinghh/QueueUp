@@ -441,7 +441,6 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     action: 'Updated media details',
   },
   'POST /media/generate-video': { category: 'media', action: 'Generated video' },
-  'POST /media/generate-image': { category: 'media', action: 'Generated image' },
   'POST /media/generate-image-with-prompt': {
     category: 'media',
     action: 'Generated image',

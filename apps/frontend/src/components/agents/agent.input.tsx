@@ -2,7 +2,6 @@
 
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import dynamic from 'next/dynamic';
 import { useClickOutside } from '@mantine/hooks';
 import { InputProps } from '@copilotkit/react-ui';
 import AutoResizingTextarea from '@gitroom/frontend/components/agents/agent.textarea';
@@ -28,13 +27,8 @@ import { VideoFrame } from '@gitroom/react/helpers/video.frame';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import {
   CloseIconSmall,
-  DesignMediaIcon,
   InsertMediaIcon,
 } from '@gitroom/frontend/components/ui/icons';
-
-const Polonto = dynamic(
-  () => import('@gitroom/frontend/components/launches/polonto')
-);
 
 const MAX_ROWS = 5;
 const MAX_CHIPS = 3;
@@ -187,22 +181,6 @@ ${
     });
   }, [addMedia, t]);
 
-  const openDesign = useCallback(() => {
-    modals.openModal({
-      askClose: false,
-      title: t('design_media', 'Design Media'),
-      size: '80%',
-      children: (close) => (
-        <Polonto
-          setMedia={(m: AgentMedia | AgentMedia[]) =>
-            addMedia(Array.isArray(m) ? m : [m])
-          }
-          closeModal={close}
-        />
-      ),
-    });
-  }, [addMedia, t]);
-
   const canSend =
     !inProgress && !uploading && !disabled && !!(text.trim() || media.length);
 
@@ -318,19 +296,6 @@ ${
           >
             <InsertMediaIcon className="w-[18px] h-[18px]" />
           </button>
-          {!!user?.tier?.ai && !user.creativeOnly && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={openDesign}
-              aria-label={t('design_media', 'Design Media')}
-              data-tooltip-id="tooltip"
-              data-tooltip-content={t('design_media', 'Design Media')}
-              className={clsx(toolButton, 'mobile:hidden')}
-            >
-              <DesignMediaIcon className="w-[18px] h-[18px]" />
-            </button>
-          )}
           <div className="flex-1 min-w-0 flex items-center gap-[6px]">
             {!user?.creativeOnly && (
               <button

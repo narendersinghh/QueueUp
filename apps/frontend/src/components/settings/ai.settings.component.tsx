@@ -1,17 +1,21 @@
 'use client';
 
-import React, { FC, useCallback, useState } from 'react';
+import React, { FC, ReactNode, useCallback, useState } from 'react';
+import clsx from 'clsx';
 import useSWR, { useSWRConfig } from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
-import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   dangerButton,
+  SettingsBadge,
   SettingsHeader,
+  SettingsRow,
   SettingsSection,
   smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
@@ -33,6 +37,8 @@ interface AiSettings {
     id: string;
     label: string;
     keyUrl?: string;
+    billingUrl?: string;
+    note?: string;
     model?: string;
     needsAddress: boolean;
     images: boolean;
@@ -78,7 +84,28 @@ const useAiModels = (
 const link =
   'text-newTableTextFocused underline underline-offset-2 hover:no-underline';
 
-// Service, key and model, also shown in the Agent page
+const Step: FC<{ number: number; title: string; children: ReactNode }> = ({
+  number,
+  title,
+  children,
+}) => (
+  <div className="flex gap-[12px]">
+    <div
+      aria-hidden="true"
+      className="shrink-0 w-[24px] h-[24px] rounded-full bg-boxFocused text-textItemFocused text-[13px] font-[600] flex items-center justify-center"
+    >
+      {number}
+    </div>
+    <div className="flex-1 min-w-0 flex flex-col gap-[12px]">
+      <div className="text-[14px] leading-[24px] font-[600] text-newTextColor">
+        {title}
+      </div>
+      {children}
+    </div>
+  </div>
+);
+
+// Service and key, step by step, also shown in the Agent page
 export const AiServiceForm: FC<{ images?: boolean; onSaved?: () => void }> = ({
   images = false,
   onSaved,
@@ -98,14 +125,24 @@ const ServiceForm: FC<{
   const fetch = useFetch();
   const toaster = useToaster();
   const { mutate } = useSWRConfig();
-  const providers = data.providers.filter((p) => !images || p.images);
+  // the ones that do everything with one key first
+  const providers = [
+    ...data.providers.filter((p) => p.images && !p.needsAddress),
+    ...data.providers.filter((p) => !p.images && !images),
+    ...data.providers.filter((p) => p.needsAddress),
+  ];
   const current = images ? data.image : data.text;
   const suggested = (id: string) => {
     const found = providers.find((p) => p.id === id);
     return (images ? found?.imageModel : found?.model) || '';
   };
   const [provider, setProvider] = useState(
-    current?.provider || providers[0].id
+    current?.provider ||
+      // the pictures with the key that is there already, when it can
+      providers.find(
+        (p) => images && p.imageModel && p.id === data.text?.provider
+      )?.id ||
+      providers[0].id
   );
   const [baseUrl, setBaseUrl] = useState(
     current?.provider === 'custom' ? current.baseUrl : ''
@@ -115,6 +152,7 @@ const ServiceForm: FC<{
   // the key and address when the field was left, not every letter of them
   const [entered, setEntered] = useState({ key: '', baseUrl });
   const [saving, setSaving] = useState(false);
+  const [otherModel, setOtherModel] = useState(false);
   const [problem, setProblem] = useState('');
 
   const chosen = providers.find((p) => p.id === provider)!;
@@ -141,6 +179,7 @@ const ServiceForm: FC<{
       setModel(current?.provider === id ? current.model : suggested(id));
       setKey('');
       setEntered({ key: '', baseUrl: baseUrl.trim() });
+      setOtherModel(false);
       setProblem('');
     },
     [current, baseUrl, providers]
@@ -163,6 +202,8 @@ const ServiceForm: FC<{
       );
       const answer = await response.json().catch(() => ({}));
       if (!response.ok) {
+        // the model can be what is wrong
+        setOtherModel(true);
         setProblem(
           [answer.message].flat()[0] ||
             t('ai_service_not_saved', 'It could not be saved, try again')
@@ -197,46 +238,150 @@ const ServiceForm: FC<{
     [ready, saving, save]
   );
 
+  const showModel = otherModel || !suggested(provider);
+  const hint = 'text-[13px] leading-[19px] text-textItemBlur';
+
   return (
-    <div className="flex flex-col gap-[16px]">
-      <Select
-        label={t('ai_service', 'AI service')}
-        name="aiProvider"
-        disableForm={true}
-        hideErrors={true}
-        value={provider}
-        onChange={(e) => choose(e.target.value)}
-      >
-        {providers.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.needsAddress
-              ? t('ai_service_other', 'Another service (enter its address)')
-              : p.label}
-          </option>
-        ))}
-      </Select>
-      {chosen.needsAddress && (
-        <div className="flex flex-col gap-[6px]">
-          <Input
-            label={t('ai_service_address', 'Address of the service')}
-            name="aiAddress"
-            disableForm={true}
-            removeError={true}
-            value={baseUrl}
-            placeholder="https://ai.example.com/v1"
-            onChange={(e) => setBaseUrl(e.target.value)}
-            onBlur={enter}
-            onKeyDown={onEnter}
-          />
-          <div className="text-[13px] leading-[19px] text-textItemBlur">
+    <div className="flex flex-col gap-[24px]">
+      <Step number={1} title={t('ai_step_service', 'Choose an AI service')}>
+        <div className={hint}>
+          {images
+            ? t(
+                'ai_step_service_images',
+                'It is only used for images. Your texts stay with the service you have.'
+              )
+            : t(
+                'ai_step_service_hint',
+                'Not sure? Take OpenAI. With one key it writes your texts and makes your images.'
+              )}
+        </div>
+        <div
+          role="radiogroup"
+          aria-label={t('ai_service', 'AI service')}
+          className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[8px]"
+        >
+          {providers.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={p.id === provider}
+              onClick={() => choose(p.id)}
+              className={clsx(
+                'flex flex-col gap-[2px] text-start px-[12px] py-[10px] rounded-[10px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+                p.id === provider
+                  ? 'border-btnPrimary bg-boxFocused'
+                  : 'border-newBorder hover:bg-boxHover'
+              )}
+            >
+              <span className="text-[14px] leading-[20px] font-[500] text-newTextColor">
+                {p.needsAddress
+                  ? t('ai_service_another', 'Another service')
+                  : p.label}
+              </span>
+              {!images && (
+                <span className="text-[12px] leading-[16px] text-textItemBlur">
+                  {p.needsAddress
+                    ? t('ai_makes_custom', 'Enter its address')
+                    : p.images
+                    ? t('ai_makes_both', 'Texts and images')
+                    : t('ai_makes_texts', 'Only texts')}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {!images && !chosen.images && (
+          <div className={hint}>
             {t(
-              'ai_service_address_hint',
-              'Most AI services have an "OpenAI-compatible" address in their documentation. It also works with your own server, such as Ollama or LiteLLM.'
+              'ai_only_texts_hint',
+              '{{service}} makes no images here. You can add another service just for images afterwards.',
+              { service: chosen.label }
             )}
           </div>
-        </div>
-      )}
-      <div className="flex flex-col gap-[6px]">
+        )}
+        {chosen.needsAddress && (
+          <div className="flex flex-col gap-[6px]">
+            <Input
+              label={t('ai_service_address', 'Address of the service')}
+              name="aiAddress"
+              disableForm={true}
+              removeError={true}
+              value={baseUrl}
+              placeholder="https://ai.example.com/v1"
+              onChange={(e) => setBaseUrl(e.target.value)}
+              onBlur={enter}
+              onKeyDown={onEnter}
+            />
+            <div className={hint}>
+              {t(
+                'ai_service_address_hint',
+                'Most AI services have an "OpenAI-compatible" address in their documentation. It also works with your own server, such as Ollama or LiteLLM.'
+              )}
+            </div>
+          </div>
+        )}
+      </Step>
+      <Step
+        number={2}
+        title={
+          known?.ending
+            ? t('ai_step_key_saved', 'Your key is saved')
+            : t('ai_step_key', 'Get a key and paste it here')
+        }
+      >
+        {!known?.ending && !!chosen.keyUrl && (
+          <ol className={clsx(hint, 'list-decimal ps-[18px] flex flex-col gap-[4px]')}>
+            <li>
+              {t('ai_guide_open', 'Open')}{' '}
+              <a
+                href={chosen.keyUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={link}
+              >
+                {chosen.keyUrl.replace('https://', '')}
+              </a>{' '}
+              {t('ai_guide_sign_in', 'and sign in, or create an account.')}
+            </li>
+            <li>
+              {chosen.billingUrl ? (
+                <>
+                  {t('ai_guide_credit', 'Add some credit under')}{' '}
+                  <a
+                    href={chosen.billingUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={link}
+                  >
+                    {t('ai_guide_billing', 'Billing')}
+                  </a>
+                  {'. '}
+                </>
+              ) : (
+                <>
+                  {t(
+                    'ai_guide_credit_there',
+                    'Check that the account has credit or billing turned on.'
+                  )}{' '}
+                </>
+              )}
+              {t(
+                'ai_guide_subscription',
+                'A chat subscription, such as ChatGPT Plus or Claude Pro, does not count: this is paid separately.'
+              )}
+            </li>
+            <li>
+              {t(
+                'ai_guide_create',
+                'Create a new key, copy it and paste it below.'
+              )}
+            </li>
+          </ol>
+        )}
+        {!!chosen.note && (images || !known?.ending) && (
+          <div className={hint}>{chosen.note}</div>
+        )}
         <Input
           label={
             chosen.needsAddress
@@ -251,68 +396,193 @@ const ServiceForm: FC<{
           value={key}
           placeholder={
             known?.ending
-              ? t('ai_service_key_kept', 'Saved, ending in {{ending}}', {
-                  ending: known.ending,
-                })
-              : ''
+              ? t(
+                  'ai_service_key_keep',
+                  'Ends in {{ending}}. Leave empty to keep it',
+                  { ending: known.ending }
+                )
+              : t('ai_service_key_paste', 'Paste the key')
           }
           onChange={(e) => setKey(e.target.value)}
           onBlur={enter}
           onKeyDown={onEnter}
         />
-        {!!chosen.keyUrl && (
-          <div className="text-[13px] leading-[19px] text-textItemBlur">
-            {t('ai_service_get_key', 'Create a key at')}{' '}
-            <a
-              href={chosen.keyUrl}
-              target="_blank"
-              rel="noreferrer"
+      </Step>
+      <Step number={3} title={t('ai_step_save', 'Check and save')}>
+        {showModel ? (
+          <div className="flex flex-col gap-[6px]">
+            <Input
+              label={t('ai_model', 'Model')}
+              name="aiModel"
+              list={`ai-models-${images}`}
+              autoComplete="off"
+              disableForm={true}
+              removeError={true}
+              value={model}
+              placeholder={t('ai_model_choose', 'Choose or type a model')}
+              onChange={(e) => setModel(e.target.value)}
+              onKeyDown={onEnter}
+            />
+            <datalist id={`ai-models-${images}`}>
+              {(list?.models || []).map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <div className={hint}>
+              {isLoading
+                ? t('ai_models_loading', 'Loading the models of this key...')
+                : list?.problem
+                ? list.problem
+                : list?.models?.length
+                ? t(
+                    'ai_models_found',
+                    'Models found: {{count}}. Empty the field to see them all, or type a part of the name.',
+                    { count: list.models.length }
+                  )
+                : t(
+                    'ai_models_after_key',
+                    'The models to choose from are listed once the key is filled in.'
+                  )}
+            </div>
+          </div>
+        ) : (
+          <div className={clsx(hint, '[overflow-wrap:anywhere]')}>
+            {t('ai_model', 'Model')}: {model}{' '}
+            <button
+              type="button"
               className={link}
+              onClick={() => setOtherModel(true)}
             >
-              {chosen.keyUrl.replace('https://', '')}
-            </a>
-            {'. '}
-            {t(
-              'ai_service_not_subscription',
-              'A chat subscription (such as ChatGPT Plus or Claude Pro) has no API key; the API is paid separately.'
-            )}
+              {t('ai_model_other', 'Use another model')}
+            </button>
           </div>
         )}
-      </div>
-      <div className="flex flex-col gap-[6px]">
-        <Input
-          label={t('ai_model', 'Model')}
-          name="aiModel"
-          list={`ai-models-${images}`}
-          autoComplete="off"
-          disableForm={true}
-          removeError={true}
-          value={model}
-          placeholder={t('ai_model_choose', 'Choose or type a model')}
-          onChange={(e) => setModel(e.target.value)}
-          onKeyDown={onEnter}
-        />
-        <datalist id={`ai-models-${images}`}>
-          {(list?.models || []).map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
-        <div className="text-[13px] leading-[19px] text-textItemBlur">
-          {isLoading
-            ? t('ai_models_loading', 'Loading the models of this key...')
-            : list?.problem
-            ? list.problem
-            : list?.models?.length
-            ? t(
-                'ai_models_found',
-                'Models found: {{count}}. Empty the field to see them all, or type a part of the name.',
-                { count: list.models.length }
-              )
-            : t(
-                'ai_models_after_key',
-                'The models to choose from are listed once the key is filled in.'
-              )}
+        {!!problem && (
+          <div
+            role="alert"
+            className="text-[13px] leading-[19px] text-red-600 dark:text-red-400"
+          >
+            {problem}
+          </div>
+        )}
+        <Button
+          type="button"
+          className="self-start mobile:self-stretch"
+          loading={saving}
+          disabled={!ready}
+          onClick={save}
+        >
+          {t('ai_key_check_save', 'Check and save')}
+        </Button>
+        <div className={hint}>
+          {t(
+            'ai_service_privacy_short',
+            'The key is stored encrypted and never shown again. Everyone on this server shares it, and the AI service bills your account.'
+          )}
         </div>
+      </Step>
+    </div>
+  );
+};
+
+// Where an image is asked for and no service makes them
+export const ImagesSetup: FC<{ configured?: boolean; onSaved?: () => void }> = ({
+  configured,
+  onSaved,
+}) => {
+  const t = useT();
+  const { data: access, isLoading } = useUpdaterAccess();
+
+  if (isLoading) {
+    return <div className="text-textItemBlur">{t('loading', 'Loading')}</div>;
+  }
+
+  return (
+    <div className="flex flex-col gap-[20px] max-w-[620px]">
+      <div className="text-[14px] leading-[21px] text-textItemBlur">
+        {!access?.allowed
+          ? t(
+              'ai_images_ask_admin',
+              'Images are not set up yet. Ask the person who manages this server to set them up in Settings → AI assistant.'
+            )
+          : configured
+          ? t(
+              'ai_images_setup_text',
+              'The AI service you use only writes. Add one that makes images, you only do this once.'
+            )
+          : t(
+              'agent_needs_service',
+              'It needs an AI service to answer: OpenAI, Claude, Gemini, OpenRouter or another one. You only do this once.'
+            )}
+      </div>
+      {!!access?.allowed && (
+        <AiServiceForm
+          key={String(configured)}
+          images={configured}
+          onSaved={onSaved}
+        />
+      )}
+    </div>
+  );
+};
+
+export const useImagesSetup = () => {
+  const t = useT();
+  const modals = useModals();
+  return useCallback(() => {
+    modals.openModal({
+      title: t('ai_set_up_images', 'Set up images'),
+      children: (close) => <ImagesSetup configured={true} onSaved={close} />,
+    });
+  }, [t]);
+};
+
+// A real picture: only that shows that the account may make them
+const TestImage: FC = () => {
+  const t = useT();
+  const fetch = useFetch();
+  const [loading, setLoading] = useState(false);
+  const [image, setImage] = useState('');
+  const [problem, setProblem] = useState('');
+  const test = useCallback(async () => {
+    const failed = t('image_not_made', 'The image could not be made, try again');
+    setLoading(true);
+    setImage('');
+    setProblem('');
+    try {
+      const response = await fetch('/ai-settings/images/test', {
+        method: 'POST',
+      });
+      const answer = await response.json().catch(() => ({}));
+      if (response.ok && answer.image) {
+        setImage(answer.image);
+      } else {
+        setProblem(answer.message || failed);
+      }
+    } catch {
+      setProblem(failed);
+    }
+    setLoading(false);
+  }, [t]);
+
+  return (
+    <div className="flex flex-col items-start gap-[10px] py-[16px]">
+      <Button
+        type="button"
+        secondary={true}
+        className={smallButton}
+        loading={loading}
+        onClick={test}
+      >
+        {t('ai_test_image', 'Make a test image')}
+      </Button>
+      <div className="text-[13px] leading-[19px] text-textItemBlur">
+        {loading
+          ? t('ai_test_image_wait', 'This can take up to a minute.')
+          : t(
+              'ai_test_image_hint',
+              'Shows that images really work. It costs a few cents at your AI service.'
+            )}
       </div>
       {!!problem && (
         <div
@@ -322,21 +592,18 @@ const ServiceForm: FC<{
           {problem}
         </div>
       )}
-      <Button
-        type="button"
-        className="self-start mobile:self-stretch"
-        loading={saving}
-        disabled={!ready}
-        onClick={save}
-      >
-        {t('ai_key_check_save', 'Check and save')}
-      </Button>
-      <div className="text-[13px] leading-[19px] text-textItemBlur">
-        {t(
-          'ai_service_privacy',
-          'The key is stored encrypted on your server and never shown again. Everyone who uses this server shares it, and the AI service bills your account for the use.'
-        )}
-      </div>
+      {!!image && (
+        <div role="status" className="flex flex-col gap-[8px]">
+          <div className="text-[13px] font-[500] text-emerald-700 dark:text-emerald-400">
+            {t('ai_test_image_done', 'It works. This image was just made:')}
+          </div>
+          <img
+            src={`data:image/png;base64,${image}`}
+            alt={t('ai_test_image_alt', 'Test image')}
+            className="w-[200px] h-[200px] object-cover rounded-[10px] border border-newBorder"
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -392,8 +659,8 @@ export const AiSettingsComponent: FC = () => {
       <SettingsHeader
         title={t('ai_assistant', 'AI assistant')}
         description={t(
-          'ai_assistant_services',
-          'The Agent page and the AI text and image buttons use the AI service you choose here: OpenAI, Claude, Gemini, OpenRouter or any other with an API key.'
+          'ai_assistant_once',
+          'Set up once, for the Agent page and the AI buttons in your posts.'
         )}
       />
       {error ? (
@@ -405,114 +672,137 @@ export const AiSettingsComponent: FC = () => {
         </div>
       ) : !data ? (
         <div className="text-textItemBlur">{t('loading', 'Loading')}</div>
+      ) : !data.text ? (
+        <SettingsSection
+          title={t('ai_set_up', 'Set up the AI assistant')}
+          description={t(
+            'ai_set_up_hint',
+            'Three steps, about five minutes. You need an account at an AI service.'
+          )}
+          bodyClassName="py-[20px]"
+        >
+          <AiServiceForm />
+        </SettingsSection>
       ) : (
-        <>
-          <SettingsSection
-            title={
-              data.configured
-                ? t('ai_on', 'The assistant is on')
-                : t('ai_off', 'The assistant is off')
+        <SettingsSection>
+          <SettingsRow
+            label={
+              <span className="flex flex-wrap items-center gap-[8px]">
+                {t('ai_texts', 'Chat and texts')}
+                <SettingsBadge tone="success">
+                  {t('ai_ready', 'Ready')}
+                </SettingsBadge>
+              </span>
             }
             description={
-              data.text ? (
-                <span className="[overflow-wrap:anywhere]">
-                  {describe(data.text)}
-                  <br />
-                  {data.source === 'server'
-                    ? t(
-                        'ai_key_of_server',
-                        'The key from the server file (OPENAI_API_KEY) ending in {{ending}} is used. A key saved here replaces it.',
-                        { ending: data.text.ending }
-                      )
-                    : !!data.text.ending &&
-                      t(
-                        'ai_key_in_use',
-                        'Your key ending in {{ending}} is used.',
-                        { ending: data.text.ending }
-                      )}
-                </span>
-              ) : (
-                t(
-                  'ai_no_key',
-                  'Add a key to turn it on. It takes about five minutes.'
-                )
-              )
+              <span className="[overflow-wrap:anywhere]">
+                {describe(data.text)}
+                {data.source === 'server' && (
+                  <>
+                    <br />
+                    {t(
+                      'ai_key_of_server',
+                      'The key from the server file (OPENAI_API_KEY) ending in {{ending}} is used. A key saved here replaces it.',
+                      { ending: data.text.ending }
+                    )}
+                  </>
+                )}
+              </span>
             }
-            action={
-              data.configured && (
-                <>
-                  <Button
-                    type="button"
-                    secondary={true}
-                    className={smallButton}
-                    onClick={() => setEdit(edit === 'text' ? '' : 'text')}
-                  >
-                    {t('change', 'Change')}
-                  </Button>
-                  {data.source === 'settings' && (
-                    <Button
-                      type="button"
-                      secondary={true}
-                      className={`${smallButton} ${dangerButton}`}
-                      onClick={remove}
-                    >
-                      {t('remove', 'Remove')}
-                    </Button>
-                  )}
-                </>
-              )
-            }
-            bodyClassName="py-[20px]"
           >
-            {(!data.configured || edit === 'text') && (
-              <AiServiceForm onSaved={close} />
+            <Button
+              type="button"
+              secondary={true}
+              className={smallButton}
+              onClick={() => setEdit(edit === 'text' ? '' : 'text')}
+            >
+              {edit === 'text' ? t('close', 'Close') : t('change', 'Change')}
+            </Button>
+            {data.source === 'settings' && (
+              <Button
+                type="button"
+                secondary={true}
+                className={`${smallButton} ${dangerButton}`}
+                onClick={remove}
+              >
+                {t('remove', 'Remove')}
+              </Button>
             )}
-          </SettingsSection>
-          {data.configured && (
-            <SettingsSection
-              title={t('ai_images', 'AI images')}
-              description={
-                data.image ? (
-                  <span className="[overflow-wrap:anywhere]">
+          </SettingsRow>
+          {edit === 'text' && (
+            <div className="py-[20px] border-b border-newTableBorder">
+              <AiServiceForm onSaved={close} />
+            </div>
+          )}
+          <SettingsRow
+            label={
+              <span className="flex flex-wrap items-center gap-[8px]">
+                {t('ai_images_label', 'Images')}
+                <SettingsBadge tone={data.image ? 'success' : 'warning'}>
+                  {data.image
+                    ? t('ai_ready', 'Ready')
+                    : t('ai_not_set_up', 'Not set up')}
+                </SettingsBadge>
+              </span>
+            }
+            description={
+              <span className="[overflow-wrap:anywhere]">
+                {data.image ? (
+                  <>
                     {describe(data.image)}
-                  </span>
+                    {!data.ownImage &&
+                      data.image.provider === data.text.provider && (
+                        <>
+                          <br />
+                          {t(
+                            'ai_images_same_key',
+                            'Made with the same key, there is nothing else to set up.'
+                          )}
+                        </>
+                      )}
+                  </>
                 ) : (
                   t(
-                    'ai_images_none',
-                    'The service above does not make images here. Add one that does, for example OpenAI, Gemini or OpenRouter.'
+                    'ai_images_missing',
+                    'The service above only writes. To make images too, add a second one that is used just for them. Without it everything else keeps working.'
                   )
-                )
-              }
-              action={
-                <>
-                  <Button
-                    type="button"
-                    secondary={true}
-                    className={smallButton}
-                    onClick={() => setEdit(edit === 'image' ? '' : 'image')}
-                  >
-                    {data.image ? t('change', 'Change') : t('add', 'Add')}
-                  </Button>
-                  {data.ownImage && (
-                    <Button
-                      type="button"
-                      secondary={true}
-                      className={`${smallButton} ${dangerButton}`}
-                      onClick={() => removeFrom('/ai-settings/images')}
-                    >
-                      {t('remove', 'Remove')}
-                    </Button>
-                  )}
-                </>
-              }
-              bodyClassName="py-[20px]"
+                )}
+              </span>
+            }
+          >
+            <Button
+              type="button"
+              secondary={!!data.image}
+              className={smallButton}
+              onClick={() => setEdit(edit === 'image' ? '' : 'image')}
             >
-              {edit === 'image' && (
-                <AiServiceForm images={true} onSaved={close} />
-              )}
-            </SettingsSection>
+              {edit === 'image'
+                ? t('close', 'Close')
+                : data.image
+                ? t('change', 'Change')
+                : t('ai_set_up_images', 'Set up images')}
+            </Button>
+            {data.ownImage && (
+              <Button
+                type="button"
+                secondary={true}
+                className={`${smallButton} ${dangerButton}`}
+                onClick={() => removeFrom('/ai-settings/images')}
+              >
+                {t('remove', 'Remove')}
+              </Button>
+            )}
+          </SettingsRow>
+          {edit === 'image' ? (
+            <div className="py-[20px]">
+              <AiServiceForm images={true} onSaved={close} />
+            </div>
+          ) : (
+            !!data.image && (
+              <TestImage key={`${data.image.provider}-${data.image.model}`} />
+            )
           )}
-        </>
+        </SettingsSection>
       )}
     </div>
   );

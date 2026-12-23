@@ -35,7 +35,10 @@ import {
 } from '@gitroom/frontend/components/agents/agent';
 import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
 import { Input } from '@gitroom/frontend/components/agents/agent.input';
-import { AiServiceForm } from '@gitroom/frontend/components/settings/ai.settings.component';
+import {
+  AiServiceForm,
+  useImagesSetup,
+} from '@gitroom/frontend/components/settings/ai.settings.component';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { ManualPosting } from '@gitroom/frontend/components/agents/agent.manual';
@@ -119,7 +122,7 @@ const NotConfigured: FC = () => {
   return (
     <>
       <div className="flex-1 min-h-0 overflow-y-auto flex">
-        <div className="m-auto w-full max-w-[520px] p-[20px]">
+        <div className="m-auto w-full max-w-[660px] p-[20px]">
           <div className="flex flex-col gap-[8px] p-[24px] mobile:p-[18px] rounded-[16px] bg-newBgColorInner border border-newBorder">
             <h2 className="font-heading text-[18px] leading-[24px] font-[600]">
               {t('agent_not_configured', 'The assistant is not set up yet')}
@@ -634,6 +637,8 @@ interface StartCard {
   text: string;
   icon: ReactNode;
   warning?: boolean;
+  // needs a service that makes images
+  image?: boolean;
   send?: string;
   fill?: string;
 }
@@ -683,6 +688,7 @@ const CreativeStart: FC = () => {
         },
         {
           title: t('agent_start_image', 'Make an image'),
+          image: true,
           text: t('agent_start_creative_image_text', 'Describe what you see'),
           icon: (
             <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 16l5-5 5 5 2-2 4 4M15 9h.01" />
@@ -776,6 +782,7 @@ const ManagerStart: FC = () => {
     },
     {
       title: t('agent_start_image', 'Make an image'),
+      image: true,
       text: t('agent_start_image_text', 'Describe it, use it in a post'),
       icon: (
         <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 16l5-5 5 5 2-2 4 4M15 9h.01" />
@@ -800,6 +807,8 @@ const StartCards: FC<{ text: string; cards: StartCard[] }> = ({
   cards,
 }) => {
   const { composer } = useAgentContext();
+  const { data: chats } = useThreads();
+  const setUpImages = useImagesSetup();
   const greeting = useGreeting();
 
   return (
@@ -819,7 +828,9 @@ const StartCards: FC<{ text: string; cards: StartCard[] }> = ({
               key={card.title}
               type="button"
               onClick={() =>
-                card.send
+                card.image && chats?.images === false
+                  ? setUpImages()
+                  : card.send
                   ? composer.current?.send(card.send)
                   : composer.current?.fill(card.fill || '')
               }

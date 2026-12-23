@@ -29,6 +29,7 @@ import {
   aiClient,
   aiLanguageModel,
   getAiConnection,
+  getImageConnection,
   isAiConfigured,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
 import {
@@ -236,6 +237,8 @@ export class CopilotController {
     return {
       // without a key the agent can't answer, the chat says so
       configured: isAiConfigured(),
+      // some services only write
+      images: !!getImageConnection(),
       threads: list.threads.map((p) => ({
         id: p.id,
         title: p.title,

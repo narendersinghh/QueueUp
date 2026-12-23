@@ -37,6 +37,7 @@ export const useThreads = () => {
     return (await response.json()) as {
       threads: Thread[];
       configured?: boolean;
+      images?: boolean;
     };
   }, []);
   return useSWR('/copilot/list', load);

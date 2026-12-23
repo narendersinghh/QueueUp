@@ -4,6 +4,11 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Simpler AI setup:** one form in three steps (choose a service, get a key, check), with links to where the key is made and paid. One key covers texts and images with OpenAI, OpenRouter, Gemini and now Grok too (when Grok writes your texts, it now makes the images as well, unless another service is chosen for them). When the service only writes, a second one can be added just for images, also from the Agent or the *AI Image* button at the moment an image is asked for. *Make a test image* shows that it really works.
+- **Fixed: OpenAI images.** OpenAI retired the image model that was used on December 1, 2026. The current one is used, and when a model is retired again the next one is tried.
+- **Clear reasons when an image fails** (account not verified, no billing, no credit). The *AI Image* button of a post showed nothing before.
+- **The design editor is removed** from the Agent, the post editor and the media fields, and its AI image call from the API. Images are made with AI or uploaded. `NEXT_PUBLIC_POLOTNO` is no longer used.
+- **Logs** is back in the side strip for admins, above Settings.
 - **Any AI service:** Settings → AI assistant works with OpenAI, OpenRouter, Claude, Gemini, Grok, Mistral, DeepSeek, Groq and any other service with an OpenAI-compatible address, such as your own Ollama. Choose the service, the key and the model there or right on the Agent page, without editing the server files or restarting. The key is checked first (wrong key, no credit, a model that can't work with the Agent), stored encrypted and never shown again. Images can use another service than texts. A saved OpenAI key and `OPENAI_API_KEY` keep working.
 - **Agent for designers and content creators:** they can go through their briefs and notes, write captions, make images and send creatives for review. They can't post, schedule or approve with it, and their chats are their own.
 - **Agent chats are private to their organization on every path:** the chat runtime kept recent chats in memory without an owner, so a signed-in user with the technical skill could list and read those of others on the same server. Closed for everyone.
@@ -24,7 +29,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 - **Simpler calendar:** one *Filter* button for status, client and channels, with each active filter shown and removable; Day, Week, Month and List in one switcher; review links, client reports and CSV import/export in the "…" menu. Month cards use two lines and show only the weeks of the month, a day number opens that day, posts show a thumbnail in the week, day and list views, and free slots of the day view are one line.
 - **Agent:** redesigned, with a searchable chat list (rename, delete), channels chosen in the message box, suggestions to start from, and results shown as cards. An answer can be opened in the post editor.
 - **Create post:** channels show their names, the main button says what is missing, and warnings appear only once something is written.
-- **Clearer names:** *Sets* are now *Post templates*, *Plugs* are *Auto actions*, *Agents / Dev* is *API & developers*. *Logs* moved from the side strip to Settings → Logs & retention and the search.
+- **Clearer names:** *Sets* are now *Post templates*, *Plugs* are *Auto actions*, *Agents / Dev* is *API & developers*.
 - **Side strip:** one matching icon set.
 - **Fixed: the theme menu and the other top bar menus** open above the calendar, not behind its day headers.
 - **Renamed to QueueUp everywhere:** texts, translation keys, packages, internal names, environment variables and API headers. The old variable and header names still work. In `docker-compose.yaml` the containers are named `queueup*`; the services, network, volumes and database keep their names, so an existing install keeps its data.

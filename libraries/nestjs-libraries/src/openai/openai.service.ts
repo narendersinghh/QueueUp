@@ -1,5 +1,5 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import { shuffle } from 'lodash';
+import { shuffle, uniq } from 'lodash';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import {
@@ -11,6 +11,7 @@ import {
   jsonInstruction,
   parseJsonAnswer,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
+import { generationError } from '@gitroom/nestjs-libraries/openai/generation.error';
 import { getAiProvider } from '@gitroom/nestjs-libraries/openai/ai.providers';
 
 type Messages = { role: 'system' | 'user'; content: string }[];
@@ -275,20 +276,72 @@ Clips must not overlap. Write the title and the post in this language, whatever 
     const image = connection && getAiProvider(connection.provider)?.image;
     if (!connection || !image) {
       throw new HttpException(
-        'The chosen AI service does not make pictures. The admin can add one that does in Settings → AI assistant',
+        'Images are not set up yet: the AI service in use only writes. The admin can add one for images in Settings → AI assistant',
         400
       );
     }
 
-    const { data } = await aiClient(connection).post<any>(image.path, {
-      body: { model: connection.model, ...image.body(prompt, isVertical) },
-    });
-
-    if (!data?.[0]?.b64_json) {
-      throw new Error('Image generation returned no image data');
+    const models = uniq([connection.model, ...image.models]);
+    for (const model of models) {
+      try {
+        const { data } = await aiClient(connection).post<any>(image.path, {
+          body: { model, ...image.body(prompt, isVertical) },
+        });
+        if (data?.[0]?.b64_json) {
+          return data[0].b64_json as string;
+        }
+        throw new HttpException(
+          `The model ${model} answered without an image. The admin can choose another image model in Settings → AI assistant`,
+          400
+        );
+      } catch (err: any) {
+        if (model !== models[models.length - 1] && this.isRetired(err)) {
+          continue;
+        }
+        throw this.imageError(connection, err);
+      }
     }
+    throw new Error('Image generation returned no image data');
+  }
 
-    return data[0].b64_json as string;
+  private isRetired(err: any) {
+    return (
+      err?.status === 404 ||
+      (err?.status === 400 &&
+        /model/i.test(err.message) &&
+        /not (found|exist|supported|valid)|does not exist|deprecated|retired|shut ?down|invalid model|unknown model/i.test(
+          err.message
+        ))
+    );
+  }
+
+  // Says what to do about it: the person who asked for the picture reads it
+  private imageError(connection: AiConnection, err: any) {
+    const rejected = generationError(err);
+    // the prompt was refused, or it is explained already
+    if (err instanceof HttpException || rejected.getStatus() === 422) {
+      return rejected;
+    }
+    const { id, label } = getAiProvider(connection.provider)!;
+    const name = id === 'custom' ? 'The image service' : label;
+    const said = String(err?.error?.message || err?.message || '');
+    console.error('AI image failed:', said);
+    return new HttpException(
+      /verif/i.test(said)
+        ? `${name} wants the account verified before it makes images. The admin does that once in the ${name} account, it can take 15 minutes to work`
+        : err?.status === 429
+        ? `${name} makes no more images for now. Wait a minute; if it stays, the ${name} account needs billing or a higher limit`
+        : err?.status === 402 || /credit|billing|\bbalance\b/i.test(said)
+        ? `The ${name} account has no credit left. The admin can add some there`
+        : err?.status === 401 || err?.status === 403
+        ? `${name} refused the key. The admin can enter it again in Settings → AI assistant`
+        : this.isRetired(err)
+        ? `${name} does not have the chosen image model. The admin can choose another one in Settings → AI assistant`
+        : err?.status < 500
+        ? `${name} could not make this image. Try other words, or ask the admin to try a test image in Settings → AI assistant`
+        : `${name} could not be reached, try again in a minute`,
+      400
+    );
   }
 
   async generatePromptForPicture(prompt: string) {

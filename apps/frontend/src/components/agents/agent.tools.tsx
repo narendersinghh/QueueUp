@@ -22,6 +22,8 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import Spinner from '@gitroom/frontend/components/layout/loading';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
+import { useImagesSetup } from '@gitroom/frontend/components/settings/ai.settings.component';
 import {
   fromUtc,
   newDayjs,
@@ -558,9 +560,23 @@ const MadeMedia: FC<{ media: AgentMedia; title: string }> = ({
 const MediaCard: FC<ToolProps> = (props) => {
   const data = parse(props.result);
   const path = data?.path || data?.url;
+  const t = useT();
+  const { data: chats } = useThreads();
+  const setUpImages = useImagesSetup();
 
   if (!path) {
-    return <ToolStatus {...props} />;
+    return props.name === 'generateImageTool' &&
+      errorOf(data) &&
+      chats?.images === false ? (
+      <div className="flex flex-col items-start gap-[8px]">
+        <ToolStatus {...props} />
+        <button type="button" className={smallButton} onClick={setUpImages}>
+          {t('ai_set_up_images', 'Set up images')}
+        </button>
+      </div>
+    ) : (
+      <ToolStatus {...props} />
+    );
   }
 
   return (

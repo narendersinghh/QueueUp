@@ -96,6 +96,17 @@ export class AiSettingsController {
     return this._instanceSettingsService.saveAiConnection('image', connection);
   }
 
+  // makes a real one, the only way to see that the account may make them
+  @Post('/images/test')
+  async testImage(@GetUserFromRequest() user: User) {
+    await this.assertInstanceAdmin(user);
+    return {
+      image: await this._openaiService.generateImage(
+        'A small yellow paper plane flying over a deep blue background, simple flat illustration'
+      ),
+    };
+  }
+
   @Delete('/images')
   async removeImageSettings(@GetUserFromRequest() user: User) {
     await this.assertInstanceAdmin(user);

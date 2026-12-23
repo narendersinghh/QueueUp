@@ -282,10 +282,12 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
         id: p.id,
         label: p.label,
         keyUrl: p.keyUrl,
+        billingUrl: p.billingUrl,
+        note: p.note,
         model: p.model,
         needsAddress: !p.baseUrl,
         images: !!p.image,
-        imageModel: p.image?.model,
+        imageModel: p.image?.models[0],
       })),
     };
   }
@@ -306,7 +308,13 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
       provider.baseUrl || (entered.baseUrl || '').replace(/\/+$/, '');
     const saved = await this.loadAiConnections();
     // both can use the same service with a key of their own
-    const known = [saved[kind], saved.text, saved.image, getAiConnection()].find(
+    const known = [
+      saved[kind],
+      saved.text,
+      saved.image,
+      getAiConnection(),
+      getImageConnection(),
+    ].find(
       (p) =>
         p?.provider === provider.id &&
         (p.provider !== 'custom' || p.baseUrl === baseUrl)
