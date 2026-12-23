@@ -227,6 +227,7 @@ export interface SocialProvider
   // that cannot be repeated.
   refreshRepeat?: boolean;
   convertToJPEG?: boolean;
+  documents?: boolean; // posts can carry a PDF, every other platform refuses one
   stripLinks?: () => boolean;
   refreshCron?: boolean;
   // The token is never refreshed before an analytics / missing call: it

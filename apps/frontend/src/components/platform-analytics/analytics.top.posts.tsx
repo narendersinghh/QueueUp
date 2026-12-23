@@ -2,6 +2,8 @@ import { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -134,7 +136,9 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
         >
           <div className="flex flex-1 items-center gap-[12px] min-w-0">
             <div className="w-[40px] h-[40px] shrink-0 rounded-[8px] overflow-hidden bg-newBgLineColor flex items-center justify-center">
-              {post.image && !isVideo(post.image) ? (
+              {hasExtension(post.image, 'pdf') ? (
+                <PdfTile className="text-[9px]" />
+              ) : post.image && !isVideo(post.image) ? (
                 <img
                   src={mediaDirectory.set(post.image)}
                   alt=""

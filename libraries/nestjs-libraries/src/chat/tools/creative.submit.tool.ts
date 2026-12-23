@@ -14,7 +14,7 @@ export class CreativeSubmitTool implements AgentToolInterface {
   run() {
     return createTool({
       id: 'creativeSubmitTool',
-      description: `This tool sends a caption, images or videos to the social media manager for review. With an id it adds a version to that creative, without one it makes a new creative. It never publishes or schedules anything. The managers are notified, so show the user what will be sent and get their confirmation first`,
+      description: `This tool sends a caption, images, videos or a PDF to the social media manager for review. With an id it adds a version to that creative, without one it makes a new creative. It never publishes or schedules anything. The managers are notified, so show the user what will be sent and get their confirmation first`,
       inputSchema: z.object({
         id: z
           .string()
@@ -49,7 +49,7 @@ export class CreativeSubmitTool implements AgentToolInterface {
           .max(50)
           .optional()
           .describe(
-            'Ids of the images and videos, all of them in their order. Left out = the media stays as it is'
+            'Ids of the images, videos and PDFs, all of them in their order. Left out = the media stays as it is'
           ),
         note: z
           .string()

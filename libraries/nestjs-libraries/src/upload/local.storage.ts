@@ -22,6 +22,7 @@ const LOCAL_STORAGE_ALLOWED_MIME = new Set<string>([
   'audio/mp4',
   'audio/wav',
   'audio/ogg',
+  'application/pdf',
 ]);
 export class LocalStorage implements IUploadProvider {
   constructor(private uploadDirectory: string) {}

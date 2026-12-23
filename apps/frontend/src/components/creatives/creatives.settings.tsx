@@ -73,7 +73,7 @@ export const CreativesSettings: FC = () => {
         title={t('creatives', 'Creatives')}
         description={t(
           'creatives_settings_description',
-          'Old images and videos are deleted by themselves, so they do not fill up the server.'
+          'Old images, videos and PDFs are deleted by themselves, so they do not fill up the server.'
         )}
       />
       <SettingsSection title={t('creative_files', 'Images and videos')}>

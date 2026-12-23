@@ -37,6 +37,16 @@ export class CreativesQueryDto {
   @IsString()
   mine?: string;
 
+  // the due date has passed and it is not approved yet
+  @IsOptional()
+  @IsString()
+  overdue?: string;
+
+  // the last changed first when it's left out
+  @ValidateIf((o) => !!o.sort)
+  @IsIn(['dueDate', 'publishDate'])
+  sort?: 'dueDate' | 'publishDate';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

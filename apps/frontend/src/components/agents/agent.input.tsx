@@ -4,6 +4,7 @@ import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useClickOutside } from '@mantine/hooks';
 import { InputProps } from '@copilotkit/react-ui';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import AutoResizingTextarea from '@gitroom/frontend/components/agents/agent.textarea';
 import {
   ChannelPicture,
@@ -69,7 +70,7 @@ export const Input: FC<
   );
 
   const uppy = useUppyUploader({
-    allowedFileTypes: 'image/*,video/mp4',
+    allowedFileTypes: 'image/*,video/mp4,application/pdf',
     onUploadSuccess: addMedia,
     onStart: () => setUploading(true),
     onEnd: () => setUploading(false),
@@ -107,9 +108,13 @@ export const Input: FC<
               attachments
                 .map(
                   (m) =>
-                    `${hasExtension(m.path, 'mp4') ? 'Video' : 'Image'}: ${
-                      m.path
-                    } (id: ${m.id})`
+                    `${
+                      hasExtension(m.path, 'mp4')
+                        ? 'Video'
+                        : hasExtension(m.path, 'pdf')
+                        ? 'PDF'
+                        : 'Image'
+                    }: ${m.path} (id: ${m.id})`
                 )
                 .join('\n') +
               '\n[--Media--]'
@@ -207,6 +212,8 @@ ${
               <div key={item.path} className="relative w-[56px] h-[56px]">
                 {hasExtension(item.path, 'mp4') ? (
                   <VideoFrame url={item.path} />
+                ) : hasExtension(item.path, 'pdf') ? (
+                  <PdfTile className="rounded-[8px]" />
                 ) : (
                   <img
                     src={item.path}
@@ -271,7 +278,7 @@ ${
             ref={fileRef}
             type="file"
             multiple={true}
-            accept="image/*,video/mp4"
+            accept="image/*,video/mp4,application/pdf"
             className="hidden"
             onChange={(event) => {
               if (event.target.files) {
@@ -289,9 +296,9 @@ ${
                 ? () => fileRef.current?.click()
                 : openLibrary
             }
-            aria-label={t('agent_add_media', 'Add an image or video')}
+            aria-label={t('agent_add_media', 'Add an image, video or PDF')}
             data-tooltip-id="tooltip"
-            data-tooltip-content={t('agent_add_media', 'Add an image or video')}
+            data-tooltip-content={t('agent_add_media', 'Add an image, video or PDF')}
             className={toolButton}
           >
             <InsertMediaIcon className="w-[18px] h-[18px]" />

@@ -257,7 +257,9 @@ export class MediaRepository {
       case 'video':
         return has('.mp4');
       case 'image':
-        return { NOT: has('.mp4') };
+        return { NOT: [has('.mp4'), has('.pdf')] };
+      case 'document':
+        return has('.pdf');
       case 'image-static':
         return { OR: ['.jpg', '.jpeg', '.png'].map(has) };
       default:

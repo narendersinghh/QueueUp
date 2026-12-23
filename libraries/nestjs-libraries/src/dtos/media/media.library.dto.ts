@@ -12,7 +12,12 @@ import {
 // the client filter for the files that belong to no client
 export const NO_CLIENT = 'none';
 
-export const mediaTypeFilters = ['image', 'image-static', 'video'] as const;
+export const mediaTypeFilters = [
+  'image',
+  'image-static',
+  'video',
+  'document',
+] as const;
 export type MediaTypeFilter = (typeof mediaTypeFilters)[number];
 
 export class MediaFiltersDto {

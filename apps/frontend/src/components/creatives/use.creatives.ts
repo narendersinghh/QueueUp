@@ -88,7 +88,18 @@ export interface CreativeEvent {
   resolvedAt?: string | null;
 }
 
+// the post of a creative on one channel
+export interface CreativePost {
+  id: string;
+  state: 'QUEUE' | 'PUBLISHED' | 'ERROR' | 'DRAFT';
+  publishDate: string;
+  releaseURL?: string | null;
+  channel: CreativeChannel;
+}
+
 export interface CreativeDetail extends CreativeSummary {
+  postDeleted?: boolean;
+  posts?: CreativePost[];
   versions: CreativeVersion[];
   events: CreativeEvent[];
 }
@@ -107,6 +118,8 @@ export interface CreativesFilters {
   customer?: string;
   mine?: boolean;
   search?: string;
+  overdue?: boolean;
+  sort?: string;
 }
 
 const useLoadCreatives = () => {
@@ -126,7 +139,7 @@ const useLoadCreatives = () => {
 // one page of one stage of the board, with the counts of every stage
 export const useCreatives = (
   status: CreativeStatus,
-  { customer, mine, search }: CreativesFilters,
+  { customer, mine, search, overdue, sort }: CreativesFilters,
   page = 0
 ) => {
   const load = useLoadCreatives();
@@ -136,6 +149,8 @@ export const useCreatives = (
     ...(customer ? { customer } : {}),
     ...(mine ? { mine: '1' } : {}),
     ...(search ? { search } : {}),
+    ...(overdue ? { overdue: '1' } : {}),
+    ...(sort ? { sort } : {}),
   });
   return useSWR<{
     creatives: CreativeSummary[];

@@ -98,7 +98,7 @@ const useTeamRoles = () => {
         label: t('graphic_designer', 'Graphic designer'),
         description: t(
           'role_designer_description',
-          'Uploads images and videos for approval, posts nothing.'
+          'Uploads images, videos and PDFs for approval, posts nothing.'
         ),
       },
       CONTENT_CREATOR: {

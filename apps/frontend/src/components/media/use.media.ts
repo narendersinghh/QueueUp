@@ -9,7 +9,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 // the client filter for the files that belong to no client
 export const NO_CLIENT = 'none';
 
-export type MediaTypeFilter = 'image' | 'image-static' | 'video';
+export type MediaTypeFilter = 'image' | 'image-static' | 'video' | 'document';
 
 export interface MediaFilters {
   customer?: string;

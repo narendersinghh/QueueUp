@@ -2,6 +2,7 @@
 
 import React, { FC, ReactNode, useCallback, useState } from 'react';
 import copy from 'copy-to-clipboard';
+import { PdfFrame } from '@gitroom/react/helpers/pdf.frame';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -19,6 +20,7 @@ import {
   ChannelAvatar,
   CreativeIcon,
   fullDate,
+  isPdf,
   isVideo,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
 import {
@@ -151,6 +153,8 @@ export const MediaDetails: FC<{
               )
             }
           />
+        ) : isPdf(media) ? (
+          <PdfFrame url={url} className="h-[65vh] mobile:h-[50vh]" />
         ) : (
           <img
             src={url}

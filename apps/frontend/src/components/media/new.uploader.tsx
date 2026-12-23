@@ -118,7 +118,11 @@ export function useUppyUploader(props: {
               uppy2.log(error.message, 'error');
               uppy2.info(error.message, 'error', 5000);
               toast.show(
-                `File type "${fileType}" is not allowed. Allowed types: ${allowedFileTypes}`,
+                /\.(mov|avi|mkv|webm|m4v)$/i.test(file.name || '')
+                  ? `"${file.name}" can't be used. Export the video as MP4 and upload it again.`
+                  : /\.(heic|heif)$/i.test(file.name || '')
+                  ? `"${file.name}" is an iPhone photo (HEIC). Save it as JPG and upload it again.`
+                  : `File type "${fileType}" is not allowed. Allowed types: ${allowedFileTypes}`,
                 'warning'
               );
               uppy2.removeFile(file.id);
@@ -139,9 +143,11 @@ export function useUppyUploader(props: {
           if (fileIDs.includes(file.id)) {
             const isImage = file.type?.startsWith('image/');
             const isVideo = file.type?.startsWith('video/');
+            const isPdf = file.type === 'application/pdf';
 
             const maxImageSize = 30 * 1024 * 1024; // 30MB
             const maxVideoSize = 1000 * 1024 * 1024; // 1GB
+            const maxPdfSize = 100 * 1024 * 1024; // 100MB
 
             if (isImage && file.size > maxImageSize) {
               const error = new Error(
@@ -151,6 +157,19 @@ export function useUppyUploader(props: {
               uppy2.info(error.message, 'error', 5000);
               toast.show(
                 `Image file is too large. Maximum size allowed is 30MB.`
+              );
+              uppy2.removeFile(file.id); // Remove file from queue
+              return reject(error);
+            }
+
+            if (isPdf && file.size > maxPdfSize) {
+              const error = new Error(
+                `PDF "${file.name}" is too large. Maximum size allowed is 100MB.`
+              );
+              uppy2.log(error.message, 'error');
+              uppy2.info(error.message, 'error', 5000);
+              toast.show(
+                `The PDF is too large. Maximum size allowed is 100MB.`
               );
               uppy2.removeFile(file.id); // Remove file from queue
               return reject(error);
@@ -198,8 +217,9 @@ export function useUppyUploader(props: {
     if (!disableImageCompression && !mediaProcessing) {
       uppy2.use(CompressionWrapper, {
         convertTypes: ['image/jpeg', 'image/png', 'image/webp'],
-        maxWidth: 1000,
-        maxHeight: 1000,
+        // the longest side of a design, networks show up to 2048 pixels
+        maxWidth: 2048,
+        maxHeight: 2048,
         quality: 1,
       });
     }

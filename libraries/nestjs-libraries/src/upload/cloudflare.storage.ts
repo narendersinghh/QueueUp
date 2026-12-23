@@ -33,6 +33,7 @@ const ALLOWED_MIME_TYPES = new Set<string>([
   'audio/mp4',
   'audio/wav',
   'audio/ogg',
+  'application/pdf',
 ]);
 
 class CloudflareStorage implements IUploadProvider {

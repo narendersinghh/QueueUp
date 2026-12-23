@@ -15,7 +15,10 @@ const DAY_LIMIT = JSON.stringify({
 // answers every LinkedIn call and keeps what was sent
 const stubFetch = (
   answer: (url: string) => Response = () =>
-    new Response('{}', { status: 201, headers: { 'x-restli-id': 'urn:li:share:1' } })
+    new Response('{}', {
+      status: 201,
+      headers: { 'x-restli-id': 'urn:li:share:1' },
+    })
 ) => {
   const calls: { url: string; options: any }[] = [];
   vi.stubGlobal(
@@ -132,7 +135,9 @@ describe('LinkedIn posts', () => {
     expect(
       provider.buildPostContent({ mediaIds: ['a', 'b'], alts: ['', 'A dog'] })
     ).toEqual({
-      content: { multiImage: { images: [{ id: 'a' }, { id: 'b', altText: 'A dog' }] } },
+      content: {
+        multiImage: { images: [{ id: 'a' }, { id: 'b', altText: 'A dog' }] },
+      },
     });
     // a post that was already waiting before the update
     expect(provider.buildPostContent({ mediaIds: ['a'] })).toEqual({
@@ -143,8 +148,70 @@ describe('LinkedIn posts', () => {
   it('refuses media next to a poll', async () => {
     const provider = new LinkedinProvider();
     expect(
-      await provider.checkValidity([[{ path: 'a.png' }]], { attachment: 'poll' })
+      await provider.checkValidity([[{ path: 'a.png' }]], {
+        attachment: 'poll',
+      })
     ).toContain('poll');
+  });
+});
+
+describe('LinkedIn PDFs', () => {
+  const pdf = { path: 'https://files.example.com/deck.pdf' };
+  const image = { path: 'https://files.example.com/a.png' };
+
+  it('takes one PDF and nothing next to it', async () => {
+    const provider = new LinkedinProvider();
+    const carousel = { post_as_images_carousel: true };
+    expect(await provider.checkValidity([[pdf]], {})).toBe(true);
+    expect(await provider.checkValidity([[pdf]], carousel)).toBe(true);
+    expect(await provider.checkValidity([[pdf, image]], {})).toContain(
+      'one PDF'
+    );
+    expect(
+      await provider.checkValidity([[pdf]], { attachment: 'poll' })
+    ).toContain('cannot have a poll');
+    expect(await provider.checkValidity([[pdf], [image]], {})).toBe(
+      'Comments can only contain text.'
+    );
+  });
+
+  it('uploads the file untouched and posts it with its title', async () => {
+    const calls = stubFetch((url) =>
+      url.includes('action=initializeUpload')
+        ? Response.json({
+            value: {
+              uploadUrl: 'https://upload.example.com/1',
+              document: 'urn:li:document:1',
+            },
+          })
+        : new Response('{}', {
+            status: 201,
+            headers: { 'x-restli-id': 'urn:li:share:1', etag: '1' },
+          })
+    );
+    const provider = new LinkedinProvider() as any;
+    provider.readOrFetch = async () => Buffer.from('%PDF-1.7 pages');
+    const [{ pendingData }] = await provider.postPending(
+      '123',
+      'token',
+      [
+        {
+          id: 'post',
+          message: 'Hello',
+          media: [pdf],
+          settings: { carousel_name: 'Price list' },
+        },
+      ],
+      { inBetweenSteps: false } as any,
+      'personal'
+    );
+    expect(
+      calls.some((p) => p.url.includes('/rest/documents?action=initialize'))
+    ).toBe(true);
+    const upload = calls.find((p) => p.url.includes('upload.example.com'))!;
+    expect(Buffer.from(upload.options.body).toString()).toBe('%PDF-1.7 pages');
+    expect(JSON.stringify(pendingData)).toContain('urn:li:document:1');
+    expect(JSON.stringify(pendingData)).toContain('Price list');
   });
 });
 

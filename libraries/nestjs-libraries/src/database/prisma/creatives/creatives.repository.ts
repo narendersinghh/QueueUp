@@ -41,6 +41,7 @@ const creativeSelect = {
   createdAt: true,
   updatedAt: true,
   postGroup: true,
+  postId: true,
   customerId: true,
   createdById: true,
   assigneeIds: true,
@@ -138,6 +139,8 @@ export class CreativesRepository {
       customer?: string;
       mine?: boolean;
       search?: string;
+      overdue?: boolean;
+      sort?: 'dueDate' | 'publishDate';
     },
     page: number,
     limit: number
@@ -153,6 +156,16 @@ export class CreativesRepository {
                   { createdById: viewer.userId },
                   { assigneeIds: { has: viewer.userId } },
                 ],
+              },
+            ]
+          : []),
+        ...(filters.overdue
+          ? [
+              {
+                dueDate: { lt: new Date() },
+                status: {
+                  notIn: ['APPROVED', 'SCHEDULED'] as CreativeStatus[],
+                },
               },
             ]
           : []),
@@ -177,7 +190,20 @@ export class CreativesRepository {
           ...where,
           ...(filters.status ? { status: filters.status } : {}),
         },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [
+          ...(filters.sort
+            ? [
+                {
+                  [filters.sort]: {
+                    sort: 'asc' as const,
+                    nulls: 'last' as const,
+                  },
+                },
+              ]
+            : []),
+          { updatedAt: 'desc' as const },
+          { id: 'asc' as const },
+        ],
         skip: page * limit,
         take: limit,
         select: creativeSelect,
@@ -415,6 +441,70 @@ export class CreativesRepository {
     });
   }
 
+  // What happened to the post of a creative, one row for each channel. The
+  // posts of several channels share a batch
+  async getPosts(
+    orgId: string,
+    { postId, postGroup }: { postId: string | null; postGroup: string | null }
+  ) {
+    const post =
+      postId &&
+      (await this._post.model.post.findFirst({
+        where: {
+          id: postId,
+          organizationId: orgId,
+        },
+        select: {
+          batchId: true,
+        },
+      }));
+
+    return this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        parentPostId: null,
+        deletedAt: null,
+        ...(post && post.batchId
+          ? { batchId: post.batchId }
+          : postId
+          ? { id: postId }
+          : { group: postGroup! }),
+      },
+      select: {
+        id: true,
+        state: true,
+        publishDate: true,
+        releaseURL: true,
+        integration: {
+          select: channelSelect,
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+  }
+
+  // still to be made or approved and due in this period
+  getDue(from: Date, to: Date, after: string | undefined, take: number) {
+    return this._creative.model.creative.findMany({
+      where: {
+        deletedAt: null,
+        status: { in: ['REQUESTED', 'IN_REVIEW', 'CHANGES_REQUESTED'] },
+        dueDate: { gte: from, lte: to },
+        ...(after ? { id: { gt: after } } : {}),
+      },
+      orderBy: {
+        id: 'asc',
+      },
+      take,
+      select: {
+        ...creativeSelect,
+        organizationId: true,
+      },
+    });
+  }
+
   // the same row of a content calendar that is uploaded twice
   getSameRequest(
     orgId: string,
@@ -620,7 +710,9 @@ export class CreativesRepository {
         source?.media ??
         []) as unknown as CreativeMedia[];
       if (!content.trim() && !media.length) {
-        throw new BadRequestException('Add a caption, an image or a video');
+        throw new BadRequestException(
+          'Add a caption, an image, a video or a PDF'
+        );
       }
 
       await tx.creativeVersion.create({

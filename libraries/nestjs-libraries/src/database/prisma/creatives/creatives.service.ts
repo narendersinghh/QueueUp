@@ -51,6 +51,10 @@ const NOT_APPROVED: CreativeStatus[] = [
 const NEWER_VERSION =
   'This creative was changed in the meantime, look at the latest version first';
 
+type CreativeMember = Awaited<
+  ReturnType<OrganizationService['getMembers']>
+>[number];
+
 @Injectable()
 export class CreativesService implements OnModuleInit, OnModuleDestroy {
   private storage = UploadFactory.createStorage();
@@ -66,6 +70,9 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     this._retentionTimer = setInterval(() => {
       this.deleteExpiredFiles().catch((err) => {
         console.error('Could not clean up the creative files:', err);
+      });
+      this.remindDue().catch((err) => {
+        console.error('Could not remind of the due creatives:', err);
       });
     }, RETENTION_INTERVAL);
     this._retentionTimer.unref();
@@ -172,6 +179,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         customer: query.customer,
         mine: query.mine === '1' || query.mine === 'true',
         search: query.search,
+        overdue: query.overdue === '1',
+        sort: query.sort,
       },
       page,
       PAGE_SIZE
@@ -203,9 +212,12 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
 
   async getCreative(viewer: CreativeViewer, id: string) {
     const creative = await this.load(viewer, id);
-    const [versions, events] = await Promise.all([
+    const [versions, events, posts] = await Promise.all([
       this._creativesRepository.getVersions(id),
       this._creativesRepository.getEvents(id),
+      creative.status === 'SCHEDULED' && (creative.postId || creative.postGroup)
+        ? this._creativesRepository.getPosts(viewer.orgId, creative)
+        : undefined,
     ]);
     const person = await this.people(viewer, [
       creative.createdById,
@@ -224,6 +236,22 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         ...event,
         createdBy: person(createdById),
       })),
+      ...(posts
+        ? {
+            // unknown for the ones scheduled before the post was kept
+            postDeleted: !!creative.postId && !posts.length,
+            posts: posts
+              .filter(
+                (p) =>
+                  p.integration &&
+                  canAccessCustomer(viewer, p.integration.customerId)
+              )
+              .map(({ integration, ...post }) => ({
+                ...post,
+                channel: this.channel(integration!),
+              })),
+          }
+        : {}),
     };
   }
 
@@ -379,7 +407,9 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     const customerId = body.customerId || null;
     const hasVersion = !!body.content?.trim() || !!body.media?.length;
     if (!hasVersion && viewer.creativeOnly) {
-      throw new BadRequestException('Add a caption, an image or a video');
+      throw new BadRequestException(
+        'Add a caption, an image, a video or a PDF'
+      );
     }
 
     await this.checkClient(viewer, customerId);
@@ -583,6 +613,59 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     return { retentionDays: row.creativeRetentionDays };
   }
 
+  // The people who make it hear about it a day before, the managers once it is
+  // late. Every due date is announced once, a new one starts over
+  async remindDue() {
+    const now = dayjs();
+    let after: string | undefined;
+    while (true) {
+      const creatives = await this._creativesRepository.getDue(
+        now.subtract(2, 'day').toDate(),
+        now.add(1, 'day').toDate(),
+        after,
+        PAGE_SIZE
+      );
+      for (const creative of creatives) {
+        const late = now.isAfter(creative.dueDate);
+        if (!late && creative.status === 'IN_REVIEW') {
+          continue;
+        }
+        const first = await ioRedis.set(
+          `creatives:due:${creative.id}:${+creative.dueDate!}:${
+            late ? 'late' : 'soon'
+          }`,
+          '1',
+          'EX',
+          7 * 24 * 60 * 60,
+          'NX'
+        );
+        if (first !== 'OK') {
+          continue;
+        }
+        const makers = creative.assigneeIds.length
+          ? creative.assigneeIds
+          : [creative.createdById];
+        await this.notifyMembers(
+          creative.organizationId,
+          { id: creative.id, client: creative.customer },
+          (p) => (late ? !isCreativeOnly(p) : makers.includes(p.user.id)),
+          late ? 'A creative is late' : 'A creative is due soon',
+          `"${creative.title}"${
+            creative.customer ? ` (${creative.customer.name})` : ''
+          } ${
+            late
+              ? 'is past its due date and not approved yet'
+              : 'is due within a day'
+          }`
+        ).catch(() => {});
+      }
+      if (creatives.length < PAGE_SIZE) {
+        return;
+      }
+      after = creatives[creatives.length - 1].id;
+    }
+  }
+
   // Hourly, on one instance only (redis lock): delete the images and videos of
   // the creatives nobody touched for as long as the organization keeps them
   async deleteExpiredFiles() {
@@ -748,7 +831,9 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       ? await this.checkMedia(viewer, body.media)
       : undefined;
     if (content === undefined && !media) {
-      throw new BadRequestException('Add a caption, an image or a video');
+      throw new BadRequestException(
+        'Add a caption, an image, a video or a PDF'
+      );
     }
 
     return this.submit(viewer, creative, {
@@ -867,7 +952,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       x?: number | null;
       y?: number | null;
     },
-    data: { postGroup?: string } = {}
+    data: { postGroup?: string; postId?: string } = {}
   ) {
     const changed = await this._creativesRepository.changeStatus(
       viewer.orgId,
@@ -994,7 +1079,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       { version, statuses: ['APPROVED'] },
       'SCHEDULED',
       { type: 'SCHEDULED' },
-      { postGroup: post.group }
+      { postGroup: post.group, postId }
     );
   }
 
@@ -1099,16 +1184,35 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       ...creative.assignees.map((p) => p.id),
     ];
 
-    await this._notificationService.notifyUsers(
+    await this.notifyMembers(
       viewer.orgId,
+      creative,
+      (p) =>
+        p.user.id !== viewer.userId &&
+        (Array.isArray(to)
+          ? to.includes(p.user.id)
+          : (to !== 'team' && !isCreativeOnly(p)) ||
+            (to !== 'managers' && team.includes(p.user.id))),
+      subject,
+      `${actor} ${action} "${creative.title}"${
+        creative.client ? ` (${creative.client.name})` : ''
+      }${message ? `: ${message}` : ''}`,
       members
-        .filter((p) => p.user.id !== viewer.userId)
-        .filter((p) =>
-          Array.isArray(to)
-            ? to.includes(p.user.id)
-            : (to !== 'team' && !isCreativeOnly(p)) ||
-              (to !== 'managers' && team.includes(p.user.id))
-        )
+    );
+  }
+
+  private async notifyMembers(
+    orgId: string,
+    creative: { id: string; client: { id: string } | null },
+    to: (member: CreativeMember) => boolean,
+    subject: string,
+    message: string,
+    members?: CreativeMember[]
+  ) {
+    await this._notificationService.notifyUsers(
+      orgId,
+      (members || (await this._organizationService.getMembers(orgId)))
+        .filter(to)
         // someone who no longer works for the client doesn't hear about it
         .filter((p) =>
           canAccessCustomer(
@@ -1118,9 +1222,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         )
         .map((p) => p.user),
       subject,
-      `${actor} ${action} "${creative.title}"${
-        creative.client ? ` (${creative.client.name})` : ''
-      }${message ? `: ${message}` : ''}`,
+      message,
       `${process.env.FRONTEND_URL}/creatives?creative=${creative.id}`
     );
   }

@@ -338,7 +338,7 @@ export const API_GROUPS: {
         title: 'Upload a file',
         method: 'POST',
         path: '/upload',
-        text: 'Images up to 10 MB (JPG, PNG, GIF, WebP, AVIF, BMP, TIFF) and MP4 videos up to 1 GB. A server in front of QueueUp can have a lower limit. In a post use JPG, PNG, GIF, WebP or MP4.',
+        text: 'Images up to 10 MB (JPG, PNG, GIF, WebP, AVIF, BMP, TIFF) and MP4 videos up to 1 GB, PDFs up to 100 MB. A server in front of QueueUp can have a lower limit. In a post use JPG, PNG, GIF, WebP or MP4, or one PDF on LinkedIn.',
         body: [
           { name: 'file', required: true, text: 'The file, sent as a form' },
           {
@@ -354,7 +354,7 @@ export const API_GROUPS: {
         title: 'Upload from an address',
         method: 'POST',
         path: '/upload-from-url',
-        text: 'The same limits. The address must be public, start with https:// and end with .png, .jpg, .jpeg, .gif, .webp or .mp4.',
+        text: 'The same limits. The address must be public, start with https:// and end with .png, .jpg, .jpeg, .gif, .webp, .mp4 or .pdf.',
         body: [
           { name: 'url', required: true, text: 'Address of the file' },
           { name: 'adjust', text: 'true or false, see above' },

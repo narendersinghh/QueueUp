@@ -1025,6 +1025,8 @@ model Creative {
   approvedById   String?
   approvedAt     DateTime?
   postGroup      String?
+  // the post it was scheduled as, its group changes with every edit
+  postId         String?
   // every file that was submitted, also in versions that are not kept anymore
   mediaIds       String[]          @default([])
   filesRemovedAt DateTime?

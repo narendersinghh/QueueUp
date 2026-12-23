@@ -1,5 +1,6 @@
 import { FC } from 'react';
 import { clsx } from 'clsx';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 export const VideoOrImage: FC<{
   src: string;
@@ -19,6 +20,9 @@ export const VideoOrImage: FC<{
         loop={true}
       />
     );
+  }
+  if (hasExtension(src, 'pdf')) {
+    return <PdfTile className="aspect-[4/3]" />;
   }
   return (
     <img

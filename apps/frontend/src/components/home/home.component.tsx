@@ -373,18 +373,20 @@ const PostRow: FC<{ post: HomePost; channels: Integrations[] }> = ({
           </span>
         </span>
       </span>
-      {!!post.thumbnail && !hasExtension(post.thumbnail, 'mp4') && (
-        <img
-          src={post.thumbnail}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-          className="w-[40px] h-[40px] shrink-0 rounded-[8px] object-cover bg-newBgLineColor"
-        />
-      )}
+      {!!post.thumbnail &&
+        !hasExtension(post.thumbnail, 'mp4') &&
+        !hasExtension(post.thumbnail, 'pdf') && (
+          <img
+            src={post.thumbnail}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="w-[40px] h-[40px] shrink-0 rounded-[8px] object-cover bg-newBgLineColor"
+          />
+        )}
     </Link>
   );
 };

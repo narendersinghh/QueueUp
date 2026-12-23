@@ -1542,7 +1542,9 @@ const CalendarItem: FC<{
               <div className="flex-1 min-w-0 text-[12px] leading-[16px] text-newTextColor break-words line-clamp-2">
                 {text}
               </div>
-              {!!post.thumbnail && !hasExtension(post.thumbnail, 'mp4') && (
+              {!!post.thumbnail &&
+                !hasExtension(post.thumbnail, 'mp4') &&
+                !hasExtension(post.thumbnail, 'pdf') && (
                 <img
                   src={post.thumbnail}
                   alt=""

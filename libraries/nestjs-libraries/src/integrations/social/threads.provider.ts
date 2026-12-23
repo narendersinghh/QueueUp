@@ -290,7 +290,7 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   private async createSingleMediaContent(
     userId: string,
     accessToken: string,
-    media: { path: string },
+    media: { path: string; alt?: string },
     message: string,
     isCarouselItem = false,
     replyToId?: string,
@@ -302,6 +302,9 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     const mediaParams = new URLSearchParams({
       ...(mediaType === 'video_url' ? { video_url: media.path } : {}),
       ...(mediaType === 'image_url' ? { image_url: media.path } : {}),
+      ...(media.alt?.trim()
+        ? { alt_text: media.alt.trim().slice(0, 1000) }
+        : {}),
       ...(isCarouselItem ? { is_carousel_item: 'true' } : {}),
       ...(replyToId ? { reply_to_id: replyToId } : {}),
       // is_made_with_ai is rejected on carousel items, it goes on the carousel
@@ -327,7 +330,7 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   private async createCarouselContent(
     userId: string,
     accessToken: string,
-    media: { path: string }[],
+    media: { path: string; alt?: string }[],
     message: string,
     replyToId?: string,
     madeWithAi = false

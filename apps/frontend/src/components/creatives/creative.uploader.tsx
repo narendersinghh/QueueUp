@@ -4,6 +4,7 @@ import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useDropzone } from 'react-dropzone';
 import { ReactSortable } from 'react-sortablejs';
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
 import { CreativeMedia } from '@gitroom/frontend/components/creatives/use.creatives';
@@ -34,7 +35,7 @@ export const CreativeUploader: FC<{
   latest.current = { value, onChange, onUploading };
 
   const uppy = useUppyUploader({
-    allowedFileTypes: 'image/*,video/mp4',
+    allowedFileTypes: 'image/*,video/mp4,application/pdf',
     onUploadSuccess: (files) => {
       latest.current.onChange([
         ...latest.current.value,
@@ -105,6 +106,7 @@ export const CreativeUploader: FC<{
     return () => document.removeEventListener('paste', paste);
   }, [add]);
 
+  const { mediaProcessing } = useVariables();
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop: add,
     noClick: true,
@@ -129,7 +131,12 @@ export const CreativeUploader: FC<{
         hasFiles && 'p-[12px]'
       )}
     >
-      <input {...getInputProps()} accept="image/*,video/mp4,video/quicktime" />
+      <input
+        {...getInputProps()}
+        accept={`image/*,video/mp4,${
+          mediaProcessing ? 'video/quicktime,' : ''
+        }application/pdf`}
+      />
       {!hasFiles && (
         <button
           type="button"
@@ -142,13 +149,14 @@ export const CreativeUploader: FC<{
           <span className="text-[14px] font-[600] text-newTextColor">
             {isDragActive
               ? t('drop_to_upload', 'Drop to upload')
-              : t('add_images_or_video', 'Add images or a video')}
+              : t('add_images_video_pdf', 'Add images, a video or a PDF')}
           </span>
           <span className="text-[13px] text-textItemBlur mobile:hidden">
             {t(
               'add_images_or_video_hint',
               'Click to choose, drop files here, or paste'
-            )}
+            )}{' '}
+            {t('pdf_for_linkedin', 'A PDF can be posted on LinkedIn.')}
           </span>
         </button>
       )}

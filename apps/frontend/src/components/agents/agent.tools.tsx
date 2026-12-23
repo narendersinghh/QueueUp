@@ -14,6 +14,7 @@ import clsx from 'clsx';
 import dayjs from 'dayjs';
 import Link from 'next/link';
 import { useCopilotAction } from '@copilotkit/react-core';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
@@ -526,6 +527,8 @@ const MadeMedia: FC<{ media: AgentMedia; title: string }> = ({
             src={media.path}
             className="block w-full max-h-[420px] bg-black"
           />
+        ) : hasExtension(media.path, 'pdf') ? (
+          <PdfTile className="!h-[160px]" />
         ) : (
           <img
             src={media.path}
@@ -642,6 +645,8 @@ const MediaListCard: FC<ToolProps> = (props) => {
                 preload="metadata"
                 className="w-full h-full object-cover"
               />
+            ) : hasExtension(media.path, 'pdf') ? (
+              <PdfTile />
             ) : (
               <img
                 src={media.path}

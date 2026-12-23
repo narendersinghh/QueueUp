@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, useCallback } from 'react';
+import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 import {
   PostComment,
   withProvider,
@@ -65,8 +66,8 @@ const RenderRedditComponent: FC<{
                 className="flex-1 h-full"
                 target="_blank"
               >
-                <img
-                  className="w-full h-full object-cover"
+                <VideoOrImage
+                  autoplay={true}
                   src={showMedia.set(image.path)}
                 />
               </a>

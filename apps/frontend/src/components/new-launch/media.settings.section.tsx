@@ -2,6 +2,7 @@
 
 import { FC, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
@@ -131,6 +132,8 @@ export const MediaSettingsSection: FC = () => {
                   </div>
                   {hasExtension(media.path, 'mp4') ? (
                     <VideoFrame url={mediaDirectory.set(media.path)} />
+                  ) : hasExtension(media.path, 'pdf') ? (
+                    <PdfTile className="rounded-[4px] mobile:rounded-[8px]" />
                   ) : (
                     <img
                       className="w-full h-full object-cover rounded-[4px] mobile:rounded-[8px]"

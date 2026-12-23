@@ -2,6 +2,7 @@
 
 import React, { FC, useState } from 'react';
 import clsx from 'clsx';
+import { PdfFrame } from '@gitroom/react/helpers/pdf.frame';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import {
@@ -11,6 +12,7 @@ import {
 import {
   CreativeIcon,
   fullDate,
+  isPdf,
   isVideo,
   MediaThumb,
   PlayBadge,
@@ -120,6 +122,8 @@ const Side: FC<{
             preload="metadata"
             className="w-full h-full object-contain"
           />
+        ) : isPdf(media) ? (
+          <PdfFrame url={mediaDirectory.set(media.path)} />
         ) : (
           <img
             src={mediaDirectory.set(media.path)}

@@ -30,6 +30,7 @@ import {
 import {
   CreativeDetail,
   CreativeEvent,
+  CreativePost,
   useCreative,
   useCreativeAction,
   useCreativeClients,
@@ -41,10 +42,13 @@ import {
   ClientName,
   CreativeEmpty,
   CreativeIcon,
+  ChannelIcons,
   DueDate,
   PublishDate,
+  fullDate,
   shortDate,
   iconButton,
+  isPdf,
   isVideo,
   PersonAvatar,
   StageBadge,
@@ -99,10 +103,14 @@ const CreativeMenu: FC<{ creative: CreativeDetail; onClose: () => void }> = ({
       run: () => forms.editCreative(creative),
     },
     {
-      label: t('upload_new_version', 'Upload new version'),
+      label: manager
+        ? t('edit_caption_or_files', 'Edit caption or files')
+        : t('upload_new_version', 'Upload new version'),
       icon: 'upload',
       // the other stages have it as a button
-      hide: creative.status !== 'APPROVED',
+      hide:
+        creative.status !== 'APPROVED' &&
+        !(manager && creative.status === 'IN_REVIEW'),
       run: () => forms.newVersion(creative, () => {}),
     },
     {
@@ -208,6 +216,41 @@ const CreativeMenu: FC<{ creative: CreativeDetail; onClose: () => void }> = ({
   );
 };
 
+// where and when it goes out, with a link once it is live
+const PostResults: FC<{ posts: CreativePost[] }> = ({ posts }) => {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap gap-x-[16px] gap-y-[6px] mt-[6px] text-[13px] text-textItemBlur">
+      {posts.map((post) => (
+        <span key={post.id} className="inline-flex items-center gap-[6px]">
+          <ChannelIcons channels={[post.channel]} max={1} />
+          <span className="text-newTextColor">{post.channel.name}</span>
+          {post.state === 'PUBLISHED' && post.releaseURL?.startsWith('http') ? (
+            <a
+              href={post.releaseURL.split(',')[0]}
+              target="_blank"
+              rel="noreferrer"
+              className="font-[600] text-textItemFocused hover:underline"
+            >
+              {t('view_live_post', 'View post')}
+            </a>
+          ) : post.state === 'PUBLISHED' ? (
+            t('step_posted', 'Posted')
+          ) : post.state === 'ERROR' ? (
+            <span className="font-[600] text-red-600 dark:text-red-400">
+              {t('failed', 'Failed')}
+            </span>
+          ) : post.state === 'DRAFT' ? (
+            t('draft', 'Draft')
+          ) : (
+            fullDate(post.publishDate)
+          )}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 // What has to happen now, and the buttons that do it
 const NextStep: FC<{
   creative: CreativeDetail;
@@ -221,6 +264,7 @@ const NextStep: FC<{
   const forms = useCreativeForms();
   const [approving, setApproving] = useState(false);
   const manager = !user?.creativeOnly;
+  const posts = creative.posts || [];
   const maker = creative.assignees.length
     ? creative.assignees.map((p) => p.name).join(', ')
     : creative.createdBy.name;
@@ -288,6 +332,11 @@ const NextStep: FC<{
                 'step_does_it_look_right_video_hint',
                 'Watch it, then approve it or say what should change.'
               )
+            : isPdf(creative.media[0])
+            ? t(
+                'step_does_it_look_right_pdf_hint',
+                'Read it, then approve it or say what should change, with the page number.'
+              )
             : t(
                 'step_does_it_look_right_hint',
                 'Click a spot on the image to leave a note there.'
@@ -345,8 +394,23 @@ const NextStep: FC<{
           ),
         },
     SCHEDULED: {
-      title: t('step_scheduled', 'On the calendar'),
-      hint: manager
+      title: creative.postDeleted
+        ? t('step_post_deleted', 'The post was deleted')
+        : posts.length && posts.every((p) => p.state === 'PUBLISHED')
+        ? t('step_posted', 'Posted')
+        : posts.some((p) => p.state === 'ERROR')
+        ? t('step_post_failed', 'Could not be posted everywhere')
+        : t('step_scheduled', 'On the calendar'),
+      hint: creative.postDeleted
+        ? manager
+          ? t(
+              'step_post_deleted_hint',
+              'Open the creative again below to schedule it once more.'
+            )
+          : undefined
+        : posts.length
+        ? undefined
+        : manager
         ? undefined
         : t('step_scheduled_hint', 'There is nothing left to do.'),
       buttons: manager && (
@@ -380,6 +444,7 @@ const NextStep: FC<{
             {step.hint}
           </div>
         )}
+        {!!posts.length && <PostResults posts={posts} />}
       </div>
       {!!step.buttons && (
         <div className="flex shrink-0 gap-[8px] mobile:[&>*]:flex-1 mobile:[&>*]:px-[8px]">

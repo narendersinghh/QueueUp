@@ -1,5 +1,6 @@
 'use client';
 
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import {
   PostComment,
   withProvider,
@@ -136,23 +137,30 @@ const Audience = () => {
 const LinkedInSettings = () => {
   const t = useT();
   const { watch, register } = useSettings();
-  const { integration } = useIntegration();
+  const { integration, value } = useIntegration();
+  const hasPdf = !!value?.[0]?.image?.some((p) => hasExtension(p?.path, 'pdf'));
   const isCarousel = watch('post_as_images_carousel');
   const attachment = watch('attachment');
 
   return (
     <div className="mb-[20px]">
-      <Checkbox
-        variant="hollow"
-        label={t('post_as_images_carousel', 'Post as images carousel')}
-        {...register('post_as_images_carousel', {
-          value: false,
-        })}
-      />
-      {isCarousel && (
+      {!hasPdf && (
+        <Checkbox
+          variant="hollow"
+          label={t('post_as_images_carousel', 'Post as images carousel')}
+          {...register('post_as_images_carousel', {
+            value: false,
+          })}
+        />
+      )}
+      {(isCarousel || hasPdf) && (
         <div className="mt-[10px]">
           <Input
-            label={t('carousel_name', 'Carousel slide name')}
+            label={
+              hasPdf
+                ? t('pdf_title', 'Title of the PDF, shown on LinkedIn')
+                : t('carousel_name', 'Carousel slide name')
+            }
             placeholder="slides"
             {...register('carousel_name')}
           />

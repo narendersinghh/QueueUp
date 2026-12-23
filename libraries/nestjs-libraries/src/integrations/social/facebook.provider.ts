@@ -180,6 +180,13 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       if (!firstPost?.length) {
         return 'Story should have at least one media';
       }
+      return true;
+    }
+    if (
+      (firstPost?.length ?? 0) > 1 &&
+      firstPost.some((p) => hasExtension(p?.path, 'mp4'))
+    ) {
+      return 'A Facebook post can have one video, or images, but not both.';
     }
     return true;
   }
@@ -992,6 +999,9 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
                     body: JSON.stringify({
                       url: media.path,
                       published: false,
+                      ...(media.alt?.trim()
+                        ? { alt_text_custom: media.alt.trim() }
+                        : {}),
                     }),
                   },
                   'upload images slides'

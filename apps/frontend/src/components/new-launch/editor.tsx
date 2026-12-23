@@ -683,7 +683,7 @@ export const Editor: FC<{
 
       appendImages(result);
     },
-    allowedFileTypes: 'image/*,video/mp4',
+    allowedFileTypes: 'image/*,video/mp4,application/pdf',
     onStart: () => {},
     onEnd: () => setLoading(false),
   });

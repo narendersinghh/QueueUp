@@ -90,10 +90,11 @@ export const MediaFilterBar: FC<{
 
   const client = clients?.find((p) => p.id === customer);
   const channel = integrations.find((p) => p.id === integration);
-  const types: { value?: 'image' | 'video'; label: string }[] = [
+  const types: { value?: 'image' | 'video' | 'document'; label: string }[] = [
     { label: t('all', 'All') },
     { value: 'image', label: t('images', 'Images') },
     { value: 'video', label: t('videos', 'Videos') },
+    { value: 'document', label: t('pdfs', 'PDFs') },
   ];
   const chosen = [customer, integration, !fixedType && type].filter(
     (p) => p

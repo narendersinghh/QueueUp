@@ -40,7 +40,7 @@ const FirstCreative: FC<{
       title: t('creatives_step_submit', 'Submit'),
       description: t(
         'creatives_step_submit_hint',
-        'A designer or content creator uploads an image or a video for a client.'
+        'A designer or content creator uploads an image, a video or a PDF for a client.'
       ),
     },
     {
@@ -136,13 +136,15 @@ export const CreativesComponent: FC = () => {
   const clientsTab = params.get('tab') === 'clients';
   const [customer, setCustomer] = useState('');
   const [mine, setMine] = useState(false);
+  const [overdue, setOverdue] = useState(false);
+  const [sort, setSort] = useState('');
   const [search, setSearch] = useState('');
   const [debounced] = useDebouncedValue(search.trim(), 300);
   const filters = useMemo(
-    () => ({ customer, mine, search: debounced }),
-    [customer, mine, debounced]
+    () => ({ customer, mine, overdue, sort, search: debounced }),
+    [customer, mine, overdue, sort, debounced]
   );
-  const filtered = !!(customer || mine || debounced);
+  const filtered = !!(customer || mine || overdue || debounced);
 
   const { data: clients } = useCreativeClients();
   // the counts of every stage come with any of them
@@ -286,21 +288,47 @@ export const CreativesComponent: FC = () => {
                 </Select>
               </div>
             )}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={mine}
-              onClick={() => setMine(!mine)}
-              className={clsx(
-                'h-[36px] px-[14px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
-                mine
-                  ? 'border-transparent bg-boxFocused text-textItemFocused'
-                  : 'border-newBorder bg-newBgColorInner text-newTextColor hover:bg-boxHover'
-              )}
-            >
-              {mine && <CreativeIcon name="check" size={15} />}
-              {t('only_mine', 'Only mine')}
-            </button>
+            {[
+              { label: t('only_mine', 'Only mine'), on: mine, set: setMine },
+              { label: t('overdue', 'Overdue'), on: overdue, set: setOverdue },
+            ].map(({ label, on, set }) => (
+              <button
+                key={label}
+                type="button"
+                role="switch"
+                aria-checked={on}
+                onClick={() => set(!on)}
+                className={clsx(
+                  'h-[36px] px-[14px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
+                  on
+                    ? 'border-transparent bg-boxFocused text-textItemFocused'
+                    : 'border-newBorder bg-newBgColorInner text-newTextColor hover:bg-boxHover'
+                )}
+              >
+                {on && <CreativeIcon name="check" size={15} />}
+                {label}
+              </button>
+            ))}
+            <div className="w-[190px] ms-auto mobile:w-full mobile:ms-0">
+              <Select
+                name="sort"
+                label=""
+                disableForm={true}
+                hideErrors={true}
+                className="!h-[36px] w-full"
+                aria-label={t('order', 'Order')}
+                value={sort}
+                onChange={(e: any) => setSort(e.target.value)}
+              >
+                <option value="">
+                  {t('last_changed_first', 'Last changed first')}
+                </option>
+                <option value="dueDate">{t('due_first', 'Due first')}</option>
+                <option value="publishDate">
+                  {t('posted_first', 'Posting date first')}
+                </option>
+              </Select>
+            </div>
           </div>
 
           {phone ? (

@@ -2,6 +2,7 @@
 
 import React, { FC, ReactNode, useState } from 'react';
 import clsx from 'clsx';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
@@ -278,6 +279,9 @@ export const ChannelAvatar: FC<{ channel: CreativeChannel; size?: number }> = ({
 export const isVideo = (media?: { path: string }) =>
   hasExtension(media?.path, 'mp4');
 
+export const isPdf = (media?: { path: string }) =>
+  hasExtension(media?.path, 'pdf');
+
 // a small still of an image or a video, fills its box
 export const MediaThumb: FC<{
   media?: CreativeMedia;
@@ -301,6 +305,9 @@ export const MediaThumb: FC<{
         <CreativeIcon name="text" size={20} />
       </span>
     );
+  }
+  if (isPdf(media) && !media.thumbnail) {
+    return <PdfTile className={className} />;
   }
   if (isVideo(media) && !media.thumbnail) {
     return (

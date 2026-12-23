@@ -67,13 +67,15 @@ const FormActions: FC<{
   close: () => void;
   loading: boolean;
   disabled?: boolean;
-}> = ({ label, onSubmit, close, loading, disabled }) => {
+  children?: ReactNode;
+}> = ({ label, onSubmit, close, loading, disabled, children }) => {
   const t = useT();
   return (
     <div className="flex justify-end gap-[8px] pt-[4px] mobile:flex-col-reverse">
       <Button secondary={true} onClick={close}>
         {t('cancel', 'Cancel')}
       </Button>
+      {children}
       <Button onClick={onSubmit} loading={loading} disabled={disabled}>
         {label}
       </Button>
@@ -279,6 +281,7 @@ export const SubmitCreative: FC<{
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [note, setNote] = useState('');
+  const [publishDate, setPublishDate] = useState('');
   const [media, setMedia] = useState<CreativeMedia[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -289,7 +292,7 @@ export const SubmitCreative: FC<{
       : clients.channels.length && !clients.channelIds.length
       ? t('choose_a_channel_first', 'Choose where it will be posted')
       : !media.length && !content.trim()
-      ? t('add_file_or_caption', 'Add an image, a video or a caption')
+      ? t('add_file_or_caption', 'Add an image, a video, a PDF or a caption')
       : '';
     if (missing) {
       toaster.show(missing, 'warning');
@@ -307,6 +310,9 @@ export const SubmitCreative: FC<{
       channelIds: clients.channelIds,
       content,
       media,
+      ...(publishDate
+        ? { publishDate: newDayjs(publishDate).toDate().toISOString() }
+        : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     });
     setLoading(false);
@@ -321,6 +327,7 @@ export const SubmitCreative: FC<{
     title,
     content,
     note,
+    publishDate,
     media,
     save,
     toaster,
@@ -332,7 +339,7 @@ export const SubmitCreative: FC<{
   return (
     <div className="flex flex-col gap-[18px] whitespace-normal">
       <ClientField clients={clients} />
-      <Field label={t('images_or_video', 'Images or video')}>
+      <Field label={t('files_to_post', 'Images, video or PDF')}>
         <CreativeUploader
           value={media}
           onChange={setMedia}
@@ -378,6 +385,19 @@ export const SubmitCreative: FC<{
               'note_for_reviewer_placeholder',
               'Anything they should know'
             )}
+          />
+        </Field>
+        <Field label={t('post_on', 'Post on')} optional={true}>
+          <Input
+            type="datetime-local"
+            name="publishDate"
+            label=""
+            disableForm={true}
+            removeError={true}
+            aria-label={t('post_on', 'Post on')}
+            className="dark:[color-scheme:dark]"
+            value={publishDate}
+            onChange={(e) => setPublishDate(e.target.value)}
           />
         </Field>
       </div>
@@ -674,6 +694,7 @@ export const NewVersion: FC<{
   const t = useT();
   const save = useCreativeAction();
   const toaster = useToaster();
+  const user = useUser();
   const [started] = useState({
     content: creative.content || '',
     media: creative.media || [],
@@ -693,44 +714,69 @@ export const NewVersion: FC<{
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const submit = useCallback(async () => {
-    if (!media.length && !content.trim()) {
-      toaster.show(
-        t('add_file_or_caption', 'Add an image, a video or a caption'),
-        'warning'
-      );
-      return;
-    }
-    const newContent = content !== started.content;
-    const newMedia = mediaIds(media) !== mediaIds(started.media);
-    if (!newContent && !newMedia) {
-      toaster.show(
-        t('version_nothing_changed', 'Nothing changed yet'),
-        'warning'
-      );
-      return;
-    }
-    setLoading(true);
-    const saved = await save('POST', `/${creative.id}/versions`, {
-      // the server keeps the rest of the current version: a designer and a
-      // writer who work at the same time don't undo each other
-      ...(newContent ? { content } : {}),
-      ...(newMedia ? { media } : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
-    });
-    if (saved) {
-      for (const id of fixed) {
-        await save('POST', `/${creative.id}/comments/${id}/resolve`);
+  // a manager who fixes a typo doesn't have to review it again
+  const submit = useCallback(
+    async (approve?: boolean) => {
+      if (!media.length && !content.trim()) {
+        toaster.show(
+          t('add_file_or_caption', 'Add an image, a video, a PDF or a caption'),
+          'warning'
+        );
+        return;
       }
-    }
-    setLoading(false);
-    if (!saved) {
-      return;
-    }
-    toaster.show(t('creative_submitted', 'Submitted for review'));
-    close();
-    onSaved();
-  }, [creative, content, media, note, fixed, save, toaster, close, onSaved, t]);
+      const newContent = content !== started.content;
+      const newMedia = mediaIds(media) !== mediaIds(started.media);
+      if (!newContent && !newMedia) {
+        toaster.show(
+          t('version_nothing_changed', 'Nothing changed yet'),
+          'warning'
+        );
+        return;
+      }
+      setLoading(true);
+      const saved = await save<CreativeDetail>(
+        'POST',
+        `/${creative.id}/versions`,
+        {
+          // the server keeps the rest of the current version: a designer and a
+          // writer who work at the same time don't undo each other
+          ...(newContent ? { content } : {}),
+          ...(newMedia ? { media } : {}),
+          ...(note.trim() ? { note: note.trim() } : {}),
+        }
+      );
+      if (saved) {
+        for (const id of fixed) {
+          await save('POST', `/${creative.id}/comments/${id}/resolve`);
+        }
+      }
+      const approved =
+        saved &&
+        approve &&
+        // someone else sent a version in the meantime, that needs a look first
+        saved.version === creative.version + 1 &&
+        (await save('POST', `/${creative.id}/approve`, {
+          version: saved.version,
+        }));
+      setLoading(false);
+      if (!saved) {
+        return;
+      }
+      toaster.show(
+        approved
+          ? t('creative_approved', 'Approved. You can schedule it now')
+          : saved.version > creative.version + 1
+          ? t(
+              'creative_changed_meanwhile',
+              'Saved, but someone else changed it too. Look at it before you approve'
+            )
+          : t('creative_submitted', 'Submitted for review')
+      );
+      close();
+      onSaved();
+    },
+    [creative, content, media, note, fixed, save, toaster, close, onSaved, t]
+  );
 
   return (
     <div className="flex flex-col gap-[18px] whitespace-normal">
@@ -762,7 +808,7 @@ export const NewVersion: FC<{
         </div>
       )}
       <Field
-        label={t('images_or_video', 'Images or video')}
+        label={t('files_to_post', 'Images, video or PDF')}
         hint={
           !!creative.media.length &&
           t(
@@ -814,11 +860,21 @@ export const NewVersion: FC<{
             ? t('uploading', 'Uploading...')
             : t('submit_for_review', 'Submit for review')
         }
-        onSubmit={submit}
+        onSubmit={() => submit()}
         close={close}
         loading={loading}
         disabled={uploading}
-      />
+      >
+        {!user?.creativeOnly && (
+          <Button
+            secondary={true}
+            onClick={() => submit(true)}
+            disabled={uploading || loading}
+          >
+            {t('save_and_approve', 'Save and approve')}
+          </Button>
+        )}
+      </FormActions>
     </div>
   );
 };

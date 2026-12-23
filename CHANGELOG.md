@@ -4,6 +4,13 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **PDFs:** upload one in Creatives, the post editor, Media or the Agent, review it page by page and post it on LinkedIn as a document, with its own title. The other platforms refuse a PDF with a clear message before anything is scheduled. **Servers that use their own nginx configuration for `/uploads/`** need the new `.pdf` block of `var/docker/nginx.conf` to show PDFs inside the app.
+- **Creatives show what happened to the post:** posted (with the link), scheduled, failed or deleted, per channel.
+- **Creatives:** designers and content creators can suggest a posting date, managers can fix a caption and approve it in one step (*Save and approve*), the board can be sorted by due or posting date and filtered to what is overdue, and people are reminded a day before a due date and managers once it has passed.
+- **Sharper images:** designs are kept up to 2048 pixels (it was 1000), and X gets JPEG instead of a 256-colour GIF.
+- **Alt text** is sent to Facebook, Threads and X too.
+- **Facebook:** a post with a video next to other files is refused with the reason, files were dropped without a word before.
+- **Uploads:** a MOV video or an iPhone HEIC photo is refused with what to do instead.
 - **Simpler AI setup:** one form in three steps (choose a service, get a key, check), with links to where the key is made and paid. One key covers texts and images with OpenAI, OpenRouter, Gemini and now Grok too (when Grok writes your texts, it now makes the images as well, unless another service is chosen for them). When the service only writes, a second one can be added just for images, also from the Agent or the *AI Image* button at the moment an image is asked for. *Make a test image* shows that it really works.
 - **Fixed: OpenAI images.** OpenAI retired the image model that was used on December 1, 2026. The current one is used, and when a model is retired again the next one is tried.
 - **Clear reasons when an image fails** (account not verified, no billing, no credit). The *AI Image* button of a post showed nothing before.

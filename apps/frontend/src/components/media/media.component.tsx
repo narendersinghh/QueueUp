@@ -11,6 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { Button } from '@gitroom/react/form/button';
 import { uniqBy } from 'lodash';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
@@ -219,6 +220,7 @@ export const ShowMediaBoxModal: FC = () => {
         height: mediaLibrarySize(),
         children: (close) => (
           <MediaBox
+            type="image"
             setMedia={(media) => cCallback(media[0])}
             closeModal={close}
           />
@@ -310,7 +312,7 @@ export const MediaBox: FC<{
         ? 'image/jpeg,image/png'
         : type == 'video'
         ? 'video/mp4'
-        : 'image/*,video/mp4',
+        : 'image/*,video/mp4,application/pdf',
     onUploadSuccess: async (arr: any) => {
       const client = uploadingFor.current;
       const ids = arr.map((p: any) => p?.id).filter((p: any) => p);
@@ -1159,6 +1161,8 @@ export const MultiMediaComponent: FC<{
                       </div>
                       {hasExtension(media?.path, 'mp4') ? (
                         <VideoFrame url={mediaDirectory.set(media?.path)} />
+                      ) : hasExtension(media?.path, 'pdf') ? (
+                        <PdfTile className="rounded-[4px] mobile:rounded-[8px]" />
                       ) : (
                         <img
                           className="w-full h-full object-cover rounded-[4px] mobile:rounded-[8px]"
@@ -1265,7 +1269,8 @@ export const MediaComponent: FC<{
 }> = (props) => {
   const t = useT();
 
-  const { name, type, label, description, onChange, value } = props;
+  // one picture, like a cover
+  const { name, type = 'image', label, description, onChange, value } = props;
   const { getValues } = useSettings();
   const user = useUser();
   useEffect(() => {

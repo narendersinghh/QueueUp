@@ -47,7 +47,10 @@ const SeedanceSettings: FC = () => {
           setValue(
             'images',
             val.target.value
-              .filter((f) => !hasExtension(f.path, 'mp4'))
+              .filter(
+                (f) =>
+                  !hasExtension(f.path, 'mp4') && !hasExtension(f.path, 'pdf')
+              )
               .slice(0, 3)
           )
         }

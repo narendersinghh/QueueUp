@@ -4,6 +4,7 @@ import React, { FC, useCallback, useState } from 'react';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { useCopilotAction } from '@copilotkit/react-core';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -245,6 +246,11 @@ const ManualPostingCard: FC<{
                         src={`${item.path}#t=0.1`}
                         preload="metadata"
                         className="w-[64px] h-[64px] rounded-[8px] object-cover border border-newBorder"
+                      />
+                    ) : hasExtension(item.path, 'pdf') ? (
+                      <PdfTile
+                        key={item.path}
+                        className="!w-[64px] !h-[64px] rounded-[8px]"
                       />
                     ) : (
                       <img

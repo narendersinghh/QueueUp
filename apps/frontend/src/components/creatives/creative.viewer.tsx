@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import clsx from 'clsx';
 import { useElementSize } from '@mantine/hooks';
+import { PdfFrame } from '@gitroom/react/helpers/pdf.frame';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import { isModalOpen } from '@gitroom/frontend/components/layout/new-modal';
@@ -19,6 +20,7 @@ import {
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
   CreativeIcon,
+  isPdf,
   isVideo,
   MediaThumb,
   PlayBadge,
@@ -103,6 +105,7 @@ export const CreativeViewer: FC<{
   const image = useRef<HTMLImageElement>(null);
   const current = media[index];
   const video = isVideo(current);
+  const pdf = isPdf(current);
 
   useEffect(() => {
     setZoom(0);
@@ -190,6 +193,8 @@ export const CreativeViewer: FC<{
               preload="metadata"
               className="w-full h-full object-contain"
             />
+          ) : pdf ? (
+            <PdfFrame url={mediaDirectory.set(current.path)} />
           ) : (
             <div
               className={clsx(
@@ -273,7 +278,7 @@ export const CreativeViewer: FC<{
             </button>
           </>
         )}
-        {!video && (
+        {!video && !pdf && (
           <div className="absolute top-[10px] end-[10px] z-[3] flex items-center rounded-[10px] bg-black/55 text-white text-[12px] font-[600] tabular-nums">
             <button
               type="button"

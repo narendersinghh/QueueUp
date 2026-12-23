@@ -527,6 +527,16 @@ export class PostsService {
     }
   }
 
+  private documentProblem(
+    provider: SocialProvider,
+    media: { path?: string }[][]
+  ) {
+    return !provider?.documents &&
+      media.some((p) => p.some((m) => hasExtension(m?.path, 'pdf')))
+      ? `${provider.name.replace(/\n/g, ' ')} can't post a PDF. Use images for this channel, or remove the channel`
+      : undefined;
+  }
+
   private async testPostInvalid(
     integration: Integration,
     provider: SocialProvider,
@@ -555,11 +565,18 @@ export class PostsService {
 
     let valid: string | true = true;
     try {
-      valid = await provider.checkValidity(
-        [media.map((m) => ({ path: m.path, ...(m.alt ? { alt: m.alt } : {}) }))],
-        provider.testPostSettings || {},
-        additionalSettings
-      );
+      valid =
+        this.documentProblem(provider, [media]) ||
+        (await provider.checkValidity(
+          [
+            media.map((m) => ({
+              path: m.path,
+              ...(m.alt ? { alt: m.alt } : {}),
+            })),
+          ],
+          provider.testPostSettings || {},
+          additionalSettings
+        ));
     } catch (err: any) {
       valid = err?.message || 'Invalid media';
     }
@@ -1846,11 +1863,9 @@ export class PostsService {
         // Provider-specific media validation (the old client `checkValidity`).
         let errors: string | true = true;
         try {
-          errors = await provider.checkValidity(
-            media,
-            settings,
-            additionalSettings
-          );
+          errors =
+            this.documentProblem(provider, media) ||
+            (await provider.checkValidity(media, settings, additionalSettings));
         } catch (err: any) {
           errors = err?.message || 'Invalid media';
         }

@@ -21,6 +21,7 @@ import {
   MessagesProps,
 } from '@copilotkit/react-ui';
 import { CopilotKit, useCopilotChatInternal } from '@copilotkit/react-core';
+import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -471,7 +472,7 @@ const UserMessage: FC<{ content?: unknown }> = ({ content }) => {
       .replace(/\[--integrations--\][\s\S]*?\[--integrations--\]/g, '')
       .replace(/\[--Media--\]([\s\S]*?)\[--Media--\]/g, (match, list) => {
         for (const [, path] of list.matchAll(
-          /(?:Image|Video): (https?:\/\/\S+)/g
+          /(?:Image|Video|PDF): (https?:\/\/\S+)/g
         )) {
           media.push(path);
         }
@@ -493,6 +494,16 @@ const UserMessage: FC<{ content?: unknown }> = ({ content }) => {
                 src={path}
                 className="w-[180px] max-h-[220px] rounded-[12px] bg-black"
               />
+            ) : hasExtension(path, 'pdf') ? (
+              <a
+                key={path}
+                href={path}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-[100px] h-[100px]"
+              >
+                <PdfTile className="rounded-[12px]" />
+              </a>
             ) : (
               <img
                 key={path}

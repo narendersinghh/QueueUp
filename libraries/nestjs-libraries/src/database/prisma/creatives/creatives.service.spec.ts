@@ -91,6 +91,63 @@ describe('Creatives service', () => {
       ]);
   });
 
+  it('shows what happened to the post, only on channels of the client', async () => {
+    const post = (id: string, customerId: string) => ({
+      id,
+      state: 'PUBLISHED',
+      integration: { id, name: id, customerId },
+    });
+    repository.getPosts = vi
+      .fn()
+      .mockResolvedValue([post('a', 'client-a'), post('b', 'client-b')]);
+    expect(await service.getCreative(designer, 'creative')).not.toHaveProperty(
+      'posts'
+    );
+    repository.getCreative.mockResolvedValue(
+      row({ status: 'SCHEDULED', postId: 'post' })
+    );
+    const seen = await service.getCreative(designer, 'creative');
+    expect(seen.posts?.map((p) => p.id)).toEqual(['a']);
+    expect(seen.postDeleted).toBe(false);
+
+    repository.getPosts.mockResolvedValue([]);
+    expect((await service.getCreative(manager, 'creative')).postDeleted).toBe(
+      true
+    );
+    // scheduled before the post was kept, so nobody knows
+    repository.getCreative.mockResolvedValue(
+      row({ status: 'SCHEDULED', postGroup: 'group' })
+    );
+    expect((await service.getCreative(manager, 'creative')).postDeleted).toBe(
+      false
+    );
+  });
+
+  it('reminds the makers before the due date and the managers after it', async () => {
+    const due = (hours: number, status: string) => ({
+      ...row({ status, assigneeIds: ['designer'] }),
+      organizationId: 'org',
+      dueDate: new Date(Date.now() + hours * 3600000),
+    });
+    repository.getDue = vi
+      .fn()
+      .mockResolvedValue([
+        due(5, 'REQUESTED'),
+        due(5, 'IN_REVIEW'),
+        due(-5, 'IN_REVIEW'),
+      ]);
+    await service.remindDue();
+    expect(
+      notification.notifyUsers.mock.calls.map(([, users, subject]) => [
+        subject,
+        users.map((p: any) => p.id),
+      ])
+    ).toEqual([
+      ['A creative is due soon', ['designer']],
+      ['A creative is late', ['manager', 'other-manager']],
+    ]);
+  });
+
   it('answers 409 when a newer version than the one looked at exists', async () => {
     await expect(
       service.approve(manager, 'creative', { version: 2 })

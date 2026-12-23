@@ -85,6 +85,7 @@ export const DeveloperComponent: FC = () => {
       height: mediaLibrarySize(),
       children: (close: () => void) => (
         <MediaBox
+          type="image"
           setMedia={changeMedia}
           closeModal={close}
         />

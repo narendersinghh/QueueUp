@@ -82,6 +82,7 @@ const USABLE_AS_IS = new Set([
   '.png',
   '.webp',
   '.gif',
+  '.pdf',
 ]);
 
 @Injectable()

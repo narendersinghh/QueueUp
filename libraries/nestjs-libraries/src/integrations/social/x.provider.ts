@@ -956,10 +956,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
                   this.uploadVideoInChunks(client, m.path)
                 )
               : {
-                  // Articles reject GIF media, so the tweet pipeline (which
-                  // converts every image to GIF) can't be reused for them -
-                  // article images are uploaded as JPEG with the tweet_image
-                  // category the article references them by.
+                  // Articles reject GIF media, so every image of an article is
+                  // uploaded as JPEG with the tweet_image category the
+                  // article references them by. In a tweet only a GIF stays
+                  // a GIF.
                   mediaId: await this.uploadWithRateLimitRetry(async () =>
                     asArticleImage
                       ? client.v2.uploadMedia(
@@ -974,9 +974,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
                             media_category: 'tweet_image' as any,
                           }
                         )
-                      : client.v2.uploadMedia(
+                      : lookup(m.path) === 'image/gif'
+                      ? client.v2.uploadMedia(
                           await sharp(await this.readOrFetch(m.path), {
-                            animated: lookup(m.path) === 'image/gif',
+                            animated: true,
                           })
                             .resize({
                               width: 1000,
@@ -984,7 +985,22 @@ export class XProvider extends SocialAbstract implements SocialProvider {
                             .gif()
                             .toBuffer(),
                           {
-                            media_type: (lookup(m.path) || '') as any,
+                            media_type: 'image/gif' as any,
+                          }
+                        )
+                      : client.v2.uploadMedia(
+                          await sharp(await this.readOrFetch(m.path))
+                            .resize({
+                              width: 2048,
+                              height: 2048,
+                              fit: 'inside',
+                              withoutEnlargement: true,
+                            })
+                            .flatten({ background: '#ffffff' })
+                            .jpeg({ quality: 90, chromaSubsampling: '4:4:4' })
+                            .toBuffer(),
+                          {
+                            media_type: 'image/jpeg' as any,
                           }
                         )
                   ),
@@ -995,6 +1011,15 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
         if (!uploaded?.mediaId) {
           continue;
+        }
+
+        // a description that is refused never stops the post
+        if (m.alt?.trim() && !hasExtension(m.path, 'mp4')) {
+          await client.v2
+            .createMediaMetadata(uploaded.mediaId, {
+              alt_text: { text: m.alt.trim().slice(0, 1000) },
+            })
+            .catch(() => undefined);
         }
 
         media[p.id] = media[p.id] || [];

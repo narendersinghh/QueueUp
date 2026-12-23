@@ -112,6 +112,7 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   refreshWait = true;
   refreshRepeat = true;
   editor = 'normal' as const;
+  documents = true;
   dto = LinkedinDto;
   maxLength() {
     return 3000;
@@ -122,6 +123,18 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     vals: any
   ): Promise<string | true> {
     const [firstPost, ...restPosts] = posts ?? [];
+
+    if (firstPost?.some((p) => hasExtension(p?.path, 'pdf'))) {
+      if (firstPost.length > 1) {
+        return 'A LinkedIn post can have one PDF and nothing next to it.';
+      }
+      if (['poll', 'link'].includes(vals?.attachment)) {
+        return 'A LinkedIn post with a PDF cannot have a poll or a link card.';
+      }
+      return restPosts?.some((p) => (p?.length ?? 0) > 0)
+        ? 'Comments can only contain text.'
+        : true;
+    }
 
     if (vals?.attachment === 'poll' && firstPost?.length) {
       return 'A LinkedIn poll cannot have images or videos.';
@@ -903,9 +916,10 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   private async prepareMediaBuffer(mediaUrl: string): Promise<Buffer> {
     const isGif = lookup(mediaUrl) === 'image/gif';
 
-    // GIFs pass through untouched (sharp would break animation). Videos never
-    // reach this function - they are streamed by uploadPicture instead.
-    if (isGif) {
+    // GIFs pass through untouched (sharp would break animation), and so do
+    // PDFs. Videos never reach this function - they are streamed by
+    // uploadPicture instead.
+    if (isGif || hasExtension(mediaUrl, 'pdf')) {
       // Buffer.from keeps the return type a real Buffer regardless of what
       // readOrFetch yields - uploadPicture branches on Buffer.isBuffer.
       return Buffer.from(await this.readOrFetch(mediaUrl));
@@ -1187,10 +1201,14 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
   ): Promise<PostResponse[]> {
     let processedPostDetails = postDetails;
     const [firstPost] = postDetails;
-    const isPdf = this.assetBoolean(firstPost.settings?.post_as_images_carousel);
+    // an uploaded PDF is posted as it is
+    const hasPdf = !!firstPost.media?.some((p) => hasExtension(p.path, 'pdf'));
+    const isCarousel =
+      !hasPdf && this.assetBoolean(firstPost.settings?.post_as_images_carousel);
+    const isPdf = hasPdf || isCarousel;
 
     // Check if we should convert images to PDF carousel
-    if (isPdf) {
+    if (isCarousel) {
       processedPostDetails = await this.convertImagesToPdfCarousel(
         postDetails,
         firstPost
