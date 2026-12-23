@@ -15,7 +15,7 @@ type Inputs = {
 export function Forgot() {
   const t = useT();
   const [loading, setLoading] = useState(false);
-  const [state, setState] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const resolver = useMemo(() => {
     return classValidatorResolver(ForgotPasswordDto);
   }, []);
@@ -25,14 +25,23 @@ export function Forgot() {
   const fetchData = useFetch();
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
-    await fetchData('/auth/forgot', {
+    const response = await fetchData('/auth/forgot', {
       method: 'POST',
       body: JSON.stringify({
         ...data,
         provider: 'LOCAL',
       }),
-    });
-    setState(true);
+    }).catch((): null => null);
+    if (response?.ok) {
+      setSentTo(data.email);
+    } else {
+      form.setError('email', {
+        message: t(
+          'could_not_send_email',
+          'Could not send the email. Please try again.'
+        ),
+      });
+    }
     setLoading(false);
   };
   return (
@@ -44,7 +53,7 @@ export function Forgot() {
               {t('forgot_password_1', 'Forgot Password')}
             </h1>
           </div>
-          {!state ? (
+          {!sentTo ? (
             <>
               <div className="flex flex-col gap-[2px] text-newTextColor">
                 <Input
@@ -52,6 +61,8 @@ export function Forgot() {
                   translationKey="label_email"
                   {...form.register('email')}
                   type="email"
+                  autoComplete="username"
+                  aria-label={t('label_email', 'Email')}
                   placeholder={t('email_address', 'Email Address')}
                 />
               </div>
@@ -73,10 +84,12 @@ export function Forgot() {
             </>
           ) : (
             <>
-              <div className="text-start text-[14px] text-textItemBlur">
+              <div role="status"
+                className="text-start text-[14px] leading-[21px] text-textItemBlur [overflow-wrap:anywhere]">
                 {t(
-                  'we_have_send_you_an_email_with_a_link_to_reset_your_password',
-                  'We have send you an email with a link to reset your password.'
+                  'password_reset_sent',
+                  'If {{email}} has an account with a password, an email with a link to change it is on its way. The link works for 20 minutes. Look in the spam folder too.',
+                  { email: sentTo, interpolation: { escapeValue: false } }
                 )}
               </div>
               <p className="mt-[20px] text-[14px] text-textItemBlur">

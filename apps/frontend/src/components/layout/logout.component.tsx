@@ -26,6 +26,9 @@ export const LogoutComponent: FC<{ isIcon?: boolean; asMenuItem?: boolean }> = (
     ) {
       if (!isSecured) {
         setCookie('auth', '', -10);
+        // the next person on this computer starts in their own workspace
+        setCookie('showorg', '', -10);
+        setCookie('impersonate', '', -10);
       } else {
         await fetch('/user/logout', {
           method: 'POST',

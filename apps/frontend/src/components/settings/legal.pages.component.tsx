@@ -42,7 +42,9 @@ export const useLegalPages = () => {
   }, []);
 
   return useSWR<LegalPages>('legal-pages', load, {
+    // a reload would replace what is being typed
     revalidateOnFocus: false,
+    revalidateOnReconnect: false,
   });
 };
 

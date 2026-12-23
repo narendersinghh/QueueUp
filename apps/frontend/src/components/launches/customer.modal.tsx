@@ -3,7 +3,7 @@
 import React, { FC, useCallback, useState } from 'react';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Integration } from '@prisma/client';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
@@ -25,7 +25,7 @@ export const CustomerModal: FC<{
   onClose: () => void;
 }> = (props) => {
   const t = useT();
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const modal = useModals();
   const { onClose, integration } = props;
   const { mutate } = useSWRConfig();
@@ -57,7 +57,7 @@ export const CustomerModal: FC<{
     setSaving(true);
     try {
       const group = selected === NEW_CLIENT ? existing?.id : selected;
-      await fetch(
+      const saved = await request(
         group !== undefined
           ? `/integrations/${integration.id}/group`
           : `/integrations/${integration.id}/customer-name`,
@@ -66,8 +66,12 @@ export const CustomerModal: FC<{
           body: JSON.stringify(
             group !== undefined ? { group } : { name: typed }
           ),
-        }
+        },
+        t('could_not_save', 'It could not be saved, try again')
       );
+      if (!saved) {
+        return;
+      }
       mutate('/customers');
       modal.closeAll();
       onClose();
@@ -80,7 +84,7 @@ export const CustomerModal: FC<{
     <div className="relative w-full">
       <div className="mb-[24px] flex flex-col gap-[6px]">
         <label htmlFor="customer-select" className="text-[14px] text-textColor">
-          {t('select_customer_label', 'Select Customer')}
+          {t('client', 'Client')}
         </label>
         <select
           id="customer-select"

@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback } from 'react';
 
 export const AComponent: FC<{
@@ -37,7 +38,7 @@ export const AComponent: FC<{
     <div
       data-tooltip-id="tooltip"
       data-tooltip-content="Link"
-      onClick={mark}
+      {...clickable(mark, 'Link')}
       className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
     >
       <svg

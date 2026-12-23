@@ -833,7 +833,12 @@ const StartCards: FC<{ text: string; cards: StartCard[] }> = ({
             {text}
           </p>
         </div>
-        <div className="grid grid-cols-3 mobile:grid-cols-2 gap-[12px] mobile:gap-[8px]">
+        <div
+          className={clsx(
+            'grid mobile:grid-cols-2 gap-[12px] mobile:gap-[8px]',
+            cards.length === 4 ? 'grid-cols-2' : 'grid-cols-3'
+          )}
+        >
           {cards.map((card) => (
             <button
               key={card.title}

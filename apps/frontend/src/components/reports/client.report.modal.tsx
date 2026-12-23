@@ -180,6 +180,11 @@ export const ClientReportModal: FC<{
         return;
       }
       downloadReportCsv(report);
+    } catch (err) {
+      toaster.show(
+        t('client_report_failed', 'Could not create the report'),
+        'warning'
+      );
     } finally {
       setDownloading(false);
     }

@@ -10,6 +10,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
 } from 'react';
 import { Button } from '@gitroom/react/form/button';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -64,6 +65,8 @@ const useModalStore = create<State>((set) => ({
     set((state) => ({
       modalManager: state.modalManager.filter((modal) => modal.id !== id),
     })),
+  // without the onClose of the modals: several close before they give their
+  // answer, onClose would answer "cancelled" first
   closeAll: () => set({ modalManager: [] }),
 }));
 
@@ -100,6 +103,58 @@ export const useModals = () => {
   } satisfies ModalManagerInterface;
 };
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+// the keyboard starts in the modal, stays in it, and goes back to where it was
+const useModalFocus = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    // a field of the modal can have the focus already (autoFocus)
+    if (!ref.current?.contains(previous)) {
+      ref.current?.focus({ preventScroll: true });
+    }
+    return () => {
+      previous?.focus?.({ preventScroll: true });
+    };
+  }, []);
+  const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    // not for the popups a modal opens outside of itself
+    if (
+      e.key !== 'Tab' ||
+      e.defaultPrevented ||
+      !e.currentTarget.contains(e.target as Node)
+    ) {
+      return;
+    }
+    const fields = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)
+    ).filter((p) => p.getClientRects().length);
+    const first = fields[0];
+    const last = fields[fields.length - 1];
+    if (!first) {
+      e.preventDefault();
+    } else if (e.shiftKey && (e.target === first || e.target === e.currentTarget)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && e.target === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }, []);
+  return { ref, onKeyDown };
+};
+
+// a field with text in it: Escape leaves the field first, so nothing typed is
+// lost at once
+const isFilledField = (target: EventTarget | null) =>
+  (target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement &&
+      !/^(checkbox|radio|button|submit|range|color|file)$/.test(target.type))) &&
+  !target.readOnly &&
+  !!target.value;
+
 export const Component: FC<{
   closeModal: (id: string) => void;
   zIndex: number;
@@ -107,6 +162,10 @@ export const Component: FC<{
   modal: { id: string } & OpenModalInterface;
 }> = memo(({ isLast, modal, closeModal, zIndex }) => {
   const decision = useDecisionModal();
+  const dialog = useModalFocus();
+  // a click that starts in the modal and ends next to it (selecting the text of
+  // a field) does not close it
+  const pressedOutside = useRef(false);
   const closeModalFunction = useCallback(async () => {
     if (modal.askClose) {
       const open = await decision.open();
@@ -126,19 +185,31 @@ export const Component: FC<{
 
   useHotkeys(
     'Escape',
-    () => {
-      if (isLast) {
-        closeModalFunction();
+    (e) => {
+      if (!isLast || e.isComposing) {
+        return;
       }
+      if (isFilledField(e.target)) {
+        dialog.ref.current?.focus({ preventScroll: true });
+        return;
+      }
+      closeModalFunction();
     },
+    { enableOnFormTags: true },
     [isLast, closeModalFunction]
   );
 
   if (modal.removeLayout) {
     return (
       <div
+        {...dialog}
+        role="dialog"
+        aria-modal={isLast}
+        aria-label={typeof modal.title === 'string' ? modal.title : undefined}
+        tabIndex={-1}
         style={{ zIndex }}
         className={clsx(
+          'outline-none focus-visible:!outline-none',
           !modal.fullScreen
             ? 'pb-[50px] min-w-full min-h-full'
             : 'w-full h-full mobile:block',
@@ -180,7 +251,12 @@ export const Component: FC<{
   return (
     <CurrentModalContext.Provider value={{ id: modal.id }}>
       <div
-        onClick={closeModalFunction}
+        onMouseDown={(e) => {
+          pressedOutside.current = !dialog.ref.current?.contains(
+            e.target as Node
+          );
+        }}
+        onClick={() => pressedOutside.current && closeModalFunction()}
         style={{ zIndex }}
         className={clsx(
           'fixed flex left-0 top-0 min-w-full min-h-full bg-popup transition-all animate-fadeIn overflow-y-auto text-newTextColor',
@@ -207,7 +283,15 @@ export const Component: FC<{
             )}
           >
             <div
+              {...dialog}
+              role="dialog"
+              aria-modal={isLast}
+              aria-label={
+                typeof modal.title === 'string' ? modal.title : undefined
+              }
+              tabIndex={-1}
               className={clsx(
+                'outline-none focus-visible:!outline-none',
                 !modal.removeLayout &&
                   'gap-[20px] p-[24px] mobile:gap-[16px] mobile:p-[16px]',
                 'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[16px] relative mobile:!max-w-full border shadow-[0_24px_48px_-12px_rgba(16,24,40,0.28)]',
@@ -419,6 +503,9 @@ export const DecisionEverywhere: FC = () => {
   const decision = useDecisionModal();
   useEffect(() => {
     decisionModalEmitter.on('open', decision.open);
+    return () => {
+      decisionModalEmitter.off('open', decision.open);
+    };
   }, []);
   return null;
 };
@@ -440,7 +527,8 @@ export const useDecisionModal = () => {
           title,
           askClose: false,
           destructive,
-          onClose: () => res(false),
+          // Escape or a click next to it is a no
+          onClose: () => (newRes ? newRes(false) : res(false)),
           children: (
             <DecisionModal
               onlyApprove={onlyApprove}

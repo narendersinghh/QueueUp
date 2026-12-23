@@ -4,7 +4,10 @@ import { FC, useCallback, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useDecisionModal, useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  useDecisionModal,
+  useModals,
+} from '@gitroom/frontend/components/layout/new-modal';
 import {
   MediaBox,
   mediaLibrarySize,
@@ -16,6 +19,7 @@ import {
   CopyButton,
   DocsLink,
 } from '@gitroom/frontend/components/public-api/copy.code.component';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   dangerButton,
   SettingsRow,
@@ -41,7 +45,7 @@ const useOAuthApp = () => {
 };
 
 export const DeveloperComponent: FC = () => {
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const toaster = useToaster();
   const decision = useDecisionModal();
   const modals = useModals();
@@ -67,13 +71,16 @@ export const DeveloperComponent: FC = () => {
     setEditing(true);
   }, [app]);
 
-  const changeMedia = useCallback((selected: { id: string; path: string }[]) => {
-    const media = Array.isArray(selected) ? selected[0] : selected;
-    if (media) {
-      setPictureId(media.id);
-      setPicturePath(media.path);
-    }
-  }, []);
+  const changeMedia = useCallback(
+    (selected: { id: string; path: string }[]) => {
+      const media = Array.isArray(selected) ? selected[0] : selected;
+      if (media) {
+        setPictureId(media.id);
+        setPicturePath(media.path);
+      }
+    },
+    []
+  );
 
   const openMedia = useCallback(() => {
     modals.openModal({
@@ -84,50 +91,53 @@ export const DeveloperComponent: FC = () => {
       size: mediaLibrarySize(),
       height: mediaLibrarySize(),
       children: (close: () => void) => (
-        <MediaBox
-          type="image"
-          setMedia={changeMedia}
-          closeModal={close}
-        />
+        <MediaBox type="image" setMedia={changeMedia} closeModal={close} />
       ),
     });
   }, [modals, t, changeMedia]);
 
   const createApp = useCallback(async () => {
     if (!name || !redirectUrl) {
-      toaster.show('Name and Redirect URL are required', 'warning');
+      toaster.show(
+        t('name_and_redirect_required', 'Name and Redirect URL are required'),
+        'warning'
+      );
       return;
     }
-    try {
-      const result = await (
-        await fetch('/user/oauth-app', {
-          method: 'POST',
-          body: JSON.stringify({
-            name,
-            description,
-            redirectUrl,
-            pictureId,
-          }),
-        })
-      ).json();
-
-      if (result.clientSecret) {
-        setPlaintextSecret(result.clientSecret);
-        toaster.show(
-          'App created! Copy your client secret now - it will only be shown once.',
-          'success'
-        );
-      }
-      setCreating(false);
-      mutate();
-    } catch {
-      toaster.show('Failed to create app', 'warning');
+    const result = await request(
+      '/user/oauth-app',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          description,
+          redirectUrl,
+          pictureId,
+        }),
+      },
+      'Failed to create app'
+    );
+    if (!result) {
+      return;
     }
+    if (result.clientSecret) {
+      setPlaintextSecret(result.clientSecret);
+      toaster.show(
+        t(
+          'oauth_app_created',
+          'App created! Copy your client secret now - it will only be shown once.'
+        ),
+        'success'
+      );
+    }
+    setCreating(false);
+    mutate();
   }, [name, description, redirectUrl, pictureId]);
 
   const updateApp = useCallback(async () => {
-    try {
-      await fetch('/user/oauth-app', {
+    const saved = await request(
+      '/user/oauth-app',
+      {
         method: 'PUT',
         body: JSON.stringify({
           name,
@@ -135,13 +145,15 @@ export const DeveloperComponent: FC = () => {
           redirectUrl,
           pictureId,
         }),
-      });
-      toaster.show('App updated', 'success');
-      setEditing(false);
-      mutate();
-    } catch {
-      toaster.show('Failed to update app', 'warning');
+      },
+      'Failed to update app'
+    );
+    if (!saved) {
+      return;
     }
+    toaster.show(t('oauth_app_updated', 'App updated'), 'success');
+    setEditing(false);
+    mutate();
   }, [name, description, redirectUrl, pictureId]);
 
   const rotateSecret = useCallback(async () => {
@@ -153,20 +165,18 @@ export const DeveloperComponent: FC = () => {
       cancelLabel: 'Cancel',
     });
     if (!approved) return;
-    try {
-      const result = await (
-        await fetch('/user/oauth-app/rotate-secret', { method: 'POST' })
-      ).json();
-      if (result.clientSecret) {
-        setPlaintextSecret(result.clientSecret);
-        toaster.show(
-          'Secret rotated! Copy your new client secret now.',
-          'success'
-        );
-        mutate();
-      }
-    } catch {
-      toaster.show('Failed to rotate secret', 'warning');
+    const result = await request(
+      '/user/oauth-app/rotate-secret',
+      { method: 'POST' },
+      'Failed to make a new secret'
+    );
+    if (result?.clientSecret) {
+      setPlaintextSecret(result.clientSecret);
+      toaster.show(
+        t('copy_new_secret', 'Copy your new client secret now.'),
+        'success'
+      );
+      mutate();
     }
   }, [decision]);
 
@@ -179,14 +189,17 @@ export const DeveloperComponent: FC = () => {
       cancelLabel: 'Cancel',
     });
     if (!approved) return;
-    try {
-      await fetch('/user/oauth-app', { method: 'DELETE' });
-      toaster.show('OAuth app deleted', 'success');
-      setPlaintextSecret(null);
-      mutate();
-    } catch {
-      toaster.show('Failed to delete app', 'warning');
+    const deleted = await request(
+      '/user/oauth-app',
+      { method: 'DELETE' },
+      'Failed to delete app'
+    );
+    if (!deleted) {
+      return;
     }
+    toaster.show(t('oauth_app_deleted', 'OAuth app deleted'), 'success');
+    setPlaintextSecret(null);
+    mutate();
   }, [decision]);
 
   if (app === undefined) {

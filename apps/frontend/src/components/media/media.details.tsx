@@ -1,7 +1,16 @@
 'use client';
 
-import React, { FC, ReactNode, useCallback, useState } from 'react';
+import React, {
+  FC,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
+import dynamic from 'next/dynamic';
+import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfFrame } from '@gitroom/react/helpers/pdf.frame';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -32,6 +41,12 @@ import {
   useRefreshMedia,
 } from '@gitroom/frontend/components/media/use.media';
 
+// the post editor uses this file too, and is only loaded when it is needed
+const MediaPost = dynamic(
+  () => import('@gitroom/frontend/components/media/media.post'),
+  { ssr: false }
+);
+
 const fileSize = (bytes: number) =>
   bytes >= 1024 * 1024
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -52,11 +67,39 @@ const Field: FC<{ label: string; children: ReactNode }> = ({
 const usageLink =
   'flex items-center gap-[12px] min-h-[40px] px-[8px] -mx-[8px] rounded-[10px] text-[13px] text-newTextColor hover:bg-boxHover';
 
-// One file: how it looks, its client and alt text, and what uses it
+const arrow =
+  'absolute top-1/2 -translate-y-1/2 z-[3] w-[36px] h-[36px] rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary';
+
+// The details of a file, and of the ones next to it on the page
 export const MediaDetails: FC<{
   media: LibraryMedia;
+  list: LibraryMedia[];
+  canPost: boolean;
   onDeleted: (id: string) => void;
-}> = ({ media, onDeleted }) => {
+}> = ({ media, list, ...props }) => {
+  const [current, setCurrent] = useState(media);
+  const index = list.findIndex((p) => p.id === current.id);
+  return (
+    <FileDetails
+      key={current.id}
+      media={current}
+      previous={list[index - 1]}
+      next={list[index + 1]}
+      onGo={setCurrent}
+      {...props}
+    />
+  );
+};
+
+// One file: how it looks, its client and alt text, and what uses it
+const FileDetails: FC<{
+  media: LibraryMedia;
+  previous?: LibraryMedia;
+  next?: LibraryMedia;
+  onGo: (media: LibraryMedia) => void;
+  canPost: boolean;
+  onDeleted: (id: string) => void;
+}> = ({ media, previous, next, onGo, canPost, onDeleted }) => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
@@ -73,6 +116,14 @@ export const MediaDetails: FC<{
   const [saving, setSaving] = useState(false);
   const url = mediaDirectory.set(media.path);
   const customerId = (data ? data.customerId : media.customerId) || '';
+
+  // the list can be older, when it was changed a moment ago
+  useEffect(() => {
+    if (data && alt === savedAlt) {
+      setAlt(data.alt || '');
+      setSavedAlt(data.alt || '');
+    }
+  }, [data]);
 
   const states = {
     QUEUE: t('scheduled', 'Scheduled'),
@@ -107,9 +158,46 @@ export const MediaDetails: FC<{
       return;
     }
     setSavedAlt(alt);
+    mutate();
     toaster.show(t('saved', 'Saved'), 'success');
     refresh();
-  }, [fetch, media.id, alt, toaster, t, refresh]);
+  }, [fetch, media.id, alt, toaster, t, refresh, mutate]);
+
+  // the text that was typed is not lost
+  const go = useCallback(
+    (to?: LibraryMedia) => {
+      if (!to) {
+        return;
+      }
+      if (alt !== savedAlt) {
+        saveAlt();
+      }
+      onGo(to);
+    },
+    [alt, savedAlt, saveAlt, onGo]
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        /^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(target?.tagName) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        go(previous);
+      }
+      if (e.key === 'ArrowRight') {
+        go(next);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [go, previous, next]);
 
   const download = useCallback(() => {
     const link = document.createElement('a');
@@ -139,7 +227,7 @@ export const MediaDetails: FC<{
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-[24px] mobile:grid-cols-1 mobile:gap-[18px] whitespace-normal">
-      <div className="rounded-[12px] bg-newBgLineColor overflow-hidden flex items-center justify-center min-h-[240px] self-start">
+      <div className="relative rounded-[12px] bg-newBgLineColor overflow-hidden flex items-center justify-center min-h-[240px] self-start">
         {isVideo(media) ? (
           <video
             src={url}
@@ -156,16 +244,44 @@ export const MediaDetails: FC<{
         ) : isPdf(media) ? (
           <PdfFrame url={url} className="h-[65vh] mobile:h-[50vh]" />
         ) : (
-          <img
-            src={url}
-            alt={savedAlt}
-            className="max-w-full max-h-[65vh] mobile:max-h-[50vh] object-contain"
-            onLoad={(e) =>
-              setSize(
-                `${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight}`
-              )
-            }
-          />
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            title={t('open_full_size', 'Open in full size')}
+          >
+            <MediaImage
+              src={url}
+              width={640}
+              alt={savedAlt}
+              onLoad={(image) =>
+                // a small version has another size than the file
+                !image.srcset &&
+                setSize(`${image.naturalWidth} × ${image.naturalHeight}`)
+              }
+              className="max-w-full max-h-[65vh] mobile:max-h-[50vh] object-contain"
+            />
+          </a>
+        )}
+        {!!previous && (
+          <button
+            type="button"
+            onClick={() => go(previous)}
+            aria-label={t('previous', 'Previous')}
+            className={clsx(arrow, 'left-[10px]')}
+          >
+            <CreativeIcon name="left" />
+          </button>
+        )}
+        {!!next && (
+          <button
+            type="button"
+            onClick={() => go(next)}
+            aria-label={t('next', 'Next')}
+            className={clsx(arrow, 'right-[10px]')}
+          >
+            <CreativeIcon name="right" />
+          </button>
         )}
       </div>
       <div className="flex flex-col gap-[18px] min-w-0">
@@ -176,7 +292,8 @@ export const MediaDetails: FC<{
           <div className="text-[13px] leading-[19px] text-textItemBlur">
             {[
               fullDate(media.createdAt),
-              size,
+              size ||
+                (!!data?.width && `${data.width} × ${data.height}`),
               data?.fileSize && fileSize(data.fileSize),
             ]
               .filter((p) => p)
@@ -184,6 +301,13 @@ export const MediaDetails: FC<{
           </div>
         </div>
         <div className="flex flex-wrap gap-[8px]">
+          {canPost && (
+            <MediaPost
+              media={[{ ...media, alt: savedAlt }]}
+              className={smallButton}
+              onOpen={() => modals.closeCurrent()}
+            />
+          )}
           <Button
             secondary={true}
             className={smallButton}

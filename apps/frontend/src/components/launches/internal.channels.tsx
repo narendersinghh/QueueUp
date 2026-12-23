@@ -203,7 +203,6 @@ const Plug: FC<{
               integrations={allowedIntegrations}
               selectedIntegrations={localValue}
               singleSelect={false}
-              isMain={true}
               onChange={setLocalValue}
             />
           </div>

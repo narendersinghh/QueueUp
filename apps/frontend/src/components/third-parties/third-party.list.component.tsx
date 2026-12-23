@@ -60,10 +60,10 @@ export const ApiModal: FC<{
         return;
       }
 
-      const { message } = await add.json();
+      const { message } = await add.json().catch(() => ({ message: '' }));
 
       methods.setError('api', {
-        message,
+        message: [message].flat()[0] || 'This key did not work, check it',
       });
 
       setLoading(false);

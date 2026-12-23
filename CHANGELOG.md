@@ -4,6 +4,23 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Media loads fast:** the library, the post editor, Creatives and Analytics show small versions of pictures instead of the full files. They are made from the uploads that are there already; the originals are still what gets published. Only with local storage.
+- **Media:** a PDF is shown large enough to read (with a link where the browser can't show one, such as Android), *Create Post* starts a post from one or more files, and the file details have arrows to the next file and the real size of a picture.
+- **Calendar:** repeating posts are in the list view, once, on their next date. A post has a menu with its actions on phones. Dragging in the month view keeps the time, a failed move says so, and drafts whose date passed stay in the list for 30 days.
+- **Fixed: a new post could repeat** because the post opened before it did, *All clients* could show an empty calendar, deleting a posting time could remove another one, and a post with a tag made in the editor could not be saved.
+- **Post templates** keep their images and delays, and *Duplicate* keeps the channel, its settings and tags.
+- **Connecting a channel:** a refused or cancelled connection no longer says *Channel Connected!*, a failed save shows its reason above the pages so it can be tried again, and it says which pages could not be added.
+- **Post editor:** a post can be written, dated and scheduled with the keyboard only. The previews of Facebook, LinkedIn, Instagram, Pinterest and YouTube show several pictures as the network does, without stock pictures or an invented blue tick. Lists that are empty (Discord, Slack and others) say what to do.
+- **CSV imports** read accents of files saved by Excel on Windows and name the columns they don't know.
+- **Creatives:** the logo, colours and fonts of the client are on the creative, people who don't work for a client are no longer offered for it, the search finds clients, and opening a scheduled creative again warns that its post stays on the calendar.
+- **Auto actions** can be deleted and are described in plain words. **On Bluesky** the likes are checked up to three times during the first day, as on X and LinkedIn; it was once, so more posts can be reposted or replied to than before.
+- **Fixed: repeating posts went out late** on channels with an auto action: the waiting times of the likes checks (6, 12 and 18 hours) were added to each other and to the repeat. Posts scheduled from now on use the new publishing workflow; a repeating post that runs already keeps the old one until it is saved again.
+- **Settings → General:** your name and picture.
+- **Home and Analytics:** *Reconnect* starts the login of that channel right away.
+- **When something fails, the app says so** and keeps what was typed, instead of loading forever or showing a success message. While the server restarts, the app shows that and opens again by itself.
+- **Sign in:** people who are signed out get the sign in page instead of the sign up page and come back to the page they opened, new passwords need 8 characters (existing ones keep working), and an expired reset link offers a new one.
+- **Security:** only a reset link can change a password, not another token of the same person, and a profile picture has to be a file of the own team.
+- **Keyboard and screen readers:** dialogs keep the focus and close with Escape, and labels belong to their fields.
 - **Design with AI:** describe a graphic and the text service (Claude, OpenAI, Gemini and so on) designs it with sharp texts, in the size and with the logo, colours and fonts of the client. Say what should change, then save it or send it for review. In Creatives, next to every upload field, in the post editor and in the Agent. No image service is needed.
 - **The Agent chooses how to make a graphic:** a design, or a picture of the image service. *Graphics* in the message box makes it always use one of them.
 - **Canva:** choose a design from your own Canva account in Creatives, the post editor and Media, as images, PDF or video, or start a new one in the right size and pick it up when it is finished. An instance admin sets it up once in Settings → Integrations, then everyone connects their own account. Canva has to review the app before people other than its maker can count on it.

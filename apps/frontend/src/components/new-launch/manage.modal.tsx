@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import React, {
   FC,
   ReactNode,
@@ -277,17 +278,27 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       return;
     }
 
+    // a new post with nothing in it has nothing to lose
+    const { global } = useLaunchStore.getState();
+    const empty =
+      !existingData.integration &&
+      !selectedIntegrations.length &&
+      global.every(
+        (p) => !p.media?.length && !p.content.replace(/<[^>]*>/g, '').trim()
+      );
+
     if (
-      await deleteDialog(
+      empty ||
+      (await deleteDialog(
         t(
-          'are_you_sure_you_want_to_close_this_modal_all_data_will_be_lost',
-          'Are you sure you want to close this modal? (all data will be lost)'
+          'close_editor_question',
+          'Changes you did not save will be lost.'
         ),
-        t('yes_close_it', 'Yes, close it!'),
-        undefined,
-        undefined,
+        t('close_without_saving', 'Close without saving'),
+        t('close_editor_title', 'Close the post?'),
+        t('keep_editing', 'Keep editing'),
         true
-      )
+      ))
     ) {
       if (customClose) {
         customClose();
@@ -295,9 +306,23 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
       modal.closeAll();
     }
-  }, [activateExitButton, dummy]);
+  }, [activateExitButton, dummy, existingData, selectedIntegrations, customClose, t]);
 
   const deletePost = useCallback(async () => {
+    const deleteGroup = (group: string) =>
+      fetch(`/posts/${group}`, {
+        method: 'DELETE',
+      })
+        .then((response) => response.ok)
+        .catch(() => false);
+    const deleteFailed = () => {
+      setLoading(false);
+      toaster.show(
+        t('post_delete_failed', 'Could not delete the post'),
+        'warning'
+      );
+    };
+
     setLoading(true);
     if (existingData.siblings?.length) {
       const hasPublished = existingPosts.some(
@@ -360,14 +385,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         return;
       }
 
-      await Promise.all(
-        groups.map((group) =>
-          fetch(`/posts/${group}`, {
-            method: 'DELETE',
-          })
-        )
-      );
+      const deleted = await Promise.all(groups.map(deleteGroup));
       mutate();
+      if (deleted.includes(false)) {
+        deleteFailed();
+        return;
+      }
       modal.closeAll();
       return;
     }
@@ -393,15 +416,16 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       setLoading(false);
       return;
     }
-    await fetch(`/posts/${existingData.group}`, {
-      method: 'DELETE',
-    });
+    if (!(await deleteGroup(existingData.group!))) {
+      deleteFailed();
+      return;
+    }
     mutate();
     modal.closeAll();
     return;
   }, [existingData, mutate, modal, integrations, date, channelDates]);
 
-  const schedule = useCallback(
+  const save = useCallback(
     (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
       let republish = false;
       // the channels saved as another type, the rest are saved as `type`
@@ -712,6 +736,27 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         }
       }
 
+      // a draft, a failed or a new post whose date already passed goes out
+      // right away
+      if (
+        type === 'schedule' &&
+        !dummy &&
+        !existingData.siblings?.length &&
+        !republishing.length &&
+        dayjs().isAfter(date.utc()) &&
+        !(await deleteDialog(
+          t(
+            'post_date_passed_post_now_warning',
+            'The date of this post already passed, so it will be posted now.'
+          ),
+          t('post_now', 'Post Now'),
+          t('date_passed_title', 'Post it now?'),
+          t('change_the_date', 'Change the date')
+        ))
+      ) {
+        return;
+      }
+
       setLoading(true);
 
       // Pull the local values to build the payload, but rely on the server
@@ -949,6 +994,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         let savedPost = '';
         if (addEditSets) {
           addEditSets(data);
+          setLoading(false);
         } else {
           // every type of save is its own request, the drafts last, since a
           // draft save skips the checks the others still run
@@ -1025,6 +1071,22 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       dummy,
       shortlinkPreferenceData,
     ]
+  );
+
+  // a lost connection must not leave the editor loading forever
+  const schedule = useCallback(
+    (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
+      try {
+        await save(type)();
+      } catch (err) {
+        toaster.show(
+          t('post_save_failed', 'Could not save the post'),
+          'warning'
+        );
+        setLoading(false);
+      }
+    },
+    [save, t]
   );
 
   const scheduleLabel = dummy
@@ -1115,14 +1177,17 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           disabled={selectedIntegrations.length === 0 || loading || locked}
           loading={loading}
         >
-          <DatePicker
-            onChange={setPickerDate}
-            date={pickerDate}
-            onOpen={() => {
-              setDateDraft(pickerDate);
-              setMobileSheet('date');
-            }}
-          />
+          {/* a template has no date or repeat, each post made from it does */}
+          {!addEditSets && (
+            <DatePicker
+              onChange={setPickerDate}
+              date={pickerDate}
+              onOpen={() => {
+                setDateDraft(pickerDate);
+                setMobileSheet('date');
+              }}
+            />
+          )}
         </MobileTopBar>
         <div className="flex-1 flex mobile:contents">
           <div
@@ -1132,7 +1197,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
           >
             <div className="bg-newBgColor h-[65px] rounded-s-[16px] !rounded-b-[0] mobile:hidden flex items-center gap-[12px] px-[20px] font-heading text-[18px] font-[600]">
-              {existingData?.group
+              {addEditSets
+                ? t('post_template', 'Post template')
+                : existingData?.group
                 ? t('edit_post_title', 'Edit Post')
                 : t('create_post_title', 'Create Post')}
               <CreationMethodBadge
@@ -1196,8 +1263,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     )}
                   </div>
                   <div className="flex flex-1 gap-[6px] mobile:gap-[16px] flex-col">
-                    <div className="flex mobile:items-center mobile:gap-[4px]">
-                      <div className="flex-1 mobile:flex-initial mobile:min-w-0">
+                    <div className="flex gap-[8px] mobile:items-center mobile:gap-[4px]">
+                      <div className="flex-1 mobile:flex-initial min-w-0">
                         {(!existingData.integration ||
                           !!existingData.siblings?.length) && <SelectCurrent />}
                       </div>
@@ -1284,7 +1351,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       />
                     </div>
                     <div
-                      onClick={() => setShowSettings(!showSettings)}
+                      {...clickable(() => setShowSettings(!showSettings))}
+                      aria-expanded={showSettings}
                       className={clsx(
                         'bg-newBgColorInner border border-newBorder rounded-[10px] flex items-center gap-[8px] cursor-pointer h-[44px] px-[12px] transition-colors hover:bg-boxHover mobile:hidden',
                         showSettings ? '!rounded-b-none' : ''
@@ -1336,8 +1404,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           >
             <div className="bg-newBgColor h-[65px] rounded-e-[16px] !rounded-b-[0] mobile:hidden flex items-center px-[20px] font-heading text-[18px] font-[600]">
               <div className="flex-1">{t('post_preview', 'Post Preview')}</div>
-              <div className="cursor-pointer mobile:hidden w-[32px] h-[32px] -me-[6px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors">
-                <CloseIcon onClick={askClose} />
+              <div
+                {...clickable(askClose, t('close', 'Close'))}
+                className="cursor-pointer mobile:hidden w-[32px] h-[32px] -me-[6px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors">
+                <CloseIcon />
               </div>
             </div>
             <div className="flex-1 relative">
@@ -1364,7 +1434,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               />
             )}
 
-            {!dummy && (
+            {!dummy && !addEditSets && (
               <RepeatComponent repeat={repeater} onChange={setRepeater} />
             )}
           </div>
@@ -1381,7 +1451,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 <div>{t('delete_post', 'Delete Post')}</div>
               </button>
             )}
-            <DatePicker onChange={setPickerDate} date={pickerDate} />
+            {!addEditSets && (
+              <DatePicker onChange={setPickerDate} date={pickerDate} />
+            )}
             {!addEditSets && (
               <button
                 disabled={
@@ -1437,10 +1509,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   </div>
                   {!dummy && (
                     <div
-                      onClick={(e) => {
+                      {...clickable((e) => {
                         e.stopPropagation();
                         setShowPostNow(!showPostNow);
-                      }}
+                      }, t('more_options', 'More options'))}
+                      aria-expanded={showPostNow}
                       className="flex justify-center items-center h-[20px] w-[20px] pt-[4px] arrow-change"
                     >
                       <DropdownArrowSmallIcon
@@ -1526,11 +1599,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               label={t('add_tag', 'Add Tag')}
               onClick={() => setMobileSheet('tags')}
             />
-            <BottomSheetRow
-              icon={<RepeatIcon size={24} />}
-              label={t('repeat_post', 'Repeat Post')}
-              onClick={() => setMobileSheet('repeat')}
-            />
+            {!addEditSets && (
+              <BottomSheetRow
+                icon={<RepeatIcon size={24} />}
+                label={t('repeat_post', 'Repeat Post')}
+                onClick={() => setMobileSheet('repeat')}
+              />
+            )}
             {existingData?.integration && (
               <div
                 onClick={deletePost}

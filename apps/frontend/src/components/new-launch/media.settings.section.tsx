@@ -2,6 +2,7 @@
 
 import { FC, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -135,8 +136,9 @@ export const MediaSettingsSection: FC = () => {
                   ) : hasExtension(media.path, 'pdf') ? (
                     <PdfTile className="rounded-[4px] mobile:rounded-[8px]" />
                   ) : (
-                    <img
+                    <MediaImage
                       className="w-full h-full object-cover rounded-[4px] mobile:rounded-[8px]"
+                      width={64}
                       src={mediaDirectory.set(media.path)}
                     />
                   )}

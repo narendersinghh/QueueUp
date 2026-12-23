@@ -30,6 +30,8 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
   const save = useCreativeAction();
   const { data: integrations, isLoading } = useIntegrationList();
   const [opening, setOpening] = useState<'schedule' | 'now' | ''>('');
+  // the post is made, it can't be scheduled a second time meanwhile
+  const [saving, setSaving] = useState(false);
 
   const onSaved = useCallback(
     async (postId: string, type: string) => {
@@ -42,7 +44,9 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
         );
         return;
       }
+      setSaving(true);
       await save('POST', `/${creative.id}/scheduled`, { postId });
+      setSaving(false);
     },
     [creative.id, save, toaster, t]
   );
@@ -65,6 +69,14 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
         return;
       }
       setOpening(when);
+      const slot = async () => {
+        const response = await fetch(
+          channels.length
+            ? `/posts/find-slot/${channels[0].id}`
+            : '/posts/find-slot'
+        );
+        return fromUtc((await response.json()).date);
+      };
       const date =
         when === 'now'
           ? newDayjs()
@@ -72,17 +84,8 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
           creative.publishDate &&
             fromUtc(creative.publishDate).isAfter(newDayjs())
           ? fromUtc(creative.publishDate)
-          : fromUtc(
-              (
-                await (
-                  await fetch(
-                    channels.length
-                      ? `/posts/find-slot/${channels[0].id}`
-                      : '/posts/find-slot'
-                  )
-                ).json()
-              ).date
-            );
+          : // the editor opens without a free slot too, the date can be changed
+            await slot().catch(() => newDayjs().add(1, 'hour'));
       setOpening('');
 
       modal.openModal({
@@ -132,15 +135,15 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
     <>
       <Button
         secondary={true}
-        disabled={isLoading}
+        disabled={isLoading || saving}
         loading={opening === 'now'}
         onClick={openEditor('now')}
       >
         {t('post_now', 'Post now')}
       </Button>
       <Button
-        disabled={isLoading}
-        loading={opening === 'schedule'}
+        disabled={isLoading || saving}
+        loading={saving || opening === 'schedule'}
         onClick={openEditor('schedule')}
       >
         {t('schedule', 'Schedule')}

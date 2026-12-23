@@ -7,7 +7,7 @@ import clsx from 'clsx';
 
 // For the shared <Button>: the small size, and a red label for destructive actions
 export const smallButton =
-  '!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none';
+  '!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none whitespace-nowrap';
 export const dangerButton =
   '!text-red-600 dark:!text-red-400 hover:!bg-red-500/10 hover:!border-red-500/40';
 
@@ -175,7 +175,7 @@ export const SettingsItem: FC<{
       )}
     </div>
     {!!actions && (
-      <div className="flex shrink-0 items-center gap-[6px] mobile:w-full mobile:[&>*]:flex-1">
+      <div className="flex shrink-0 items-center gap-[6px] mobile:w-full mobile:[&>*]:flex-auto">
         {actions}
       </div>
     )}

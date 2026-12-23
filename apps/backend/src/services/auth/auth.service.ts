@@ -381,11 +381,19 @@ export class AuthService {
   }
 
   forgotReturn(body: ForgotReturnPasswordDto) {
-    const user = AuthChecker.verifyJWT(body.token) as {
-      id: string;
-      expires: string;
-    };
-    if (typeof user.id !== 'string' || dayjs(user.expires).isBefore(dayjs())) {
+    let user: { id: string; expires: string };
+    try {
+      user = AuthChecker.verifyJWT(body.token) as typeof user;
+    } catch (err) {
+      // a link that is not complete
+      return false;
+    }
+    // only a link of forgot() has an expiry, a session is no reset link
+    if (
+      typeof user.id !== 'string' ||
+      typeof user.expires !== 'string' ||
+      dayjs(user.expires).isBefore(dayjs())
+    ) {
       return false;
     }
 
@@ -393,11 +401,13 @@ export class AuthService {
   }
 
   async activate(code: string, tracking: string) {
-    const user = AuthChecker.verifyJWT(code) as {
-      id: string;
-      activated: boolean;
-      email: string;
-    };
+    let user: { id: string; activated: boolean; email: string };
+    try {
+      user = AuthChecker.verifyJWT(code) as typeof user;
+    } catch (err) {
+      // a link that is not complete
+      return false;
+    }
     if (user.id && !user.activated) {
       const getUserAgain = await this._userService.getUserByEmail(user.email);
       if (getUserAgain.activated) {

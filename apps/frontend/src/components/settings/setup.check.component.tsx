@@ -14,6 +14,7 @@ import {
   SettingsBadge,
   SettingsHeader,
   SettingsSection,
+  smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
 
 // ready: every key is set, missing: one is not, extra: the keys are set but
@@ -398,7 +399,7 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
 
 export const SetupCheckSettings: FC = () => {
   const t = useT();
-  const { data, error, isLoading } = useSetupCheck(true);
+  const { data, error, isLoading, mutate } = useSetupCheck(true);
   const { data: usage, isLoading: usageLoading } = useSetupCheckUsage(!!data);
   const usageList = useMemo(
     () => (usage?.providers || []).filter((p) => p.usage.length),
@@ -478,9 +479,9 @@ export const SetupCheckSettings: FC = () => {
           {t('loading', 'Loading...')}
         </div>
       )}
-      {!!error && (
+      {!!error && !data && (
         <SettingsSection>
-          <div className="py-[16px] text-[13px] text-textItemBlur">
+          <div className="py-[16px] flex flex-wrap items-center justify-between gap-[12px] text-[13px] text-textItemBlur">
             {error.message === '403'
               ? t(
                   'setup_check_forbidden',
@@ -490,6 +491,15 @@ export const SetupCheckSettings: FC = () => {
                   'setup_check_failed',
                   'The setup check could not be loaded, try again.'
                 )}
+            {error.message !== '403' && (
+              <Button
+                className={smallButton}
+                secondary={true}
+                onClick={() => mutate()}
+              >
+                {t('try_again', 'Try again')}
+              </Button>
+            )}
           </div>
         </SettingsSection>
       )}

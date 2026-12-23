@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback, useMemo, useState } from 'react';
 import { ReactTags } from 'react-tag-autocomplete';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -10,6 +11,7 @@ import { Button } from '@gitroom/react/form/button';
 import { uniqBy } from 'lodash';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useClickOutside } from '@mantine/hooks';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 
 // A tag chip in its colour, with dark text on light colours and white text on
 // dark ones (tag colours are picked freely)
@@ -75,12 +77,15 @@ export const TagsComponentInner: FC<{
   }) => void;
 }> = ({ initial, onChange, name, mutate, allTags: data, list }) => {
   const t = useT();
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const [isOpen, setIsOpen] = useState(false);
   const [allowClose, setAllowClose] = useState(true);
   const [tagValue, setTagValue] = useState<any[]>(
     (initial?.slice(0) || []).map((p: any) => {
-      return data?.tags.find((a: any) => a.name === p.value) || p;
+      return data?.tags.find((a: any) => a.name === p.value) || {
+        ...p,
+        name: p.value,
+      };
     })
   );
   const modals = useModals();
@@ -114,7 +119,10 @@ export const TagsComponentInner: FC<{
       setTagValue(modify);
       onChange({
         target: {
-          value: modify,
+          value: modify.map((p: any) => ({
+            label: p.name,
+            value: p.name,
+          })),
           name,
         },
       });
@@ -216,9 +224,16 @@ export const TagsComponentInner: FC<{
           return;
         }
 
-        await fetch(`/posts/tags/${tag.id}`, {
-          method: 'DELETE',
-        });
+        const deleted = await request(
+          `/posts/tags/${tag.id}`,
+          {
+            method: 'DELETE',
+          },
+          t('could_not_delete', 'It could not be deleted, try again')
+        );
+        if (!deleted) {
+          return;
+        }
 
         // Remove the tag from current selection if it was selected
         const modify = tagValue.filter((a) => a.id !== tag.id);
@@ -242,7 +257,7 @@ export const TagsComponentInner: FC<{
         }, 500);
       }
     },
-    [tagValue, name, onChange, mutate, fetch, modals, t]
+    [tagValue, name, onChange, mutate, request, modals, t]
   );
 
   if (list) {
@@ -250,8 +265,8 @@ export const TagsComponentInner: FC<{
       <div className="flex flex-col gap-[12px]">
         {(data?.tags || []).map((p: any) => (
           <div
-            onClick={toggleTag(p)}
             key={p.name}
+            {...clickable(toggleTag(p))}
             className="min-h-[40px] flex gap-[8px] items-center cursor-pointer select-none"
           >
             <div className="flex-1 flex">
@@ -269,7 +284,7 @@ export const TagsComponentInner: FC<{
           </div>
         ))}
         <div
-          onClick={addTag}
+          {...clickable(addTag)}
           className="cursor-pointer gap-[8px] flex w-full h-[44px] rounded-[8px] px-[16px] justify-center items-center bg-[#101EC5] text-white select-none"
         >
           <PlusIcon size={20} />
@@ -290,7 +305,8 @@ export const TagsComponentInner: FC<{
       )}
     >
       <div
-        onClick={() => setIsOpen(!isOpen)}
+        {...clickable(() => setIsOpen(!isOpen))}
+        aria-expanded={isOpen}
         className="px-[16px] justify-center flex gap-[8px] items-center h-full select-none flex-1"
       >
         <div className="cursor-pointer">
@@ -321,8 +337,8 @@ export const TagsComponentInner: FC<{
         <div className="z-[300] absolute start-0 bottom-[100%] w-[240px] bg-newBgColorInner p-[12px] menu-shadow -translate-y-[10px] flex flex-col">
           {(data?.tags || []).map((p: any) => (
             <div
-              onClick={toggleTag(p)}
               key={p.name}
+              {...clickable(toggleTag(p))}
               className="min-h-[40px] py-[8px] px-[20px] -mx-[12px] flex gap-[8px] items-center group"
             >
               <Check
@@ -338,14 +354,14 @@ export const TagsComponentInner: FC<{
                 </span>
               </div>
               <div
-                onClick={(e) => editTag(p, e)}
+                {...clickable((e) => editTag(p, e), `${t('edit', 'Edit')} ${p.name}`)}
                 className="ms-auto me-[12px] transition-opacity cursor-pointer opacity-60 hover:opacity-100"
               >
                 <PencilIcon size={12} />
               </div>
               {!tagValue.find((a) => a.id === p.id) && (
                 <div
-                  onClick={(e) => deleteTag(p, e)}
+                  {...clickable((e) => deleteTag(p, e), `${t('delete', 'Delete')} ${p.name}`)}
                   className="transition-opacity cursor-pointer text-red-500 text-[14px] font-[600]"
                 >
                   ×
@@ -354,7 +370,7 @@ export const TagsComponentInner: FC<{
             </div>
           ))}
           <div
-            onClick={addTag}
+            {...clickable(addTag)}
             className="cursor-pointer gap-[8px] flex w-full h-[34px] rounded-[8px] mt-[12px] px-[16px] justify-center items-center bg-[#101EC5] text-white"
           >
             <div>
@@ -633,18 +649,26 @@ const ShowModal: FC<{
   const t = useT();
 
   const { close, tag, resolve, color: theColor, id } = props;
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const [color, setColor] = useState<string>(theColor || '#942828');
   const [tagName, setTagName] = useState<string>(tag);
   const save = useCallback(async () => {
-    await fetch(id ? `/posts/tags/${id}` : '/posts/tags', {
-      method: id ? 'PUT' : 'POST',
-      body: JSON.stringify({
-        name: tagName,
-        color,
-      }),
-    });
-    resolve(tagName);
+    const name = tagName.trim();
+    const saved = await request(
+      id ? `/posts/tags/${id}` : '/posts/tags',
+      {
+        method: id ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          name,
+          color,
+        }),
+      },
+      t('could_not_save', 'It could not be saved, try again')
+    );
+    if (!saved) {
+      return;
+    }
+    resolve(name);
     close();
   }, [tagName, color, id]);
   return (
@@ -664,7 +688,11 @@ const ShowModal: FC<{
         enabled={true}
         canBeCancelled={false}
       />
-      <Button onClick={save} className="mt-[16px]">
+      <Button
+        onClick={save}
+        disabled={!tagName.trim()}
+        className="mt-[16px]"
+      >
         {t('save', 'Save')}
       </Button>
     </div>

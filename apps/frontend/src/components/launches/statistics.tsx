@@ -40,20 +40,21 @@ export const StatisticsModal: FC<{
     loadStatistics
   );
 
-  const { data: analyticsData, isLoading: isLoadingAnalytics, mutate: mutateAnalytics } = useSWR(
-    `/analytics/post/${postId}?date=${dateRange}`,
-    loadPostAnalytics,
-    {
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-      revalidateIfStale: false,
-      revalidateOnMount: true,
-      refreshWhenHidden: false,
-      refreshWhenOffline: false,
-    }
-  );
+  const {
+    data: analyticsData,
+    isLoading: isLoadingAnalytics,
+    mutate: mutateAnalytics,
+  } = useSWR(`/analytics/post/${postId}?date=${dateRange}`, loadPostAnalytics, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    revalidateIfStale: false,
+    revalidateOnMount: true,
+    refreshWhenHidden: false,
+    refreshWhenOffline: false,
+  });
 
-  const isMissing = analyticsData && !Array.isArray(analyticsData) && analyticsData.missing;
+  const isMissing =
+    analyticsData && !Array.isArray(analyticsData) && analyticsData.missing;
 
   const dateOptions = useMemo(() => {
     return [
@@ -78,85 +79,92 @@ export const StatisticsModal: FC<{
           <LoadingComponent />
         </div>
       ) : isMissing ? (
-        <MissingReleaseModal postId={postId} onSuccess={() => mutateAnalytics()} />
+        <MissingReleaseModal
+          postId={postId}
+          onSuccess={() => mutateAnalytics()}
+        />
       ) : (
         <div className="flex flex-col gap-[24px]">
           {/* Post Analytics Section */}
-          {analyticsData && Array.isArray(analyticsData) && analyticsData.length > 0 && (
-            <div className="flex flex-col gap-[14px]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[18px] font-[500]">
-                  {t('post_analytics', 'Post Analytics')}
-                </h3>
-                <div className="max-w-[150px]">
-                  <Select
-                    label=""
-                    name="date"
-                    disableForm={true}
-                    hideErrors={true}
-                    value={dateRange}
-                    onChange={(e) => setDateRange(+e.target.value)}
-                  >
-                    {dateOptions.map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.value}
-                      </option>
-                    ))}
-                  </Select>
+          {analyticsData &&
+            Array.isArray(analyticsData) &&
+            analyticsData.length > 0 && (
+              <div className="flex flex-col gap-[14px]">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[18px] font-[500]">
+                    {t('post_analytics', 'Post Analytics')}
+                  </h3>
+                  <div className="max-w-[150px]">
+                    <Select
+                      label=""
+                      name="date"
+                      disableForm={true}
+                      hideErrors={true}
+                      value={dateRange}
+                      onChange={(e) => setDateRange(+e.target.value)}
+                    >
+                      {dateOptions.map((option) => (
+                        <option key={option.key} value={option.key}>
+                          {option.value}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
                 </div>
-              </div>
-              <div
-                className={clsx(
-                  'grid gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder mobile:grid-cols-2',
-                  ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][
-                    Math.min(metrics.length, MAX_TILES)
-                  ]
-                )}
-              >
-                {metrics.slice(0, MAX_TILES).map((metric, index, tiles) => (
-                  <MetricTile
-                    key={metric.label}
-                    metric={metric}
-                    // an odd last tile on phones takes the whole row
-                    className={clsx(
-                      index === tiles.length - 1 &&
-                        index % 2 === 0 &&
-                        'mobile:col-span-2'
-                    )}
-                  />
-                ))}
-              </div>
-              {metrics.length > MAX_TILES && (
-                <div className="flex flex-wrap gap-x-[20px] gap-y-[6px] text-[14px]">
-                  {metrics.slice(MAX_TILES).map((metric) => (
-                    <div key={metric.label} className="flex gap-[6px]">
-                      <span className="text-textItemBlur">{metric.label}</span>
-                      <span className="font-[500] tabular-nums">
-                        {formatMetric(metricTotal(metric), metric)}
-                      </span>
-                    </div>
+                <div
+                  className={clsx(
+                    'grid gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder mobile:grid-cols-2',
+                    [
+                      '',
+                      'grid-cols-1',
+                      'grid-cols-2',
+                      'grid-cols-3',
+                      'grid-cols-4',
+                    ][Math.min(metrics.length, MAX_TILES)]
+                  )}
+                >
+                  {metrics.slice(0, MAX_TILES).map((metric, index, tiles) => (
+                    <MetricTile
+                      key={metric.label}
+                      metric={metric}
+                      // an odd last tile on phones takes the whole row
+                      className={clsx(
+                        index === tiles.length - 1 &&
+                          index % 2 === 0 &&
+                          'mobile:col-span-2'
+                      )}
+                    />
                   ))}
                 </div>
-              )}
-              <BreakdownPanels metrics={metrics} />
-              {series && (
-                <div className="p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-                  <AnalyticsChart metric={series} className="h-[220px]" />
-                </div>
-              )}
-            </div>
-          )}
+                {metrics.length > MAX_TILES && (
+                  <div className="flex flex-wrap gap-x-[20px] gap-y-[6px] text-[14px]">
+                    {metrics.slice(MAX_TILES).map((metric) => (
+                      <div key={metric.label} className="flex gap-[6px]">
+                        <span className="text-textItemBlur">
+                          {metric.label}
+                        </span>
+                        <span className="font-[500] tabular-nums">
+                          {formatMetric(metricTotal(metric), metric)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <BreakdownPanels metrics={metrics} />
+                {series && (
+                  <div className="p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
+                    <AnalyticsChart metric={series} className="h-[220px]" />
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Short Links Statistics Section */}
-          <div className="flex flex-col gap-[14px]">
-            <h3 className="text-[18px] font-[500]">
-              {t('short_links_statistics', 'Short Links Statistics')}
-            </h3>
-            {statisticsData?.clicks?.length === 0 ? (
-              <div className="text-gray-400">
-                {t('no_short_link_results', 'No short link results')}
-              </div>
-            ) : (
+          {!!statisticsData?.clicks?.length && (
+            <div className="flex flex-col gap-[14px]">
+              <h3 className="text-[18px] font-[500]">
+                {t('short_links_statistics', 'Short Links Statistics')}
+              </h3>
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_80px] rounded-[12px] overflow-hidden border border-newTableBorder text-[14px]">
                 <div className="bg-newTableHeader px-[12px] py-[8px] text-[12px] font-[500] uppercase text-textItemBlur">
                   {t('short_link', 'Short Link')}
@@ -167,7 +175,7 @@ export const StatisticsModal: FC<{
                 <div className="bg-newTableHeader px-[12px] py-[8px] text-[12px] font-[500] uppercase text-textItemBlur text-end">
                   {t('clicks', 'Clicks')}
                 </div>
-                {statisticsData?.clicks?.map((p: any) => (
+                {statisticsData.clicks.map((p: any) => (
                   <Fragment key={p.short}>
                     <div className="px-[12px] py-[10px] border-t border-newTableBorder truncate">
                       {p.short}
@@ -181,14 +189,19 @@ export const StatisticsModal: FC<{
                   </Fragment>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* No analytics available message */}
-          {(!analyticsData || !Array.isArray(analyticsData) || analyticsData.length === 0) &&
+          {(!analyticsData ||
+            !Array.isArray(analyticsData) ||
+            analyticsData.length === 0) &&
             (!statisticsData?.clicks || statisticsData.clicks.length === 0) && (
               <div className="text-center text-gray-400 py-[20px]">
-                {t('no_statistics_available', 'No statistics available for this post')}
+                {t(
+                  'no_statistics_available',
+                  'No statistics available for this post'
+                )}
               </div>
             )}
         </div>

@@ -1532,6 +1532,15 @@ export class IntegrationRepository {
     });
   }
 
+  deletePlug(orgId: string, plugId: string) {
+    return this._plugs.model.plugs.deleteMany({
+      where: {
+        organizationId: orgId,
+        id: plugId,
+      },
+    });
+  }
+
   async loadExisingData(
     methodName: string,
     integrationId: string,

@@ -154,9 +154,14 @@ export class IntegrationsController {
   @Get('/list')
   async getIntegrationList(@GetOrgFromRequest() org: Organization) {
     // connects left in the account / page picker for an hour are removed
-    const list = await this._integrationService.withoutAbandonedConnects(
-      org.id,
-      await this._integrationService.getIntegrationsList(org.id)
+    const list = (
+      await this._integrationService.withoutAbandonedConnects(
+        org.id,
+        await this._integrationService.getIntegrationsList(org.id)
+      )
+    ).filter((p) =>
+      // a channel of a platform that is gone must not hide all the others
+      this._integrationManager.getSocialIntegration(p.providerIdentifier)
     );
 
     // the permissions of channels connected before they were saved, read in
@@ -626,6 +631,14 @@ export class IntegrationsController {
     @Body('status') status: boolean
   ) {
     return this._integrationService.changePlugActivation(org.id, id, status);
+  }
+
+  @Delete('/plugs/:id')
+  async deletePlug(
+    @Param('id') id: string,
+    @GetOrgFromRequest() org: Organization
+  ) {
+    return this._integrationService.deletePlug(org.id, id);
   }
 
   @Get('/telegram/updates')

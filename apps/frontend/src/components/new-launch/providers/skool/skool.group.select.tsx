@@ -4,6 +4,7 @@ import { FC, useEffect, useState } from 'react';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { NothingToSelect } from '@gitroom/frontend/components/new-launch/providers/nothing.to.select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const SkoolGroupSelect: FC<{
   name: string;
@@ -17,7 +18,7 @@ export const SkoolGroupSelect: FC<{
   const { onChange, name } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState<any[] | undefined>();
   const { getValues } = useSettings();
   const [currentGroup, setCurrentGroup] = useState<string | undefined>();
   const onChangeInner = (event: {
@@ -30,14 +31,28 @@ export const SkoolGroupSelect: FC<{
     onChange(event);
   };
   useEffect(() => {
-    customFunc.get('groups').then((data) => setGroups(data));
+    customFunc
+      .get('groups')
+      .then((data) => setGroups(data || []))
+      .catch(() => setGroups([]));
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentGroup(settings);
     }
   }, []);
-  if (!groups.length) {
+  if (!groups) {
     return null;
+  }
+  if (!groups.length) {
+    return (
+      <NothingToSelect
+        label="Select Group"
+        text={t(
+          'skool_no_groups',
+          'No Skool groups found. Join a group on Skool first, or reconnect this channel.'
+        )}
+      />
+    );
   }
   return (
     <Select

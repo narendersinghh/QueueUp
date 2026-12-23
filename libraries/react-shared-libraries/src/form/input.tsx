@@ -6,6 +6,7 @@ import {
   InputHTMLAttributes,
   ReactNode,
   useEffect,
+  useId,
   useMemo,
 } from 'react';
 import { clsx } from 'clsx';
@@ -38,6 +39,7 @@ export const Input: FC<
     ...rest
   } = props;
   const form = useFormContext();
+  const id = useId();
   const err = useMemo(() => {
     if (error) return error;
     if (!form || !form.formState.errors[props?.name!]) return;
@@ -52,13 +54,16 @@ export const Input: FC<
   return (
     <div className="flex flex-col gap-[6px]">
       {!!label && (
-        <div className="text-[13px] leading-[18px] font-[500] text-newTextColor">
+        <label
+          htmlFor={rest.id || id}
+          className="text-[13px] leading-[18px] font-[500] text-newTextColor"
+        >
           <TranslatedLabel
             label={label}
             translationKey={translationKey}
             translationParams={translationParams}
           />
-        </div>
+        </label>
       )}
       <div
         className={clsx(
@@ -72,6 +77,7 @@ export const Input: FC<
           </div>
         )}
         <input
+          id={id}
           className={clsx(
             'h-full w-full min-w-0 bg-transparent outline-none flex-1 text-[14px] text-newTextColor placeholder:text-textItemBlur disabled:opacity-60',
             icon ? 'ps-[8px] pe-[12px]' : 'px-[12px]'

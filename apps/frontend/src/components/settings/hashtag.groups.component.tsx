@@ -2,6 +2,7 @@
 
 import React, { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import { object, string } from 'yup';
@@ -90,6 +91,7 @@ export const HashtagGroupsComponent: FC<{
   const toaster = useToaster();
   const t = useT();
   const [search, setSearch] = useState('');
+  const request = useSettingsRequest();
   const { data, mutate } = useHashtagGroups(customer);
 
   const list = useMemo(() => {
@@ -122,14 +124,19 @@ export const HashtagGroupsComponent: FC<{
           t(
             'are_you_sure_you_want_to_delete',
             `Are you sure you want to delete ${group.name}?`,
-            { name: group.name }
+            { name: group.name, interpolation: { escapeValue: false } }
           )
         )
       ) {
-        await fetch(`/hashtag-groups/${group.id}`, {
-          method: 'DELETE',
-        });
+        const deleted = await request(
+          `/hashtag-groups/${group.id}`,
+          { method: 'DELETE' },
+          t('could_not_delete', 'It could not be deleted, try again')
+        );
         mutate();
+        if (!deleted) {
+          return;
+        }
         toaster.show(
           t('hashtag_group_deleted', 'Hashtag group deleted successfully'),
           'success'
@@ -154,8 +161,8 @@ export const HashtagGroupsComponent: FC<{
         <SettingsHeader
           title={t('hashtag_groups', 'Hashtag groups')}
           description={t(
-            'hashtag_groups_description',
-            'Save sets of hashtags, for all your customers or for one of them, and add them to your posts in one click.'
+            'hashtag_groups_clients_description',
+            'Save sets of hashtags, for all your clients or for one of them, and add them to your posts in one click.'
           )}
         />
       )}
@@ -172,8 +179,6 @@ export const HashtagGroupsComponent: FC<{
               removeError={true}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              // the settings are a form, searching should not submit it
-              onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
               placeholder={t('search_hashtag_groups', 'Search hashtag groups')}
             />
           </div>
@@ -203,7 +208,7 @@ export const HashtagGroupsComponent: FC<{
               meta={
                 <>
                   <SettingsBadge tone={p.customer ? 'brand' : 'neutral'}>
-                    {p.customer?.name || t('all_customers', 'All customers')}
+                    {p.customer?.name || t('all_clients', 'All clients')}
                   </SettingsBadge>
                   <span className="text-[12px] text-textItemBlur">
                     {hashtags.length} {t('hashtags_count', 'Hashtags')}
@@ -333,11 +338,11 @@ const AddOrEditHashtagGroup: FC<{
           />
 
           <Select
-            label="Customer"
-            translationKey="label_customer"
+            label="Client"
+            translationKey="client"
             name="customerId"
           >
-            <option value="">{t('all_customers', 'All customers')}</option>
+            <option value="">{t('all_clients', 'All clients')}</option>
             {(customers || []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

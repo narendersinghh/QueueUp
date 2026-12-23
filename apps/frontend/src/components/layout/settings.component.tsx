@@ -3,19 +3,11 @@
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import React, {
   FC,
-  Ref,
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
-import { showMediaBox } from '@gitroom/frontend/components/media/media.component';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 import { TeamsComponent } from '@gitroom/frontend/components/settings/teams.component';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
@@ -202,56 +194,12 @@ export const useSettingsGroups = (showLogout: boolean) => {
   return { groups, isInstanceAdmin };
 };
 
-export const SettingsPopup: FC<{
-  getRef?: Ref<any>;
-}> = (props) => {
+export const SettingsPopup: FC = () => {
   const { isGeneral } = useVariables();
-  const { getRef } = props;
-  const fetch = useFetch();
-  const toast = useToaster();
-  const swr = useSWRConfig();
   const user = useUser();
-  const resolver = useMemo(() => {
-    return classValidatorResolver(UserDetailDto);
-  }, []);
-  const form = useForm({
-    resolver,
-  });
-  const picture = form.watch('picture');
-  const modal = useModals();
-  const close = useCallback(() => {
-    return modal.closeAll();
-  }, []);
+  const t = useT();
   const url = useSearchParams();
   const showLogout = !url.get('onboarding') || user?.tier?.current === 'FREE';
-  const loadProfile = useCallback(async () => {
-    const personal = await (await fetch('/user/personal')).json();
-    form.setValue('fullname', personal.name || '');
-    form.setValue('bio', personal.bio || '');
-    form.setValue('picture', personal.picture);
-  }, []);
-  const openMedia = useCallback(() => {
-    showMediaBox((values) => {
-      form.setValue('picture', values);
-    });
-  }, []);
-  const remove = useCallback(() => {
-    form.setValue('picture', null);
-  }, []);
-
-  const submit = useCallback(async (val: any) => {
-    await fetch('/user/personal', {
-      method: 'POST',
-      body: JSON.stringify(val),
-    });
-    if (getRef) {
-      return;
-    }
-    toast.show(t('profile_updated', 'Profile updated'));
-    close();
-  }, []);
-
-  const t = useT();
   const isOrgAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
   const { groups, isInstanceAdmin } = useSettingsGroups(showLogout);
   const list = useMemo(() => groups.flatMap((p) => p.items), [groups]);
@@ -266,17 +214,12 @@ export const SettingsPopup: FC<{
   const setTab = useCallback(
     (next: string) => {
       setTabState(next);
-      if (getRef) return;
       const u = new URL(window.location.href);
       u.searchParams.set('tab', next);
       window.history.replaceState(null, '', u.toString());
     },
-    [getRef]
+    []
   );
-
-  useEffect(() => {
-    loadProfile();
-  }, []);
 
   // on phones the tabs are a scrolling row: keep the open one in view
   useEffect(() => {
@@ -348,136 +291,127 @@ export const SettingsPopup: FC<{
         </div>
       </nav>
       <div className="bg-newBgColor flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[16px]">
-        <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(submit)}>
-            {!!getRef && (
-              <button type="submit" className="hidden" ref={getRef}></button>
-            )}
-            <div
-              className="w-full max-w-[960px] mx-auto gap-[24px] flex flex-col relative"
-            >
-              {tab === 'global_settings' && (
-                <div>
-                  <GlobalSettings />
-                </div>
-              )}
-              {tab === 'appearance' && (
-                <div>
-                  <AppearanceSettings />
-                </div>
-              )}
-
-              {tab === 'logs' && isOrgAdmin && (
-                <div>
-                  <LogRetentionSettings />
-                </div>
-              )}
-
-              {tab === 'ai' && isInstanceAdmin && (
-                <div>
-                  <AiSettingsComponent />
-                </div>
-              )}
-
-              {tab === 'setup_check' && isInstanceAdmin && (
-                <div>
-                  <SetupCheckSettings />
-                </div>
-              )}
-
-              {tab === 'legal' && isInstanceAdmin && (
-                <div>
-                  <LegalPagesSettings />
-                </div>
-              )}
-
-              {tab === 'updates' && isInstanceAdmin && (
-                <div>
-                  <UpdaterSettings />
-                </div>
-              )}
-
-              {tab === 'creatives' && (
-                <div>
-                  <CreativesSettings />
-                </div>
-              )}
-
-              {tab === 'teams' &&
-                !!user?.tier?.team_members &&
-                isGeneral &&
-                user?.role !== 'USER' && (
-                  <div>
-                    <TeamsComponent />
-                  </div>
-                )}
-
-              {tab === 'webhooks' && !!user?.tier?.webhooks && (
-                <div>
-                  <Webhooks />
-                </div>
-              )}
-
-              {tab === 'autopost' && !!user?.tier?.autoPost && (
-                <div>
-                  <Autopost />
-                </div>
-              )}
-
-              {tab === 'sets' && user?.tier.current !== 'FREE' && (
-                <div>
-                  <Sets />
-                </div>
-              )}
-
-              {tab === 'signatures' && user?.tier.current !== 'FREE' && (
-                <div>
-                  <SignaturesComponent />
-                </div>
-              )}
-
-              {tab === 'hashtag_groups' && user?.tier.current !== 'FREE' && (
-                <div>
-                  <HashtagGroupsComponent />
-                </div>
-              )}
-
-              {tab === 'integrations' && (
-                <div>
-                  <IntegrationsSettings canSetUp={isInstanceAdmin} />
-                </div>
-              )}
-
-              {tab === 'plugs' && (
-                <div>
-                  <Plugs />
-                </div>
-              )}
-
-              {tab === 'agents' &&
-                !!user?.tier?.public_api &&
-                isGeneral &&
-                showLogout && (
-                  <div>
-                    <PublicComponent />
-                  </div>
-                )}
-
-              {tab === 'apps' && (
-                <div>
-                  <AppsComponent
-                    canManageApps={
-                      !!user?.tier?.public_api &&
-                      isGeneral &&
-                      showLogout &&
-                      user?.role !== 'USER'
-                    }
-                  />
-                </div>
-              )}
+        <div className="w-full max-w-[960px] mx-auto gap-[24px] flex flex-col relative">
+          {tab === 'global_settings' && (
+            <div>
+              <GlobalSettings />
             </div>
-          </form>
-        </FormProvider>
+          )}
+          {tab === 'appearance' && (
+            <div>
+              <AppearanceSettings />
+            </div>
+          )}
+
+          {tab === 'logs' && isOrgAdmin && (
+            <div>
+              <LogRetentionSettings />
+            </div>
+          )}
+
+          {tab === 'ai' && isInstanceAdmin && (
+            <div>
+              <AiSettingsComponent />
+            </div>
+          )}
+
+          {tab === 'setup_check' && isInstanceAdmin && (
+            <div>
+              <SetupCheckSettings />
+            </div>
+          )}
+
+          {tab === 'legal' && isInstanceAdmin && (
+            <div>
+              <LegalPagesSettings />
+            </div>
+          )}
+
+          {tab === 'updates' && isInstanceAdmin && (
+            <div>
+              <UpdaterSettings />
+            </div>
+          )}
+
+          {tab === 'creatives' && (
+            <div>
+              <CreativesSettings />
+            </div>
+          )}
+
+          {tab === 'teams' &&
+            !!user?.tier?.team_members &&
+            isGeneral &&
+            user?.role !== 'USER' && (
+              <div>
+                <TeamsComponent />
+              </div>
+            )}
+
+          {tab === 'webhooks' && !!user?.tier?.webhooks && (
+            <div>
+              <Webhooks />
+            </div>
+          )}
+
+          {tab === 'autopost' && !!user?.tier?.autoPost && (
+            <div>
+              <Autopost />
+            </div>
+          )}
+
+          {tab === 'sets' && user?.tier.current !== 'FREE' && (
+            <div>
+              <Sets />
+            </div>
+          )}
+
+          {tab === 'signatures' && user?.tier.current !== 'FREE' && (
+            <div>
+              <SignaturesComponent />
+            </div>
+          )}
+
+          {tab === 'hashtag_groups' && user?.tier.current !== 'FREE' && (
+            <div>
+              <HashtagGroupsComponent />
+            </div>
+          )}
+
+          {tab === 'integrations' && (
+            <div>
+              <IntegrationsSettings canSetUp={isInstanceAdmin} />
+            </div>
+          )}
+
+          {tab === 'plugs' && (
+            <div>
+              <Plugs />
+            </div>
+          )}
+
+          {tab === 'agents' &&
+            !!user?.tier?.public_api &&
+            isGeneral &&
+            showLogout && (
+              <div>
+                <PublicComponent />
+              </div>
+            )}
+
+          {tab === 'apps' && (
+            <div>
+              <AppsComponent
+                canManageApps={
+                  !!user?.tier?.public_api &&
+                  isGeneral &&
+                  showLogout &&
+                  user?.role !== 'USER'
+                }
+              />
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

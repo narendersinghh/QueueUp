@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useMemo, useState } from 'react';
 import { Select } from '@gitroom/react/form/select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -46,7 +47,7 @@ const getList = (t: (key: string, fallback: string) => string) => [
   },
   {
     value: null,
-    label: t('cancel', 'Cancel'),
+    label: t('do_not_repeat', 'Do Not Repeat'),
   },
 ];
 export const RepeatComponent: FC<{
@@ -74,7 +75,7 @@ export const RepeatComponent: FC<{
   }, [repeat, list]);
 
   if (props.list) {
-    // the radio list starts with "do not repeat", the dropdown ends with cancel
+    // the radio list starts with "do not repeat", the dropdown ends with it
     const options = [
       ...list.filter((p) => !p.value),
       ...list.filter((p) => p.value),
@@ -85,12 +86,12 @@ export const RepeatComponent: FC<{
           const selected = p.value ? repeat === p.value : !repeat;
           return (
             <div
-              onClick={() => props.onChange(Number(p.value))}
               key={p.label}
+              {...clickable(() => props.onChange(Number(p.value)))}
               className="min-h-[48px] px-[12px] flex items-center justify-between gap-[12px] cursor-pointer select-none"
             >
               <div className="text-[14px] font-[400]">
-                {p.value ? p.label : t('do_not_repeat', 'Do Not Repeat')}
+                {p.label}
               </div>
               <div
                 className={clsx(
@@ -118,7 +119,8 @@ export const RepeatComponent: FC<{
       )}
     >
       <div
-        onClick={() => setIsOpen(!isOpen)}
+        {...clickable(() => setIsOpen(!isOpen))}
+        aria-expanded={isOpen}
         className="px-[16px] justify-center flex gap-[8px] items-center h-full select-none flex-1"
       >
         <div className="cursor-pointer">
@@ -137,11 +139,11 @@ export const RepeatComponent: FC<{
         <div className="z-[300] absolute start-0 bottom-[100%] w-[240px] bg-newBgColorInner p-[12px] menu-shadow -translate-y-[10px] flex flex-col">
           {list.map((p) => (
             <div
-              onClick={() => {
+              key={p.label}
+              {...clickable(() => {
                 props.onChange(Number(p.value));
                 setIsOpen(false);
-              }}
-              key={p.label}
+              })}
               className="h-[40px] py-[8px] px-[20px] -mx-[12px] hover:bg-newBgColor"
             >
               {p.label}

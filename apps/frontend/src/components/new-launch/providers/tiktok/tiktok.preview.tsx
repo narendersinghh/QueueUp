@@ -72,7 +72,7 @@ export const TiktokPreview: FC<{
               href={mediaDir.set(image.path)}
               target="_blank"
             >
-              <VideoOrImage autoplay={true} src={mediaDir.set(image.path)} />
+              <VideoOrImage autoplay={true} width={360} src={mediaDir.set(image.path)} />
             </a>
           ))}
           className="h-full bg-black aspect-[calc(9/16)] rounded-[3px] overflow-hidden"

@@ -3,13 +3,10 @@
 import React, { FC, useCallback, useMemo, useState } from 'react';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import dayjs from 'dayjs';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { Select } from '@gitroom/react/form/select';
 import { Button } from '@gitroom/react/form/button';
 import utc from 'dayjs/plugin/utc';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-// @ts-ignore
-import useKeypress from 'react-use-keypress';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { sortBy } from 'lodash';
 import { usePreventWindowUnload } from '@gitroom/react/helpers/use.prevent.window.unload';
@@ -19,6 +16,8 @@ import {
   newDayjs,
 } from '@gitroom/frontend/components/layout/set.timezone';
 import clsx from 'clsx';
+import { useToaster } from '@gitroom/react/toaster/toaster';
+import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import {
   TrashIcon,
   PlusIcon,
@@ -49,38 +48,13 @@ export const TimeTable: FC<{
   const [minute, setMinute] = useState(0);
   const fetch = useFetch();
   const modal = useModals();
+  const toaster = useToaster();
   usePreventWindowUnload(true);
 
-  const askClose = useCallback(async () => {
-    if (
-      !(await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_close_the_window',
-          'Are you sure you want to close the window?'
-        ),
-        t('yes_close', 'Yes, close')
-      ))
-    ) {
-      return;
-    }
-    modal.closeAll();
-  }, []);
-
-  useKeypress('Escape', askClose);
-
+  // by its time: the list on screen is sorted, the saved one isn't
   const removeSlot = useCallback(
-    (index: number) => async () => {
-      if (
-        !(await deleteDialog(
-          t(
-            'are_you_sure_you_want_to_delete_this_slot',
-            'Are you sure you want to delete this slot?'
-          )
-        ))
-      ) {
-        return;
-      }
-      setCurrentTimes((prev) => prev.filter((_, i) => i !== index));
+    (value: number) => () => {
+      setCurrentTimes((prev) => prev.filter((p) => p.time !== value));
     },
     []
   );
@@ -94,33 +68,48 @@ export const TimeTable: FC<{
         .add(minute, 'minutes')
         .diff(newDayjs().utc().startOf('day'), 'minutes') -
       newDayjs().utcOffset();
-    setCurrentTimes((prev) => [
-      ...prev,
-      {
-        time: calculateMinutes,
-      },
-    ]);
+    // the same time of the day can be saved a day apart (see the day view)
+    const minuteOfDay = (time: number) => ((time % 1440) + 1440) % 1440;
+    setCurrentTimes((prev) =>
+      prev.some((p) => minuteOfDay(p.time) === minuteOfDay(calculateMinutes))
+        ? prev
+        : [
+            ...prev,
+            {
+              time: calculateMinutes,
+            },
+          ]
+    );
   }, [hour, minute]);
 
   const times = useMemo(() => {
     return sortBy(
-      currentTimes.map(({ time }) => ({
-        value: time,
-        formatted: fromUtc(
-          dayjs.utc().startOf('day').add(time, 'minutes')
-        ).format('HH:mm'),
-      })),
-      (p) => p.value
+      currentTimes.map(({ time }) => {
+        const date = fromUtc(dayjs.utc().startOf('day').add(time, 'minutes'));
+        return {
+          value: time,
+          order: date.format('HH:mm'),
+          formatted: date.format(isUSCitizen() ? 'h:mm A' : 'HH:mm'),
+        };
+      }),
+      (p) => p.order
     );
   }, [currentTimes]);
 
   const save = useCallback(async () => {
-    await fetch(`/integrations/${props.integration.id}/time`, {
+    const { ok } = await fetch(`/integrations/${props.integration.id}/time`, {
       method: 'POST',
       body: JSON.stringify({
         time: currentTimes,
       }),
-    });
+    }).catch(() => ({ ok: false }));
+    if (!ok) {
+      toaster.show(
+        t('times_save_failed', 'Could not save the times, please try again'),
+        'warning'
+      );
+      return;
+    }
     mutate();
     modal.closeAll();
   }, [currentTimes]);
@@ -170,7 +159,7 @@ export const TimeTable: FC<{
           <button
             type="button"
             onClick={addHour}
-            className="h-[42px] px-[16px] bg-[#101EC5] hover:bg-[#7640e0] transition-colors rounded-[8px] flex items-center gap-[6px] text-white text-[14px] font-medium"
+            className="h-[42px] px-[16px] bg-btnPrimary hover:brightness-[1.15] transition-[filter] rounded-[8px] flex items-center gap-[6px] text-white text-[14px] font-medium"
           >
             <PlusIcon size={14} />
             {t('add', 'Add')}
@@ -208,8 +197,9 @@ export const TimeTable: FC<{
                 </div>
                 <button
                   type="button"
-                  onClick={removeSlot(index)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-[8px] hover:bg-red-500/10 rounded-[6px] text-red-400 hover:text-red-500"
+                  onClick={removeSlot(timeSlot.value)}
+                  aria-label={t('delete', 'Delete')}
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 mobile:opacity-100 transition-opacity p-[8px] hover:bg-red-500/10 rounded-[6px] text-red-400 hover:text-red-500"
                 >
                   <TrashIcon size={16} />
                 </button>

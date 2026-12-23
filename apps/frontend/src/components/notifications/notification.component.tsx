@@ -2,12 +2,26 @@
 
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { FC, useCallback, useState } from 'react';
+import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import clsx from 'clsx';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useClickAway } from '@uidotdev/usehooks';
 import ReactLoading from '@gitroom/frontend/components/layout/loading';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+
+// a page of this app, to open here and not in a new tab
+const appPath = (url: string) => {
+  try {
+    const { origin, pathname, search, hash } = new URL(url);
+    return origin === window.location.origin ? pathname + search + hash : '';
+  } catch (err) {
+    return '';
+  }
+};
+
+const urls = (text: string) => text.match(/\bhttps?:\/\/[^\s<>"]+/gi) || [];
+
 // notifications are plain text, the urls in them become short links
 function replaceLinks(text: string) {
   const urlRegex =
@@ -36,8 +50,18 @@ export const ShowNotification: FC<{
     content: string;
   };
   newNotification: boolean;
+  onOpen?: () => void;
 }> = (props) => {
-  const { notification, newNotification } = props;
+  const t = useT();
+  const { notification, newNotification, onOpen } = props;
+  // most end with the page they are about: that is a link under the text
+  // instead of a long address in it
+  const url = urls(notification.content).pop();
+  const atTheEnd = !!url && notification.content.trim().endsWith(url);
+  const path = atTheEnd ? appPath(url) : '';
+  const content = path
+    ? notification.content.trim().slice(0, -url!.length).trim()
+    : notification.content;
   const createdAt = newDayjs(notification.createdAt);
   const isWithin24h = newDayjs().diff(createdAt, 'hour') < 24;
   const fullDate = createdAt.format('MMM D, YYYY h:mm A');
@@ -45,13 +69,25 @@ export const ShowNotification: FC<{
     <div className="flex gap-[12px] px-[16px] py-[14px] border-b border-newTableBorder last:border-b-0">
       <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
         <div className="text-[14px] leading-[20px] break-words">
-          {replaceLinks(notification.content)}
+          {replaceLinks(content || notification.content)}
         </div>
         <div
           className="text-[12px] text-textItemBlur"
           title={isWithin24h ? fullDate : undefined}
         >
           {isWithin24h ? createdAt.fromNow() : fullDate}
+          {!!path && !!content && (
+            <>
+              {' · '}
+              <Link
+                href={path}
+                onClick={onOpen}
+                className="font-[600] text-textItemFocused hover:underline underline-offset-2"
+              >
+                {t('open', 'Open')}
+              </Link>
+            </>
+          )}
         </div>
       </div>
       {newNotification && (
@@ -66,7 +102,11 @@ const useNotificationsList = () => {
   return useSWR(
     'notifications',
     async () => {
-      return await (await fetch('/notifications/list')).json();
+      const response = await fetch('/notifications/list');
+      if (!response.ok) {
+        throw new Error('Could not load the notifications');
+      }
+      return response.json();
     },
     {
       revalidateOnFocus: false,
@@ -75,9 +115,11 @@ const useNotificationsList = () => {
     }
   );
 };
-export const NotificationOpenComponent = () => {
+export const NotificationOpenComponent: FC<{ onClose?: () => void }> = ({
+  onClose,
+}) => {
   const t = useT();
-  const { data, isLoading, isValidating } = useNotificationsList();
+  const { data, error, isLoading, isValidating } = useNotificationsList();
   const notifications: { createdAt: string; content: string }[] =
     data?.notifications || [];
   // reopening shows the cached list first, only the fresh one knows what is new
@@ -111,7 +153,18 @@ export const NotificationOpenComponent = () => {
             <ReactLoading type="spin" width={32} height={32} />
           </div>
         )}
-        {!isLoading && !notifications.length && (
+        {!isLoading && !!error && !data && (
+          <div
+            role="alert"
+            className="py-[40px] px-[16px] text-center text-[14px] text-textItemBlur"
+          >
+            {t(
+              'could_not_load_notifications',
+              'Could not load the notifications. Open them again in a moment.'
+            )}
+          </div>
+        )}
+        {!isLoading && !(error && !data) && !notifications.length && (
           <div className="flex flex-col items-center justify-center gap-[12px] py-[40px] px-[16px] text-center">
             <div className="w-[40px] h-[40px] rounded-[10px] bg-boxFocused text-textItemFocused flex items-center justify-center">
               <svg
@@ -139,6 +192,7 @@ export const NotificationOpenComponent = () => {
             <ShowNotification
               notification={notification}
               newNotification={isNew(notification.createdAt)}
+              onOpen={onClose}
               key={`notifications_${index}`}
             />
           ))}
@@ -147,10 +201,16 @@ export const NotificationOpenComponent = () => {
   );
 };
 const NotificationComponent = () => {
+  const t = useT();
   const fetch = useFetch();
+  const button = useRef<HTMLButtonElement>(null);
   const [show, setShow] = useState(false);
   const loadNotifications = useCallback(async () => {
-    return await (await fetch('/notifications')).json();
+    const response = await fetch('/notifications');
+    if (!response.ok) {
+      throw new Error('Could not load the notifications');
+    }
+    return response.json();
   }, []);
   const { data, mutate } = useSWR('notifications-list', loadNotifications);
   const changeShow = useCallback(() => {
@@ -166,10 +226,34 @@ const NotificationComponent = () => {
     setShow(!show);
   }, [show, data]);
   const ref = useClickAway<HTMLDivElement>(() => setShow(false));
+  const close = useCallback(() => setShow(false), []);
+  useEffect(() => {
+    if (!show) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShow(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [show]);
   return (
     // on phones the popup spans the top bar instead of hanging off the bell
     <div className="relative mobile:static" ref={ref}>
-      <div className="cursor-pointer select-none" onClick={changeShow}>
+      <button
+        ref={button}
+        type="button"
+        aria-label={
+          data?.total > 0
+            ? `${t('notifications', 'Notifications')} (${data.total})`
+            : t('notifications', 'Notifications')
+        }
+        aria-expanded={show}
+        title={t('notifications', 'Notifications')}
+        className="flex items-center justify-center w-[36px] h-[36px] rounded-[10px] select-none"
+        onClick={changeShow}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="24"
@@ -200,8 +284,8 @@ const NotificationComponent = () => {
             />
           )}
         </svg>
-      </div>
-      {show && <NotificationOpenComponent />}
+      </button>
+      {show && <NotificationOpenComponent onClose={close} />}
     </div>
   );
 };

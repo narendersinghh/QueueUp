@@ -15,6 +15,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { Button } from '@gitroom/react/form/button';
+import { ListSkeleton } from '@gitroom/frontend/components/logs/logs.ui';
 import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
 import { clientColor } from '@gitroom/frontend/components/launches/select.customer';
 
@@ -36,7 +37,11 @@ const expiryOptions = [3, 7, 14, 30];
 export const useReviewLinks = () => {
   const fetch = useFetch();
   const load = useCallback(async (): Promise<ReviewLink[]> => {
-    return (await fetch('/review-links')).json();
+    const response = await fetch('/review-links');
+    if (!response.ok) {
+      throw new Error('Could not load the review links');
+    }
+    return response.json();
   }, []);
   return useSWR('/review-links', load, {
     revalidateOnFocus: false,
@@ -132,7 +137,7 @@ export const ReviewLinksModal: FC<{
   const fetch = useFetch();
   const toaster = useToaster();
   const { frontEndUrl } = useVariables();
-  const { data: links, mutate } = useReviewLinks();
+  const { data: links, error, mutate } = useReviewLinks();
   // with clients, a link for every channel must be picked on purpose: it shows
   // the posts of all clients
   const [customerId, setCustomerId] = useState(
@@ -191,6 +196,11 @@ export const ReviewLinksModal: FC<{
         'success'
       );
       mutate();
+    } catch (err) {
+      toaster.show(
+        t('review_link_failed', 'Could not create the review link'),
+        'warning'
+      );
     } finally {
       setLoading(false);
     }
@@ -211,7 +221,19 @@ export const ReviewLinksModal: FC<{
       ) {
         return;
       }
-      await fetch(`/review-links/${link.id}`, { method: 'DELETE' });
+      const response = await fetch(`/review-links/${link.id}`, {
+        method: 'DELETE',
+      }).catch((): null => null);
+      if (!response?.ok) {
+        toaster.show(
+          t(
+            'review_link_not_revoked',
+            'The link is still on: it could not be turned off. Try again.'
+          ),
+          'warning'
+        );
+        return;
+      }
       if (created === link.token) {
         setCreated(null);
       }
@@ -346,7 +368,16 @@ export const ReviewLinksModal: FC<{
         <h3 className="font-heading text-[14px] font-[600]">
           {t('review_link_list', 'Review links')}
         </h3>
-        {!links?.length ? (
+        {!links && !error ? (
+          <ListSkeleton rows={1} />
+        ) : !links ? (
+          <div className="text-[13px] text-textItemBlur border border-dashed border-newBorder rounded-[10px] px-[14px] py-[16px] text-center">
+            {t(
+              'review_link_list_failed',
+              'Could not load the review links'
+            )}
+          </div>
+        ) : !links.length ? (
           <div className="text-[13px] text-textItemBlur border border-dashed border-newBorder rounded-[10px] px-[14px] py-[16px] text-center">
             {t('review_link_none', 'No review links yet')}
           </div>

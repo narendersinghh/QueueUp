@@ -57,17 +57,16 @@ export class WebhookController {
   @Post('/send')
   async sendWebhook(@Body() body: any, @Query() query: OnlyURL) {
     try {
-      await fetch(query.url, {
+      const { ok, status } = await fetch(query.url, {
         method: 'POST',
         body: JSON.stringify(body),
         headers: { 'Content-Type': 'application/json' },
         // @ts-ignore — undici option, not in lib.dom fetch types
         dispatcher: getSsrfSafeDispatcher(),
       });
+      return { send: ok, status };
     } catch (err) {
-      /** sent **/
+      return { send: false };
     }
-
-    return { send: true };
   }
 }

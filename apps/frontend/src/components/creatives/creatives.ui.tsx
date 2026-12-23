@@ -2,6 +2,7 @@
 
 import React, { FC, ReactNode, useState } from 'react';
 import clsx from 'clsx';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
@@ -313,7 +314,9 @@ export const MediaThumb: FC<{
   media?: CreativeMedia;
   className?: string;
   contain?: boolean;
-}> = ({ media, className, contain }) => {
+  // how wide it is shown
+  width?: number;
+}> = ({ media, className, contain, width = 320 }) => {
   const mediaDirectory = useMediaDirectory();
   const fit = clsx(
     'w-full h-full',
@@ -347,10 +350,10 @@ export const MediaThumb: FC<{
     );
   }
   return (
-    <img
+    <MediaImage
       src={mediaDirectory.set(media.thumbnail || media.path)}
+      width={width}
       alt={media.alt || ''}
-      loading="lazy"
       draggable={false}
       className={fit}
     />

@@ -1,6 +1,8 @@
 import { IUploadProvider, UploadedStream } from './upload.interface';
 import { createWriteStream, mkdirSync, unlink, writeFileSync } from 'fs';
+import { stat } from 'fs/promises';
 import { resolve, sep } from 'path';
+import sharp from 'sharp';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
@@ -141,8 +143,8 @@ export class LocalStorage implements IUploadProvider {
 
   // Accepts either the public URL or the filesystem path. Callers can pass a
   // stored media name or path, so only a file inside the upload directory is
-  // ever deleted: resolve() collapses any `..` segments before the comparison
-  async removeFile(filePath: string): Promise<void> {
+  // ever read or deleted: resolve() collapses any `..` segments before the comparison
+  private toLocalPath(filePath: string) {
     const publicPrefix = process.env.FRONTEND_URL + '/uploads';
     const base = resolve(String(this.uploadDirectory));
     const localPath = resolve(
@@ -153,6 +155,31 @@ export class LocalStorage implements IUploadProvider {
     if (!localPath.startsWith(base + sep)) {
       throw new Error('Unsafe file path');
     }
+    return localPath;
+  }
+
+  async fileInfo(filePath: string) {
+    const localPath = this.toLocalPath(filePath);
+    const { size } = await stat(localPath);
+    // not for a video or a PDF
+    const image = await sharp(localPath)
+      .metadata()
+      .catch((): null => null);
+    // photos of phones can lie on their side
+    const turned = (image?.orientation || 1) > 4;
+    return {
+      fileSize: size,
+      ...(image && image.format !== 'pdf'
+        ? {
+            width: turned ? image.height : image.width,
+            height: turned ? image.width : image.height,
+          }
+        : {}),
+    };
+  }
+
+  async removeFile(filePath: string): Promise<void> {
+    const localPath = this.toLocalPath(filePath);
     // Logic to remove the file from the filesystem goes here
     return new Promise((resolve, reject) => {
       unlink(localPath, (err) => {

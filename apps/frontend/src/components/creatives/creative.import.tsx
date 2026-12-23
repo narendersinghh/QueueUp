@@ -27,9 +27,11 @@ import {
 import {
   CreativeChannel,
   CreativePerson,
+  CreativeTeamMember,
   useCreativeAction,
   useCreativeClients,
   useCreativePeople,
+  worksForClient,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 
 const MAX_ROWS = 300;
@@ -281,7 +283,7 @@ const findChannels = (value: string, channels: CreativeChannel[]) => {
   return [];
 };
 
-const findPerson = (value: string, people: CreativePerson[]) => {
+const findPerson = (value: string, people: CreativeTeamMember[]) => {
   const name = simple(value);
   const exact = people.find((p) => simple(p.name) === name);
   if (exact) {
@@ -290,6 +292,16 @@ const findPerson = (value: string, people: CreativePerson[]) => {
   // a first name only counts when one person has it
   const first = people.filter((p) => simple(p.name).split(' ')[0] === name);
   return first.length === 1 ? first[0] : undefined;
+};
+
+// Excel on Windows saves a plain CSV in the encoding of the computer
+export const readText = async (file: File) => {
+  const data = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+  } catch (err) {
+    return new TextDecoder('windows-1252').decode(data);
+  }
 };
 
 interface Row {
@@ -372,7 +384,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
         );
         return;
       }
-      const all = parseCsv(await file.text());
+      const all = parseCsv(await readText(file));
       // calendars often have a title above the header
       const best = all
         .slice(0, 15)
@@ -463,6 +475,8 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
             : p.id === fallbackClient
         );
         const channels = rowClient?.channels || [];
+        const clientId =
+          rowClient?.id === NO_CLIENT ? undefined : rowClient?.id;
 
         const names = readNames(cell('channels'), channels, (name) =>
           findChannels(name, channels)
@@ -484,7 +498,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
           }
         }
 
-        const people = new Map<string, CreativePerson>();
+        const people = new Map<string, CreativeTeamMember>();
         for (const { name, matches } of readNames(
           cell('people'),
           makers,
@@ -494,7 +508,15 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
           }
         )) {
           const [person] = matches;
-          if (person) {
+          if (person && rowClient && !worksForClient(person, clientId)) {
+            warnings.push(
+              t(
+                'calendar_other_client',
+                '{{name}} does not work for this client',
+                { ...plain, name: person.name }
+              )
+            );
+          } else if (person) {
             people.set(person.id, person);
           } else {
             warnings.push(
@@ -564,7 +586,10 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
           channels: names.length ? Array.from(chosen.values()) : channels,
           people: people.size
             ? Array.from(people.values())
-            : makers.filter((p) => defaultPeople.includes(p.id)),
+            : makers.filter(
+                (p) =>
+                  defaultPeople.includes(p.id) && worksForClient(p, clientId)
+              ),
           publish,
           due,
           error: !title

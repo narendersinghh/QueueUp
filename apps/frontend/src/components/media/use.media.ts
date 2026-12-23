@@ -40,6 +40,8 @@ export interface MediaDetailsResponse {
   path: string;
   alt?: string | null;
   fileSize: number;
+  width?: number;
+  height?: number;
   customerId?: string | null;
   posts: {
     id: string;

@@ -1,11 +1,10 @@
+import { PreviewMedia } from '@gitroom/frontend/components/new-launch/preview.media';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { textSlicer } from '@gitroom/helpers/utils/count.length';
 import { escape } from 'lodash';
 import { FC } from 'react';
-import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 
 const Icons = () => {
   return (
@@ -250,7 +249,6 @@ export const LinkedinPreview: FC<{
 }> = (props) => {
   const { value: topValue, integration } = useIntegration();
   const current = useLaunchStore((state) => state.current);
-  const mediaDir = useMediaDirectory();
 
   const renderContent = topValue.map((p) => {
     const newContent = stripHtmlValidation(
@@ -330,18 +328,10 @@ export const LinkedinPreview: FC<{
         }}
       />
       {!!renderContent?.[0]?.images?.length && (
-        <div className="h-[280px] -mx-[15px] overflow-hidden flex">
-          {renderContent?.[0]?.images.map((image, index) => (
-            <a
-              key={`image_${index}`}
-              className="flex-1"
-              href={mediaDir.set(image.path)}
-              target="_blank"
-            >
-              <VideoOrImage autoplay={true} src={mediaDir.set(image.path)} />
-            </a>
-          ))}
-        </div>
+        <PreviewMedia
+          className="h-[280px] -mx-[15px]"
+          images={renderContent[0].images}
+        />
       )}
       <div className="flex text-textLinkedin text-[12px] font-[400] items-center">
         <div className="flex flex-1 gap-[11px] items-center">

@@ -261,7 +261,17 @@ export function withContinueProvider<TItem, TSelection>(
                     ? 'bg-boxFocused border-btnPrimary ring-[3px] ring-boxFocused'
                     : !disabled && 'border-newBorder'
                 )}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-pressed={selected(item)}
+                aria-disabled={!!disabled}
                 onClick={disabled ? undefined : handleSelect(item)}
+                onKeyDown={(e) => {
+                  if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleSelect(item)();
+                  }
+                }}
               >
                 {renderItem(item, selected(item))}
                 {connected && (

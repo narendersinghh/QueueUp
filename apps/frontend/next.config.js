@@ -42,10 +42,9 @@ const nextConfig = {
     return [
       {
         source: '/uploads/:path*',
-        destination:
-          process.env.STORAGE_PROVIDER === 'local'
-            ? '/api/uploads/:path*'
-            : '/404',
+        // always: this is read when the image is built, the storage is only
+        // known when it runs. The small pictures of /_next/image come from here
+        destination: '/api/uploads/:path*',
       },
     ];
   },

@@ -15,6 +15,8 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import {
@@ -25,6 +27,7 @@ import {
 // shared with the comments of the public preview (/p/:id)
 export const REVIEWER_NAME_KEY = 'preview-reviewer-name';
 const MAX_COMMENT = 2000;
+const NOT_FOUND = 'Review link not found';
 
 type DecisionStatus = 'APPROVED' | 'CHANGES_REQUESTED';
 
@@ -78,7 +81,7 @@ const usePublicReview = (token: string) => {
   const load = useCallback(async (): Promise<ReviewData> => {
     const response = await fetch(`/public/review/${token}`);
     if (!response.ok) {
-      throw new Error('Review link not found');
+      throw new Error(response.status === 404 ? NOT_FOUND : 'Not loaded');
     }
     return response.json();
   }, [token]);
@@ -187,7 +190,8 @@ export const StatusScreen: FC<{
   icon: ReactNode;
   title: string;
   description: string;
-}> = ({ icon, title, description }) => (
+  children?: ReactNode;
+}> = ({ icon, title, description, children }) => (
   <div className="min-h-screen flex flex-col">
     <Header />
     <div className="flex-1 flex items-center justify-center p-[24px] mobile:p-[16px]">
@@ -197,6 +201,7 @@ export const StatusScreen: FC<{
         </div>
         <h1 className="font-heading text-[16px] font-[600]">{title}</h1>
         <p className="text-[14px] text-textItemBlur">{description}</p>
+        {children}
       </div>
     </div>
   </div>
@@ -247,31 +252,46 @@ const ClockIcon = () => (
   </svg>
 );
 
+const isPicture = (path: string) =>
+  !hasExtension(path, 'mp4') && !hasExtension(path, 'pdf');
+
 const MediaList: FC<{ media: ReviewMedia[] }> = ({ media }) => {
   if (!media.length) {
     return null;
   }
+  // big enough to judge the picture, it opens in full on a click
+  const single = media.length === 1;
   return (
-    <div className="flex flex-wrap gap-[8px]">
+    <div
+      className={clsx(
+        'grid gap-[8px]',
+        single ? 'grid-cols-1' : 'grid-cols-3 mobile:grid-cols-2'
+      )}
+    >
       {media.map((m, index) => (
         <a
           key={m.path + index}
           href={m.path}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-[96px] h-[96px] mobile:w-[84px] mobile:h-[84px] rounded-[10px] overflow-hidden border border-newBorder bg-newBgLineColor block"
+          className={clsx(
+            'rounded-[10px] overflow-hidden border border-newBorder bg-newBgLineColor flex items-center justify-center',
+            single ? 'h-[400px] mobile:h-[300px]' : 'aspect-square'
+          )}
         >
-          {m.thumbnail ? (
-            <img
-              src={m.thumbnail}
+          {m.thumbnail || isPicture(m.path) ? (
+            <MediaImage
+              src={m.thumbnail || m.path}
+              width={single ? 840 : 280}
               alt={m.alt || ''}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           ) : (
             <VideoOrImage
               src={m.path}
               autoplay={false}
-              videoClassName="object-cover"
+              width={single ? 840 : 280}
+              videoClassName="object-contain"
             />
           )}
         </a>
@@ -411,6 +431,11 @@ const PostCard: FC<{
             ? t('review_approved_toast', 'Post approved')
             : t('review_changes_toast', 'Your comment was sent'),
           'success'
+        );
+      } catch (err) {
+        toaster.show(
+          t('review_failed', 'Could not save your decision, try again'),
+          'warning'
         );
       } finally {
         setSending(null);
@@ -692,7 +717,28 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
     );
   }
 
-  if (error || !data) {
+  if (!data && error?.message !== NOT_FOUND) {
+    return (
+      <StatusScreen
+        icon={<ClockIcon />}
+        title={t('review_not_loaded', 'The posts could not be loaded')}
+        description={t(
+          'review_not_loaded_description',
+          'Your link is fine. Check your internet connection and try again.'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => mutate()}
+          className="mt-[12px] h-[40px] px-[18px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15]"
+        >
+          {t('try_again', 'Try again')}
+        </button>
+      </StatusScreen>
+    );
+  }
+
+  if (!data) {
     return (
       <StatusScreen
         icon={<LockIcon />}

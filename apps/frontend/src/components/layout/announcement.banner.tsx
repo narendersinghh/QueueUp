@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Button } from '@gitroom/react/form/button';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
@@ -71,7 +72,7 @@ const AnnouncementDetailModal: FC<{
   }, [announcement.id, onDelete]);
 
   return (
-    <div className="flex flex-col gap-[16px] w-[500px] max-w-full">
+    <div className="flex flex-col gap-[16px] min-w-[500px] mobile:min-w-0">
       <div className="text-newTextColor/60 text-[13px]">
         {new Date(announcement.createdAt).toLocaleDateString(undefined, {
           timeZone: getTimezone(),
@@ -100,13 +101,21 @@ export const AnnouncementBanner: FC = () => {
   const user = useUser();
   const fetch = useFetch();
   const { openModal } = useModals();
+  const toaster = useToaster();
   const t = useT();
 
   const handleDelete = useCallback(
     async (id: string) => {
-      await fetch(`/announcements/${id}`, {
+      const response = await fetch(`/announcements/${id}`, {
         method: 'DELETE',
       });
+      if (!response.ok) {
+        toaster.show(
+          t('announcement_delete_failed', 'Could not delete the announcement'),
+          'warning'
+        );
+        return;
+      }
       await mutate();
     },
     [fetch, mutate]
@@ -135,8 +144,9 @@ export const AnnouncementBanner: FC = () => {
   const style = colorStyles[latest.color] || colorStyles.INFO;
 
   return (
-    <div
-      className={`${style.bg} ${style.hover} text-white px-[16px] py-[8px] min-h-[36px] flex items-center justify-center text-center cursor-pointer text-[13px] font-[500] transition-[filter,background-color]`}
+    <button
+      type="button"
+      className={`w-full ${style.bg} ${style.hover} text-white px-[16px] py-[8px] min-h-[36px] flex items-center justify-center text-center cursor-pointer text-[13px] font-[500] transition-[filter,background-color]`}
       onClick={handleClick(latest)}
     >
       {latest.title}
@@ -145,6 +155,6 @@ export const AnnouncementBanner: FC = () => {
           (+{announcements.length - 1} {t('more', 'more')})
         </span>
       )}
-    </div>
+    </button>
   );
 };

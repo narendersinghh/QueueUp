@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, useCallback, useState } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
@@ -16,6 +16,8 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 import {
   SettingsEmpty,
   SettingsHeader,
@@ -28,6 +30,8 @@ import {
 
 export const Webhooks: FC = () => {
   const fetch = useFetch();
+  const request = useSettingsRequest();
+  const { billingEnabled } = useVariables();
   const user = useUser();
   const modal = useModals();
   const toaster = useToaster();
@@ -39,7 +43,9 @@ export const Webhooks: FC = () => {
   const addWebhook = useCallback(
     (data?: any) => () => {
       modal.openModal({
-        title: data ? t('update_webhook', 'Update webhook') : t('add_webhook', 'Add webhook'),
+        title: data
+          ? t('update_webhook', 'Update webhook')
+          : t('add_webhook', 'Add webhook'),
         withCloseButton: true,
         children: <AddOrEditWebhook data={data} reload={mutate} />,
       });
@@ -53,15 +59,23 @@ export const Webhooks: FC = () => {
           t(
             'are_you_sure_you_want_to_delete',
             `Are you sure you want to delete ${data.name}?`,
-            { name: data.name }
+            { name: data.name, interpolation: { escapeValue: false } }
           )
         )
       ) {
-        await fetch(`/webhooks/${data.id}`, {
-          method: 'DELETE',
-        });
+        const deleted = await request(
+          `/webhooks/${data.id}`,
+          { method: 'DELETE' },
+          t('could_not_delete', 'It could not be deleted, try again')
+        );
         mutate();
-        toaster.show(t('webhook_deleted_successfully', 'Webhook deleted successfully'), 'success');
+        if (!deleted) {
+          return;
+        }
+        toaster.show(
+          t('webhook_deleted_successfully', 'Webhook deleted successfully'),
+          'success'
+        );
       }
     },
     []
@@ -81,19 +95,24 @@ export const Webhooks: FC = () => {
       <SettingsHeader
         title={t('webhooks', 'Webhooks')}
         description={t(
-          'webhooks_are_a_way_to_get_notified_when_something_happens_in_queueup_via_an_http_request',
-          'Webhooks are a way to get notified when something happens in QueueUp via\n        an HTTP request.'
+          'webhooks_description',
+          'Tell another tool, like Zapier, Make or n8n, that a post was published.'
         )}
       />
       <SettingsSection
         title={t('your_webhooks', 'Your webhooks')}
-        description={t('webhooks_used', '{{used}} of {{total}} used', {
-          used: data?.length || 0,
-          total: user?.tier?.webhooks,
-        })}
+        description={
+          // without plans there is no limit to show
+          billingEnabled
+            ? t('webhooks_used', '{{used}} of {{total}} used', {
+                used: data?.length || 0,
+                total: user?.tier?.webhooks,
+              })
+            : undefined
+        }
         action={!!data?.length && addButton}
       >
-        {!data?.length ? (
+        {!data ? null : !data.length ? (
           <SettingsEmpty
             icon={<SettingsIcon name="webhooks" />}
             title={t('no_webhooks_yet', 'No webhooks yet')}
@@ -134,18 +153,26 @@ export const Webhooks: FC = () => {
     </div>
   );
 };
-const details = object().shape({
-  name: string().required(),
-  url: string().url().required(),
-  integrations: array(),
-});
+const getDetails = (t: (key: string, fallback: string) => string) =>
+  object().shape({
+    name: string().trim().required(t('enter_a_name', 'Enter a name')),
+    url: string()
+      .trim()
+      .required(t('paste_address', 'Paste the address'))
+      .url(t('not_a_full_address', 'This is not a full web address'))
+      .matches(
+        /^https:/i,
+        t('address_starts_with_https', 'The address has to start with https://')
+      ),
+    integrations: array(),
+  });
 const getWebhookOptions = (t: (key: string, fallback: string) => string) => [
   {
-    label: t('all_integrations', 'All integrations'),
+    label: t('all_channels', 'All channels'),
     value: 'all',
   },
   {
-    label: t('specific_integrations', 'Specific integrations'),
+    label: t('only_some_channels', 'Only some channels'),
     value: 'specific',
   },
 ];
@@ -162,8 +189,12 @@ export const AddOrEditWebhook: FC<{
   );
   const modal = useModals();
   const toast = useToaster();
+  const request = useSettingsRequest();
+  const [testing, setTesting] = useState(false);
+  const details = useMemo(() => getDetails(t), [t]);
   const form = useForm({
     resolver: yupResolver(details),
+    mode: 'onTouched',
     values: {
       name: data?.name || '',
       url: data?.url || '',
@@ -196,17 +227,24 @@ export const AddOrEditWebhook: FC<{
   });
   const callBack = useCallback(
     async (values: any) => {
-      await fetch('/webhooks', {
-        method: data?.id ? 'PUT' : 'POST',
-        body: JSON.stringify({
-          ...(data?.id
-            ? {
-                id: data.id,
-              }
-            : {}),
-          ...values,
-        }),
-      });
+      const saved = await request(
+        '/webhooks',
+        {
+          method: data?.id ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            ...(data?.id
+              ? {
+                  id: data.id,
+                }
+              : {}),
+            ...values,
+          }),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        return;
+      }
       toast.show(
         data?.id
           ? t('webhook_updated_successfully', 'Webhook updated successfully')
@@ -220,13 +258,11 @@ export const AddOrEditWebhook: FC<{
   );
   const sendTest = useCallback(async () => {
     const url = form.getValues('url');
-    toast.show(t('webhook_sent', 'Webhook send'), 'success');
-    try {
-      await fetch(`/webhooks/send?url=${encodeURIComponent(url)}`, {
+    setTesting(true);
+    const result = await request(
+      `/webhooks/send?url=${encodeURIComponent(url)}`,
+      {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify([
           {
             id: 'cm6tcts4f0005qcwit25cis26',
@@ -257,10 +293,25 @@ export const AddOrEditWebhook: FC<{
             },
           },
         ]),
-      });
-    } catch (e: any) {
-      /** empty **/
+      },
+      t('webhook_test_failed', 'The test could not be sent, try again')
+    );
+    setTesting(false);
+    if (!result) {
+      return;
     }
+    toast.show(
+      result.send
+        ? t('webhook_test_received', 'The test arrived')
+        : result.status
+        ? t(
+            'webhook_test_refused',
+            'The address answered with an error ({{status}})',
+            { status: result.status }
+          )
+        : t('webhook_test_no_answer', 'Nothing answers at this address'),
+      result.send ? 'success' : 'warning'
+    );
   }, []);
 
   return (
@@ -281,8 +332,8 @@ export const AddOrEditWebhook: FC<{
             <Select
               value={allIntegrations.value}
               name="integrations"
-              label="Integrations"
-              translationKey="label_integrations"
+              label="Channels"
+              translationKey="label_channels"
               disableForm={true}
               onChange={changeIntegration}
             >
@@ -292,20 +343,32 @@ export const AddOrEditWebhook: FC<{
                 </option>
               ))}
             </Select>
-            {allIntegrations.value === 'specific' && dataList && !isLoading && (
-              <PickPlatforms
-                integrations={dataList.integrations}
-                selectedIntegrations={integrations as any[]}
-                onChange={(e) => form.setValue('integrations', e)}
-                singleSelect={false}
-                toolTip={true}
-                isMain={true}
-              />
+            {allIntegrations.value === 'specific' && (
+              <div className="mb-[16px]">
+                {dataList && !isLoading && (
+                  <PickPlatforms
+                    integrations={dataList.integrations}
+                    selectedIntegrations={integrations as any[]}
+                    onChange={(e) => form.setValue('integrations', e)}
+                    singleSelect={false}
+                    toolTip={true}
+                  />
+                )}
+                {!integrations?.length && (
+                  <div className="text-[12px] text-textItemBlur mt-[8px]">
+                    {t(
+                      'pick_at_least_one_channel',
+                      'Pick at least one channel'
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             <div className="flex gap-[10px]">
               <Button
                 type="submit"
                 className="mt-[24px]"
+                loading={form.formState.isSubmitting}
                 disabled={
                   !form.formState.isValid ||
                   (allIntegrations.value === 'specific' &&
@@ -320,6 +383,7 @@ export const AddOrEditWebhook: FC<{
                 className="mt-[24px]"
                 onClick={sendTest}
                 disabled={
+                  testing ||
                   !form.formState.isValid ||
                   (allIntegrations.value === 'specific' &&
                     !integrations?.length)

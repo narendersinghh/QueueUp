@@ -19,10 +19,14 @@ export const ThreadFinisher = () => {
   });
 
   register('thread_finisher', {
-    value: t('that_a_wrap', {
-      username:
-        integration.integration?.display || integration.integration?.name,
-    }),
+    value: t(
+      'thread_finisher_text',
+      "That's a wrap!\n\nIf you enjoyed this thread:\n\n1. Follow me @{{username}} for more of these\n2. Repost the post below to share this thread with your audience\n",
+      {
+        username:
+          integration.integration?.display || integration.integration?.name,
+      }
+    ),
   });
 
   const slider = watch('active_thread_finisher');

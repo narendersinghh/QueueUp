@@ -48,19 +48,21 @@ const FirstStep: FC = (props) => {
   const generateStep = useCallback(
     async (reader: ReadableStreamDefaultReader) => {
       const decoder = new TextDecoder('utf-8');
+      // the end of a chunk can be half a line, the rest is in the next one
+      let rest = '';
       let lastResponse = {} as any;
       // eslint-disable-next-line no-constant-condition
       while (true) {
         const { done, value } = await reader.read();
-        if (done) return lastResponse.data.output;
+        if (done) return lastResponse?.data?.output;
 
         // Convert chunked binary data to string
-        const chunkStr = decoder.decode(value, {
+        rest += decoder.decode(value, {
           stream: true,
         });
-        for (const chunk of chunkStr
-          .split('\n')
-          .filter((f) => f && f.indexOf('{') > -1)) {
+        const lines = rest.split('\n');
+        rest = lines.pop() || '';
+        for (const chunk of lines.filter((f) => f.indexOf('{') > -1)) {
           let data: any;
           try {
             data = JSON.parse(chunk);
@@ -141,7 +143,7 @@ const FirstStep: FC = (props) => {
           method: 'POST',
           body: JSON.stringify(value),
         });
-        if (!response.body) {
+        if (!response.ok || !response.body) {
           throw new Error(
             t('generation_failed', 'Failed to generate posts, please try again.')
           );
@@ -224,10 +226,9 @@ const FirstStep: FC = (props) => {
           <div className="pb-[10px] rounded-[4px]">
             <div className="flex">
               <div className="flex-1">
-                {!showStep ? (
-                  <div className="loading-shimmer pb-[10px]">&nbsp;</div>
-                ) : (
+                {!!showStep && (
                   <div
+                    role="status"
                     className="loading-shimmer pb-[10px]"
                     data-text={showStep}
                   >
@@ -264,7 +265,7 @@ const FirstStep: FC = (props) => {
                   </option>
                 </Select>
                 <Select
-                  label={t('output_format', 'Output format')}
+                  label={t('tone_of_voice', 'Tone of voice')}
                   {...form.register('tone')}
                 >
                   <option value="personal">
@@ -340,7 +341,7 @@ export const GeneratorComponent = () => {
     }
     modal.openModal({
       title: t('generate_posts', 'Generate Posts'),
-      withCloseButton: false,
+      withCloseButton: true,
       classNames: {
         modal: 'bg-transparent text-textColor',
       },
@@ -353,9 +354,8 @@ export const GeneratorComponent = () => {
     });
   }, [user, all]);
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       aria-label={t('generate_posts', 'Generate Posts')}
       data-tooltip-id="tooltip"
       data-tooltip-content={t('generate_posts', 'Generate Posts')}
@@ -391,6 +391,6 @@ export const GeneratorComponent = () => {
           </clipPath>
         </defs>
       </svg>
-    </div>
+    </button>
   );
 };

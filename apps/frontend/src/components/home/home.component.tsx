@@ -12,7 +12,9 @@ import { expandPosts } from '@gitroom/helpers/utils/posts.list.minify';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
+import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
 import { useGreeting } from '@gitroom/frontend/components/layout/use.greeting';
 import {
   fromUtc,
@@ -25,7 +27,7 @@ import { useCalendarCommand } from '@gitroom/frontend/components/launches/helper
 import { clientColor } from '@gitroom/frontend/components/launches/select.customer';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
-import { ListSkeleton } from '@gitroom/frontend/components/logs/logs.ui';
+import { ListSkeleton, LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 
 interface HomePost {
   id: string;
@@ -51,7 +53,11 @@ const useUpcomingPosts = () => {
   const fetch = useFetch();
   const load = useCallback(
     async (path: string) => {
-      const { posts } = expandPosts(await (await fetch(path)).json());
+      const response = await fetch(path);
+      if (!response.ok) {
+        throw new Error('Could not load the posts');
+      }
+      const { posts } = expandPosts(await response.json());
       return orderBy(
         (posts as HomePost[]).filter(
           (p) =>
@@ -376,14 +382,9 @@ const PostRow: FC<{ post: HomePost; channels: Integrations[] }> = ({
       {!!post.thumbnail &&
         !hasExtension(post.thumbnail, 'mp4') &&
         !hasExtension(post.thumbnail, 'pdf') && (
-          <img
+          <MediaImage
             src={post.thumbnail}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
+            width={40}
             className="w-[40px] h-[40px] shrink-0 rounded-[8px] object-cover bg-newBgLineColor"
           />
         )}
@@ -429,10 +430,23 @@ export const HomeComponent: FC = () => {
   const greeting = useGreeting();
   const router = useRouter();
   const command = useCalendarCommand();
+  const reconnect = useReconnectChannel();
   const { data: integrations, isLoading, error } = useIntegrationList();
-  const { data: scheduled } = useUpcomingPosts();
-  const { data: failed } = useFailedPosts();
-  const { data: creatives } = useCreativesToReview();
+  const {
+    data: scheduled,
+    error: scheduledError,
+    mutate: reloadScheduled,
+  } = useUpcomingPosts();
+  const {
+    data: failed,
+    error: failedError,
+    mutate: reloadFailed,
+  } = useFailedPosts();
+  const {
+    data: creatives,
+    error: creativesError,
+    mutate: reloadCreatives,
+  } = useCreativesToReview();
   const channels = (integrations || []) as Integrations[];
 
   const broken = useMemo(
@@ -443,6 +457,8 @@ export const HomeComponent: FC = () => {
   const failedLately = failed || [];
   const attention =
     failedLately.length + broken.length + (creatives?.approved || 0) > 0;
+  // nothing is said to be good before it is known
+  const checked = !isLoading && !error && !!failed && !!creatives;
   const addChannel = () => command('add-channel', {});
   const isNew = !isLoading && !error && !!integrations && !channels.length;
 
@@ -518,7 +534,15 @@ export const HomeComponent: FC = () => {
                   </Link>
                 }
               >
-                {!scheduled ? (
+                {!scheduled && scheduledError ? (
+                  <LoadFailed
+                    title={t(
+                      'could_not_load_posts',
+                      'Could not load the posts'
+                    )}
+                    onRetry={() => reloadScheduled()}
+                  />
+                ) : !scheduled ? (
                   <ListSkeleton rows={4} />
                 ) : (
                   <>
@@ -579,7 +603,7 @@ export const HomeComponent: FC = () => {
                       'reconnect_hint',
                       'Its login ended, posts can’t go out'
                     )}
-                    onClick={() => command('customer', { customer: '' })}
+                    onClick={() => reconnect(channel)}
                   />
                 ))}
                 {!!creatives?.approved && (
@@ -597,7 +621,23 @@ export const HomeComponent: FC = () => {
                     onClick={() => router.push('/creatives')}
                   />
                 )}
-                {!attention && (
+                {!attention &&
+                  !checked &&
+                  (failedError || creativesError ? (
+                    <LoadFailed
+                      title={t(
+                        'could_not_load_attention',
+                        'Could not check if something needs you'
+                      )}
+                      onRetry={() => {
+                        reloadFailed();
+                        reloadCreatives();
+                      }}
+                    />
+                  ) : (
+                    <ListSkeleton rows={1} />
+                  ))}
+                {!attention && checked && (
                   <div className="border-t border-newTableBorder px-[18px] py-[24px] flex items-center gap-[12px] text-[13px] text-textItemBlur">
                     <span className="w-[28px] h-[28px] shrink-0 rounded-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
                       {icon(<path d="m5 12.5 4.5 4.5L19 7.5" />, 16)}

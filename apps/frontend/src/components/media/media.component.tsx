@@ -11,6 +11,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { Button } from '@gitroom/react/form/button';
 import { uniqBy } from 'lodash';
@@ -20,9 +21,11 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import EventEmitter from 'events';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
+import dynamic from 'next/dynamic';
 import { VideoFrame } from '@gitroom/react/helpers/video.frame';
 import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { AiImage } from '@gitroom/frontend/components/launches/ai.image';
 import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
@@ -81,6 +84,13 @@ import {
 import { MediaDetails } from '@gitroom/frontend/components/media/media.details';
 const showModalEmitter = new EventEmitter();
 // on phones the media library takes the whole screen
+
+// the post editor uses this file too, and is only loaded when it is needed
+const MediaPost = dynamic(
+  () => import('@gitroom/frontend/components/media/media.post'),
+  { ssr: false }
+);
+
 export const mediaLibrarySize = () =>
   window.matchMedia('(max-width: 1025px)').matches
     ? '100%'
@@ -158,7 +168,7 @@ export const Pagination: FC<{
             'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
           )}
           aria-label="Go to previous page"
-          onClick={() => setPage(current - 1)}
+          {...clickable(() => setPage(current - 1))}
         >
           <ChevronLeftIcon className="h-4 w-4" />
           <span className="mobile:hidden">{t('previous', 'Previous')}</span>
@@ -174,7 +184,7 @@ export const Pagination: FC<{
           ) : (
             <div
               aria-current={current === item - 1 ? 'page' : undefined}
-              onClick={() => setPage(item - 1)}
+              {...clickable(() => setPage(item - 1))}
               className={clsx(
                 pageButton,
                 current === item - 1
@@ -201,7 +211,7 @@ export const Pagination: FC<{
             'text-textItemBlur hover:text-newTextColor hover:bg-boxHover'
           )}
           aria-label="Go to next page"
-          onClick={() => setPage(current + 1)}
+          {...clickable(() => setPage(current + 1))}
         >
           <span className="mobile:hidden">{t('next', 'Next')}</span>
           <ChevronRightIcon className="h-4 w-4" />
@@ -471,6 +481,8 @@ export const MediaBox: FC<{
         children: (
           <MediaDetails
             media={media}
+            list={data?.results || []}
+            canPost={!!standalone}
             onDeleted={(id) =>
               setSelected((prevSelected) =>
                 prevSelected.filter((f: any) => f.id !== id)
@@ -480,7 +492,7 @@ export const MediaBox: FC<{
         ),
       });
     },
-    [t]
+    [t, data, standalone]
   );
 
   const deleteImage = useCallback(
@@ -948,6 +960,7 @@ export const MediaBox: FC<{
                 onMove={moveSelected}
               />
             )}
+            <MediaPost media={selected} className="!h-[36px] !text-[13px]" />
             <button
               type="button"
               disabled={!selected.length}
@@ -1191,8 +1204,9 @@ export const MultiMediaComponent: FC<{
                       ) : hasExtension(media?.path, 'pdf') ? (
                         <PdfTile className="rounded-[4px] mobile:rounded-[8px]" />
                       ) : (
-                        <img
+                        <MediaImage
                           className="w-full h-full object-cover rounded-[4px] mobile:rounded-[8px]"
+                          width={64}
                           src={mediaDirectory.set(media?.path)}
                         />
                       )}
@@ -1222,7 +1236,7 @@ export const MultiMediaComponent: FC<{
             {!mediaNotAvailable && (
               <div className="flex py-[10px] mobile:py-0 mobile:shrink-0 b2 items-center gap-[4px]">
                 <div
-                  onClick={showModal}
+                  {...clickable(showModal, t('insert_media', 'Insert Media'))}
                   className="cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]"
                 >
                   <div className="flex gap-[8px] items-center">
@@ -1353,11 +1367,17 @@ export const MediaComponent: FC<{
       <div className="text-[12px]">{description}</div>
       {!!currentMedia && (
         <div className="my-[20px] cursor-pointer w-[200px] h-[200px] border-2 border-tableBorder">
-          <img
-            className="w-full h-full object-cover"
-            src={currentMedia.path}
-            onClick={() => window.open(mediaDirectory.set(currentMedia.path))}
-          />
+          <a
+            href={mediaDirectory.set(currentMedia.path)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MediaImage
+              className="w-full h-full object-cover"
+              width={200}
+              src={currentMedia.path}
+            />
+          </a>
         </div>
       )}
       <div className="flex gap-[5px]">

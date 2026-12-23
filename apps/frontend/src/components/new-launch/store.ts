@@ -150,6 +150,8 @@ const initialState = {
   date: newDayjs(),
   channelDates: {} as Record<string, dayjs.Dayjs>,
   postComment: PostComment.ALL,
+  // listed so a new post doesn't keep the repeat of the last opened one
+  repeater: undefined as number | undefined,
   tags: [] as { label: string; value: string }[],
   totalChars: 0,
   tab: 0 as 0,

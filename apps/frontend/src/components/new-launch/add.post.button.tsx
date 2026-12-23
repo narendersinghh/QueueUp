@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { Button } from '@gitroom/react/form/button';
 import React, { FC } from 'react';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -15,7 +16,7 @@ export const AddPostButton: FC<{
   return (
     <div className="flex">
       <div
-        onClick={onClick}
+        {...clickable(onClick)}
         className="select-none cursor-pointer h-[34px] rounded-[8px] flex border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover transition-colors gap-[8px] justify-center items-center pl-[16px] pr-[20px] text-[13px] font-[600] mt-[12px] mobile:w-[40px] mobile:h-[40px] mobile:p-0 mobile:mt-0 mobile:rounded-[8px]"
       >
         <div>

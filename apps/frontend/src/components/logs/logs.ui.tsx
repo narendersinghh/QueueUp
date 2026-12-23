@@ -207,11 +207,14 @@ export const NoAccess: FC = () => {
   );
 };
 
-export const LoadFailed: FC<{ onRetry: () => void }> = ({ onRetry }) => {
+export const LoadFailed: FC<{ onRetry: () => void; title?: string }> = ({
+  onRetry,
+  title,
+}) => {
   const t = useT();
   return (
     <EmptyState
-      title={t('logs_load_failed', 'Could not load the logs')}
+      title={title || t('logs_load_failed', 'Could not load the logs')}
       description={t(
         'logs_load_failed_description',
         'Something went wrong while loading. Check your connection and try again.'

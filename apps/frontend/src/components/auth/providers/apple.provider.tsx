@@ -1,15 +1,10 @@
 'use client';
 
-import { useCallback } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useProviderLogin } from '@gitroom/frontend/components/auth/providers/use.provider.login';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const AppleProvider = () => {
-  const fetch = useFetch();
   const t = useT();
-  const gotoLogin = useCallback(async () => {
-    const link = await (await fetch('/auth/oauth/APPLE')).text();
-    window.location.href = link;
-  }, []);
+  const gotoLogin = useProviderLogin('APPLE');
   return (
     <div
       onClick={gotoLogin}

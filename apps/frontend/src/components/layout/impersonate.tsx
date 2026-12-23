@@ -425,7 +425,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
   }, []);
 
   return (
-    <div className="flex flex-col gap-[16px] min-w-[500px]">
+    <div className="flex flex-col gap-[16px] min-w-[500px] mobile:min-w-0">
       <div className="max-h-[400px] overflow-y-auto">
         {!charges?.length ? (
           <div className="text-center py-[20px] text-newTextColor/60">
@@ -580,12 +580,13 @@ const ManageBilling = () => {
   }, []);
 
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('manage_billing', 'Manage Billing')}
-    </div>
+    </button>
   );
 };
 
@@ -643,6 +644,7 @@ const colorOptions = [
 
 const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
   const fetch = useFetch();
+  const toaster = useToaster();
   const { mutate } = useSWRConfig();
   const t = useT();
   const [title, setTitle] = useState('');
@@ -654,10 +656,17 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
     if (!title.trim() || !description.trim()) return;
     setSaving(true);
     try {
-      await fetch('/announcements', {
+      const response = await fetch('/announcements', {
         method: 'POST',
         body: JSON.stringify({ title, description, color }),
       });
+      if (!response.ok) {
+        toaster.show(
+          t('announcement_failed', 'Could not add the announcement'),
+          'warning'
+        );
+        return;
+      }
       await mutate('/announcements');
       close();
     } finally {
@@ -666,7 +675,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
   }, [title, description, color]);
 
   return (
-    <div className="flex flex-col gap-[16px] min-w-[500px]">
+    <div className="flex flex-col gap-[16px] min-w-[500px] mobile:min-w-0">
       <Input
         label={t('announcement_title', 'Title')}
         name="title"
@@ -732,12 +741,13 @@ const AddAnnouncement = () => {
   }, []);
 
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('add_announcement', 'Add Announcement')}
-    </div>
+    </button>
   );
 };
 
@@ -786,7 +796,7 @@ const AddTeamMemberModal: FC<{ close: () => void }> = ({ close }) => {
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(submit)}>
-        <div className="flex flex-col gap-[10px] min-w-[400px]">
+        <div className="flex flex-col gap-[10px] min-w-[400px] mobile:min-w-0">
           <Input
             label="Email"
             placeholder={t('enter_email', 'Enter email')}
@@ -818,12 +828,13 @@ const AddTeamMember = () => {
   }, []);
 
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('add_team_member', 'Add Team Member')}
-    </div>
+    </button>
   );
 };
 
@@ -1059,12 +1070,13 @@ const GrantCredits = () => {
   }, []);
 
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('ai_credits', 'AI Credits')}
-    </div>
+    </button>
   );
 };
 
@@ -1074,12 +1086,13 @@ const ViewErrors = () => {
     window.location.href = '/admin/errors';
   }, []);
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('view_errors', 'View Errors')}
-    </div>
+    </button>
   );
 };
 
@@ -1089,12 +1102,13 @@ const ViewStats = () => {
     window.location.href = '/admin/stats';
   }, []);
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('view_stats', 'View Stats')}
-    </div>
+    </button>
   );
 };
 
@@ -1111,12 +1125,13 @@ const ImportDebugPost = () => {
   }, []);
 
   return (
-    <div
+    <button
+      type="button"
       className={adminAction}
       onClick={handleClick}
     >
       {t('import_debug_post', 'Import Debug Post')}
-    </div>
+    </button>
   );
 };
 
@@ -1137,7 +1152,7 @@ const SwitchUser = () => {
     if (!name) {
       return [];
     }
-    return await (await fetch(`/user/impersonate?name=${name}`)).json();
+    return await (await fetch(`/user/impersonate?name=${encodeURIComponent(name)}`)).json();
   }, [name]);
 
   const { data } = useSWR(`/switch-search-${name}`, load, {
@@ -1288,7 +1303,7 @@ export const Impersonate = () => {
     if (!name) {
       return [];
     }
-    const value = await (await fetch(`/user/impersonate?name=${name}`)).json();
+    const value = await (await fetch(`/user/impersonate?name=${encodeURIComponent(name)}`)).json();
     return value;
   }, [name]);
   const stopImpersonating = useCallback(async () => {
@@ -1355,12 +1370,13 @@ export const Impersonate = () => {
                   {t('currently_impersonating', 'Currently Impersonating')}
                 </div>
                 <div>
-                  <div
+                  <button
+                    type="button"
                     className="h-[32px] px-[12px] rounded-[8px] bg-red-600 text-white text-[13px] font-[600] flex items-center cursor-pointer hover:bg-red-700 transition-colors"
                     onClick={stopImpersonating}
                   >
-                    X
-                  </div>
+                    {t('stop', 'Stop')}
+                  </button>
                 </div>
                 {user?.tier?.current === 'FREE' && <Subscription />}
                 {user?.tier?.team_members && <AddTeamMember />}
@@ -1373,7 +1389,7 @@ export const Impersonate = () => {
                 <div className="flex-1 min-w-[220px] mobile:basis-full">
                   <Input
                     autoComplete="off"
-                    placeholder="Write the user details"
+                    placeholder={t('find_person', 'Find a person by name or email')}
                     name="impersonate"
                     disableForm={true}
                     label=""

@@ -62,7 +62,14 @@ export function Register() {
           state,
         }),
       })
-    ).json();
+    )
+      .json()
+      .catch(() => ({
+        message: t(
+          'sign_in_failed',
+          'Could not sign in. Check your internet connection and try again.'
+        ),
+      }));
     if (token) {
       setCode(token);
       setShow(true);
@@ -71,7 +78,8 @@ export function Register() {
       setProblem(message);
     }
   }, [provider, code]);
-  if (!code && !provider) {
+  // a provider without its code is someone who cancelled there
+  if (!code || !provider) {
     return <RegisterAfter token="" provider="LOCAL" />;
   }
   if (problem) {
@@ -93,15 +101,6 @@ export function Register() {
   return (
     <RegisterAfter token={code} provider={provider?.toUpperCase() || 'LOCAL'} />
   );
-}
-function getHelpfulReasonForRegistrationFailure(httpCode: number) {
-  switch (httpCode) {
-    case 400:
-      return 'Email already exists';
-    case 404:
-      return 'Your browser got a 404 when trying to contact the API, the most likely reasons for this are the NEXT_PUBLIC_BACKEND_URL is set incorrectly, or the backend is not running.';
-  }
-  return 'Unhandled error: ' + httpCode;
 }
 export function RegisterAfter({
   token,
@@ -160,17 +159,26 @@ export function RegisterAfter({
             }
           });
         } else {
-          form.setError('email', {
-            message: await response.text(),
+          const message = await response.text();
+          form.setError(isAfterProvider ? 'company' : 'email', {
+            // the answer of a failed server is not for people
+            message:
+              response.status === 400 && !message.startsWith('{')
+                ? message
+                : t(
+                    'could_not_create_account',
+                    'Could not create the account. Please try again.'
+                  ),
           });
         }
       })
-      .catch((e) => {
-        form.setError('email', {
-          message:
-            'General error: ' +
-            e.toString() +
-            '. Please check your browser console.',
+      .catch(() => {
+        setLoading(false);
+        form.setError(isAfterProvider ? 'company' : 'email', {
+          message: t(
+            'could_not_create_account',
+            'Could not create the account. Please try again.'
+          ),
         });
       });
   };
@@ -186,9 +194,13 @@ export function RegisterAfter({
               {t('sign_up_subtitle', 'Create your workspace and connect your first channels.')}
             </p>
           </div>
-          <div className="text-[13px] font-[500] text-textItemBlur mt-[28px] mb-[10px]">
-            {t('continue_with', 'Continue With')}
-          </div>
+          {isAfterProvider ? (
+            <div className="h-[28px]" />
+          ) : (
+            <div className="text-[13px] font-[500] text-textItemBlur mt-[28px] mb-[10px]">
+              {t('continue_with', 'Continue With')}
+            </div>
+          )}
           <div className="flex flex-col text-[14px]">
             {!isAfterProvider &&
               (!isGeneral ? (
@@ -221,15 +233,21 @@ export function RegisterAfter({
                       translationKey="label_email"
                       {...form.register('email')}
                       type="email"
+                      autoComplete="username"
+                      aria-label={t('label_email', 'Email')}
                       placeholder={t('email_address', 'Email Address')}
                     />
                     <Input
                       label="Password"
                       translationKey="label_password"
                       {...form.register('password')}
-                      autoComplete="off"
+                      autoComplete="new-password"
+                      aria-label={t('label_password', 'Password')}
                       type="password"
-                      placeholder={t('label_password', 'Password')}
+                      placeholder={t(
+                        'at_least_8_characters',
+                        'At least 8 characters'
+                      )}
                     />
                   </>
                 )}
@@ -237,7 +255,8 @@ export function RegisterAfter({
                   label="Company"
                   translationKey="label_company"
                   {...form.register('company')}
-                  autoComplete="off"
+                  autoComplete="organization"
+                  aria-label={t('label_company', 'Company')}
                   type="text"
                   placeholder={t('label_company', 'Company')}
                 />

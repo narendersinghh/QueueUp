@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { uniqBy } from 'lodash';
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
@@ -99,8 +100,8 @@ export const SelectCustomer: FC<{
           const selected = (customer || '') === (p.customer?.id || '');
           return (
             <div
-              onClick={selectCustomer(p.customer?.id)}
               key={p.customer?.id || 'all'}
+              {...clickable(selectCustomer(p.customer?.id))}
               className="min-h-[48px] flex items-center justify-between gap-[12px] cursor-pointer select-none"
             >
               <div className="text-[14px] font-[600] truncate flex items-center gap-[10px]">
@@ -130,7 +131,8 @@ export const SelectCustomer: FC<{
       <div
         data-tooltip-id="tooltip"
         data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}
-        onClick={openClose}
+        {...clickable(openClose)}
+        aria-expanded={open}
         className={clsx(
           'relative z-[20] cursor-pointer h-[36px] rounded-[10px] ps-[12px] pe-[10px] gap-[8px] border flex items-center bg-newBgColorInner hover:bg-boxHover transition-colors',
           open ? 'border-btnPrimary' : 'border-newBorder'
@@ -161,8 +163,8 @@ export const SelectCustomer: FC<{
           </div>
           {options.map((p) => (
             <div
-              onClick={selectCustomer(p.customer?.id)}
               key={p.customer?.id || 'all'}
+              {...clickable(selectCustomer(p.customer?.id))}
               className={clsx(
                 'px-[8px] rounded-[8px] hover:bg-boxHover text-[13px] font-[500] h-[34px] flex items-center gap-[10px] cursor-pointer',
                 (customer || '') === (p.customer?.id || '') && 'font-[600]'

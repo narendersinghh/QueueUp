@@ -74,7 +74,6 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
     setSaving(false);
   }, [clientId, clientSecret, action, mutate, onSaved, t]);
 
-  // the settings page is one form, enter would save the profile
   const onEnter = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Enter') {

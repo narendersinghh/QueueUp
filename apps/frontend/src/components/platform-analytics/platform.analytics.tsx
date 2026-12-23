@@ -14,7 +14,8 @@ import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import { useRouter } from 'next/navigation';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
+import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
 import {
@@ -223,7 +224,6 @@ const ClientFolder: FC<{
 };
 
 export const PlatformAnalytics = () => {
-  const fetch = useFetch();
   const t = useT();
   const router = useRouter();
 
@@ -231,30 +231,16 @@ export const PlatformAnalytics = () => {
   const [key, setKey] = useState(7);
   const [refresh, setRefresh] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
-  const toaster = useToaster();
-  const load = useCallback(async () => {
-    return (
-      await (await fetch('/integrations/list')).json()
-    ).integrations.filter((f: any) => f.analyticsDays?.length);
-  }, []);
-  const { data, isLoading } = useSWR('analytics-list', load, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-    revalidateOnMount: true,
-    refreshWhenHidden: false,
-    refreshWhenOffline: false,
-    fallbackData: [],
-  });
+  const { data: channels, isLoading, error, mutate } = useIntegrationList();
   const sortedIntegrations = useMemo(() => {
     return orderBy(
-      data,
+      (channels || []).filter((f: any) => f.analyticsDays?.length),
       ['type', 'disabled', 'identifier'],
       ['desc', 'asc', 'asc']
     );
-  }, [data]);
+  }, [channels]);
   const { data: analyticsProviders } = useAnalyticsProviders(
-    !isLoading && !sortedIntegrations.length
+    !isLoading && !error && !sortedIntegrations.length
   );
   // the client folders, the channels without a client come last
   const clients = useMemo(
@@ -281,16 +267,6 @@ export const PlatformAnalytics = () => {
     );
   }, [current, clients]);
   const select = useCallback((integration: any) => {
-    if (integration.refreshNeeded) {
-      toaster.show(
-        t(
-          'reconnect_from_calendar',
-          'Please reconnect the channel from the calendar'
-        ),
-        'warning'
-      );
-      return;
-    }
     setRefresh(true);
     setTimeout(() => {
       setRefresh(false);
@@ -332,6 +308,17 @@ export const PlatformAnalytics = () => {
     );
   }
 
+  if (error && !sortedIntegrations.length) {
+    return (
+      <div className="bg-newBgColor flex flex-1 items-center justify-center p-[24px]">
+        <LoadFailed
+          title={t('could_not_load_channels', 'Could not load the channels')}
+          onRetry={() => mutate()}
+        />
+      </div>
+    );
+  }
+
   if (!sortedIntegrations.length && !isLoading) {
     return (
       <div className="bg-newBgColor flex flex-1 items-center justify-center p-[24px] mobile:p-[16px]">
@@ -355,10 +342,15 @@ export const PlatformAnalytics = () => {
             {t('can_t_show_analytics_yet', "Can't show analytics yet")}
           </div>
           <div className="text-[14px] text-textItemBlur">
-            {t(
-              'you_have_to_add_social_media_channels',
-              'You have to add Social Media channels'
-            )}
+            {(channels || []).length
+              ? t(
+                  'channels_without_analytics',
+                  'The platforms of your channels don’t share their numbers with QueueUp'
+                )
+              : t(
+                  'you_have_to_add_social_media_channels',
+                  'You have to add Social Media channels'
+                )}
           </div>
           {!!analyticsProviders.length && (
             <div className="text-[13px] text-textItemBlur">
@@ -399,7 +391,11 @@ export const PlatformAnalytics = () => {
           </span>
           <button
             type="button"
-            aria-label={t('collapse', 'Collapse')}
+            aria-label={
+              collapseMenu === '1'
+                ? t('expand', 'Expand')
+                : t('collapse', 'Collapse')
+            }
             onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
             className="group-[.sidebar]:rotate-[180deg] w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
           >

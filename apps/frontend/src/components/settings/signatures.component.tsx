@@ -1,18 +1,18 @@
-import React, { FC, useCallback } from 'react';
+import React, { FC, useCallback, useMemo } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Button } from '@gitroom/react/form/button';
 import clsx from 'clsx';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
-import { array, boolean, object, string } from 'yup';
+import { boolean, object, string } from 'yup';
 import { FormProvider, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { CopilotTextarea } from '@copilotkit/react-textarea';
+import { Textarea } from '@gitroom/react/form/textarea';
 import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsBadge,
   SettingsEmpty,
@@ -27,9 +27,11 @@ export const SignaturesComponent: FC<{
   appendSignature?: (value: string) => void;
 }> = (props) => {
   const { appendSignature } = props;
+  const t = useT();
   const fetch = useFetch();
   const modal = useModals();
   const toaster = useToaster();
+  const request = useSettingsRequest();
   const load = useCallback(async () => {
     return (await fetch('/signatures')).json();
   }, []);
@@ -37,12 +39,14 @@ export const SignaturesComponent: FC<{
   const addSignature = useCallback(
     (data?: any) => () => {
       modal.openModal({
-        title: data ? 'Edit Signature' : 'Add Signature',
+        title: data
+          ? t('edit_signature', 'Edit signature')
+          : t('add_signature', 'Add signature'),
         withCloseButton: true,
         children: <AddOrRemoveSignature data={data} reload={mutate} />,
       });
     },
-    [mutate]
+    [mutate, t]
   );
 
   const deleteSignature = useCallback(
@@ -52,21 +56,30 @@ export const SignaturesComponent: FC<{
           t(
             'are_you_sure_you_want_to_delete',
             `Are you sure you want to delete?`,
-            { name: data.content.slice(0, 15) + '...' }
+            {
+              name:
+                data.content.length > 30
+                  ? data.content.slice(0, 30) + '...'
+                  : data.content,
+              interpolation: { escapeValue: false },
+            }
           )
         )
       ) {
-        await fetch(`/signatures/${data.id}`, {
-          method: 'DELETE',
-        });
+        const deleted = await request(
+          `/signatures/${data.id}`,
+          { method: 'DELETE' },
+          t('could_not_delete', 'It could not be deleted, try again')
+        );
         mutate();
-        toaster.show('Signature deleted successfully', 'success');
+        if (!deleted) {
+          return;
+        }
+        toaster.show(t('signature_deleted', 'Signature deleted'), 'success');
       }
     },
-    []
+    [t]
   );
-
-  const t = useT();
 
   const addButton = (
     <Button className={smallButton} onClick={addSignature()}>
@@ -148,17 +161,24 @@ export const SignaturesComponent: FC<{
     </div>
   );
 };
-const details = object().shape({
-  content: string().required(),
-  autoAdd: boolean().required(),
-});
 const AddOrRemoveSignature: FC<{
   data?: any;
   reload: () => void;
 }> = (props) => {
   const { data, reload } = props;
+  const t = useT();
   const toast = useToaster();
-  const fetch = useFetch();
+  const request = useSettingsRequest();
+  const details = useMemo(
+    () =>
+      object().shape({
+        content: string()
+          .trim()
+          .required(t('write_signature_first', 'Write a signature first')),
+        autoAdd: boolean().required(),
+      }),
+    [t]
+  );
   const form = useForm({
     resolver: yupResolver(details),
     values: {
@@ -166,19 +186,24 @@ const AddOrRemoveSignature: FC<{
       autoAdd: data?.autoAdd || false,
     },
   });
-  const text = form.watch('content');
-  const autoAdd = form.watch('autoAdd');
   const modal = useModals();
   const callBack = useCallback(
     async (values: any) => {
-      await fetch(data?.id ? `/signatures/${data.id}` : '/signatures', {
-        method: data?.id ? 'PUT' : 'POST',
-        body: JSON.stringify(values),
-      });
+      const saved = await request(
+        data?.id ? `/signatures/${data.id}` : '/signatures',
+        {
+          method: data?.id ? 'PUT' : 'POST',
+          body: JSON.stringify(values),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        return;
+      }
       toast.show(
         data?.id
-          ? 'Signature updated successfully'
-          : 'Signature added successfully',
+          ? t('signature_updated', 'Signature updated')
+          : t('signature_added', 'Signature added'),
         'success'
       );
       modal.closeCurrent();
@@ -187,36 +212,23 @@ const AddOrRemoveSignature: FC<{
     [data, modal]
   );
 
-  const t = useT();
-
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(callBack)}>
         <div className="relative flex gap-[16px] flex-col flex-1 pt-0">
-
-          <div className="relative rounded-[10px] border border-newBorder bg-newBgColorInner overflow-hidden focus-within:border-btnPrimary">
-            <CopilotTextarea
-              disableBranding={true}
-              className={clsx(
-                '!min-h-40 !max-h-80 px-[12px] py-[10px] text-[14px] overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-newBgColorInner outline-none'
-              )}
-              value={text}
-              onChange={(e) => {
-                form.setValue('content', e.target.value);
-              }}
-              placeholder="Write your signature..."
-              autosuggestionsConfig={{
-                textareaPurpose: `Assist me in writing social media signature`,
-                chatApiConfigs: {},
-              }}
-            />
-          </div>
+          <Textarea
+            label="Signature"
+            translationKey="label_signature"
+            name="content"
+            placeholder={t('write_your_signature', 'Write your signature...')}
+          />
 
           <Select
-            label="Auto add signature?"
-            translationKey="label_auto_add_signature"
+            label="Add it to new posts automatically?"
+            translationKey="label_signature_automatic"
             {...form.register('autoAdd', {
-              setValueAs: (value) => value === 'true',
+              // it is a boolean until the select is changed
+              setValueAs: (value) => value === 'true' || value === true,
             })}
           >
             <option value="false">
@@ -227,7 +239,9 @@ const AddOrRemoveSignature: FC<{
             </option>
           </Select>
 
-          <Button type="submit">{t('save', 'Save')}</Button>
+          <Button type="submit" loading={form.formState.isSubmitting}>
+            {t('save', 'Save')}
+          </Button>
         </div>
       </form>
     </FormProvider>

@@ -47,6 +47,7 @@ export const MenuItem: FC<{
     <Link
       prefetch={true}
       href={path}
+      aria-current={isActive ? 'page' : undefined}
       title={label}
       {...(path.indexOf('http') === 0 && { target: '_blank' })}
       className={className}

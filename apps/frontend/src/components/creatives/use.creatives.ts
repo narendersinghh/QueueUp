@@ -22,6 +22,19 @@ export interface CreativePerson {
   teamRoles: TeamRole[];
 }
 
+export interface CreativeTeamMember extends CreativePerson {
+  manager: boolean;
+  // the clients a designer or content creator works for, empty = all of them
+  customerIds: string[];
+}
+
+// the same check as on the server, which refuses anyone else
+export const worksForClient = (
+  { manager, customerIds }: CreativeTeamMember,
+  client?: string
+) =>
+  manager || !customerIds?.length || (!!client && customerIds.includes(client));
+
 export interface CreativeChannel {
   id: string;
   name: string;
@@ -210,9 +223,11 @@ export interface ClientBrand {
 
 export const useClientBrand = (id: string) => {
   const load = useLoadCreatives();
-  return useSWR<ClientBrand>(`/creatives/clients/${id}/brand`, load, {
-    revalidateOnFocus: false,
-  });
+  return useSWR<ClientBrand>(
+    id ? `/creatives/clients/${id}/brand` : null,
+    load,
+    { revalidateOnFocus: false }
+  );
 };
 
 export interface CreativeDesign {
@@ -285,11 +300,9 @@ export const useClientPage = (token: string) => {
 
 export const useCreativePeople = () => {
   const load = useLoadCreatives();
-  return useSWR<{ people: (CreativePerson & { manager: boolean })[] }>(
-    '/creatives/people',
-    load,
-    { revalidateOnFocus: false }
-  );
+  return useSWR<{ people: CreativeTeamMember[] }>('/creatives/people', load, {
+    revalidateOnFocus: false,
+  });
 };
 
 // days without a change until the files of a creative are deleted, 0 = never
@@ -313,10 +326,18 @@ export const useCreativeAction = () => {
       path: string,
       body?: object
     ): Promise<T | undefined> => {
+      // without a connection there is no response at all
       const response = await fetch(`/creatives${path}`, {
         method,
         ...(body ? { body: JSON.stringify(body) } : {}),
-      });
+      }).catch((): undefined => undefined);
+      if (!response) {
+        toaster.show(
+          t('creative_save_failed', 'Could not save, please try again'),
+          'warning'
+        );
+        return undefined;
+      }
       const refresh = () =>
         mutate(
           (key) =>

@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC } from 'react';
 import clsx from 'clsx';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -42,7 +43,7 @@ export const IntegrationListRow: FC<{
     isBrandMark(integration.identifier) && dimmed && 'opacity-50';
   return (
     <div
-      onClick={onClick}
+      {...clickable(onClick)}
       className={clsx(
         'flex items-center gap-[12px] py-[8px] cursor-pointer select-none',
         !isBrandMark(integration.identifier) && dimmed && 'opacity-50'
@@ -170,7 +171,7 @@ export const PicksSocialsComponent: FC<{
             {availableIntegrations.map((integration) => (
               <div
                 key={integration.id}
-                onClick={toggleIntegration(integration)}
+                {...clickable(toggleIntegration(integration))}
                 role="checkbox"
                 aria-checked={isSelected(integration)}
                 aria-label={integration.name}

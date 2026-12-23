@@ -4,6 +4,7 @@ import { FC, useEffect, useState } from 'react';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { NothingToSelect } from '@gitroom/frontend/components/new-launch/providers/nothing.to.select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const PinterestBoard: FC<{
   name: string;
@@ -18,7 +19,7 @@ export const PinterestBoard: FC<{
   const t = useT();
 
   const customFunc = useCustomProviderFunction();
-  const [orgs, setOrgs] = useState<undefined | any[]>();
+  const [orgs, setOrgs] = useState<any[] | undefined>();
   const { getValues } = useSettings();
   const [currentMedia, setCurrentMedia] = useState<string | undefined>();
   const onChangeInner = (event: {
@@ -31,7 +32,10 @@ export const PinterestBoard: FC<{
     onChange(event);
   };
   useEffect(() => {
-    customFunc.get('boards').then((data) => setOrgs(data));
+    customFunc
+      .get('boards')
+      .then((data) => setOrgs(data || []))
+      .catch(() => setOrgs([]));
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentMedia(settings);
@@ -41,7 +45,15 @@ export const PinterestBoard: FC<{
     return null;
   }
   if (!orgs.length) {
-    return 'No boards found, you have to create a board first';
+    return (
+      <NothingToSelect
+        label="Select board"
+        text={t(
+          'pinterest_no_boards',
+          'No boards found. Create a board on Pinterest first, then open this post again.'
+        )}
+      />
+    );
   }
   return (
     <Select

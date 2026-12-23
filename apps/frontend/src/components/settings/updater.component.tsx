@@ -625,7 +625,7 @@ const StatusCard: FC<{
           loading={checking}
           onClick={checkNow}
           disabled={update.state === 'updating' || update.state === 'starting'}
-          className="rounded-[8px] mobile:flex-1"
+          className="rounded-[8px] whitespace-nowrap mobile:flex-auto"
         >
           {t('updater_check_now', 'Check now')}
         </Button>
@@ -637,7 +637,7 @@ const StatusCard: FC<{
               update.state === 'starting' ||
               update.state === 'done'
             }
-            className="rounded-[8px] mobile:flex-1"
+            className="rounded-[8px] whitespace-nowrap mobile:flex-auto"
           >
             {t('updater_update_now', 'Update now')}
           </Button>
@@ -647,7 +647,7 @@ const StatusCard: FC<{
             secondary={true}
             loading={building}
             onClick={buildImage}
-            className="rounded-[8px] mobile:flex-1"
+            className="rounded-[8px] whitespace-nowrap mobile:flex-auto"
           >
             {t('updater_build_image', 'Build image')}
           </Button>
@@ -656,7 +656,7 @@ const StatusCard: FC<{
           <Button
             secondary={true}
             onClick={showManual}
-            className="rounded-[8px] mobile:flex-1"
+            className="rounded-[8px] whitespace-nowrap mobile:flex-auto"
           >
             {t('updater_how_to_update', 'How to update by hand')}
           </Button>

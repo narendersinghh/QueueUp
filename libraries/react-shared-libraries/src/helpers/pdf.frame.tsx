@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
@@ -29,19 +29,28 @@ export const PdfTile: FC<{ className?: string }> = ({ className }) => (
   </span>
 );
 
-// The pages of a PDF. Phones often show only the first one, or none
+// The pages of a PDF, as high as its box or as className says. iPhones show only
+// the first one, and browsers without a PDF viewer (Android) none
 export const PdfFrame: FC<{ url: string; className?: string }> = ({
   url,
   className,
 }) => {
   const t = useT();
+  const [viewer, setViewer] = useState(true);
+  useEffect(() => {
+    setViewer(navigator.pdfViewerEnabled !== false);
+  }, []);
   return (
-    <div className={clsx('w-full h-full flex flex-col', className)}>
-      <iframe
-        src={`${url}#toolbar=0&navpanes=0&view=FitH`}
-        title="PDF"
-        className="w-full flex-1 min-h-0 border-0 bg-white"
-      />
+    <div className={clsx('w-full flex flex-col', className || 'h-full')}>
+      {viewer ? (
+        <iframe
+          src={`${url}#toolbar=0&navpanes=0&view=FitH`}
+          title="PDF"
+          className="w-full flex-1 min-h-0 border-0 bg-white"
+        />
+      ) : (
+        <PdfTile className="flex-1 min-h-0" />
+      )}
       <a
         href={url}
         target="_blank"

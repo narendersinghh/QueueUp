@@ -1768,6 +1768,15 @@ export class IntegrationService {
     return { id };
   }
 
+  async deletePlug(orgId: string, plugId: string) {
+    const { count } = await this._integrationRepository.deletePlug(
+      orgId,
+      plugId
+    );
+
+    return { deleted: !!count };
+  }
+
   async getPlugs(orgId: string, integrationId: string) {
     return this._integrationRepository.getPlugs(orgId, integrationId);
   }

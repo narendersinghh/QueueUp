@@ -5,6 +5,8 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Slider } from '@gitroom/react/form/slider';
 import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   SettingsRow,
@@ -36,9 +38,10 @@ export const useEmailNotifications = () => {
 
 const EmailNotificationsComponent = () => {
   const t = useT();
-  const fetch = useFetch();
+  const user = useUser();
+  const request = useSettingsRequest();
   const toaster = useToaster();
-  const { data, isLoading } = useEmailNotifications();
+  const { data, isLoading, mutate } = useEmailNotifications();
 
   const [localSettings, setLocalSettings] = useState<EmailNotifications>({
     sendSuccessEmails: true,
@@ -69,10 +72,19 @@ const EmailNotificationsComponent = () => {
       // Update local state immediately
       setLocalSettings(newData);
 
-      await fetch('/user/email-notifications', {
-        method: 'POST',
-        body: JSON.stringify(newData),
-      });
+      const saved = await request(
+        '/user/email-notifications',
+        {
+          method: 'POST',
+          body: JSON.stringify(newData),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        setLocalSettings({ ...settingsRef.current, [key]: !value });
+        return;
+      }
+      mutate(settingsRef.current, false);
 
       toaster.show(t('settings_updated', 'Settings updated'), 'success');
     },
@@ -118,6 +130,30 @@ const EmailNotificationsComponent = () => {
     );
   }
 
+  // designers and content creators only get emails about creatives, which are
+  // sent with the same setting as the published posts
+  if (user?.creativeOnly) {
+    return (
+      <SettingsSection title={t('email_notifications', 'Email Notifications')}>
+        <SettingsRow
+          inline={true}
+          label={t('creative_emails', 'Emails about creatives')}
+          description={t(
+            'creative_emails_description',
+            'New requests for you, changes to make, approvals and due dates'
+          )}
+        >
+          <Slider
+            label={t('creative_emails', 'Emails about creatives')}
+            value={localSettings.sendSuccessEmails ? 'on' : 'off'}
+            onChange={handleSuccessEmailsChange}
+            fill={true}
+          />
+        </SettingsRow>
+      </SettingsSection>
+    );
+  }
+
   return (
     <SettingsSection
       title={t('email_notifications', 'Email Notifications')}
@@ -130,8 +166,8 @@ const EmailNotificationsComponent = () => {
         inline={true}
         label={t('success_emails', 'Success Emails')}
         description={t(
-          'success_emails_description',
-          'Receive email notifications when posts are published successfully'
+          'success_emails_creatives_description',
+          'When a post is published, and when something happens to a creative'
         )}
       >
         <Slider

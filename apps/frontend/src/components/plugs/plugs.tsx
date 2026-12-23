@@ -2,7 +2,7 @@
 
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
-import { capitalize, orderBy } from 'lodash';
+import { orderBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import SafeImage from '@gitroom/react/helpers/safe.image';
@@ -26,7 +26,6 @@ export const Plugs = () => {
   const fetch = useFetch();
   const router = useRouter();
   const [current, setCurrent] = useState(0);
-  const [refresh, setRefresh] = useState(false);
   const toaster = useToaster();
   const load = useCallback(async () => {
     return (await (await fetch('/integrations/list')).json()).integrations;
@@ -109,12 +108,18 @@ export const Plugs = () => {
           <SettingsEmpty
             icon={<SettingsIcon name="plugs" />}
             title={t(
-              'there_are_not_plugs_matching_your_channels',
-              'There are not plugs matching your channels'
+              'no_channel_with_auto_actions',
+              'No channel with auto actions yet'
             )}
             description={t(
-              'you_have_to_add_x_linkedin_page_threads_or_bluesky',
-              'You have to add: X, LinkedIn Page, Threads or Bluesky'
+              'channels_with_auto_actions',
+              'Connect one of these to use them: {{names}}',
+              {
+                names: (plugList?.plugs || [])
+                  .map((p: any) => p.name.split('\n')[0])
+                  .join(', '),
+                interpolation: { escapeValue: false },
+              }
             )}
             action={
               <Button
@@ -137,20 +142,20 @@ export const Plugs = () => {
             className="flex flex-wrap gap-[8px]"
           >
             {sortedIntegrations.map((integration, index) => (
-              <div
+              <button
+                type="button"
                 key={integration.id}
                 onClick={() => {
                   if (integration.refreshNeeded) {
                     toaster.show(
-                      'Please refresh the integration from the calendar',
+                      t(
+                        'reconnect_channel_first',
+                        'The login of this channel ended. Reconnect it from the calendar first'
+                      ),
                       'warning'
                     );
                     return;
                   }
-                  setRefresh(true);
-                  setTimeout(() => {
-                    setRefresh(false);
-                  }, 10);
                   setCurrent(index);
                 }}
                 role="tab"
@@ -170,11 +175,8 @@ export const Plugs = () => {
                 >
                   {(integration.inBetweenSteps ||
                     integration.refreshNeeded) && (
-                    <div className="absolute start-0 top-0 w-[36px] h-[36px] cursor-pointer">
-                      <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-0 -top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
-                        !
-                      </div>
-                      <div className="bg-primary/60 w-[36px] h-[36px] start-0 top-0 absolute rounded-full z-[199]" />
+                    <div className="absolute start-[-3px] -top-[4px] z-[11] w-[15px] h-[15px] rounded-full bg-red-500 text-white text-[10px] font-[700] flex justify-center items-center">
+                      !
                     </div>
                   )}
                   <ImageWithFallback
@@ -201,7 +203,7 @@ export const Plugs = () => {
                 >
                   {integration.name}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
           <PlugsContext.Provider value={currentIntegrationPlug}>

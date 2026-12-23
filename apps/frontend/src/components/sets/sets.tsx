@@ -50,7 +50,7 @@ const SaveSetModal: FC<{
           value={name}
           disableForm={true}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Enter a name for this set"
+          placeholder={t('template_name_placeholder', 'Like: Weekly tip')}
           autoFocus
         />
       </div>
@@ -71,6 +71,7 @@ export const Sets: FC = () => {
   const user = useUser();
   const modal = useModals();
   const toaster = useToaster();
+  const t = useT();
 
   const load = useCallback(async (path: string) => {
     return (await (await fetch(path)).json()).integrations;
@@ -120,14 +121,14 @@ export const Sets: FC = () => {
             {...(params?.id ? { set: JSON.parse(params.content) } : {})}
             addEditSets={(data) => {
               modal.openModal({
-                title: 'Save as template',
-                children: (
+                title: t('save_as_template', 'Save as template'),
+                children: (close) => (
                   <SaveSetModal
                     initialValue={params?.name || ''}
                     postData={data}
                     onSave={async (name: string) => {
                       try {
-                        await fetch('/sets', {
+                        const { ok } = await fetch('/sets', {
                           method: 'POST',
                           body: JSON.stringify({
                             ...(params?.id ? { id: params.id } : {}),
@@ -135,14 +136,26 @@ export const Sets: FC = () => {
                             content: JSON.stringify(data),
                           }),
                         });
+                        if (!ok) {
+                          throw new Error();
+                        }
                         modal.closeAll();
                         mutate();
-                        toaster.show('Template saved', 'success');
+                        toaster.show(
+                          t('template_saved', 'Template saved'),
+                          'success'
+                        );
                       } catch (error) {
-                        toaster.show('Could not save the template', 'warning');
+                        toaster.show(
+                          t(
+                            'template_save_failed',
+                            'Could not save the template'
+                          ),
+                          'warning'
+                        );
                       }
                     }}
-                    onCancel={() => modal.closeAll()}
+                    onCancel={close}
                   />
                 ),
               });
@@ -156,23 +169,27 @@ export const Sets: FC = () => {
         title: ``,
       });
     },
-    [integrations]
+    [integrations, mutate, t]
   );
 
   const deleteSet = useCallback(
     (data: any) => async () => {
-      if (await deleteDialog(`Are you sure you want to delete ${data.name}?`)) {
+      if (
+        await deleteDialog(
+          t('delete_template_question', 'Delete the template "{{name}}"?', {
+            name: data.name,
+          })
+        )
+      ) {
         await fetch(`/sets/${data.id}`, {
           method: 'DELETE',
         });
         mutate();
-        toaster.show('Template deleted', 'success');
+        toaster.show(t('template_deleted', 'Template deleted'), 'success');
       }
     },
-    []
+    [mutate, t]
   );
-
-  const t = useT();
 
   const addButton = (
     <Button className={smallButton} onClick={addSet()}>
@@ -188,12 +205,12 @@ export const Sets: FC = () => {
       <SettingsHeader
         title={t('sets', 'Post templates')}
         description={t(
-          'sets_description',
-          'Manage your content sets for easy reuse across posts.'
+          'post_templates_description',
+          'Ready-made posts with their channels, text, media and tags, to start new posts from.'
         )}
       />
       <SettingsSection
-        title={t('your_sets', 'Your sets')}
+        title={t('your_templates', 'Your templates')}
         description={t('sets_count', '{{count}} saved', {
           count: data?.length || 0,
         })}
@@ -202,7 +219,7 @@ export const Sets: FC = () => {
         {!data?.length ? (
           <SettingsEmpty
             icon={<SettingsIcon name="sets" />}
-            title={t('no_sets_yet', 'No sets yet')}
+            title={t('no_templates_yet', 'No templates yet')}
             description={t(
               'no_sets_description',
               'Save channels, settings and content as a template, then start new posts from it.'

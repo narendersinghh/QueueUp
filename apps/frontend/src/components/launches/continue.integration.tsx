@@ -3,7 +3,7 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { useRouter } from 'next/navigation';
-import { Redirect } from '@gitroom/frontend/components/layout/redirect';
+import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
@@ -38,14 +38,34 @@ export const ContinueIntegration: FC<{
   const fetch = useFetch();
   const { extensionId, backendUrl } = useVariables();
   const [error, setError] = useState(false);
+  const [errorTitle, setErrorTitle] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const providerDisplayName = useMemo(() => {
+    const names: Record<string, string> = {
+      facebook: 'Facebook',
+      instagram: 'Instagram',
+      'linkedin-page': 'LinkedIn',
+      youtube: 'YouTube',
+      gmb: 'Google Business',
+      tumblr: 'Tumblr',
+      'tiktok-business': 'TikTok Business',
+    };
+    return names[provider] || provider;
+  }, [provider]);
+
   // Helper to handle navigation - redirects if logged or returnURL exists, otherwise shows inline
   const navigateOrShow = useCallback(
-    (path: string, returnURL: string | undefined, successMessage: string) => {
+    (
+      path: string,
+      returnURL: string | undefined,
+      message: string,
+      // nothing was connected: what to say instead
+      failedTitle?: string
+    ) => {
       if (returnURL) {
         // If returnURL exists, always redirect to it with the path params
         const params = path.includes('?') ? path.split('?')[1] : '';
@@ -56,8 +76,14 @@ export const ContinueIntegration: FC<{
         // If logged in without returnURL, use normal navigation
         push(path);
       } else {
-        // If not logged in without returnURL, show success inline
-        setSuccessState({ message: successMessage });
+        // If not logged in without returnURL, show the result inline
+        if (failedTitle) {
+          setErrorTitle(failedTitle);
+          setErrorMessage(message);
+          setError(true);
+          return;
+        }
+        setSuccessState({ message });
       }
     },
     [logged, push]
@@ -96,22 +122,11 @@ export const ContinueIntegration: FC<{
       };
     }
 
-    if (provider === 'mewe') {
-      const hash =
-        typeof window !== 'undefined' ? window.location.hash.substring(1) : '';
-      const hashParams = new URLSearchParams(hash);
-      return {
-        state: hashParams.get('state') || searchParams.state || '',
-        code: hashParams.get('loginRequestToken') || '',
-        refresh: searchParams.refresh || '',
-      };
-    }
-
     return searchParams;
   }, []);
 
   useEffect(() => {
-    (async () => {
+    const connect = async () => {
       const timezone = String(newDayjs().utcOffset());
 
       // Try public endpoint first (handles both public and fallback scenarios)
@@ -140,14 +155,12 @@ export const ContinueIntegration: FC<{
         navigateOrShow(
           `/launches?precondition=true`,
           returnURL,
-          'Precondition failed'
+          t(
+            'channel_not_allowed_description',
+            'This channel can not be added to this workspace. Ask the person who sent you the link.'
+          ),
+          t('channel_not_connected', 'Channel not connected')
         );
-        return;
-      }
-
-      if (data.status === HttpStatusCode.NotAcceptable) {
-        const { msg, returnURL } = await data.json();
-        navigateOrShow(`/launches?msg=${msg}`, returnURL, msg);
         return;
       }
 
@@ -156,9 +169,7 @@ export const ContinueIntegration: FC<{
         data.status !== HttpStatusCode.Created
       ) {
         const errorData = await data.json().catch(() => ({}));
-        setErrorMessage(
-          errorData.message || errorData.msg || 'Could not add provider'
-        );
+        setErrorMessage(errorData.message || errorData.msg || null);
         setError(true);
         return;
       }
@@ -217,13 +228,26 @@ export const ContinueIntegration: FC<{
       }
 
       navigateOrShow(
-        `/launches?added=${provider}&msg=Channel Updated${
+        `/launches?added=${provider}&msg=Channel connected${
           onboarding ? '&onboarding=true' : ''
         }`,
         returnURL,
-        'Channel Updated'
+        t(
+          'your_channel_is_connected_close_window',
+          'Your {{platform}} channel is connected. You can close this window now.',
+          { platform: providerDisplayName }
+        )
       );
-    })();
+    };
+    connect().catch(() => {
+      setErrorMessage(
+        t(
+          'could_not_reach_server',
+          'The server did not answer. Check your internet connection and try again.'
+        )
+      );
+      setError(true);
+    });
   }, []);
 
   const onSave = useCallback(
@@ -231,6 +255,7 @@ export const ContinueIntegration: FC<{
       if (!twoStepState) return;
 
       setIsSaving(true);
+      setErrorMessage(null);
 
       try {
         // Use public or authenticated endpoint based on the flow
@@ -262,9 +287,12 @@ export const ContinueIntegration: FC<{
         ) {
           const errorData = await response.json().catch(() => ({}));
           setErrorMessage(
-            errorData.message || 'Failed to save channel configuration'
+            errorData.message ||
+              t(
+                'could_not_save_channel',
+                'Could not save the channel. Please try again.'
+              )
           );
-          setError(true);
           return;
         }
 
@@ -272,19 +300,45 @@ export const ContinueIntegration: FC<{
         // the others are channels already
         const result = await response.json().catch((): null => null);
         if (result?.failed?.length) {
+          if (result.saved) {
+            setErrorTitle(
+              t('some_channels_not_added', 'Some channels were not added')
+            );
+          }
           setErrorMessage(
-            `${result.saved} added. ${result.failed.length} not added: ${result.failed.join('; ')}`
+            t(
+              'channels_added_and_not_added',
+              '{{saved}} added. {{count}} not added: {{failed}}',
+              {
+                saved: result.saved,
+                count: result.failed.length,
+                failed: result.failed.join('; '),
+                interpolation: { escapeValue: false },
+              }
+            )
           );
+          setTwoStepState(null);
           setError(true);
           return;
         }
 
         navigateOrShow(
-          `/launches?added=${provider}&msg=Channel Added${
+          `/launches?added=${provider}&msg=Channel connected${
             twoStepState.onboarding ? '&onboarding=true' : ''
           }`,
           twoStepState.returnURL,
-          'Channel Added'
+          t(
+            'your_channel_is_connected_close_window',
+            'Your {{platform}} channel is connected. You can close this window now.',
+            { platform: providerDisplayName }
+          )
+        );
+      } catch (err) {
+        setErrorMessage(
+          t(
+            'could_not_save_channel',
+            'Could not save the channel. Please try again.'
+          )
         );
       } finally {
         setIsSaving(false);
@@ -312,7 +366,11 @@ export const ContinueIntegration: FC<{
     navigateOrShow(
       '/launches',
       twoStepState.returnURL,
-      'Channel setup cancelled'
+      t(
+        'channel_setup_cancelled_description',
+        'No page was picked, so nothing was added. Open the link again to start over.'
+      ),
+      t('channel_setup_cancelled', 'Channel setup cancelled')
     );
   }, [twoStepState, logged, fetch, navigateOrShow]);
 
@@ -323,24 +381,10 @@ export const ContinueIntegration: FC<{
     );
   }, [provider]);
 
-  const providerDisplayName = useMemo(() => {
-    const names: Record<string, string> = {
-      facebook: 'Facebook',
-      instagram: 'Instagram',
-      'linkedin-page': 'LinkedIn',
-      youtube: 'YouTube',
-      gmb: 'Google Business',
-      tumblr: 'Tumblr',
-      'tiktok-business': 'TikTok Business',
-    };
-    return names[provider] || provider;
-  }, [provider]);
-
   // Success state for non-logged users without returnURL
   if (successState) {
     return (
       <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden px-[16px]">
-
         <div className="relative z-10 text-center">
           <div className="w-[56px] h-[56px] mx-auto mb-[20px] rounded-[12px] bg-green-500/15 flex items-center justify-center">
             <svg
@@ -359,11 +403,7 @@ export const ContinueIntegration: FC<{
             {t('channel_connected', 'Channel Connected!')}
           </div>
           <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
-            {successState.message ||
-              t(
-                'channel_connected_description',
-                `Your ${providerDisplayName} channel has been successfully connected. You can close this window now.`
-              )}
+            {successState.message}
           </div>
         </div>
       </div>
@@ -373,7 +413,7 @@ export const ContinueIntegration: FC<{
   // Show the two-step selection UI
   if (twoStepState && Provider) {
     return (
-      <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden px-[16px]">
+      <div className="flex flex-1 items-center justify-center text-newTextColor relative px-[16px] mobile:px-0 py-[24px]">
         <ToolTip />
 
         {/* Content */}
@@ -385,11 +425,21 @@ export const ContinueIntegration: FC<{
               </h1>
               <p className="text-[14px] text-textItemBlur">
                 {t(
-                  'select_the_page_or_account',
-                  `Select the ${providerDisplayName} page or account you want to connect.`
+                  'select_the_platform_page_or_account',
+                  'Select the {{platform}} page or account you want to connect.',
+                  { platform: providerDisplayName }
                 )}
               </p>
             </div>
+
+            {!!errorMessage && (
+              <div
+                role="alert"
+                className="text-[13px] text-center text-red-600 dark:text-red-400"
+              >
+                {errorMessage}
+              </div>
+            )}
 
             <IntegrationContext.Provider
               value={{
@@ -419,9 +469,7 @@ export const ContinueIntegration: FC<{
                 brokenId={twoStepState.brokenIds}
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
-                onBack={
-                  logged || twoStepState.returnURL ? onBack : undefined
-                }
+                onBack={logged || twoStepState.returnURL ? onBack : undefined}
               />
             </IntegrationContext.Provider>
           </div>
@@ -433,7 +481,6 @@ export const ContinueIntegration: FC<{
   if (error) {
     return (
       <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden px-[16px]">
-
         <div className="relative z-10 text-center">
           <div className="w-[56px] h-[56px] mx-auto mb-[20px] rounded-[12px] bg-red-500/15 flex items-center justify-center">
             <svg
@@ -449,16 +496,23 @@ export const ContinueIntegration: FC<{
             </svg>
           </div>
           <div className="font-heading text-[19px] font-[650] mb-[8px]">
-            {t('could_not_add_provider', 'Could not add provider')}
+            {errorTitle ||
+              t('could_not_add_channel', 'Could not add the channel')}
           </div>
           <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
             {errorMessage ||
               t(
-                'you_are_being_redirected_back',
-                'An error occurred. Please try again.'
+                'could_not_add_channel_description',
+                'Something went wrong. Please try again.'
               )}
           </div>
-          {logged && <Redirect url="/launches" delay={3000} />}
+          {logged && (
+            <div className="mt-[24px] flex justify-center">
+              <Button type="button" onClick={() => push('/launches')}>
+                {t('back_to_queueup', 'Back to QueueUp')}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -467,7 +521,6 @@ export const ContinueIntegration: FC<{
   // Loading state
   return (
     <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden px-[16px]">
-
       <div className="relative z-10 text-center">
         <div className="font-heading text-[19px] font-[650] mb-[8px]">
           {t('adding_channel', 'Adding Channel')}

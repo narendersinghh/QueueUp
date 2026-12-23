@@ -377,6 +377,12 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     entityType: 'plug',
     entityId: paramId,
   },
+  'DELETE /integrations/plugs/:id': {
+    category: 'channel',
+    action: 'Deleted a plug',
+    entityType: 'plug',
+    entityId: paramId,
+  },
   'POST /integrations/:id/test-post': {
     ...channel('Sent a test post'),
     summary: (ctx) =>

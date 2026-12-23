@@ -5,6 +5,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Select } from '@gitroom/react/form/select';
 import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   SettingsRow,
@@ -36,7 +37,7 @@ export const useShortlinkPreference = () => {
 
 const ShortlinkPreferenceComponent = () => {
   const t = useT();
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const toaster = useToaster();
   const { data, isLoading, mutate } = useShortlinkPreference();
 
@@ -56,15 +57,23 @@ const ShortlinkPreferenceComponent = () => {
       // Update local state immediately
       setLocalValue(newValue);
 
-      await fetch('/settings/shortlink', {
-        method: 'POST',
-        body: JSON.stringify({ shortlink: newValue }),
-      });
+      const saved = await request(
+        '/settings/shortlink',
+        {
+          method: 'POST',
+          body: JSON.stringify({ shortlink: newValue }),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        setLocalValue(data?.shortlink || 'ASK');
+        return;
+      }
 
       mutate({ shortlink: newValue });
       toaster.show(t('settings_updated', 'Settings updated'), 'success');
     },
-    [fetch, mutate, toaster, t]
+    [data, mutate, toaster, t]
   );
 
   if (isLoading) {

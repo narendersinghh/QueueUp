@@ -14,9 +14,10 @@ import { PickPlatforms } from '@gitroom/frontend/components/launches/helpers/pic
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { CopilotTextarea } from '@copilotkit/react-textarea';
+import { Textarea } from '@gitroom/react/form/textarea';
 import { Slider } from '@gitroom/react/form/slider';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsBadge,
   SettingsEmpty,
@@ -32,6 +33,7 @@ export const Autopost: FC = () => {
   const t = useT();
   const modal = useModals();
   const toaster = useToaster();
+  const request = useSettingsRequest();
   const list = useCallback(async () => {
     return (await fetch('/autopost')).json();
   }, []);
@@ -39,7 +41,7 @@ export const Autopost: FC = () => {
   const addWebhook = useCallback(
     (data?: any) => () => {
       modal.openModal({
-        title: data ? t('edit_autopost', 'Edit Autopost') : t('add_autopost_title', 'Add Autopost'),
+        title: data ? t('edit_feed', 'Edit feed') : t('add_feed', 'Add a feed'),
         withCloseButton: true,
         children: <AddOrEditWebhook data={data} reload={mutate} />,
       });
@@ -52,28 +54,37 @@ export const Autopost: FC = () => {
         await deleteDialog(
           t(
             'are_you_sure_you_want_to_delete',
-            `Are you sure you want to delete ${data.name}?`,
-            { name: data.name }
+            `Are you sure you want to delete ${data.title}?`,
+            { name: data.title, interpolation: { escapeValue: false } }
           )
         )
       ) {
-        await fetch(`/autopost/${data.id}`, {
-          method: 'DELETE',
-        });
+        const deleted = await request(
+          `/autopost/${data.id}`,
+          { method: 'DELETE' },
+          t('could_not_delete', 'It could not be deleted, try again')
+        );
         mutate();
-        toaster.show(t('webhook_deleted_successfully', 'Webhook deleted successfully'), 'success');
+        if (!deleted) {
+          return;
+        }
+        toaster.show(t('autopost_deleted', 'Auto post deleted'), 'success');
       }
     },
     []
   );
   const changeActive = useCallback(
     (data: any) => async (ac: 'on' | 'off') => {
-      await fetch(`/autopost/${data.id}/active`, {
-        body: JSON.stringify({
-          active: ac === 'on',
-        }),
-        method: 'POST',
-      });
+      await request(
+        `/autopost/${data.id}/active`,
+        {
+          body: JSON.stringify({
+            active: ac === 'on',
+          }),
+          method: 'POST',
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
       mutate();
     },
     [mutate]
@@ -82,24 +93,24 @@ export const Autopost: FC = () => {
     <Button className={smallButton} onClick={addWebhook()}>
       <span className="flex items-center gap-[6px]">
         <SettingsIcon name="plus" size={16} />
-        {t('add_an_autopost', 'Add an autopost')}
+        {t('add_feed', 'Add a feed')}
       </span>
     </Button>
   );
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('autopost', 'Autopost')}
+        title={t('auto_post', 'Auto Post')}
         description={t(
-          'autopost_creates_drafts_from_your_rss_new_items',
-          'Autopost creates drafts from your RSS new items, review and schedule them from the calendar to publish them'
+          'auto_post_description',
+          'Follows a blog or news feed (RSS) and makes a draft of every new article. You check the drafts in the calendar and schedule them.'
         )}
       />
       <SettingsSection
         title={t('rss_feeds', 'RSS feeds')}
         action={!!data?.length && addButton}
       >
-        {!data?.length ? (
+        {!data ? null : !data.length ? (
           <SettingsEmpty
             icon={<SettingsIcon name="autopost" />}
             title={t('no_autoposts_yet', 'No feeds yet')}
@@ -116,9 +127,7 @@ export const Autopost: FC = () => {
               title={p.title}
               meta={
                 <SettingsBadge tone={p.active ? 'success' : 'neutral'}>
-                  {p.active
-                    ? t('active', 'Active')
-                    : t('paused', 'Paused')}
+                  {p.active ? t('active', 'Active') : t('paused', 'Paused')}
                 </SettingsBadge>
               }
               description={<span className="break-all">{p.url}</span>}
@@ -155,28 +164,36 @@ export const Autopost: FC = () => {
     </div>
   );
 };
-const details = object().shape({
-  title: string().required(),
-  content: string(),
-  onSlot: boolean().required(),
-  syncLast: boolean().required(),
-  url: string().url().required(),
-  active: boolean().required(),
-  addPicture: boolean().required(),
-  generateContent: boolean().required(),
-  integrations: array().of(
-    object().shape({
-      id: string().required(),
-    })
-  ),
-});
+const getDetails = (t: (key: string, fallback: string) => string) =>
+  object().shape({
+    title: string().trim().required(t('enter_a_name', 'Enter a name')),
+    content: string(),
+    onSlot: boolean().required(),
+    syncLast: boolean().required(),
+    url: string()
+      .trim()
+      .required(t('paste_feed_address', 'Paste the address of the feed'))
+      .url(t('not_a_full_address', 'This is not a full web address'))
+      .matches(
+        /^https:/i,
+        t('address_starts_with_https', 'The address has to start with https://')
+      ),
+    active: boolean().required(),
+    addPicture: boolean().required(),
+    generateContent: boolean().required(),
+    integrations: array().of(
+      object().shape({
+        id: string().required(),
+      })
+    ),
+  });
 const getOptions = (t: (key: string, fallback: string) => string) => [
   {
-    label: t('all_integrations', 'All integrations'),
+    label: t('all_channels', 'All channels'),
     value: 'all',
   },
   {
-    label: t('specific_integrations', 'Specific integrations'),
+    label: t('only_some_channels', 'Only some channels'),
     value: 'specific',
   },
 ];
@@ -206,10 +223,11 @@ export const AddOrEditWebhook: FC<{
   );
   const modal = useModals();
   const toast = useToaster();
-  const [valid, setValid] = useState(data?.url || '');
-  const [lastUrl, setLastUrl] = useState(data?.lastUrl || '');
+  const request = useSettingsRequest();
+  const details = useMemo(() => getDetails(t), [t]);
   const form = useForm({
     resolver: yupResolver(details),
+    mode: 'onTouched',
     values: {
       title: data?.title || '',
       content: data?.content || '',
@@ -227,9 +245,8 @@ export const AddOrEditWebhook: FC<{
     },
   });
   const generateContent = form.watch('generateContent');
-  const content = form.watch('content');
   const url = form.watch('url');
-  const syncLast = form.watch('syncLast');
+  const newFeed = !data?.id || url.trim() !== data.url;
   const integrations = form.watch('integrations');
   const integration = useCallback(async () => {
     return (await fetch('/integrations/list')).json();
@@ -256,24 +273,45 @@ export const AddOrEditWebhook: FC<{
   });
   const callBack = useCallback(
     async (values: any) => {
-      await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
-        method: data?.id ? 'PUT' : 'POST',
-        body: JSON.stringify({
-          ...(data?.id
-            ? {
-                id: data.id,
-              }
-            : {}),
-          ...values,
-          ...(!syncLast
-            ? {
-                lastUrl,
-              }
-            : {
-                lastUrl: '',
-              }),
-        }),
-      });
+      // a new address is read first: it shows that the feed works, and which
+      // item is the newest one so only later ones become drafts
+      let lastUrl: string | undefined;
+      if (newFeed) {
+        const feed = await request(
+          `/autopost/send?url=${encodeURIComponent(values.url)}`,
+          { method: 'POST' },
+          t('could_not_use_rss_feed', 'Could not use this RSS feed')
+        );
+        if (!feed) {
+          return;
+        }
+        if (!feed.success) {
+          form.setError('url', {
+            message: t(
+              'rss_feed_not_found',
+              'There is no RSS feed at this address'
+            ),
+          });
+          return;
+        }
+        lastUrl = values.syncLast ? '' : feed.url || '';
+      }
+      const saved = await request(
+        data?.id ? `/autopost/${data.id}` : '/autopost',
+        {
+          method: data?.id ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            ...values,
+            integrations: values.integrations.map((p: any) => ({ id: p.id })),
+            // left out it stays as it is, the newest item is not posted again
+            lastUrl,
+          }),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        return;
+      }
       toast.show(
         data?.id
           ? t('autopost_updated_successfully', 'Autopost updated successfully')
@@ -283,31 +321,8 @@ export const AddOrEditWebhook: FC<{
       modal.closeAll();
       reload();
     },
-    [data, integrations, lastUrl, syncLast]
+    [data, newFeed, reload]
   );
-  const sendTest = useCallback(async () => {
-    const url = form.getValues('url');
-    try {
-      const { success, url: newUrl } = await (
-        await fetch(`/autopost/send?url=${encodeURIComponent(url)}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        })
-      ).json();
-      if (!success) {
-        setValid('');
-        toast.show(t('could_not_use_rss_feed', 'Could not use this RSS feed'), 'warning');
-        return;
-      }
-      toast.show(t('rss_valid', 'RSS valid!'), 'success');
-      setValid(url);
-      setLastUrl(newUrl);
-    } catch (e: any) {
-      /** empty **/
-    }
-  }, []);
 
   return (
     <FormProvider {...form}>
@@ -315,68 +330,45 @@ export const AddOrEditWebhook: FC<{
         <div className="relative flex gap-[20px] flex-col flex-1 pt-0">
           <div>
             <Input
-              label="Title"
-              translationKey="label_title"
+              label="Name"
+              translationKey="label_name"
+              placeholder={t('autopost_name_placeholder', 'e.g. Company blog')}
               {...form.register('title')}
             />
             <Input
-              label="URL"
-              translationKey="label_url"
+              label="Address of the RSS feed"
+              translationKey="label_rss_url"
+              placeholder="https://example.com/feed"
               {...form.register('url')}
             />
             <Select
-              label="Should we sync the current last post?"
-              translationKey="label_should_sync_last_post"
-              {...form.register('syncLast', {
-                setValueAs: (value) => {
-                  return value === 'true' || value === true;
-                },
-              })}
-            >
-              {optionsChoose.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Autogenerate content"
-              translationKey="label_autogenerate_content"
+              label="Text of the post"
+              translationKey="label_autopost_text"
               {...form.register('generateContent', {
                 setValueAs: (value) => value === 'true' || value === true,
               })}
             >
-              {optionsChoose.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
+              <option value="true">
+                {t('autopost_text_ai', 'AI writes it from the article')}
+              </option>
+              <option value="false">
+                {t('autopost_text_own', 'Always the same text, I write it')}
+              </option>
             </Select>
             {!generateContent && (
-              <>
-                <div className="text-[13px] leading-[18px] font-[500] mb-[6px]">
-                  {t('post_content', 'Post content')}
-                </div>
-                <CopilotTextarea
-                  disableBranding={true}
-                  className={clsx(
-                    '!min-h-40 !max-h-80 px-[12px] py-[10px] overflow-x-hidden scrollbar scrollbar-thumb-[#101EC5] bg-newBgColorInner outline-none mb-[16px] border-newBorder border rounded-[10px] text-[14px]'
-                  )}
-                  value={content}
-                  onChange={(e) => {
-                    form.setValue('content', e.target.value);
-                  }}
-                  placeholder={t('write_your_post_placeholder', 'Write your post...')}
-                  autosuggestionsConfig={{
-                    textareaPurpose: `Assist me in writing social media post`,
-                    chatApiConfigs: {},
-                  }}
-                />
-              </>
+              <Textarea
+                label="Post content"
+                translationKey="post_content"
+                name="content"
+                placeholder={t(
+                  'autopost_text_placeholder',
+                  'New on our blog! The link of the article is added below your text.'
+                )}
+              />
             )}
             <Select
-              label="Generate Picture?"
-              translationKey="label_generate_picture"
+              label="Make a picture with AI"
+              translationKey="label_autopost_picture"
               {...form.register('addPicture', {
                 setValueAs: (value) => value === 'true' || value === true,
               })}
@@ -390,8 +382,8 @@ export const AddOrEditWebhook: FC<{
             <Select
               value={allIntegrations.value}
               name="integrations"
-              label="Integrations"
-              translationKey="label_integrations"
+              label="Channels"
+              translationKey="label_channels"
               disableForm={true}
               onChange={changeIntegration}
             >
@@ -401,44 +393,53 @@ export const AddOrEditWebhook: FC<{
                 </option>
               ))}
             </Select>
-            {allIntegrations.value === 'specific' && dataList && !isLoading && (
-              <PickPlatforms
-                integrations={dataList.integrations}
-                selectedIntegrations={integrations as any[]}
-                onChange={(e) => form.setValue('integrations', e)}
-                singleSelect={false}
-                toolTip={true}
-                isMain={true}
-              />
+            {allIntegrations.value === 'specific' && (
+              <div className="mb-[16px]">
+                {dataList && !isLoading && (
+                  <PickPlatforms
+                    integrations={dataList.integrations}
+                    selectedIntegrations={integrations as any[]}
+                    onChange={(e) => form.setValue('integrations', e)}
+                    singleSelect={false}
+                    toolTip={true}
+                  />
+                )}
+                {!integrations?.length && (
+                  <div className="text-[12px] text-textItemBlur mt-[8px]">
+                    {t(
+                      'pick_at_least_one_channel',
+                      'Pick at least one channel'
+                    )}
+                  </div>
+                )}
+              </div>
             )}
-            <div className="flex gap-[10px]">
-              {valid === url && (syncLast || !!lastUrl) && (
-                <Button
-                  type="submit"
-                  className="mt-[24px]"
-                  disabled={
-                    valid !== url ||
-                    !form.formState.isValid ||
-                    (allIntegrations.value === 'specific' &&
-                      !integrations?.length)
-                  }
-                >
-                  {t('save', 'Save')}
-                </Button>
-              )}
-              <Button
-                type="button"
-                className="mt-[24px]"
-                onClick={sendTest}
-                disabled={
-                  !form.formState.isValid ||
-                  (allIntegrations.value === 'specific' &&
-                    !integrations?.length)
-                }
+            {newFeed && (
+              <Select
+                label="Start with"
+                translationKey="label_autopost_start"
+                {...form.register('syncLast', {
+                  setValueAs: (value) => value === 'true' || value === true,
+                })}
               >
-                {t('send_test', 'Send Test')}
-              </Button>
-            </div>
+                <option value="false">
+                  {t('autopost_start_next', 'The next new article')}
+                </option>
+                <option value="true">
+                  {t('autopost_start_now', 'The newest article, right away')}
+                </option>
+              </Select>
+            )}
+            <Button
+              type="submit"
+              className="mt-[12px]"
+              loading={form.formState.isSubmitting}
+              disabled={
+                allIntegrations.value === 'specific' && !integrations?.length
+              }
+            >
+              {t('save', 'Save')}
+            </Button>
           </div>
         </div>
       </form>

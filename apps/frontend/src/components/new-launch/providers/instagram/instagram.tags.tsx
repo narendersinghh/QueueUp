@@ -73,7 +73,7 @@ export const InstagramCollaboratorsTags: FC<{
       <div>
         <div className={clsx(`text-[14px] mb-[6px]`)}>{label}</div>
         <ReactTags
-          placeholderText={t('add_a_tag', 'Add a tag')}
+          placeholderText={t('instagram_add_username', 'Add a username')}
           suggestions={suggestionsArray}
           selected={tagValue}
           onAdd={onAddition}

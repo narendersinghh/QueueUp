@@ -10,7 +10,8 @@ const sameOriginUrl = (url: string | null) => {
     return null;
   }
   try {
-    const parsed = new URL(url);
+    // a path too, like the page they were on when they were signed out
+    const parsed = new URL(url, window.location.origin);
     return parsed.origin === window.location.origin &&
       parsed.protocol === window.location.protocol
       ? parsed.toString()
@@ -27,6 +28,7 @@ const ReturnUrlComponent: FC = () => {
     const returnUrl = sameOriginUrl(url);
     if (returnUrl) {
       localStorage.setItem('returnUrl', returnUrl);
+      localStorage.setItem('returnUrlAt', String(Date.now()));
     }
   }, [url]);
   return null;
@@ -35,7 +37,13 @@ export const useReturnUrl = () => {
   return {
     getAndClear: useCallback(() => {
       const data = localStorage.getItem('returnUrl');
+      const at = Number(localStorage.getItem('returnUrlAt'));
       localStorage.removeItem('returnUrl');
+      localStorage.removeItem('returnUrlAt');
+      // a sign in that was never finished, maybe of someone else
+      if (Date.now() - at > 60 * 60 * 1000) {
+        return null;
+      }
       // also on read: localStorage can hold a value saved before this check
       return sameOriginUrl(data);
     }, []),

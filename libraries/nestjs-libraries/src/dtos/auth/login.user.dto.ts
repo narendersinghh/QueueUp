@@ -12,7 +12,7 @@ export class LoginUserDto {
   @IsString()
   @IsDefined()
   @ValidateIf((o) => !o.providerToken)
-  @MinLength(3)
+  @MinLength(3, { message: 'Enter your password' })
   password: string;
 
   @IsIn([
@@ -32,7 +32,7 @@ export class LoginUserDto {
   @ValidateIf((o) => !o.password)
   providerToken: string;
 
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   @IsDefined()
   email: string;
 

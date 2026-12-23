@@ -2,9 +2,7 @@
 
 import {
   AddProviderButton,
-  CustomVariables,
   useAddProvider,
-  useExtensionConnect,
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalize, groupBy, orderBy } from 'lodash';
@@ -50,6 +48,7 @@ import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
 import { ChannelsAfterPayment } from '@gitroom/frontend/components/layout/check.payment';
 import { HubspotInstalled } from '@gitroom/frontend/components/launches/hubspot.installed';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
@@ -116,7 +115,7 @@ const EditGroupNameModal: FC<{
       const { message } = await response.json().catch(() => ({} as any));
       toaster.show(
         (Array.isArray(message) ? message[0] : message) ||
-          t('could_not_save_group', 'Could not save the group.'),
+          t('could_not_save_client', 'Could not save the client.'),
         'warning'
       );
       return;
@@ -200,7 +199,7 @@ export const MenuGroupComponent: FC<
       e.stopPropagation();
       const val: string | undefined = await new Promise((resolve) => {
         modals.openModal({
-          title: t('edit_group_name', 'Edit group name'),
+          title: t('rename_client', 'Rename client'),
           onClose: () => resolve(undefined),
           children: (close) => (
             <EditGroupNameModal
@@ -216,7 +215,7 @@ export const MenuGroupComponent: FC<
         return;
       }
       await mutate();
-      toaster.show(t('group_updated', 'Group Updated'), 'success');
+      toaster.show(t('client_updated', 'Client updated'), 'success');
     },
     [group.name, group.id, mutate, modals, t]
   );
@@ -251,12 +250,16 @@ export const MenuGroupComponent: FC<
       },
       monitor
     ) => {
+      // dropped on the client it already has
+      if (group.values.some((p) => p.id === item.id)) {
+        return;
+      }
       changeItemGroup(item.id, group.id);
     },
     collect: (monitor) => ({
       isOver: !!monitor.isOver(),
     }),
-  }));
+  }), [group, changeItemGroup]);
   const color = clientColor(group.id);
   const label = group.name || t('no_client', 'No client');
   return (
@@ -362,7 +365,7 @@ export const MenuGroupComponent: FC<
                   className="hidden group-hover/folder:flex w-[22px] h-[22px] rounded-[6px] items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-newBgColor"
                   onClick={editGroupName}
                   data-tooltip-id="tooltip"
-                  data-tooltip-content={t('edit_group_name', 'Edit group name')}
+                  data-tooltip-content={t('rename_client', 'Rename client')}
                 >
                   <EditPencil />
                 </button>
@@ -602,7 +605,6 @@ export const LaunchesComponent = () => {
   const toast = useToaster();
   const fireEvents = useFireEvents();
   const t = useT();
-  const modal = useModals();
   const [reload, setReload] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const [channelsOpen, setChannelsOpen] = useState(false);
@@ -696,7 +698,7 @@ export const LaunchesComponent = () => {
     },
     []
   );
-  const extensionConnect = useExtensionConnect();
+  const reconnect = useReconnectChannel();
   const refreshChannel = useCallback(
     (
         integration: Integration & {
@@ -706,58 +708,9 @@ export const LaunchesComponent = () => {
           customFields?: any[];
         }
       ) =>
-      async () => {
-        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
-        // to: reconnect by re-entering the credentials, like the menu does.
-        if (integration.isCustomFields) {
-          modal.openModal({
-            title: t('custom_url', 'Custom URL'),
-            withCloseButton: false,
-            classNames: {
-              modal: 'md',
-            },
-            children: (
-              <CustomVariables
-                identifier={integration.identifier}
-                gotoUrl={(url: string) => router.push(url)}
-                variables={integration.customFields || []}
-              />
-            ),
-          });
-          return;
-        }
-
-        if (integration.isChromeExtension) {
-          await extensionConnect(integration.identifier, {
-            refresh: integration.internalId,
-          });
-          return;
-        }
-
-        const { url, message } = await (
-          await fetch(
-            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        if (!url) {
-          // like a platform whose keys were removed from the server
-          toast.show(
-            typeof message === 'string'
-              ? message
-              : t(
-                  'could_not_connect_to_platform',
-                  'Could not connect to the platform'
-                ),
-            'warning'
-          );
-          return;
-        }
-        window.location.href = url;
-      },
-    []
+      () =>
+        reconnect(integration),
+    [reconnect]
   );
   useEffect(() => {
     if (typeof window === 'undefined') {

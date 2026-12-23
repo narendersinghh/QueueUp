@@ -4,6 +4,7 @@ import { FC, useEffect, useState } from 'react';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { NothingToSelect } from '@gitroom/frontend/components/new-launch/providers/nothing.to.select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const SlackChannelSelect: FC<{
   name: string;
@@ -17,7 +18,7 @@ export const SlackChannelSelect: FC<{
   const { onChange, name } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [publications, setOrgs] = useState([]);
+  const [publications, setOrgs] = useState<any[] | undefined>();
   const { getValues } = useSettings();
   const [currentMedia, setCurrentMedia] = useState<string | undefined>();
   const onChangeInner = (event: {
@@ -30,14 +31,28 @@ export const SlackChannelSelect: FC<{
     onChange(event);
   };
   useEffect(() => {
-    customFunc.get('channels').then((data) => setOrgs(data));
+    customFunc
+      .get('channels')
+      .then((data) => setOrgs(data || []))
+      .catch(() => setOrgs([]));
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentMedia(settings);
     }
   }, []);
-  if (!publications.length) {
+  if (!publications) {
     return null;
+  }
+  if (!publications.length) {
+    return (
+      <NothingToSelect
+        label="Select Channel"
+        text={t(
+          'slack_no_channels',
+          'No Slack channels found. Reconnect this channel and allow access to your workspace.'
+        )}
+      />
+    );
   }
   return (
     <Select

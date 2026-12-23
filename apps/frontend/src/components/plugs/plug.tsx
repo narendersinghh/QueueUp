@@ -8,69 +8,33 @@ import {
 import { Button } from '@gitroom/react/form/button';
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import useSWR, { mutate } from 'swr';
+import useSWR from 'swr';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
-import {
-  FormProvider,
-  SubmitHandler,
-  useForm,
-  useFormContext,
-} from 'react-hook-form';
+import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { Input } from '@gitroom/react/form/input';
-import { CopilotTextarea } from '@copilotkit/react-textarea';
+import { Textarea } from '@gitroom/react/form/textarea';
 import clsx from 'clsx';
+import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import {
+  dangerButton,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 import { string, object } from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Slider } from '@gitroom/react/form/slider';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 export function convertBackRegex(s: string) {
   const matches = s.match(/\/(.*)\/([a-z]*)/);
   const pattern = matches?.[1] || '';
   const flags = matches?.[2] || '';
   return new RegExp(pattern, flags);
 }
-export const TextArea: FC<{
-  name: string;
-  placeHolder: string;
-}> = (props) => {
-  const form = useFormContext();
-  const { onChange, onBlur, ...all } = form.register(props.name);
-  const value = form.watch(props.name);
-  return (
-    <>
-      <textarea className="hidden" {...all}></textarea>
-      <CopilotTextarea
-        disableBranding={true}
-        placeholder={props.placeHolder}
-        value={value}
-        className={clsx(
-          '!min-h-40 !max-h-80 px-[12px] py-[10px] overflow-hidden bg-newBgColorInner outline-none rounded-[10px] border-newBorder border text-[14px]'
-        )}
-        onChange={(e) => {
-          onChange({
-            target: {
-              name: props.name,
-              value: e.target.value,
-            },
-          });
-        }}
-        autosuggestionsConfig={{
-          textareaPurpose: `Assist me in writing social media posts.`,
-          chatApiConfigs: {},
-        }}
-      />
-      <div className="text-red-600 dark:text-red-400 text-[12px]">
-        {form?.formState?.errors?.[props.name]?.message as string}
-      </div>
-    </>
-  );
-};
 export const PlugPop: FC<{
   plug: PlugsInterface;
   settings: PlugSettings;
+  reload: () => void;
   data?: {
     activated: boolean;
     data: string;
@@ -80,9 +44,10 @@ export const PlugPop: FC<{
     plugFunction: string;
   };
 }> = (props) => {
-  const { plug, settings, data } = props;
+  const { plug, settings, reload, data } = props;
   const { closeAll } = useModals();
-  const fetch = useFetch();
+  const t = useT();
+  const request = useSettingsRequest();
   const toaster = useToaster();
   const values = useMemo(() => {
     if (!data?.data) {
@@ -101,9 +66,14 @@ export const PlugPop: FC<{
         return {
           ...acc,
           [field.name]: field.validation
-            ? string().matches(convertBackRegex(field.validation), {
-                message: 'Invalid value',
-              })
+            ? string()
+                .required(t('fill_this_in', 'Fill this in'))
+                .matches(convertBackRegex(field.validation), {
+                  message: t(
+                    'does_not_look_right',
+                    'This does not look right, check it'
+                  ),
+                })
             : null,
         };
       }, {})
@@ -114,22 +84,31 @@ export const PlugPop: FC<{
     values,
     mode: 'all',
   });
-  const submit: SubmitHandler<any> = useCallback(async (data) => {
-    await fetch(`/integrations/${settings.providerId}/plugs`, {
-      method: 'POST',
-      body: JSON.stringify({
-        func: plug.methodName,
-        fields: Object.keys(data).map((key) => ({
-          name: key,
-          value: data[key],
-        })),
-      }),
-    });
-    toaster.show('Auto action updated', 'success');
-    closeAll();
-  }, []);
-
-  const t = useT();
+  const submit: SubmitHandler<any> = useCallback(
+    async (data) => {
+      const saved = await request(
+        `/integrations/${settings.providerId}/plugs`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            func: plug.methodName,
+            fields: Object.keys(data).map((key) => ({
+              name: key,
+              value: data[key],
+            })),
+          }),
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        return;
+      }
+      toaster.show(t('auto_action_saved', 'Auto action saved'), 'success');
+      reload();
+      closeAll();
+    },
+    [reload]
+  );
 
   return (
     <FormProvider {...form}>
@@ -142,7 +121,11 @@ export const PlugPop: FC<{
             {plug.fields.map((field) => (
               <div key={field.name}>
                 {field.type === 'richtext' ? (
-                  <TextArea name={field.name} placeHolder={field.placeholder} />
+                  <Textarea
+                    name={field.name}
+                    label={field.description}
+                    placeholder={field.placeholder}
+                  />
                 ) : (
                   <Input
                     name={field.name}
@@ -155,8 +138,10 @@ export const PlugPop: FC<{
               </div>
             ))}
           </div>
-          <div className="mt-[20px]">
-            <Button type="submit">{t('activate', 'Activate')}</Button>
+          <div className="mt-[12px]">
+            <Button type="submit" loading={form.formState.isSubmitting}>
+              {data ? t('save', 'Save') : t('turn_on', 'Turn on')}
+            </Button>
           </div>
         </div>
       </form>
@@ -166,6 +151,7 @@ export const PlugPop: FC<{
 export const PlugItem: FC<{
   plug: PlugsInterface;
   addPlug: (data: any) => void;
+  reload: () => void;
   data?: {
     activated: boolean;
     data: string;
@@ -175,37 +161,70 @@ export const PlugItem: FC<{
     plugFunction: string;
   };
 }> = (props) => {
-  const { plug, addPlug, data } = props;
+  const { plug, addPlug, reload, data } = props;
   const [activated, setActivated] = useState(!!data?.activated);
   useEffect(() => {
     setActivated(!!data?.activated);
   }, [data?.activated]);
-  const fetch = useFetch();
+  const t = useT();
+  const toaster = useToaster();
+  const request = useSettingsRequest();
   const changeActivated = useCallback(
     async (status: 'on' | 'off') => {
-      await fetch(`/integrations/plugs/${data?.id}/activate`, {
-        body: JSON.stringify({
-          status: status === 'on',
-        }),
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
       setActivated(status === 'on');
+      const saved = await request(
+        `/integrations/plugs/${data?.id}/activate`,
+        {
+          body: JSON.stringify({
+            status: status === 'on',
+          }),
+          method: 'PUT',
+        },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      if (!saved) {
+        setActivated(status !== 'on');
+        return;
+      }
+      reload();
     },
-    [activated]
+    [data?.id, reload]
   );
+  const deletePlug = useCallback(async () => {
+    if (
+      !(await deleteDialog(
+        t(
+          'are_you_sure_you_want_to_delete',
+          `Are you sure you want to delete ${plug.title}?`,
+          { name: plug.title, interpolation: { escapeValue: false } }
+        )
+      ))
+    ) {
+      return;
+    }
+    const deleted = await request(
+      `/integrations/plugs/${data?.id}`,
+      { method: 'DELETE' },
+      t('could_not_delete', 'It could not be deleted, try again')
+    );
+    reload();
+    if (deleted) {
+      toaster.show(t('auto_action_deleted', 'Auto action deleted'), 'success');
+    }
+  }, [data?.id, plug.title, reload]);
   return (
     <div
       onClick={() => addPlug(data)}
       key={plug.title}
       className={clsx(
-        'w-full min-h-[200px] rounded-[12px] border bg-newBgColorInner cursor-pointer transition-colors hover:border-newSep shadow-[0_1px_2px_rgba(16,24,40,0.04)]',
+        'w-full min-h-[180px] mobile:min-h-0 rounded-[12px] border bg-newBgColorInner cursor-pointer transition-colors hover:border-newSep shadow-[0_1px_2px_rgba(16,24,40,0.04)]',
         activated ? 'border-btnPrimary' : 'border-newBorder'
       )}
     >
-      <div key={plug.title} className="p-[20px] mobile:p-[16px] h-full flex flex-col flex-1 gap-[8px]">
+      <div
+        key={plug.title}
+        className="p-[20px] mobile:p-[16px] h-full flex flex-col flex-1 gap-[8px]"
+      >
         <div className="flex items-start gap-[12px]">
           <div className="text-[14px] leading-[20px] font-[600] flex-1">
             {plug.title}
@@ -213,6 +232,7 @@ export const PlugItem: FC<{
           {!!data && (
             <div onClick={(e) => e.stopPropagation()}>
               <Slider
+                label={plug.title}
                 value={activated ? 'on' : 'off'}
                 onChange={changeActivated}
                 fill={true}
@@ -223,12 +243,23 @@ export const PlugItem: FC<{
         <div className="flex-1 text-[13px] leading-[19px] text-textItemBlur">
           {plug.description}
         </div>
-        <Button
-          secondary={!!data}
-          className="!h-[32px] !px-[12px] !text-[13px] !rounded-[8px] !shadow-none self-start mt-[8px]"
-        >
-          {!data ? 'Set up' : 'Edit'}
-        </Button>
+        <div className="flex gap-[8px] mt-[8px]">
+          <Button secondary={!!data} className={smallButton}>
+            {!data ? t('set_up', 'Set up') : t('edit', 'Edit')}
+          </Button>
+          {!!data && (
+            <Button
+              secondary={true}
+              className={clsx(smallButton, dangerButton)}
+              onClick={(e) => {
+                e.stopPropagation();
+                deletePlug();
+              }}
+            >
+              {t('delete', 'Delete')}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -252,16 +283,14 @@ export const Plug = () => {
         plugFunction: string;
       }) => {
         modals.openModal({
-          withCloseButton: false,
-          onClose() {
-            mutate();
-          },
+          withCloseButton: true,
           size: '500px',
-          title: `Auto action: ${p.title}`,
+          title: p.title,
           children: (
             <PlugPop
               plug={p}
               data={data}
+              reload={mutate}
               settings={{
                 identifier: plug.identifier,
                 providerId: plug.providerId,
@@ -282,6 +311,7 @@ export const Plug = () => {
         <PlugItem
           key={p.title + '-' + plug.providerId}
           addPlug={addEditPlug(p)}
+          reload={mutate}
           plug={p}
           data={data?.find((a: any) => a.plugFunction === p.methodName)}
         />

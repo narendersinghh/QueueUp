@@ -276,11 +276,21 @@ export const CalendarWeekProvider: FC<{
 
   // Calendar view data fetcher
   const loadData = useCallback(async () => {
+    // the month view also shows the days of the weeks around the month
+    const month = filters.display === 'month';
+    const start = newDayjs(filters.startDate);
+    const end = newDayjs(filters.endDate);
     const modifiedParams = new URLSearchParams({
       display: filters.display,
       customer: filters?.customer?.toString() || '',
-      startDate: newDayjs(filters.startDate).startOf('day').utc().format(),
-      endDate: newDayjs(filters.endDate).endOf('day').utc().format(),
+      startDate: (month ? start.startOf('isoWeek') : start)
+        .startOf('day')
+        .utc()
+        .format(),
+      endDate: (month ? end.endOf('isoWeek') : end)
+        .endOf('day')
+        .utc()
+        .format(),
     }).toString();
 
     const data = await (await fetch(`/posts?${modifiedParams}`)).json();
@@ -369,7 +379,6 @@ export const CalendarWeekProvider: FC<{
     }) => {
       setDisplaySaved(newFilters.display);
       setFilters(newFilters);
-      setInternalData([]);
 
       // Reset page when switching to list view
       if (newFilters.display === 'list') {

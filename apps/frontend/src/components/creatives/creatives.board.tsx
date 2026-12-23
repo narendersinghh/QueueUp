@@ -81,14 +81,16 @@ const CreativeCard: FC<{
             </span>
           )}
           <ClientChip creative={creative} />
-          {!!creative.openNotes && (
-            <span className="flex items-center gap-[4px] font-[600] text-amber-800 dark:text-amber-400">
-              <CreativeIcon name="note" size={13} />
-              {creative.openNotes === 1
-                ? t('one_note', '1 note')
-                : `${creative.openNotes} ${t('notes', 'notes')}`}
-            </span>
-          )}
+          {/* approved means the notes that are left don't matter anymore */}
+          {!!creative.openNotes &&
+            !['APPROVED', 'SCHEDULED'].includes(creative.status) && (
+              <span className="flex items-center gap-[4px] font-[600] text-amber-800 dark:text-amber-400">
+                <CreativeIcon name="note" size={13} />
+                {creative.openNotes === 1
+                  ? t('one_note', '1 note')
+                  : `${creative.openNotes} ${t('notes', 'notes')}`}
+              </span>
+            )}
         </span>
       </span>
     </button>

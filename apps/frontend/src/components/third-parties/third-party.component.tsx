@@ -14,14 +14,33 @@ import React, { FC, ReactNode, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
+import { useClickOutside } from '@mantine/hooks';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 
 // The menu with the three dots of a connected integration
 export const ThirdPartyMenu: FC<{ children: ReactNode }> = ({ children }) => {
+  const t = useT();
   const [show, setShow] = useState(false);
+  const ref = useClickOutside<HTMLDivElement>(() => setShow(false));
 
   return (
     <div
+      ref={ref}
+      role="button"
+      tabIndex={0}
+      aria-haspopup="menu"
+      aria-expanded={show}
+      aria-label={t('more_actions', 'More actions')}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setShow(false);
+        }
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          setShow((prev) => !prev);
+        }
+      }}
       className="cursor-pointer relative select-none w-[32px] h-[32px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover mobile:!flex-none"
       onClick={() => setShow((prev) => !prev)}
     >
@@ -52,7 +71,9 @@ export const ThirdPartyDelete: FC<{ onClick: () => void }> = ({ onClick }) => {
   const t = useT();
 
   return (
-    <div
+    <button
+      type="button"
+      role="menuitem"
       className="flex gap-[10px] items-center h-[34px] px-[10px] rounded-[8px] text-red-600 dark:text-red-400 hover:bg-red-500/10"
       onClick={onClick}
     >
@@ -73,7 +94,7 @@ export const ThirdPartyDelete: FC<{ onClick: () => void }> = ({ onClick }) => {
       <div className="text-[13px] font-[500]">
         {t('delete_integration', 'Delete Integration')}
       </div>
-    </div>
+    </button>
   );
 };
 
@@ -82,27 +103,37 @@ export const ThirdPartyMenuComponent: FC<{
   tParty: { id: string };
 }> = (props) => {
   const { tParty, reload } = props;
-  const fetch = useFetch();
+  const t = useT();
+  const request = useSettingsRequest();
   const toaster = useToaster();
 
   const deleteChannel = async () => {
     if (
-      !(await deleteDialog('Are you sure you want to delete this integration?'))
+      !(await deleteDialog(
+        t(
+          'are_you_sure_delete_integration',
+          'Are you sure you want to delete this integration?'
+        )
+      ))
     ) {
       return;
     }
 
-    const res = await fetch(`/third-party/${tParty.id}`, {
-      method: 'DELETE',
-    });
-
-    if (res.ok) {
-      toaster.show('Integration deleted successfully', 'success');
-      reload();
-    } else {
-      const error = await res.json();
-      console.error('Error deleting integration:', error);
+    const deleted = await request(
+      `/third-party/${tParty.id}`,
+      { method: 'DELETE' },
+      t(
+        'integration_not_deleted',
+        'The integration could not be deleted, try again'
+      )
+    );
+    if (deleted) {
+      toaster.show(
+        t('integration_deleted', 'Integration deleted successfully'),
+        'success'
+      );
     }
+    reload();
   };
 
   return (

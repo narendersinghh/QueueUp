@@ -4,6 +4,7 @@ import { FC, useEffect, useState } from 'react';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { NothingToSelect } from '@gitroom/frontend/components/new-launch/providers/nothing.to.select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 export const WhopExperienceSelect: FC<{
@@ -19,7 +20,7 @@ export const WhopExperienceSelect: FC<{
   const { onChange, name, companyId } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [experiences, setExperiences] = useState([]);
+  const [experiences, setExperiences] = useState<any[] | undefined>();
   const { getValues } = useSettings();
   const [currentExperience, setCurrentExperience] = useState<
     string | undefined
@@ -35,13 +36,14 @@ export const WhopExperienceSelect: FC<{
   };
   useEffect(() => {
     if (!companyId) {
-      setExperiences([]);
+      setExperiences(undefined);
       setCurrentExperience(undefined);
       return;
     }
     customFunc
       .get('experiences', { id: companyId })
-      .then((data) => setExperiences(data));
+      .then((data) => setExperiences(data || []))
+      .catch(() => setExperiences([]));
   }, [companyId]);
   useEffect(() => {
     const settings = getValues()[name];
@@ -49,8 +51,19 @@ export const WhopExperienceSelect: FC<{
       setCurrentExperience(settings);
     }
   }, []);
-  if (!companyId || !experiences.length) {
+  if (!companyId || !experiences) {
     return null;
+  }
+  if (!experiences.length) {
+    return (
+      <NothingToSelect
+        label="Select Forum"
+        text={t(
+          'whop_no_forums',
+          'This company has no forum. Add one on Whop first.'
+        )}
+      />
+    );
   }
   return (
     <Select

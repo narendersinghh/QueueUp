@@ -2,6 +2,7 @@ import { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
+import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -26,7 +27,10 @@ interface ChannelPost {
 const useChannelPosts = (integrationId: string, date: number) => {
   const fetch = useFetch();
   const load = useCallback(async () => {
-    return (await fetch(`/analytics/${integrationId}/posts?date=${date}`)).json();
+    const response = await fetch(
+      `/analytics/${integrationId}/posts?date=${date}`
+    );
+    return response.ok ? response.json() : [];
   }, [integrationId, date]);
 
   return useSWR<ChannelPost[]>(
@@ -139,9 +143,9 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
               {hasExtension(post.image, 'pdf') ? (
                 <PdfTile className="text-[9px]" />
               ) : post.image && !isVideo(post.image) ? (
-                <img
+                <MediaImage
                   src={mediaDirectory.set(post.image)}
-                  alt=""
+                  width={64}
                   className="w-full h-full object-cover"
                 />
               ) : (

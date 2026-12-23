@@ -13,7 +13,7 @@ import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/m
 export const useNewPost = () => {
   const fetch = useFetch();
   const modal = useModals();
-  const { integrations, reloadCalendarView, sets } = useCalendar();
+  const { integrations, reloadCalendarView, sets, signature } = useCalendar();
   const t = useT();
 
   const createAPost = useCallback(async (integration?: string) => {
@@ -71,6 +71,15 @@ export const useNewPost = () => {
           allIntegrations={integrations.map((p) => ({
             ...p,
           }))}
+          {...(signature?.id && !set
+            ? {
+                onlyValues: [
+                  {
+                    content: '\n' + signature.content,
+                  },
+                ],
+              }
+            : {})}
           {...(set?.content ? { set: JSON.parse(set.content) } : {})}
           {...(integration ? { selectedChannels: [integration] } : {})}
           reopenModal={() => createAPost(integration)}
@@ -82,7 +91,7 @@ export const useNewPost = () => {
       size: '80%',
       title: ``,
     });
-  }, [integrations, sets]);
+  }, [integrations, sets, signature, reloadCalendarView]);
   return createAPost;
 };
 

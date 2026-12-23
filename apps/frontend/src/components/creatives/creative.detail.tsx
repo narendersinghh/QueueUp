@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
+import { uniq } from 'lodash';
 import Link from 'next/link';
 import { useClickOutside } from '@mantine/hooks';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -28,9 +29,11 @@ import {
   useModals,
 } from '@gitroom/frontend/components/layout/new-modal';
 import {
+  ClientBrand,
   CreativeDetail,
   CreativeEvent,
   CreativePost,
+  useClientBrand,
   useCreative,
   useCreativeAction,
   useCreativeClients,
@@ -145,6 +148,19 @@ const CreativeMenu: FC<{ creative: CreativeDetail; onClose: () => void }> = ({
       icon: 'restore',
       hide: !manager || !decided,
       run: async () => {
+        if (
+          creative.status === 'SCHEDULED' &&
+          creative.posts?.some((p) => p.state === 'QUEUE') &&
+          !(await deleteDialog(
+            t(
+              'reopen_scheduled_confirm',
+              'The post stays on the calendar and still goes out as it is. Delete it there if it should not, or it can be posted twice.'
+            ),
+            t('reopen_for_review', 'Open again for review')
+          ))
+        ) {
+          return;
+        }
         if (await save('POST', `/${creative.id}/reopen`)) {
           toaster.show(t('creative_reopened', 'Open for review again'));
         }
@@ -539,6 +555,60 @@ const InfoCard: FC<{
 const infoText =
   'text-[14px] leading-[21px] text-newTextColor whitespace-pre-wrap [overflow-wrap:anywhere]';
 
+// the logo to download, the colours to copy and the names of the fonts
+const BrandKit: FC<{ brand: ClientBrand }> = ({ brand }) => {
+  const t = useT();
+  const toaster = useToaster();
+  const mediaDirectory = useMediaDirectory();
+  const fonts = uniq([brand.headingFont, brand.textFont].filter((p) => p));
+  return (
+    <div className="flex flex-wrap items-center gap-[8px] text-[13px] text-newTextColor">
+      {!!brand.logo && (
+        <a
+          href={mediaDirectory.set(brand.logo.path)}
+          download=""
+          target="_blank"
+          rel="noreferrer"
+          title={t('download_logo', 'Download the logo')}
+          aria-label={t('download_logo', 'Download the logo')}
+          className="h-[36px] px-[8px] rounded-[10px] border border-newBorder hover:bg-boxHover flex items-center gap-[6px] text-textItemBlur"
+        >
+          <img
+            src={mediaDirectory.set(brand.logo.path)}
+            alt=""
+            className="h-[24px] max-w-[90px] object-contain"
+          />
+          <CreativeIcon name="download" size={15} />
+        </a>
+      )}
+      {brand.colors.map((color, index) => (
+        <button
+          key={index}
+          type="button"
+          title={t('copy_color', 'Copy the colour code')}
+          onClick={() => {
+            copy(color);
+            toaster.show(t('copied', 'Copied'));
+          }}
+          className="h-[36px] px-[8px] rounded-[10px] border border-newBorder hover:bg-boxHover flex items-center gap-[6px] uppercase tabular-nums"
+        >
+          <span
+            style={{ backgroundColor: color }}
+            className="w-[18px] h-[18px] rounded-full border border-newSep"
+          />
+          {color}
+        </button>
+      ))}
+      {!!fonts.length && (
+        <span className="w-full text-textItemBlur">
+          {t('fonts', 'Fonts')}:{' '}
+          <span className="text-newTextColor">{fonts.join(', ')}</span>
+        </span>
+      )}
+    </div>
+  );
+};
+
 // the client of the creative, to keep its brand at hand
 const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
   const t = useT();
@@ -546,7 +616,17 @@ const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
   const forms = useCreativeForms();
   const { data } = useCreativeClients();
   const client = data?.clients?.find((p) => p.id === creative.client?.id);
-  if (!client || (user?.creativeOnly && !client.brandNotes && !client.about)) {
+  const { data: brand } = useClientBrand(creative.client?.id || '');
+  const hasBrand = !!(
+    brand?.logo ||
+    brand?.colors.length ||
+    brand?.headingFont ||
+    brand?.textFont
+  );
+  if (
+    !client ||
+    (user?.creativeOnly && !client.brandNotes && !client.about && !hasBrand)
+  ) {
     return null;
   }
   return (
@@ -559,13 +639,14 @@ const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
             onClick={() => forms.editClient(client)}
             className="text-[13px] font-[600] text-textItemFocused hover:underline"
           >
-            {client.brandNotes
+            {client.brandNotes || hasBrand
               ? t('edit', 'Edit')
               : t('add_brand_notes', 'Add brand notes')}
           </button>
         )
       }
     >
+      {!!brand && hasBrand && <BrandKit brand={brand} />}
       {!!client.about && (
         <div className="text-[13px] leading-[20px] text-textItemBlur whitespace-pre-wrap [overflow-wrap:anywhere]">
           {client.about}
@@ -574,7 +655,7 @@ const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
       {!!client.brandNotes && (
         <div className={infoText}>{client.brandNotes}</div>
       )}
-      {!client.about && !client.brandNotes && (
+      {!client.about && !client.brandNotes && !hasBrand && (
         <div className="text-[13px] leading-[20px] text-textItemBlur">
           {t(
             'brand_notes_empty',
@@ -622,7 +703,10 @@ const NextToReview: FC<{ current: string; onOpen: (id: string) => void }> = ({
 }) => {
   const t = useT();
   const { data } = useCreatives('IN_REVIEW', {});
-  const others = (data?.creatives || []).filter((p) => p.id !== current);
+  // the ones with the client wait for somebody else
+  const others = (data?.creatives || []).filter(
+    (p) => p.id !== current && !p.waitingForClient
+  );
   if (!others.length) {
     return null;
   }
@@ -829,7 +913,10 @@ export const CreativePage: FC<{
               label: t('send_back', 'Send back'),
               onSend: async (message) => {
                 const saved = await requestChanges(message);
-                modals.closeById(modalId);
+                // what was typed stays when it could not be saved
+                if (saved) {
+                  modals.closeById(modalId);
+                }
                 return saved;
               },
             },
@@ -972,121 +1059,128 @@ export const CreativePage: FC<{
         <FilesReminder creative={creative} />
 
         <div className="grid grid-cols-[minmax(0,1fr)_380px] gap-[16px] items-start mobile:grid-cols-1">
-          <div
-            className="flex flex-col gap-[16px] min-w-0 scroll-mt-[80px]"
-            ref={top}
-          >
-            {isOlder && (
-              <div className="rounded-[12px] bg-boxFocused text-newTextColor px-[14px] py-[10px] flex flex-wrap items-center gap-[8px]">
-                <div className="flex-1 min-w-[180px] text-[14px] font-[600]">
-                  {t(
-                    'viewing_version',
-                    'You are looking at version {{number}}',
-                    { number: viewed.number }
-                  )}
-                </div>
-                <Button
-                  secondary={true}
-                  className={small}
-                  onClick={() => setCompare(!compare)}
-                >
-                  {compare
-                    ? t('stop_comparing', 'Stop comparing')
-                    : t('compare_with_current', 'Compare with current')}
-                </Button>
-                {creative.status !== 'SCHEDULED' && (
+          {/* phones have one column: what has to be done comes before the files */}
+          <div className="flex flex-col gap-[16px] min-w-0 mobile:contents">
+            <div
+              ref={top}
+              className={clsx(
+                'flex flex-col gap-[16px] min-w-0 scroll-mt-[80px]',
+                // only says that there is nothing yet
+                !viewed && !creative.content && 'mobile:hidden'
+              )}
+            >
+              {isOlder && (
+                <div className="rounded-[12px] bg-boxFocused text-newTextColor px-[14px] py-[10px] flex flex-wrap items-center gap-[8px]">
+                  <div className="flex-1 min-w-[180px] text-[14px] font-[600]">
+                    {t(
+                      'viewing_version',
+                      'You are looking at version {{number}}',
+                      { number: viewed.number }
+                    )}
+                  </div>
                   <Button
+                    secondary={true}
                     className={small}
-                    loading={restoring}
-                    onClick={restore}
+                    onClick={() => setCompare(!compare)}
                   >
-                    {t('restore_this_version', 'Restore this version')}
+                    {compare
+                      ? t('stop_comparing', 'Stop comparing')
+                      : t('compare_with_current', 'Compare with current')}
                   </Button>
-                )}
-                <button
-                  type="button"
-                  onClick={viewCurrent}
-                  aria-label={t(
-                    'back_to_current',
-                    'Back to the current version'
+                  {creative.status !== 'SCHEDULED' && (
+                    <Button
+                      className={small}
+                      loading={restoring}
+                      onClick={restore}
+                    >
+                      {t('restore_this_version', 'Restore this version')}
+                    </Button>
                   )}
-                  title={t('back_to_current', 'Back to the current version')}
-                  className={clsx(iconButton, '!w-[34px] !h-[34px]')}
-                >
-                  <CreativeIcon name="close" size={16} />
-                </button>
-              </div>
-            )}
-            {isOlder && compare ? (
-              <CompareVersions older={viewed} current={current} />
-            ) : (
-              <>
-                <CreativeViewer
-                  media={media}
-                  index={Math.min(index, Math.max(media.length - 1, 0))}
-                  onIndex={(next) => {
-                    setIndex(next);
-                    setDraft(undefined);
-                    setSelected('');
-                  }}
-                  notes={notes}
-                  selected={selectedNote}
-                  onSelect={(note) => {
-                    setDraft(undefined);
-                    setSelected(note?.id || '');
-                  }}
-                  draft={draft}
-                  onDraft={
-                    isOlder
-                      ? undefined
-                      : (pin) => {
-                          setSelected('');
-                          setDraft(pin);
-                        }
-                  }
-                  videoRef={video}
-                  panel={panel}
-                  empty={
-                    creative.filesRemovedAt ? (
-                      <CreativeEmpty
-                        icon="image"
-                        title={t('files_removed', 'The files were deleted')}
-                        description={t(
-                          'files_removed_hint',
-                          'Nobody changed this creative for a long time, so its images and videos were deleted on {{date}}. The caption and the history are still here.',
-                          { date: shortDate(creative.filesRemovedAt) }
-                        )}
-                      />
-                    ) : creative.version ? (
-                      <CreativeEmpty
-                        icon="text"
-                        title={t('caption_only', 'Text only')}
-                        description={t(
-                          'caption_only_hint',
-                          'This version has a caption and no image or video.'
-                        )}
-                      />
-                    ) : (
-                      <CreativeEmpty
-                        icon="image"
-                        title={t('no_version_yet', 'Nothing uploaded yet')}
-                        description={t(
-                          'no_version_yet_hint',
-                          'The first version shows up here.'
-                        )}
-                      />
-                    )
-                  }
-                />
-                {(!!viewed || !!creative.content) && (
-                  <Caption
-                    // a request can come with a caption, before any version
-                    text={viewed ? viewed.content : creative.content}
-                    channels={creative.channels}
+                  <button
+                    type="button"
+                    onClick={viewCurrent}
+                    aria-label={t(
+                      'back_to_current',
+                      'Back to the current version'
+                    )}
+                    title={t('back_to_current', 'Back to the current version')}
+                    className={clsx(iconButton, '!w-[34px] !h-[34px]')}
+                  >
+                    <CreativeIcon name="close" size={16} />
+                  </button>
+                </div>
+              )}
+              {isOlder && compare ? (
+                <CompareVersions older={viewed} current={current} />
+              ) : (
+                <>
+                  <CreativeViewer
+                    media={media}
+                    index={Math.min(index, Math.max(media.length - 1, 0))}
+                    onIndex={(next) => {
+                      setIndex(next);
+                      setDraft(undefined);
+                      setSelected('');
+                    }}
+                    notes={notes}
+                    selected={selectedNote}
+                    onSelect={(note) => {
+                      setDraft(undefined);
+                      setSelected(note?.id || '');
+                    }}
+                    draft={draft}
+                    onDraft={
+                      isOlder
+                        ? undefined
+                        : (pin) => {
+                            setSelected('');
+                            setDraft(pin);
+                          }
+                    }
+                    videoRef={video}
+                    panel={panel}
+                    empty={
+                      creative.filesRemovedAt ? (
+                        <CreativeEmpty
+                          icon="image"
+                          title={t('files_removed', 'The files were deleted')}
+                          description={t(
+                            'files_removed_hint',
+                            'Nobody changed this creative for a long time, so its images and videos were deleted on {{date}}. The caption and the history are still here.',
+                            { date: shortDate(creative.filesRemovedAt) }
+                          )}
+                        />
+                      ) : creative.version ? (
+                        <CreativeEmpty
+                          icon="text"
+                          title={t('caption_only', 'Text only')}
+                          description={t(
+                            'caption_only_hint',
+                            'This version has a caption and no image or video.'
+                          )}
+                        />
+                      ) : (
+                        <CreativeEmpty
+                          icon="image"
+                          title={t('no_version_yet', 'Nothing uploaded yet')}
+                          description={t(
+                            'no_version_yet_hint',
+                            'The first version shows up here.'
+                          )}
+                        />
+                      )
+                    }
                   />
-                )}
-              </>
-            )}
+                  {(!!viewed || !!creative.content) && (
+                    <Caption
+                      // a request can come with a caption, before any version
+                      text={viewed ? viewed.content : creative.content}
+                      channels={creative.channels}
+                    />
+                  )}
+                </>
+              )}
+            </div>
             <VersionStrip
               creative={creative}
               viewed={viewed?.number || 0}
@@ -1095,12 +1189,20 @@ export const CreativePage: FC<{
               }
             />
           </div>
-          <div className="flex flex-col gap-[16px] min-w-0">
-            <ChangeList creative={creative} pinOf={pinOf} onShow={show} />
+          <div className="flex flex-col gap-[16px] min-w-0 mobile:contents">
+            <div className="mobile:order-first empty:hidden">
+              <ChangeList creative={creative} pinOf={pinOf} onShow={show} />
+            </div>
             {!!creative.brief && (
-              <InfoCard title={t('brief', 'Brief')}>
-                <div className={infoText}>{creative.brief}</div>
-              </InfoCard>
+              <div
+                className={clsx(
+                  creative.status === 'REQUESTED' && 'mobile:order-first'
+                )}
+              >
+                <InfoCard title={t('brief', 'Brief')}>
+                  <div className={infoText}>{creative.brief}</div>
+                </InfoCard>
+              </div>
             )}
             {!!creative.channels.length && (
               <InfoCard title={t('goes_to', 'Goes to')}>

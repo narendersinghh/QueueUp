@@ -20,6 +20,7 @@ import clsx from 'clsx';
 import { useCreativeClients } from '@gitroom/frontend/components/creatives/use.creatives';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.ui';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsBadge,
   SettingsHeader,
@@ -141,32 +142,6 @@ const useTeamInvites = (isAdmin: boolean) => {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
   });
-};
-
-// The answer of a change to the team, or false after showing what went wrong
-const useTeamRequest = () => {
-  const fetch = useFetch();
-  const toast = useToaster();
-  return useCallback(
-    async (url: string, options: RequestInit, error: string) => {
-      try {
-        const response = await fetch(url, options);
-        const body = await response.json().catch(() => ({} as any));
-        if (response.ok) {
-          return body;
-        }
-        toast.show(
-          (Array.isArray(body?.message) ? body.message[0] : body?.message) ||
-            error,
-          'warning'
-        );
-      } catch (err) {
-        toast.show(error, 'warning');
-      }
-      return false;
-    },
-    []
-  );
 };
 
 const AccessOption: FC<{
@@ -346,7 +321,7 @@ const MemberAccessFields: FC<{
 
 export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const modals = useModals();
-  const request = useTeamRequest();
+  const request = useSettingsRequest();
   const [link, setLink] = useState('');
   const [notSent, setNotSent] = useState(false);
   const toast = useToaster();
@@ -516,7 +491,7 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
   onSaved,
 }) => {
   const modals = useModals();
-  const request = useTeamRequest();
+  const request = useSettingsRequest();
   const toast = useToaster();
   const t = useT();
   const [saving, setSaving] = useState(false);
@@ -632,7 +607,7 @@ const PendingInvite: FC<{ invite: TeamInvite; onChanged: () => void }> = ({
   invite,
   onChanged,
 }) => {
-  const request = useTeamRequest();
+  const request = useSettingsRequest();
   const toast = useToaster();
   const t = useT();
   const [loading, setLoading] = useState(false);
@@ -795,7 +770,7 @@ const PendingInvite: FC<{ invite: TeamInvite; onChanged: () => void }> = ({
 };
 
 export const TeamsComponent = () => {
-  const request = useTeamRequest();
+  const request = useSettingsRequest();
   const user = useUser();
   const modals = useModals();
   const toast = useToaster();

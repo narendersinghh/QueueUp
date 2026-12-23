@@ -1,4 +1,6 @@
+import { PreviewNoMedia } from '@gitroom/frontend/components/new-launch/preview.media';
 import { FC } from 'react';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { textSlicer } from '@gitroom/helpers/utils/count.length';
@@ -10,6 +12,7 @@ export const PinterestPreview: FC<{
   maximumCharacters?: number;
 }> = (props) => {
   const { value: topValue, integration } = useIntegration();
+  const t = useT();
   const mediaDir = useMediaDirectory();
 
   const renderContent = topValue.map((p) => {
@@ -143,19 +146,25 @@ export const PinterestPreview: FC<{
           Save
         </div>
       </div>
-      <div
-        style={{ background: 'url(/no-video-youtube.png)' }}
-        className="!bg-cover w-full aspect-[calc(16/9)] rounded-[20px] overflow-hidden"
-      >
-        {!!renderContent?.[0]?.images?.[0]?.path && (
+      {!!renderContent?.[0]?.images?.[0]?.path ? (
+        <div className="w-full aspect-[calc(16/9)] rounded-[20px] overflow-hidden">
           <VideoOrImage
             imageClassName="w-full aspect-[calc(16/9)]"
             videoClassName="w-full aspect-[calc(16/9)] bg-black"
             autoplay={true}
+            width={560}
             src={mediaDir.set(renderContent?.[0]?.images?.[0]?.path || '')}
           />
-        )}
-      </div>
+        </div>
+      ) : (
+        <PreviewNoMedia
+          className="rounded-[20px]"
+          text={t(
+            'preview_add_media',
+            'Add a picture or a video to see it here'
+          )}
+        />
+      )}
       <div
         dir="auto"
         className="mt-[13px] whitespace-pre-line"

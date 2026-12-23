@@ -196,8 +196,8 @@ const TikTokSettings: FC<{
                 'This feature is available only for photos, it adds a random trending track from TikTok\'s commercial music library.'
               )
             : t(
-                'this_feature_available_only_for_photos',
-                'This feature available only for photos, it will add a default music that\n        you can change later.'
+                'tiktok_auto_music_only_for_photos',
+                'Only for photos: TikTok adds a default track that you can change later.'
               )}
         </div>
         {isBusiness && (
@@ -302,8 +302,8 @@ const TikTokSettings: FC<{
           )}
           <div className="text-[14px] my-[10px] text-balance">
             {t(
-              'turn_on_to_disclose_video_promotes',
-              'Turn on to disclose that this video promotes goods or services in\n          exchange for something of value. You video could promote yourself, a\n          third party, or both.'
+              'tiktok_disclose_video_promotes',
+              'Turn on when this video promotes goods or services in exchange for something of value. It can promote yourself, a third party, or both.'
             )}
           </div>
         </div>

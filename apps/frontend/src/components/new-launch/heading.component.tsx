@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback } from 'react';
 
 export const HeadingComponent: FC<{
@@ -36,7 +37,7 @@ export const HeadingComponent: FC<{
         className="flex p-[10px] gap-[5px] -left-[50%] rounded-[6px] bottom-[100%] opacity-0 pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100 bg-newColColor border border-newColColor z-[100] absolute transition-all mobile:static mobile:p-0 mobile:gap-[4px] mobile:opacity-100 mobile:pointer-events-auto mobile:bg-transparent mobile:border-0"
       >
         <div
-          onClick={setHeading(1)}
+          {...clickable(setHeading(1), 'Heading 1')}
           className="mobile:w-[40px] mobile:h-[40px] mobile:rounded-[8px] mobile:bg-newSettings mobile:flex mobile:justify-center mobile:items-center"
         >
           <svg
@@ -54,7 +55,7 @@ export const HeadingComponent: FC<{
           </svg>
         </div>
         <div
-          onClick={setHeading(2)}
+          {...clickable(setHeading(2), 'Heading 2')}
           className="mobile:w-[40px] mobile:h-[40px] mobile:rounded-[8px] mobile:bg-newSettings mobile:flex mobile:justify-center mobile:items-center"
         >
           <svg
@@ -72,7 +73,7 @@ export const HeadingComponent: FC<{
           </svg>
         </div>
         <div
-          onClick={setHeading(3)}
+          {...clickable(setHeading(3), 'Heading 3')}
           className="mobile:w-[40px] mobile:h-[40px] mobile:rounded-[8px] mobile:bg-newSettings mobile:flex mobile:justify-center mobile:items-center"
         >
           <svg

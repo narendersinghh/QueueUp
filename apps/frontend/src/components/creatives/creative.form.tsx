@@ -37,6 +37,7 @@ import {
   useCreativeAction,
   useCreativeClients,
   useCreativePeople,
+  worksForClient,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 
 // the channels without a client are offered as their own entry
@@ -528,6 +529,19 @@ export const RequestCreative: FC<{
   const [assignees, setAssignees] = useState<string[]>(
     creative?.assignees.map((p) => p.id) || []
   );
+  // the ones who can't make it for this client aren't offered. Whoever is on it
+  // already stays, unless it goes to another client
+  const people = (team?.people || []).filter((p) =>
+    creative?.assignees.some((a) => a.id === p.id) &&
+    (creative.client?.id || NO_CLIENT) === clients.client
+      ? true
+      : (!p.manager || assignees.includes(p.id)) &&
+        worksForClient(p, clients.customerId)
+  );
+  const assigneeIds = assignees.filter(
+    (id) =>
+      people.some((p) => p.id === id) || !team?.people.some((p) => p.id === id)
+  );
   const [dueDate, setDueDate] = useState(
     creative?.dueDate ? fromUtc(creative.dueDate).format('YYYY-MM-DD') : ''
   );
@@ -577,7 +591,7 @@ export const RequestCreative: FC<{
                       : null,
                   }
                 : {}),
-              assigneeIds: assignees,
+              assigneeIds,
             }),
       }
     );
@@ -596,7 +610,7 @@ export const RequestCreative: FC<{
     brief,
     dueDate,
     publishDate,
-    assignees,
+    assigneeIds,
     creative,
     user,
     save,
@@ -655,10 +669,8 @@ export const RequestCreative: FC<{
           </Field>
           <Field label={t('who_makes_it', 'Who makes it?')}>
             <PeoplePicker
-              people={(team?.people || []).filter(
-                (p) => !p.manager || assignees.includes(p.id)
-              )}
-              value={assignees}
+              people={people}
+              value={assigneeIds}
               onChange={setAssignees}
             />
           </Field>

@@ -272,6 +272,11 @@ export class UsersRepository {
           ? {
               connect: {
                 id: body.picture.id,
+                // a file of their team, or the picture they have already
+                OR: [
+                  { organization: { users: { some: { userId } } } },
+                  { userPicture: { some: { id: userId } } },
+                ],
               },
             }
           : {

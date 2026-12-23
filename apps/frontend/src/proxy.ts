@@ -85,6 +85,19 @@ export async function proxy(request: NextRequest) {
 
   const url = new URL(nextUrl).search;
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
+    // not back from signing in with a provider: they sign in, and go to the
+    // page they opened
+    if (!nextUrl.searchParams.get('code')) {
+      const login = new URL(`/auth/login${url}`, nextUrl.href);
+      if (
+        nextUrl.pathname !== '/' &&
+        !nextUrl.pathname.startsWith('/integrations/')
+      ) {
+        login.search = '';
+        login.searchParams.set('returnUrl', nextUrl.pathname + url);
+      }
+      return NextResponse.redirect(login);
+    }
     const providers = ['google', 'settings'];
     const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);
     const additional = !findIndex

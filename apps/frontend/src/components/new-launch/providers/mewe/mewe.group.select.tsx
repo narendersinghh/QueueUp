@@ -4,6 +4,7 @@ import { FC, useEffect, useState } from 'react';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { NothingToSelect } from '@gitroom/frontend/components/new-launch/providers/nothing.to.select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 export const MeweGroupSelect: FC<{
@@ -18,7 +19,7 @@ export const MeweGroupSelect: FC<{
   const { onChange, name } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState<any[] | undefined>();
   const { getValues } = useSettings();
   const [currentGroup, setCurrentGroup] = useState<string | undefined>();
 
@@ -33,15 +34,29 @@ export const MeweGroupSelect: FC<{
   };
 
   useEffect(() => {
-    customFunc.get('groups').then((data) => setGroups(data));
+    customFunc
+      .get('groups')
+      .then((data) => setGroups(data || []))
+      .catch(() => setGroups([]));
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentGroup(settings);
     }
   }, []);
 
-  if (!groups.length) {
+  if (!groups) {
     return null;
+  }
+  if (!groups.length) {
+    return (
+      <NothingToSelect
+        label="Select Group"
+        text={t(
+          'mewe_no_groups',
+          'No MeWe groups found. Join a group on MeWe first, or post to your timeline.'
+        )}
+      />
+    );
   }
 
   return (

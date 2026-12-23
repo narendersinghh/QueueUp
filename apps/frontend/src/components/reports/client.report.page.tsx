@@ -4,6 +4,7 @@ import React, { FC, useMemo } from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
+import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { LogoMark } from '@gitroom/frontend/components/new-layout/logo';
 import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
@@ -237,7 +238,7 @@ const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
                 <tr>
                   <th className={clsx(headCell, 'w-[110px]')}>{t('date', 'Date')}</th>
                   <th className={clsx(headCell, 'w-[170px]')}>{t('channel', 'Channel')}</th>
-                  <th className={clsx(headCell, 'w-[100px]')}>{t('status', 'Status')}</th>
+                  <th className={clsx(headCell, 'w-[100px]')}>{t('post_status', 'Status')}</th>
                   <th className={headCell}>{t('client_report_text', 'Text')}</th>
                 </tr>
               </thead>
@@ -302,7 +303,7 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
 }) => {
   const t = useT();
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : '';
-  const { data, error, isLoading } = useClientReport(validMonth, customer);
+  const { data, error, isLoading, mutate } = useClientReport(validMonth, customer);
 
   return (
     // a paper document: always the light colours, on screen and printed
@@ -335,7 +336,12 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
         </div>
       </div>
       <main className="px-[16px] py-[32px] print:p-0">
-        {!validMonth || error ? (
+        {validMonth && error && !data ? (
+          <LoadFailed
+            title={t('client_report_failed', 'Could not create the report')}
+            onRetry={() => mutate()}
+          />
+        ) : !validMonth ? (
           <div className="max-w-[560px] mx-auto text-center text-textItemBlur border border-dashed border-newBorder rounded-[12px] px-[16px] py-[24px]">
             {t('client_report_failed', 'Could not create the report')}
           </div>

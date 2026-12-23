@@ -12,7 +12,11 @@ const FAILED_DAYS = 14;
 export const useFailedPosts = () => {
   const fetch = useFetch();
   const load = useCallback(async (path: string) => {
-    const { posts } = expandPostsList(await (await fetch(path)).json());
+    const response = await fetch(path);
+    if (!response.ok) {
+      throw new Error('Could not load the posts');
+    }
+    const { posts } = expandPostsList(await response.json());
     return (posts as { id: string; publishDate: string }[]).filter((p) =>
       dayjs.utc(p.publishDate).isAfter(dayjs().subtract(FAILED_DAYS, 'day'))
     );

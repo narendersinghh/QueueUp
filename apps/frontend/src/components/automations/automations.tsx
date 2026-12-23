@@ -216,7 +216,16 @@ const AutomationRow: FC<{
       return;
     }
 
-    await fetch(`/automations/${automation.id}`, { method: 'DELETE' });
+    const response = await fetch(`/automations/${automation.id}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      toaster.show(
+        t('could_not_delete', 'It could not be deleted, try again'),
+        'warning'
+      );
+      return;
+    }
     toaster.show(t('automation_deleted', 'Automation deleted'), 'success');
     reload();
   }, [automation, reload]);

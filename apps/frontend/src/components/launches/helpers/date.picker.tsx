@@ -1,3 +1,4 @@
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback, useState } from 'react';
 import dayjs from 'dayjs';
 import clsx from 'clsx';
@@ -25,6 +26,7 @@ const TimeField: FC<{
   pad?: boolean;
   onChange: (value: number) => void;
 }> = ({ value, min, max, pad, onChange }) => {
+  const t = useT();
   const [text, setText] = useState<string | null>(null);
   const format = (num: number) =>
     pad ? String(num).padStart(2, '0') : String(num);
@@ -35,7 +37,7 @@ const TimeField: FC<{
 
   return (
     <div className="w-[74px] min-w-[56px] flex flex-col items-center gap-[4px] text-textItemBlur">
-      <div onClick={step(1)} className="cursor-pointer">
+      <div {...clickable(step(1), t('later', 'Later'))} className="cursor-pointer">
         <DropdownArrowIcon rotated={true} />
       </div>
       <input
@@ -54,7 +56,7 @@ const TimeField: FC<{
         }}
         className="w-full h-[52px] rounded-[10px] border border-newColColor focus:border-btnPrimary bg-newBgColorInner text-center text-[14px] text-textColor outline-none"
       />
-      <div onClick={step(-1)} className="cursor-pointer">
+      <div {...clickable(step(-1), t('earlier', 'Earlier'))} className="cursor-pointer">
         <DropdownArrowIcon />
       </div>
     </div>
@@ -118,9 +120,10 @@ export const DatePickerPanel: FC<{
               {dayjs(month).format('MMMM, YYYY')}
             </div>
             <div
-              onClick={() =>
-                setMonth(dayjs(month).subtract(1, 'month').toDate())
-              }
+              {...clickable(
+                () => setMonth(dayjs(month).subtract(1, 'month').toDate()),
+                t('previous_month', 'Previous month')
+              )}
               className="w-[32px] h-[32px] flex justify-center items-center cursor-pointer text-textItemBlur"
             >
               <ChevronLeftIcon
@@ -130,7 +133,10 @@ export const DatePickerPanel: FC<{
               />
             </div>
             <div
-              onClick={() => setMonth(dayjs(month).add(1, 'month').toDate())}
+              {...clickable(
+                () => setMonth(dayjs(month).add(1, 'month').toDate()),
+                t('next_month', 'Next month')
+              )}
               className="w-[32px] h-[32px] flex justify-center items-center cursor-pointer text-textItemBlur"
             >
               <ChevronRightIcon
@@ -209,12 +215,12 @@ export const DatePickerPanel: FC<{
                 {[false, true].map((isPm) => (
                   <div
                     key={String(isPm)}
-                    onClick={() =>
+                    {...clickable(() =>
                       changeTime(
                         (date.hour() % 12) + (isPm ? 12 : 0),
                         date.minute()
                       )
-                    }
+                    )}
                     className={clsx(
                       'w-[44px] h-[44px] flex justify-center items-center rounded-[6px] text-[14px] cursor-pointer select-none',
                       isPm === pm
@@ -238,11 +244,15 @@ export const DatePickerPanel: FC<{
       <Calendar
         onChange={changeDate('date')}
         value={toPickerDate(date)}
-        dayClassName={(date, modifiers) => {
+        dayClassName={(day, modifiers) => {
           if (modifiers.selected) {
             return '!text-white !bg-btnPrimary !outline-none !rounded-[8px]';
           }
-          if (modifiers.outside) {
+          // the days that passed are faded too, a post can't go out on them
+          if (
+            modifiers.outside ||
+            dayjs(day).isBefore(toPickerDate(newDayjs()), 'day')
+          ) {
             return '!text-newTextColor/30 !rounded-[8px]';
           }
           return '!text-newTextColor !rounded-[8px]';
@@ -257,7 +267,7 @@ export const DatePickerPanel: FC<{
       <TimeInput
         onChange={changeDate('time')}
         format={isUSCitizen() ? '12' : '24'}
-        label="Pick time"
+        label={t('time', 'Time')}
         classNames={{
           label: 'text-textColor py-[12px]',
           input:
@@ -288,7 +298,8 @@ export const DatePicker: FC<{
   return (
     <div
       className="px-[16px] border border-newBorder mobile:border-newTextColor/[0.08] rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-boxHover"
-      onClick={onOpen || changeShow}
+      {...clickable(onOpen || changeShow)}
+      aria-expanded={open}
       ref={ref}
     >
       <div className="cursor-pointer">
@@ -307,7 +318,7 @@ export const DatePicker: FC<{
         >
           <DatePickerPanel date={date} onChange={onChange} />
           <Button className="mt-[12px]" onClick={changeShow}>
-            {t('close', 'Close')}
+            {t('done', 'Done')}
           </Button>
         </div>
       )}

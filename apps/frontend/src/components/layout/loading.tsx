@@ -35,8 +35,8 @@ export const LoadingComponent: FC<{
     <div className="flex-1 flex justify-center pt-[100px]">
       <Spinner
         color="#101ec5"
-        width={props.width || 100}
-        height={props.height || 100}
+        width={props.width || 44}
+        height={props.height || 44}
       />
     </div>
   );

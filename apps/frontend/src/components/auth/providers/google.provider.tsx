@@ -1,15 +1,10 @@
 'use client';
 
-import { useCallback } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useProviderLogin } from '@gitroom/frontend/components/auth/providers/use.provider.login';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const GoogleProvider = () => {
-  const fetch = useFetch();
   const t = useT();
-  const gotoLogin = useCallback(async () => {
-    const link = await (await fetch('/auth/oauth/GOOGLE')).text();
-    window.location.href = link;
-  }, []);
+  const gotoLogin = useProviderLogin('GOOGLE');
   return (
     <button
       type="button"

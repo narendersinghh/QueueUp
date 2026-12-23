@@ -34,10 +34,13 @@ export const MissingReleaseModal: FC<{
     if (!selected) return;
     setSaving(true);
     try {
-      await fetch(`/posts/${postId}/release-id`, {
+      const { ok } = await fetch(`/posts/${postId}/release-id`, {
         method: 'PUT',
         body: JSON.stringify({ releaseId: selected }),
       });
+      if (!ok) {
+        throw new Error();
+      }
       onSuccess();
       modal.closeAll();
       modal.openModal({
@@ -69,7 +72,7 @@ export const MissingReleaseModal: FC<{
     );
   }
 
-  if (!data || data.length === 0) {
+  if (!Array.isArray(data) || data.length === 0) {
     return (
       <div className="text-center text-textColor py-[20px]">
         {t(
@@ -95,7 +98,7 @@ export const MissingReleaseModal: FC<{
             onClick={() => setSelected(item.id)}
             className={`cursor-pointer rounded-[8px] overflow-hidden border-2 transition-all ${
               selected === item.id
-                ? 'border-[#101EC5] scale-[1.02]'
+                ? 'border-btnPrimary scale-[1.02]'
                 : 'border-transparent hover:border-textColor/20'
             }`}
           >
@@ -110,8 +113,8 @@ export const MissingReleaseModal: FC<{
       <div className="flex justify-end gap-[10px] pt-[8px] border-t border-tableBorder">
         <Button
           type="button"
+          secondary={true}
           onClick={() => modal.closeAll()}
-          className="bg-transparent border border-tableBorder text-textColor"
         >
           {t('cancel', 'Cancel')}
         </Button>

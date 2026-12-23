@@ -1,10 +1,13 @@
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback } from 'react';
 import { SignaturesComponent } from '@gitroom/frontend/components/settings/signatures.component';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const SignatureBox: FC<{
   editor: any;
 }> = ({ editor }) => {
   const modals = useModals();
+  const t = useT();
   const appendValue = (val: string) => {
     editor?.commands?.insertContent('\n\n' + val);
     editor?.commands?.focus();
@@ -12,20 +15,20 @@ export const SignatureBox: FC<{
 
   const addSignature = useCallback(() => {
     modals.openModal({
-      title: 'Add Signature',
+      title: t('add_signature', 'Add Signature'),
       withCloseButton: true,
       children: (close) => (
         <SignatureModal appendSignature={appendValue} close={close} />
       ),
     });
-  }, [appendValue]);
+  }, [appendValue, t]);
 
   return (
     <>
       <div
-        onClick={addSignature}
+        {...clickable(addSignature, t('add_signature', 'Add Signature'))}
         data-tooltip-id="tooltip"
-        data-tooltip-content="Add Signature"
+        data-tooltip-content={t('add_signature', 'Add Signature')}
         className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
       >
         <svg
@@ -64,6 +67,13 @@ export const SignatureModal: FC<{
   close: () => void;
   appendSignature: (sign: string) => void;
 }> = (props) => {
-  const { appendSignature } = props;
-  return <SignaturesComponent appendSignature={appendSignature} />;
+  const { appendSignature, close } = props;
+  return (
+    <SignaturesComponent
+      appendSignature={(sign) => {
+        appendSignature(sign);
+        close();
+      }}
+    />
+  );
 };

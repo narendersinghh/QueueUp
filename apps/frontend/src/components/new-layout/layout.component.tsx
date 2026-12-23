@@ -47,7 +47,8 @@ import { NewSubscription } from '@gitroom/frontend/components/layout/new.subscri
 import { Support } from '@gitroom/frontend/components/layout/support';
 import { ContinueProvider } from '@gitroom/frontend/components/layout/continue.provider';
 import { ContextWrapper } from '@gitroom/frontend/components/layout/user.context';
-import { CopilotKit } from '@copilotkit/react-core';
+import { Button } from '@gitroom/react/form/button';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { MantineWrapper } from '@gitroom/react/helpers/mantine.wrapper';
 import { Impersonate } from '@gitroom/frontend/components/layout/impersonate';
 import { AnnouncementBanner } from '@gitroom/frontend/components/layout/announcement.banner';
@@ -72,29 +73,54 @@ import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
 import { CommandPalette } from '@gitroom/frontend/components/layout/command.palette';
 
-// the assistant, which designers and content creators can't use
-const Copilot: FC<{ enabled: boolean; children: ReactNode }> = ({
-  enabled,
-  children,
+// the empty frame of the app while the account loads, so nothing jumps, or what
+// to do when it can't be loaded
+const LayoutFrame: FC<{ failed: boolean; retry: () => void }> = ({
+  failed,
+  retry,
 }) => {
-  const { backendUrl } = useVariables();
-  if (!enabled) {
-    return <>{children}</>;
-  }
+  const t = useT();
   return (
-    <CopilotKit
-      credentials="include"
-      runtimeUrl={backendUrl + '/copilot/chat'}
-      useSingleEndpoint={true}
-      showDevConsole={false}
+    <div
+      className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}
+      aria-busy={!failed}
     >
-      {children}
-    </CopilotKit>
+      <div className="mix-dark w-[84px] shrink-0 bg-newBgColorInner border-e border-newBorder mobile:hidden">
+        <div className="h-[72px] flex items-center justify-center">
+          <Logo collapsed={true} />
+        </div>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
+        <div className="mix-dark h-[64px] shrink-0 bg-newBgColorInner border-b border-newBorder" />
+        {failed && (
+          <div className="flex-1 flex items-center justify-center p-[16px]">
+            <div
+              role="alert"
+              className="w-full max-w-[460px] flex flex-col items-center text-center gap-[8px] px-[24px] py-[40px] bg-newBgColorInner border border-newBorder rounded-[12px]"
+            >
+              <h1 className="font-heading text-[18px] font-[600]">
+                {t('app_not_loading', 'QueueUp could not be opened')}
+              </h1>
+              <p className="text-[14px] text-textItemBlur">
+                {t(
+                  'app_not_loading_description',
+                  'Check your internet connection. If QueueUp is being updated, it is back in a minute and opens by itself.'
+                )}
+              </p>
+              <Button className="mt-[16px]" onClick={retry}>
+                {t('try_again', 'Try again')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 
 export const LayoutComponent = ({ children }: { children: ReactNode }) => {
   const fetch = useFetch();
+  const t = useT();
 
   const { billingEnabled, isGeneral } = useVariables();
 
@@ -106,10 +132,24 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [menuOpen]);
   const load = useCallback(async (path: string) => {
-    return await (await fetch(path)).json();
+    const response = await fetch(path);
+    // signed out or a stale team: the page reloads already (see LayoutContext)
+    if (response.status === 401 || response.headers.get('reload')) {
+      return undefined;
+    }
+    if (!response.ok) {
+      throw new Error('Could not load the account');
+    }
+    return response.json();
   }, []);
-  const { data: user, mutate } = useSWR('/user/self', load, {
+  const { data: user, error, mutate } = useSWR('/user/self', load, {
     // set before anything renders a date in the user's timezone
     onSuccess: (data) => setUserTimezone(data?.timezoneName),
     revalidateOnFocus: false,
@@ -117,6 +157,8 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     revalidateIfStale: false,
     refreshWhenOffline: false,
     refreshWhenHidden: false,
+    // an update of the server takes less than a minute
+    errorRetryInterval: 3000,
   });
 
   useEffect(() => {
@@ -135,121 +177,134 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
     }
   }, [elsewhere]);
 
-  if (!user) return null;
+  if (!user) {
+    return <LayoutFrame failed={!!error} retry={() => mutate()} />;
+  }
 
   return (
     <ContextWrapper user={user}>
-      <Copilot enabled={!creativeOnly}>
-        <MantineWrapper>
-          <ToolTip />
-          <Toaster />
-          <TrialTracker />
-          <CheckPayment check={searchParams.get('check') || ''} mutate={mutate}>
-            <ShowMediaBoxModal />
-            <ShowLinkedinCompany />
-            <MediaSettingsLayout />
-            <ShowPostSelector />
-            <PreConditionComponent />
-            <NewSubscription />
-            {!creativeOnly && <ContinueProvider />}
-            {user?.admin ? (
-              <Impersonate />
-            ) : null}
-            <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
-              {user.tier === 'FREE' &&
-              isGeneral &&
-              billingEnabled &&
-              !creativeOnly ? (
-                <div className="flex-1 p-[12px]">
-                  <FirstBillingComponent />
-                </div>
-              ) : (
-                <>
-                  <Support />
-                  {menuOpen && (
-                    <div
-                      className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[490]"
-                      onClick={() => setMenuOpen(false)}
-                    />
-                  )}
-                  <aside
-                    id="left-menu"
-                    className={clsx(
-                      'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder flex flex-col shrink-0 sticky top-0 h-screen z-[24] transition-[width] duration-200 mobile:fixed mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
-                      'w-[84px]',
-                      !menuOpen && 'mobile:hidden'
-                    )}
+      <MantineWrapper>
+        <ToolTip />
+        <Toaster />
+        <TrialTracker />
+        <CheckPayment check={searchParams.get('check') || ''} mutate={mutate}>
+          <ShowMediaBoxModal />
+          <ShowLinkedinCompany />
+          <MediaSettingsLayout />
+          <ShowPostSelector />
+          <PreConditionComponent />
+          <NewSubscription />
+          {!creativeOnly && <ContinueProvider />}
+          {user?.admin ? (
+            <Impersonate />
+          ) : null}
+          <div className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}>
+            {user.tier === 'FREE' &&
+            isGeneral &&
+            billingEnabled &&
+            !creativeOnly ? (
+              <div className="flex-1 p-[12px]">
+                <FirstBillingComponent />
+              </div>
+            ) : (
+              <>
+                <Support />
+                {menuOpen && (
+                  <div
+                    className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[490]"
                     onClick={() => setMenuOpen(false)}
+                  />
+                )}
+                <aside
+                  id="left-menu"
+                  className={clsx(
+                    'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder shrink-0 z-[24] mobile:fixed mobile:top-0 mobile:h-screen mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
+                    'w-[84px]',
+                    !menuOpen && 'mobile:hidden'
+                  )}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <div
+                    className={clsx(
+                      'sticky top-0 flex flex-col mobile:h-full',
+                      // the bar of the admins is above it
+                      user?.admin ? 'h-[calc(100vh-52px)]' : 'h-screen'
+                    )}
                   >
                     <div className="h-[72px] shrink-0 flex items-center justify-center">
                       <Logo collapsed={true} />
                     </div>
-                    <nav className="flex flex-col flex-1 min-h-0 overflow-y-auto px-[10px] pb-[16px]">
+                    <nav
+                      aria-label={t('main_menu', 'Main menu')}
+                      className="flex flex-col flex-1 min-h-0 overflow-y-auto px-[10px] pb-[16px]"
+                    >
                       <TopMenu />
                     </nav>
-                  </aside>
-                  <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
-                    {!creativeOnly && <AnnouncementBanner />}
-                    {/* relative: the notifications popup spans this bar on phones.
-                        z-[23]: its menus open over the calendar, whose sticky headers go up to z-[21] */}
-                    <header className="mix-dark text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
-                      <button
-                        className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
-                        onClick={() => setMenuOpen(true)}
-                        aria-label="Open menu"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="22"
-                          height="22"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                        >
-                          <path
-                            d="M3 6H21M3 12H21M3 18H21"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </button>
-                      <div className="font-heading text-[19px] mobile:text-[17px] font-[650] flex flex-1 min-w-0 truncate">
-                        <Title />
-                      </div>
-                      <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">
-                        {!creativeOnly && (
-                          <>
-                            <CommandPalette />
-                            <StreakComponent />
-                          </>
-                        )}
-                        <OrganizationSelector />
-                        <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
-                          <ModeComponent />
-                        </div>
-                        <div className="contents mobile:hidden">
-                          <ChromeExtensionComponent />
-                        </div>
-                        <div className="contents mobile:hidden">
-                          <AttachToFeedbackIcon />
-                        </div>
-                        <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
-                          <NotificationComponent />
-                        </div>
-                      </div>
-                    </header>
-                    <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col">
-                      {!elsewhere && children}
-                      {/* phone: bottom breathing room in the page colour, not the divider colour */}
-                      <div className="hidden mobile:block h-[72px] shrink-0 bg-newBgColor" />
-                    </main>
                   </div>
-                </>
-              )}
-            </div>
-          </CheckPayment>
-        </MantineWrapper>
-      </Copilot>
+                </aside>
+                <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
+                  {!creativeOnly && <AnnouncementBanner />}
+                  {/* relative: the notifications popup spans this bar on phones.
+                      z-[23]: its menus open over the calendar, whose sticky headers go up to z-[21] */}
+                  <header className="mix-dark text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
+                    <button
+                      className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
+                      onClick={() => setMenuOpen(true)}
+                      aria-label={t('open_menu', 'Open menu')}
+                      aria-expanded={menuOpen}
+                      aria-controls="left-menu"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <path
+                          d="M3 6H21M3 12H21M3 18H21"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                    <div className="font-heading text-[19px] mobile:text-[17px] font-[650] flex flex-1 min-w-0 truncate">
+                      <Title />
+                    </div>
+                    <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">
+                      {!creativeOnly && (
+                        <>
+                          <CommandPalette />
+                          <StreakComponent />
+                        </>
+                      )}
+                      <OrganizationSelector />
+                      <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
+                        <ModeComponent />
+                      </div>
+                      <div className="contents mobile:hidden">
+                        <ChromeExtensionComponent />
+                      </div>
+                      <div className="contents mobile:hidden">
+                        <AttachToFeedbackIcon />
+                      </div>
+                      <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
+                        <NotificationComponent />
+                      </div>
+                    </div>
+                  </header>
+                  <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col">
+                    {!elsewhere && children}
+                    {/* phone: bottom breathing room in the page colour, not the divider colour */}
+                    <div className="hidden mobile:block h-[72px] shrink-0 bg-newBgColor" />
+                  </main>
+                </div>
+              </>
+            )}
+          </div>
+        </CheckPayment>
+      </MantineWrapper>
     </ContextWrapper>
   );
 };

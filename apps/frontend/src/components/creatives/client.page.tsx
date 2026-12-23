@@ -26,7 +26,6 @@ import {
   useModals,
 } from '@gitroom/frontend/components/layout/new-modal';
 import {
-  CreativeEmpty,
   CreativeIcon,
   isPdf,
   isVideo,
@@ -216,16 +215,17 @@ const CreativeCard: FC<{
           ...body,
         }),
       }
-    );
-    const result = await response.json().catch(() => ({} as any));
-    if (!response.ok) {
+    ).catch((): undefined => undefined);
+    const result =
+      (await response?.json().catch((): undefined => undefined)) || {};
+    if (!response?.ok) {
       toaster.show(
         (Array.isArray(result.message) ? result.message[0] : result.message) ||
           t('review_failed', 'Could not save your decision, try again'),
         'warning'
       );
       // a newer version came in, or the link was turned off
-      if ([404, 409, 410].includes(response.status)) {
+      if (response && [404, 409, 410].includes(response.status)) {
         onAnswer();
       }
       return false;
@@ -275,7 +275,7 @@ const CreativeCard: FC<{
         <span className="flex-1 min-w-0">
           <span
             className={clsx(
-              'block font-heading text-[14px] leading-[19px] font-[600] [overflow-wrap:anywhere]',
+              'font-heading text-[14px] leading-[19px] font-[600] [overflow-wrap:anywhere]',
               open ? 'line-clamp-2' : 'line-clamp-1'
             )}
           >
@@ -547,19 +547,23 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
           </section>
 
           {!waiting.length && (
-            <div className="bg-newBgColorInner border border-newBorder rounded-[12px]">
-              <CreativeEmpty
-                icon="check"
-                title={
-                  answeredNow.length
+            <div className="bg-newBgColorInner border border-newBorder rounded-[12px] px-[16px] py-[14px] flex items-center gap-[12px]">
+              <span className="w-[36px] h-[36px] shrink-0 rounded-[11px] bg-boxFocused text-textItemFocused flex items-center justify-center">
+                <CheckIcon size={20} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-heading text-[16px] leading-[22px] font-[600]">
+                  {answeredNow.length
                     ? t('client_all_done', 'All done, thank you')
-                    : t('review_nothing', 'Nothing to review')
-                }
-                description={t(
-                  'client_nothing_hint',
-                  'New creatives show up here once they are ready for you.'
-                )}
-              />
+                    : t('review_nothing', 'Nothing to review')}
+                </div>
+                <div className="text-[13px] leading-[19px] text-textItemBlur">
+                  {t(
+                    'client_nothing_hint',
+                    'New creatives show up here once they are ready for you.'
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

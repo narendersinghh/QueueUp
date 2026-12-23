@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback } from 'react';
 
 export const Bullets: FC<{
@@ -13,7 +14,7 @@ export const Bullets: FC<{
     <div
       data-tooltip-id="tooltip"
       data-tooltip-content="Bullets"
-      onClick={bullet}
+      {...clickable(bullet, 'Bullets')}
       className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
     >
       <svg

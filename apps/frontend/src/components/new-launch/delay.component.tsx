@@ -1,7 +1,11 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import React, { FC, useCallback, useEffect, useState } from 'react';
-import { DelayIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
+import {
+  DelayIcon,
+  DropdownArrowIcon,
+} from '@gitroom/frontend/components/ui/icons';
 import clsx from 'clsx';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
@@ -26,8 +30,9 @@ export const DelayComponent: FC<{
   const t = useT();
   const [isOpen, setIsOpen] = useState(false);
   const [customValue, setCustomValue] = useState('');
-  
-  const isCustomDelay = currentDelay > 0 && !delayOptions.some((opt) => opt.value === currentDelay);
+
+  const isCustomDelay =
+    currentDelay > 0 && !delayOptions.some((opt) => opt.value === currentDelay);
 
   useEffect(() => {
     if (isOpen && isCustomDelay) {
@@ -80,12 +85,18 @@ export const DelayComponent: FC<{
   return (
     <div ref={ref} className="relative">
       <div
-        onClick={() => setIsOpen(!isOpen)}
+        {...clickable(
+          () => setIsOpen(!isOpen),
+          t('delay_comment', 'Delay comment')
+        )}
         data-tooltip-id="tooltip"
         data-tooltip-content={
           !currentDelay
             ? t('delay_comment', 'Delay comment')
-            : `${t('delay_comment_by', 'Comment delayed by')} ${getCurrentDelayLabel()}`
+            : `${t(
+                'delay_comment_by',
+                'Comment delayed by'
+              )} ${getCurrentDelayLabel()}`
         }
         className={clsx(
           'cursor-pointer flex items-center gap-[4px]',
@@ -99,11 +110,12 @@ export const DelayComponent: FC<{
           <div className="grid grid-cols-4 gap-[4px]">
             {delayOptions.map((option) => (
               <div
-                onClick={() => handleSelectDelay(option.value)}
                 key={option.value}
+                {...clickable(() => handleSelectDelay(option.value))}
                 className={clsx(
                   'h-[32px] flex items-center justify-center rounded-[4px] cursor-pointer hover:bg-newBgColor text-[13px]',
-                  currentDelay === option.value && 'bg-[#101EC5] text-white hover:bg-[#101EC5]'
+                  currentDelay === option.value &&
+                    'bg-[#101EC5] text-white hover:bg-[#101EC5]'
                 )}
               >
                 {option.label}

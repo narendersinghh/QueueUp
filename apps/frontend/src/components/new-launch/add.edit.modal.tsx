@@ -15,6 +15,8 @@ import {
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { CopilotKit } from '@copilotkit/react-core';
 import { Post } from '@prisma/client';
 
 export interface AddEditModalProps {
@@ -35,6 +37,7 @@ export interface AddEditModalProps {
   onlyValues?: Array<{
     content: string;
     id?: string;
+    delay?: number;
     image?: Array<{
       id: string;
       path: string;
@@ -53,6 +56,7 @@ export const AddEditModal: FC<AddEditModalProps> = (props) => {
       }))
     );
 
+  const { backendUrl } = useVariables();
   const integrations = useLaunchStore((state) => state.integrations);
   useEffect(() => {
     setDummy(!!props.dummy);
@@ -72,7 +76,17 @@ export const AddEditModal: FC<AddEditModalProps> = (props) => {
     return null;
   }
 
-  return <AddEditModalInner {...props} />;
+  // the assistant of the editor
+  return (
+    <CopilotKit
+      credentials="include"
+      runtimeUrl={backendUrl + '/copilot/chat'}
+      useSingleEndpoint={true}
+      showDevConsole={false}
+    >
+      <AddEditModalInner {...props} />
+    </CopilotKit>
+  );
 };
 
 export const AddEditModalInner: FC<AddEditModalProps> = (props) => {
@@ -230,6 +244,9 @@ export const AddEditModalInnerInner: FC<AddEditModalProps> = (props) => {
       setCurrent(existingData.integration);
     } else {
       setEditor('normal');
+      if (props.set?.tags?.length) {
+        setTags(props.set.tags);
+      }
     }
 
     if (props.focusedChannel) {
@@ -248,11 +265,13 @@ export const AddEditModalInnerInner: FC<AddEditModalProps> = (props) => {
                     .map((line: string) => `<p>${line}</p>`)
                     .join(''),
             id: makeId(10),
+            delay: p.delay || 0,
             media: p.image || [],
           }))
         : props.set?.posts?.length
         ? props.set.posts[0].value.map((p: any) => ({
             id: makeId(10),
+            delay: p.delay || 0,
             content:
               /<p[\s>]/i.test(p.content)
                 ? p.content
@@ -260,13 +279,14 @@ export const AddEditModalInnerInner: FC<AddEditModalProps> = (props) => {
                     .split('\n')
                     .map((line: string) => `<p>${line}</p>`)
                     .join(''),
-            // @ts-ignore
-            media: p.media,
+            // a template is saved as a post, with its media as "image"
+            media: p.media || p.image || [],
           }))
         : [
             {
               content: '',
               id: makeId(10),
+              delay: 0,
               media: [],
             },
           ]

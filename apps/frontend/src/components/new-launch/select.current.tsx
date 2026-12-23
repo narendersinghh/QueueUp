@@ -1,6 +1,7 @@
 'use client';
 
-import { FC, RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
+import { FC, useCallback } from 'react';
 import {
   SelectedIntegrations,
   useLaunchStore,
@@ -20,40 +21,6 @@ import {
   useDecisionModal,
   useModals,
 } from '@gitroom/frontend/components/layout/new-modal';
-
-export function useHasScroll(ref: RefObject<HTMLElement | null>): boolean {
-  const [hasHorizontalScroll, setHasHorizontalScroll] = useState(false);
-
-  useEffect(() => {
-    if (!ref.current) return;
-
-    const checkScroll = () => {
-      const el = ref.current;
-      if (el) {
-        setHasHorizontalScroll(el.scrollWidth > el.clientWidth);
-      }
-    };
-
-    checkScroll(); // initial check
-
-    const resizeObserver = new ResizeObserver(checkScroll);
-    resizeObserver.observe(ref.current);
-
-    const mutationObserver = new MutationObserver(checkScroll);
-    mutationObserver.observe(ref.current, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-
-    return () => {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, [ref]);
-
-  return hasHorizontalScroll;
-}
 
 export const SelectCurrent: FC = () => {
   const t = useT();
@@ -77,17 +44,18 @@ export const SelectCurrent: FC = () => {
     }))
   );
 
-  const contentRef = useRef<HTMLDivElement>(null);
-  const hasScroll = useHasScroll(contentRef);
-
   const removeSocial = useCallback(
     (sIntegration: Integrations) => async (e: any) => {
       e.stopPropagation();
       e.preventDefault();
       const open = await modals.open({
-        title: 'Remove Social Account',
-        description:
-          'Are you sure you want to remove this social from scheduling?',
+        title: t('remove_channel_title', 'Remove this channel?'),
+        description: t(
+          'remove_channel_from_post',
+          'The post will not go out on this channel.'
+        ),
+        approveLabel: t('remove', 'Remove'),
+        cancelLabel: t('cancel', 'Cancel'),
       });
 
       if (!open) {
@@ -101,21 +69,21 @@ export const SelectCurrent: FC = () => {
 
   return (
     <>
-      <div className="select-none left-0 absolute w-full z-[100] px-[20px] mobile:static mobile:px-0">
+      <div className="select-none min-w-0">
         <div
-          ref={contentRef}
           className={clsx(
-            'flex gap-[6px] mobile:gap-[4px] w-full overflow-x-auto scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary mobile:scrollbar-none',
+            'flex gap-[6px] mobile:gap-[4px] p-[4px] -m-[4px] overflow-x-auto scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary mobile:scrollbar-none',
             locked && 'pointer-events-none'
           )}
         >
           {/* an existing post opens on its channels, without the global mode */}
           {!existingData.integration && (
             <div
-              onClick={() => {
+              {...clickable(() => {
                 setHide(true);
                 setCurrent('global');
-              }}
+              }, t('all_channels', 'All channels'))}
+              aria-pressed={current === 'global'}
               className={clsx(
                 'cursor-pointer flex gap-[8px] rounded-[8px] px-[12px] h-[40px] mobile:px-0 mobile:w-[44px] mobile:h-[44px] shrink-0 justify-center items-center bg-newBgLineColor mobile:bg-newSettings',
                 current !== 'global'
@@ -137,13 +105,14 @@ export const SelectCurrent: FC = () => {
               it sits next to it, in a wider tab */}
           {selectedIntegrations.map(({ integration }) => (
             <div
-              onClick={() => {
+              key={integration.id}
+              {...clickable(() => {
                 setHide(true);
                 setCurrent(integration.id);
-              }}
-              key={integration.id}
+              }, integration.name)}
+              aria-pressed={current === integration.id}
               className={clsx(
-                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] h-[40px] mobile:h-[44px] mobile:shrink-0 rounded-[8px] items-center bg-newBgLineColor mobile:bg-newSettings justify-center',
+                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] h-[40px] mobile:h-[44px] shrink-0 rounded-[8px] items-center bg-newBgLineColor mobile:bg-newSettings justify-center',
                 isBrandMark(integration.identifier)
                   ? 'px-[6px] shrink-0'
                   : 'w-[40px] mobile:w-[44px]',
@@ -157,8 +126,10 @@ export const SelectCurrent: FC = () => {
               {!existingData.integration && (
                 <>
                   <div
-                    onClick={removeSocial(integration)}
-                    aria-label={`${t('remove', 'Remove')} ${integration.name}`}
+                    {...clickable(
+                      removeSocial(integration),
+                      `${t('remove', 'Remove')} ${integration.name}`
+                    )}
                     className="absolute z-[11] justify-center items-center flex mobile:hidden w-[15px] h-[15px] top-[1px] start-[1px] bg-newBgColorInner border border-newBorder rounded-full text-textItemBlur hover:text-red-500 text-[10px] leading-none"
                   >
                     ×
@@ -212,9 +183,6 @@ export const SelectCurrent: FC = () => {
           ))}
         </div>
       </div>
-      <div
-        className={clsx(hasScroll ? 'h-[55px]' : 'h-[40px]', 'mobile:hidden')}
-      />
     </>
   );
 };

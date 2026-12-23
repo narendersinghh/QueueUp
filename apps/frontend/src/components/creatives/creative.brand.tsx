@@ -92,11 +92,12 @@ const FontFiles: FC<{ client: string; brand: ClientBrand }> = ({
         const response = await fetch(`/creatives/clients/${client}/fonts`, {
           method: 'POST',
           body,
-        });
-        if (!response.ok) {
-          const { message } = await response.json().catch(() => ({} as any));
+        }).catch((): undefined => undefined);
+        if (!response?.ok) {
+          const { message } =
+            (await response?.json().catch((): undefined => undefined)) || {};
           toaster.show(
-            response.status === 413
+            response?.status === 413
               ? t('font_too_large', 'A font file can be up to 5 MB')
               : message ||
                   t('font_not_saved', 'The font could not be saved, try again'),
@@ -193,6 +194,7 @@ export const BrandFields: FC<{
           onChange={(list) => onChange({ logo: list[list.length - 1] || null })}
           onUploading={onUploading}
           imagesOnly={true}
+          single={true}
         />
       </Field>
       <Field label={t('brand_colors', 'Brand colours')} optional={true}>

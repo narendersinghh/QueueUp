@@ -359,6 +359,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         picture: member.user.picture?.path || null,
         teamRoles: member.teamRoles,
         manager: !isCreativeOnly(member),
+        // only managers choose who makes a creative
+        customerIds: viewer.creativeOnly ? [] : member.customerIds,
       })),
     };
   }

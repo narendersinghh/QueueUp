@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
 import {
   AnalyticsMetric,
   MetricTile,
@@ -14,6 +14,7 @@ import {
 } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
+import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 import { TopPosts } from '@gitroom/frontend/components/platform-analytics/analytics.top.posts';
 
 // Headline numbers on top (fewer on phones), the rest in the "More metrics" list
@@ -44,7 +45,10 @@ const Skeleton: FC = () => (
   </div>
 );
 
-const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
+const EmptyState: FC<{ onRefresh: () => void; loggedOut: boolean }> = ({
+  onRefresh,
+  loggedOut,
+}) => {
   const t = useT();
 
   return (
@@ -70,10 +74,17 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
         </svg>
       </div>
       <div className="font-heading text-[16px] font-[600]">
-        {t('analytics_no_data_title', 'No data for this period')}
+        {loggedOut
+          ? t('analytics_logged_out_title', 'This channel is disconnected')
+          : t('analytics_no_data_title', 'No data for this period')}
       </div>
       <p className="text-[14px] text-textItemBlur max-w-[420px]">
-        {t(
+        {loggedOut
+          ? t(
+              'analytics_logged_out_description',
+              'Its login ended, so its numbers can’t be loaded and its posts can’t go out. Reconnect it to go on.'
+            )
+          : t(
           'no_analytics_to_show_for_this_channel',
           'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
         )}
@@ -109,14 +120,18 @@ export const RenderAnalytics: FC<{
   const { integration, date } = props;
   const fetch = useFetch();
   const t = useT();
-  const toaster = useToaster();
 
   const load = useCallback(async () => {
-    return (await fetch(`/analytics/${integration.id}?date=${date}`)).json();
+    const response = await fetch(`/analytics/${integration.id}?date=${date}`);
+    if (!response.ok) {
+      throw new Error('Could not load the analytics');
+    }
+    return response.json();
   }, [integration, date]);
 
-  const { data, isLoading } = useSWR(
-    `/analytics-${integration?.id}-${date}`,
+  // the platform refuses every call for a channel whose login ended
+  const { data, error, isLoading, mutate } = useSWR(
+    integration.refreshNeeded ? null : `/analytics-${integration?.id}-${date}`,
     load,
     {
       refreshInterval: 0,
@@ -126,41 +141,11 @@ export const RenderAnalytics: FC<{
       revalidateIfStale: false,
       refreshWhenOffline: false,
       revalidateOnMount: true,
+      shouldRetryOnError: false,
     }
   );
 
-  const refreshChannel = useCallback(
-    (
-        integrationData: Integration & {
-          identifier: string;
-        }
-      ) =>
-      async () => {
-        const { url, message } = await (
-          await fetch(
-            `/integrations/social/${integrationData.identifier}?refresh=${integrationData.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        if (!url) {
-          // like a platform whose keys were removed from the server
-          toaster.show(
-            typeof message === 'string'
-              ? message
-              : t(
-                  'could_not_connect_to_platform',
-                  'Could not connect to the platform'
-                ),
-            'warning'
-          );
-          return;
-        }
-        window.location.href = url;
-      },
-    []
-  );
+  const reconnect = useReconnectChannel();
 
   const metrics: AnalyticsMetric[] = useMemo(
     () => (Array.isArray(data) ? data : []),
@@ -188,8 +173,24 @@ export const RenderAnalytics: FC<{
     return <Skeleton />;
   }
 
+  if (error && !metrics.length) {
+    return (
+      <div className={analyticsCard}>
+        <LoadFailed
+          title={t('could_not_load_analytics', 'Could not load the numbers')}
+          onRetry={() => mutate()}
+        />
+      </div>
+    );
+  }
+
   if (!metrics.length) {
-    return <EmptyState onRefresh={refreshChannel(integration as any)} />;
+    return (
+      <EmptyState
+        loggedOut={integration.refreshNeeded}
+        onRefresh={() => reconnect(integration as any)}
+      />
+    );
   }
 
   return (

@@ -30,6 +30,12 @@ export default async function Page() {
             'We are experiencing some difficulty, try to refresh the page'
           )}
         </div>
+        <a
+          href="/"
+          className="mt-[16px] h-[40px] px-[18px] inline-flex items-center rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15]"
+        >
+          {t('back_to_queueup', 'Back to QueueUp')}
+        </a>
       </div>
     </div>
   );

@@ -35,14 +35,14 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
 import copy from 'copy-to-clipboard';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
+import { useNewPost } from '@gitroom/frontend/components/launches/new.post';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import { TestPostModal } from '@gitroom/frontend/components/launches/test.post.modal';
 
 const RenameChannelModal: FC<{
@@ -53,13 +53,20 @@ const RenameChannelModal: FC<{
 }> = (props) => {
   const t = useT();
   const { close, name, id, onSave } = props;
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const [channelName, setChannelName] = useState<string>(name);
   const save = useCallback(async () => {
-    await fetch(`/integrations/${id}/custom-name`, {
-      method: 'PUT',
-      body: JSON.stringify({ name: channelName }),
-    });
+    const saved = await request(
+      `/integrations/${id}/custom-name`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ name: channelName }),
+      },
+      t('could_not_save', 'It could not be saved, try again')
+    );
+    if (!saved) {
+      return;
+    }
     onSave();
     close();
   }, [channelName, id]);
@@ -108,7 +115,9 @@ export const Menu: FC<{
   const fetch = useFetch();
   const router = useRouter();
   const { extensionId } = useVariables();
-  const { integrations, reloadCalendarView } = useCalendar();
+  const { integrations } = useCalendar();
+  const request = useSettingsRequest();
+  const newPost = useNewPost();
   const toast = useToaster();
   const modal = useModals();
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
@@ -172,12 +181,19 @@ export const Menu: FC<{
     ) {
       return;
     }
-    await fetch('/integrations/disable', {
-      method: 'POST',
-      body: JSON.stringify({
-        id,
-      }),
-    });
+    const disabled = await request(
+      '/integrations/disable',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+        }),
+      },
+      t('could_not_save', 'It could not be saved, try again')
+    );
+    if (!disabled) {
+      return;
+    }
     toast.show(t('channel_disabled', 'Channel Disabled'), 'success');
     setShow(false);
     onChange(false);
@@ -199,10 +215,17 @@ export const Menu: FC<{
       body: JSON.stringify({
         id,
       }),
-    });
+    }).catch(() => ({ ok: false, status: 0 }));
     if (deleteIntegration.status === 406) {
       toast.show(
         t('delete_posts_before_channel', 'You have to delete all the posts associated with this channel before deleting it'),
+        'warning'
+      );
+      return;
+    }
+    if (!deleteIntegration.ok) {
+      toast.show(
+        t('could_not_delete', 'It could not be deleted, try again'),
         'warning'
       );
       return;
@@ -233,12 +256,19 @@ export const Menu: FC<{
   }, [t, extensionId, id]);
 
   const enableChannel = useCallback(async () => {
-    await fetch('/integrations/enable', {
-      method: 'POST',
-      body: JSON.stringify({
-        id,
-      }),
-    });
+    const enabled = await request(
+      '/integrations/enable',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+        }),
+      },
+      t('could_not_save', 'It could not be saved, try again')
+    );
+    if (!enabled) {
+      return;
+    }
     toast.show(t('channel_enabled', 'Channel Enabled'), 'success');
     setShow(false);
     onChange(false);
@@ -253,7 +283,7 @@ export const Menu: FC<{
       closeOnEscape: false,
       closeOnClickOutside: false,
       askClose: true,
-      title: t('time_table_slots', 'Time Table Slots'),
+      title: t('posting_times', 'Posting times'),
       children: <TimeTable integration={findIntegration!} mutate={mutate} />,
     });
     setShow(false);
@@ -270,42 +300,11 @@ export const Menu: FC<{
   );
 
   const createPost = useCallback(
-    (integration: Integrations) => async () => {
+    (integration: Integrations) => () => {
       setShow(false);
-
-      const { date } = await (
-        await fetch(`/posts/find-slot/${integration.id}`)
-      ).json();
-
-      modal.openModal({
-        id: 'add-edit-modal',
-        closeOnClickOutside: false,
-        removeLayout: true,
-        closeOnEscape: false,
-        withCloseButton: false,
-        askClose: true,
-        fullScreen: true,
-        classNames: {
-          modal: 'w-[100%] max-w-[1400px] text-textColor',
-        },
-        children: (
-          <AddEditModal
-            allIntegrations={integrations.map((p) => ({
-              ...p,
-            }))}
-            reopenModal={createPost(integration)}
-            mutate={reloadCalendarView}
-            integrations={integrations}
-            selectedChannels={[integration.id]}
-            // focusedChannel={integration.id}
-            date={fromUtc(date)}
-          />
-        ),
-        size: '80%',
-        title: ``,
-      });
+      newPost(integration.id);
     },
-    [integrations]
+    [newPost]
   );
 
   const changeBotPicture = useCallback(() => {
@@ -358,7 +357,7 @@ export const Menu: FC<{
       classNames: {
         modal: 'md',
       },
-      title: t('move_add_to_group', 'Move / Add to group'),
+      title: t('move_to_client', 'Move to a client'),
       withCloseButton: false,
       closeOnEscape: true,
       closeOnClickOutside: true,
@@ -368,7 +367,7 @@ export const Menu: FC<{
           integration={findIntegration}
           onClose={() => {
             mutate();
-            toast.show(t('customer_updated', 'Customer Updated'), 'success');
+            toast.show(t('client_updated', 'Client updated'), 'success');
           }}
         />
       ),
@@ -396,10 +395,17 @@ export const Menu: FC<{
     setShow(false);
   }, [integrations, t]);
   const resetChannelName = useCallback(async () => {
-    await fetch(`/integrations/${id}/custom-name`, {
-      method: 'PUT',
-      body: JSON.stringify({ name: '' }),
-    });
+    const saved = await request(
+      `/integrations/${id}/custom-name`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ name: '' }),
+      },
+      t('could_not_save', 'It could not be saved, try again')
+    );
+    if (!saved) {
+      return;
+    }
     mutate();
     toast.show(t('channel_name_reset', 'Channel name reset'), 'success');
     setShow(false);
@@ -883,7 +889,7 @@ export const Menu: FC<{
               </svg>
             </div>
             <div className="text-[14px]">
-              {t('move_add_to_group', 'Move / add to group')}
+              {t('move_to_client', 'Move to a client')}
             </div>
           </div>
           <div
@@ -905,7 +911,7 @@ export const Menu: FC<{
               </svg>
             </div>
             <div className="text-[14px]">
-              {t('edit_time_slots', 'Edit Time Slots')}
+              {t('posting_times', 'Posting times')}
             </div>
           </div>
           {canEnable && (

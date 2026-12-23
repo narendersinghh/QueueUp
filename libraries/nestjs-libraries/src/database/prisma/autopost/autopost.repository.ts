@@ -86,8 +86,9 @@ export class AutopostRepository {
         addPicture: body.addPicture,
         syncLast: body.syncLast,
         onSlot: body.onSlot,
-        lastUrl: body.lastUrl,
+        lastUrl: body.lastUrl || '',
       },
+      // without a lastUrl the saved one stays
       update: {
         url: body.url,
         title: body.title,

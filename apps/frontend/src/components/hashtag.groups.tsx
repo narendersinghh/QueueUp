@@ -1,3 +1,4 @@
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import { FC, useCallback, useMemo } from 'react';
 import { uniq } from 'lodash';
 import clsx from 'clsx';
@@ -73,7 +74,7 @@ export const HashtagGroupsBox: FC<{
 
   return (
     <div
-      onClick={openHashtagGroups}
+      {...clickable(openHashtagGroups, t('insert_hashtags', 'Insert Hashtags'))}
       data-tooltip-id="tooltip"
       data-tooltip-content={t('insert_hashtags', 'Insert Hashtags')}
       className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center text-[16px] mobile:text-[20px] font-[600]"

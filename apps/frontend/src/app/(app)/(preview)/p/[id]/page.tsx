@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { CommentsComponents } from '@gitroom/frontend/components/preview/comments.components';
 import { PreviewCommentsProvider } from '@gitroom/frontend/components/preview/preview.comments.context';
 import { PostContentClient } from '@gitroom/frontend/components/preview/post.content.client';
+import clsx from 'clsx';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
@@ -140,9 +141,11 @@ export default async function Auth(
                         <h2 className="text-[14px] font-[600] leading-[20px] truncate">
                           {post[0].integration.name}
                         </h2>
-                        <span className="text-[13px] leading-[18px] text-textItemBlur truncate">
-                          @{post[0].integration.profile}
-                        </span>
+                        {!!post[0].integration.profile && (
+                          <span className="text-[13px] leading-[18px] text-textItemBlur truncate">
+                            @{post[0].integration.profile}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex flex-col gap-[16px] text-[15px] leading-[1.6]">
@@ -151,19 +154,34 @@ export default async function Auth(
                         html={sanitizePostContent(p.content)}
                       />
                       {!!JSON.parse(p?.image || '[]').length && (
-                        <div className="flex w-full gap-[10px]">
-                          {JSON.parse(p?.image || '[]').map((p: any) => (
-                            <div
-                              key={p.name}
-                              className="flex-1 rounded-[12px] border border-newBorder max-h-[500px] overflow-hidden"
-                            >
-                              <VideoOrImage
-                                isContain={true}
-                                src={p.path}
-                                autoplay={true}
-                              />
-                            </div>
-                          ))}
+                        <div
+                          className={clsx(
+                            'w-full grid gap-[10px]',
+                            JSON.parse(p.image).length > 1 && 'grid-cols-2'
+                          )}
+                        >
+                          {JSON.parse(p.image).map(
+                            (image: any, index: number, all: any[]) => (
+                              <a
+                                key={`image_${index}`}
+                                href={image.path}
+                                target="_blank"
+                                className={clsx(
+                                  'min-w-0 rounded-[12px] border border-newBorder bg-newBgLineColor overflow-hidden',
+                                  all.length > 1
+                                    ? 'aspect-square'
+                                    : 'flex max-h-[500px]'
+                                )}
+                              >
+                                <VideoOrImage
+                                  isContain={true}
+                                  src={image.path}
+                                  autoplay={true}
+                                  width={all.length > 1 ? 380 : 760}
+                                />
+                              </a>
+                            )
+                          )}
                         </div>
                       )}
                     </div>

@@ -527,12 +527,13 @@ export class MediaService {
       throw new HttpException('Media not found', 404);
     }
 
-    const { posts, creatives } = await this._mediaRepository.getUsage(
-      org,
-      media
-    );
+    const [{ posts, creatives }, info] = await Promise.all([
+      this._mediaRepository.getUsage(org, media),
+      this.storage.fileInfo?.(media.path).catch((): null => null),
+    ]);
     return {
       ...media,
+      ...info,
       posts: posts.map(({ integration, ...post }) => ({
         ...post,
         channel: {

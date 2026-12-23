@@ -53,8 +53,24 @@ export function Login() {
         ...data,
         provider: 'LOCAL',
       }),
-    });
-    if (login.status === 400) {
+    }).catch((): null => null);
+    if (login?.status === 429) {
+      form.setError('email', {
+        message: t(
+          'sign_in_too_many',
+          'Too many tries. Wait a minute and try again.'
+        ),
+      });
+      setLoading(false);
+    } else if (!login || login.status > 400) {
+      form.setError('email', {
+        message: t(
+          'sign_in_failed',
+          'Could not sign in. Check your internet connection and try again.'
+        ),
+      });
+      setLoading(false);
+    } else if (login.status === 400) {
       const errorMessage = await login.text();
       if (errorMessage === 'User is not activated') {
         setNotActivated(true);
@@ -106,13 +122,16 @@ export function Login() {
                   translationKey="label_email"
                   {...form.register('email')}
                   type="email"
+                  autoComplete="username"
+                  aria-label={t('label_email', 'Email')}
                   placeholder={t('email_address', 'Email Address')}
                 />
                 <Input
                   label="Password"
                   translationKey="label_password"
                   {...form.register('password')}
-                  autoComplete="off"
+                  autoComplete="current-password"
+                  aria-label={t('label_password', 'Password')}
                   type="password"
                   placeholder={t('label_password', 'Password')}
                 />

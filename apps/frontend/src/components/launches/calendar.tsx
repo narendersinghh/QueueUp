@@ -4,6 +4,7 @@ import React, {
   FC,
   Fragment,
   memo,
+  ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -55,6 +56,8 @@ const MissingReleaseModal = dynamic(
     ),
   { ssr: false }
 );
+import { createPortal } from 'react-dom';
+import { useClickOutside } from '@mantine/hooks';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal.client';
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
@@ -68,7 +71,7 @@ import {
   newDayjs,
 } from '@gitroom/frontend/components/layout/set.timezone';
 import { Button } from '@gitroom/react/form/button';
-import { ChevronUpIcon } from '@gitroom/frontend/components/ui/icons';
+import { ChevronUpIcon, RepeatIcon } from '@gitroom/frontend/components/ui/icons';
 import { ReviewDecisionBadge } from '@gitroom/frontend/components/review-links/review.decision.badge';
 
 // Extend dayjs with necessary plugins
@@ -197,6 +200,7 @@ const usePostActions = (onMutate?: () => void) => {
       const ExistingData = !isDuplicate
         ? ExistingDataContextProvider
         : Fragment;
+      const channel = integrations.find((f) => f.id === data.integration);
       modal.openModal({
         id: 'add-edit-modal',
         closeOnClickOutside: false,
@@ -214,12 +218,30 @@ const usePostActions = (onMutate?: () => void) => {
               {...(isDuplicate
                 ? {
                     onlyValues: data.posts.map(
-                      ({ image, settings, content }: any) => ({
+                      ({ image, settings, content, delay }: any) => ({
                         image,
                         settings,
                         content,
+                        delay,
                       })
                     ),
+                    // the copy starts on the same channel, with its settings
+                    // and tags
+                    set: {
+                      tags: (data.posts[0].tags || []).map((p: any) => ({
+                        label: p.tag.name,
+                        value: p.tag.name,
+                      })),
+                      posts:
+                        channel && !channel.disabled && !channel.inBetweenSteps
+                          ? [
+                              {
+                                integration: { id: channel.id },
+                                settings: data.settings,
+                              },
+                            ]
+                          : [],
+                    },
                   }
                 : {})}
               allIntegrations={integrations.map((p) => ({ ...p }))}
@@ -280,14 +302,21 @@ const usePostActions = (onMutate?: () => void) => {
         return;
       }
 
-      await fetch(`/posts/${post.group}`, {
+      const { ok } = await fetch(`/posts/${post.group}`, {
         method: 'DELETE',
-      });
+      }).catch(() => ({ ok: false }));
 
-      toaster.show(
-        t('post_deleted_successfully', 'Post deleted successfully'),
-        'success'
-      );
+      if (ok) {
+        toaster.show(
+          t('post_deleted_successfully', 'Post deleted successfully'),
+          'success'
+        );
+      } else {
+        toaster.show(
+          t('post_delete_failed', 'Could not delete the post'),
+          'warning'
+        );
+      }
 
       mutate();
     },
@@ -735,7 +764,8 @@ export const ListView = () => {
       }
       groups[dateKey].push(post);
     });
-    return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
+    // in the order of the list: published and failed posts come latest first
+    return Object.entries(groups);
   }, [listPosts]);
 
   if (loading) {
@@ -849,22 +879,27 @@ export const CalendarColumn: FC<{
   } = useCalendar();
   const modal = useModals();
   const fetch = useFetch();
+  const toaster = useToaster();
 
   // Use shared post actions hook
   const { editPost, deletePost, copyDebugJson, openStatistics, openMissingRelease, openPost } = usePostActions();
   const postList = useMemo(() => {
+    const byTime = (list: typeof posts) =>
+      sortBy(list, (post) => postDates.get(post).valueOf());
     if (display === 'week') {
       const start = getDate.startOf('hour').valueOf();
       const end = getDate.endOf('hour').valueOf();
-      return posts.filter((post) => {
-        const time = postDates.get(post).valueOf();
-        return time >= start && time < end;
-      });
+      return byTime(
+        posts.filter((post) => {
+          const time = postDates.get(post).valueOf();
+          return time >= start && time < end;
+        })
+      );
     }
     const format = display === 'day' ? 'YYYY-MM-DD HH:mm' : 'DD/MM/YYYY';
     const cell = getDate.format(format);
-    return posts.filter(
-      (post) => postDates.get(post).format(format) === cell
+    return byTime(
+      posts.filter((post) => postDates.get(post).format(format) === cell)
     );
   }, [posts, postDates, display, getDate]);
   const [showAll, setShowAll] = useState(false);
@@ -893,6 +928,31 @@ export const CalendarColumn: FC<{
     drop: async (item: any) => {
       if (isBeforeNow) return;
 
+      const from = fromUtc(item.publishDate);
+      // dropped where it was
+      if (
+        from.isSame(
+          getDate,
+          display === 'month' ? 'day' : display === 'week' ? 'hour' : 'minute'
+        )
+      ) {
+        return;
+      }
+
+      // a month cell is a whole day: the post keeps its time
+      const cellDate =
+        display === 'month'
+          ? getDate
+              .hour(from.hour())
+              .minute(from.minute())
+              .second(0)
+              .millisecond(0)
+          : getDate;
+      // a time that already passed today would post it right away
+      const newDate = cellDate.isBefore(newDayjs())
+        ? newDayjs().add(10, 'minute').second(0)
+        : cellDate;
+
       // Find the post to check its state
       const post = posts.find((p) => p.id === item.id);
       let action: 'schedule' | 'update' = 'schedule';
@@ -915,7 +975,7 @@ export const CalendarColumn: FC<{
                       'This post was already published. Republishing will publish it again to'
                     )}{' '}
                     {post.integration?.name}{' '}
-                    {t('republish_at', 'at')} {getDate.format('DD/MM/YYYY HH:mm')}.
+                    {t('republish_at', 'at')} {newDate.format('DD/MM/YYYY HH:mm')}.
                     {(!!item.interval || !!post.intervalInDays) && (
                       <div className="mt-[10px]">
                         {t(
@@ -965,27 +1025,70 @@ export const CalendarColumn: FC<{
       }
 
       if (!item.interval) {
-        changeDate(item.id, getDate);
+        changeDate(item.id, newDate);
       }
-      const { status } = await fetch(`/posts/${item.id}/date`, {
+      const { ok } = await fetch(`/posts/${item.id}/date`, {
         method: 'PUT',
         body: JSON.stringify({
-          date: getDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
+          date: newDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
           action,
         }),
-      });
-      if (status !== 500) {
-        if (item.interval || action === 'schedule') {
-          reloadCalendarView();
-          return;
+      }).catch(() => ({ ok: false }));
+      if (!ok) {
+        if (!item.interval) {
+          changeDate(item.id, from);
         }
+        toaster.show(
+          t('post_move_failed', 'Could not move the post, please try again'),
+          'warning'
+        );
         return;
+      }
+      toaster.show(
+        `${t('post_moved_to', 'Moved to')} ${newDate.format(
+          isUSCitizen() ? 'ddd, MMM D, h:mm A' : 'ddd, D MMM, HH:mm'
+        )}`,
+        'success'
+      );
+      if (item.interval || action === 'schedule') {
+        reloadCalendarView();
       }
     },
     collect: (monitor) => ({
       canDrop: isBeforeNow ? false : !!monitor.canDrop() && !!monitor.isOver(),
     }),
-  }), [posts, isBeforeNow]);
+  }), [posts, isBeforeNow, getDate, display, changeDate, reloadCalendarView]);
+
+  // the time of a post added from here. A month cell is a whole day: the first
+  // free posting time of its channels that is still to come
+  const newPostDate = useCallback(() => {
+    const now = newDayjs();
+    const soon = now.add(10, 'minute');
+    if (!randomHour) {
+      return getDate.isBefore(now) ? soon : getDate;
+    }
+    // posting times are minutes of the UTC day (see the day view)
+    const offset = getDate.hour(12).utcOffset();
+    const times = sortBy(
+      integrations.flatMap((p) =>
+        p.time.map((time) => (((time.time + offset) % 1440) + 1440) % 1440)
+      )
+    )
+      .map((time) =>
+        getDate
+          .startOf('day')
+          .hour(Math.floor(time / 60))
+          .minute(time % 60)
+      )
+      .filter((time) => time.isAfter(now));
+    return (
+      times.find(
+        (time) => !postList.some((p) => postDates.get(p).isSame(time, 'minute'))
+      ) ||
+      times[0] ||
+      (getDate.isSame(now, 'day') ? soon : getDate.startOf('day').hour(10))
+    );
+  }, [getDate, randomHour, integrations, postList, postDates]);
 
   const addModal = useCallback(async () => {
     const set: any = !sets.length
@@ -1045,21 +1148,14 @@ export const CalendarColumn: FC<{
                 ],
               }
             : {})}
-          date={
-            randomHour
-              ? getDate.hour(Math.floor(Math.random() * 24))
-              : getDate.format('YYYY-MM-DDTHH:mm:ss') ===
-                newDayjs().startOf('hour').format('YYYY-MM-DDTHH:mm:ss')
-              ? newDayjs().add(10, 'minute')
-              : getDate
-          }
+          date={newPostDate()}
           {...(set?.content ? { set: JSON.parse(set.content) } : {})}
           reopenModal={() => ({})}
         />
       ),
       size: '80%',
     });
-  }, [integrations, getDate, sets, signature]);
+  }, [integrations, newPostDate, sets, signature, reloadCalendarView]);
 
   const addProvider = useAddProvider();
   const openDay = useOpenDay();
@@ -1199,7 +1295,7 @@ export const CalendarColumn: FC<{
                 <div
                   className={`group/day w-full h-full rounded-[8px] px-[12px] min-h-[36px] transition-colors hover:bg-boxHover flex justify-start items-center gap-[12px]`}
                 >
-                  <span className="text-[13px] font-[600] text-textItemBlur group-hover/day:text-textItemFocused">
+                  <span className="shrink-0 text-[13px] font-[600] text-textItemBlur group-hover/day:text-textItemFocused">
                     + {t('add_a_post', 'Add a post')}
                   </span>
                   <span className="text-[12px] text-textItemBlur truncate">
@@ -1250,13 +1346,19 @@ const CalendarItem: FC<{
     post,
     date,
     isBeforeNow,
-    state,
     display,
     deletePost,
     missingRelease,
     openPost,
     integrations,
   } = props;
+  // the next runs of a repeating post are still to be published
+  const state =
+    props.state === 'PUBLISHED' &&
+    !!post.intervalInDays &&
+    dayjs.utc(post.publishDate).isAfter(dayjs())
+      ? 'QUEUE'
+      : props.state;
   const { disableXAnalytics } = useVariables();
   // the client's colour, as on its folder in the channels panel
   const client = useMemo(
@@ -1279,18 +1381,74 @@ const CalendarItem: FC<{
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
-        date,
+        publishDate: post.publishDate,
       },
       collect: (monitor) => ({
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post.id, post.publishDate, post.intervalInDays]
   );
   const compact = display === 'month';
   const time = fromUtc(post.publishDate).format(
     isUSCitizen() ? 'h:mm A' : 'HH:mm'
   );
+  // one list for the bar over a hovered card and the menu of touch screens
+  const actions: {
+    label: string;
+    icon: ReactNode;
+    run: () => void;
+    destructive?: boolean;
+  }[] = [
+    ...(copyDebugJson
+      ? [
+          {
+            label: t('copy_debug_json', 'Copy Debug JSON'),
+            icon: <CopyDebug />,
+            run: copyDebugJson,
+          },
+        ]
+      : []),
+    ...((state === 'PUBLISHED' || state === 'ERROR') &&
+    !post.intervalInDays &&
+    post.releaseURL?.startsWith('http')
+      ? [
+          {
+            label: t('open_post', 'Open Post'),
+            icon: <OpenPost />,
+            run: openPost,
+          },
+        ]
+      : []),
+    ...((post.integration.providerIdentifier === 'x' && disableXAnalytics) ||
+    !post.releaseId ||
+    (state !== 'PUBLISHED' && state !== 'ERROR') ||
+    (post.releaseId === 'missing' && !missingRelease)
+      ? []
+      : [
+          {
+            label: t('post_statistics', 'Post Statistics'),
+            icon: <Statistics />,
+            run: post.releaseId === 'missing' ? missingRelease! : statistics,
+          },
+        ]),
+    {
+      label: t('preview_post', 'Preview Post'),
+      icon: <Preview />,
+      run: preview,
+    },
+    {
+      label: t('duplicate_post', 'Duplicate Post'),
+      icon: <Duplicate />,
+      run: duplicatePost,
+    },
+    {
+      label: t('delete_post', 'Delete Post'),
+      icon: <DeletePost />,
+      run: deletePost,
+      destructive: true,
+    },
+  ];
   const actionClass =
     'w-[22px] h-[22px] rounded-[6px] flex items-center justify-center cursor-pointer text-textItemBlur hover:text-newTextColor hover:bg-boxHover [&_svg]:w-[13px] [&_svg]:h-[13px]';
   // the channel avatar with its platform icon. The avatar, text and time of a
@@ -1350,7 +1508,11 @@ const CalendarItem: FC<{
         data-tooltip-id="tooltip"
         data-tooltip-class-name="!max-w-[400px] break-words"
         data-tooltip-content={
-          post.error || 'An error occurred while publishing this post'
+          post.error ||
+          t(
+            'post_publish_error',
+            'An error occurred while publishing this post'
+          )
         }
       >
         !
@@ -1414,47 +1576,22 @@ const CalendarItem: FC<{
       {/* the post actions float over the top of the card while it is hovered */}
       <div
         className={clsx(
-          'hidden group-hover/post:flex absolute -top-[13px] end-[4px] z-[19] h-[26px] items-center gap-[1px] px-[2px] rounded-[8px] bg-newBgColorInner border border-newBorder shadow-[0_4px_12px_rgba(16,24,40,0.14)]',
+          'hidden group-hover/post:flex [@media(hover:none)]:!hidden absolute -top-[13px] end-[4px] z-[19] h-[26px] items-center gap-[1px] px-[2px] rounded-[8px] bg-newBgColorInner border border-newBorder shadow-[0_4px_12px_rgba(16,24,40,0.14)]',
           compact && 'mobile:!hidden'
         )}
       >
-        {copyDebugJson && (
-          <div className={actionClass} onClick={copyDebugJson}>
-            <CopyDebug />
+        {actions.map((action) => (
+          <div
+            key={action.label}
+            className={clsx(
+              actionClass,
+              action.destructive && 'hover:!text-red-500'
+            )}
+            onClick={action.run}
+          >
+            {action.icon}
           </div>
-        )}
-        {(state === 'PUBLISHED' || state === 'ERROR') &&
-          !post.intervalInDays &&
-          post.releaseURL?.startsWith('http') && (
-            <div className={actionClass} onClick={openPost}>
-              <OpenPost />
-            </div>
-          )}
-        {((post.integration.providerIdentifier === 'x' && disableXAnalytics) || !post.releaseId || (state !== 'PUBLISHED' && state !== 'ERROR')) ? (
-          <></>
-        ) : post.releaseId === 'missing' && missingRelease ? (
-          <div className={actionClass} onClick={missingRelease}>
-            <Statistics />
-          </div>
-        ) : post.releaseId !== 'missing' ? (
-          <div className={actionClass} onClick={statistics}>
-            <Statistics />
-          </div>
-        ) : (
-          <></>
-        )}
-        <div className={actionClass} onClick={preview}>
-          <Preview />
-        </div>
-        <div className={actionClass} onClick={duplicatePost}>
-          <Duplicate />
-        </div>
-        <div
-          className={clsx(actionClass, 'hover:!text-red-500')}
-          onClick={deletePost}
-        >
-          <DeletePost />
-        </div>
+        ))}
       </div>
       <div
         onClick={editPost}
@@ -1488,6 +1625,7 @@ const CalendarItem: FC<{
               >
                 {time}
               </span>
+              {!!post.intervalInDays && <Repeats className="mobile:hidden" />}
               <ReviewDecisionBadge
                 group={post.group}
                 className="mobile:hidden"
@@ -1520,6 +1658,18 @@ const CalendarItem: FC<{
               >
                 {time}
               </span>
+              {/* a wide card has room for the channel's name */}
+              {display === 'day' && (
+                <span
+                  className={clsx(
+                    'min-w-0 truncate text-[11px] leading-[18px] font-[500] text-textItemBlur',
+                    isBeforeNow && 'opacity-60'
+                  )}
+                >
+                  {post.integration?.name}
+                </span>
+              )}
+              {!!post.intervalInDays && <Repeats />}
               <ReviewDecisionBadge group={post.group} />
               <span className="flex-1" />
               {display === 'week' ? (
@@ -1532,6 +1682,7 @@ const CalendarItem: FC<{
               ) : (
                 status
               )}
+              {display === 'day' && <PostMenu actions={actions} />}
             </div>
             <div
               className={clsx(
@@ -1562,6 +1713,8 @@ const CalendarItem: FC<{
                   )}
                 />
               )}
+              {/* a week cell has no room for it next to the time */}
+              {display === 'week' && <PostMenu actions={actions} />}
             </div>
             {post.tags.length > 0 && (
               <div className="flex flex-wrap gap-[4px]">
@@ -1582,6 +1735,103 @@ const CalendarItem: FC<{
     </div>
   );
 });
+// the actions of a post on touch screens, where nothing can be hovered
+const PostMenu: FC<{
+  actions: {
+    label: string;
+    icon: ReactNode;
+    run: () => void;
+    destructive?: boolean;
+  }[];
+}> = ({ actions }) => {
+  const t = useT();
+  const [open, setOpen] = useState<false | { end: number; y: number }>(false);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
+  useClickOutside(() => setOpen(false), null, [button, menu]);
+
+  // the menu does not follow the card when the list scrolls
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    document.addEventListener('scroll', close, true);
+    return () => document.removeEventListener('scroll', close, true);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={setButton}
+        type="button"
+        aria-label={t('more_actions', 'More actions')}
+        aria-haspopup="menu"
+        aria-expanded={!!open}
+        onClick={(e) => {
+          e.stopPropagation();
+          const box = e.currentTarget.getBoundingClientRect();
+          // up from the button when there is no room under it
+          const height = actions.length * 46 + 12;
+          setOpen(
+            open
+              ? false
+              : {
+                  end: window.innerWidth - box.right,
+                  y:
+                    box.bottom + height > window.innerHeight - 10
+                      ? Math.max(10, box.top - height)
+                      : box.bottom,
+                }
+          );
+        }}
+        className="hidden [@media(hover:none)]:flex shrink-0 w-[36px] h-[32px] -my-[7px] -me-[8px] items-center justify-center text-textItemBlur"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.9" />
+          <circle cx="12" cy="12" r="1.9" />
+          <circle cx="19" cy="12" r="1.9" />
+        </svg>
+      </button>
+      {!!open &&
+        createPortal(
+          <div
+            ref={setMenu}
+            role="menu"
+            style={{ right: open.end, top: open.y }}
+            // a portal still sends its clicks to the card it belongs to
+            onClick={(e) => e.stopPropagation()}
+            className="fixed p-[6px] bg-newBgColorInner text-newTextColor shadow-menu flex flex-col gap-[2px] z-[100] rounded-[12px] border border-newBorder text-nowrap"
+          >
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  action.run();
+                }}
+                className={clsx(
+                  'flex gap-[10px] items-center h-[44px] px-[10px] rounded-[8px] text-[14px] text-start transition-colors hover:bg-boxHover',
+                  action.destructive && 'text-red-500'
+                )}
+              >
+                <span
+                  className={clsx(
+                    'w-[18px] flex justify-center [&_svg]:w-[18px] [&_svg]:h-[18px]',
+                    !action.destructive && 'text-textItemBlur'
+                  )}
+                >
+                  {action.icon}
+                </span>
+                {action.label}
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 const DebugJsonModal: FC<{ post: any }> = ({ post }) => {
   const t = useT();
   const fetch = useFetch();
@@ -1629,6 +1879,18 @@ const DebugJsonModal: FC<{ post: any }> = ({ post }) => {
           {t('copy_debug_json', 'Copy Debug JSON')}
         </Button>
       </div>
+    </div>
+  );
+};
+const Repeats: FC<{ className?: string }> = ({ className }) => {
+  const t = useT();
+  return (
+    <div
+      className={clsx('shrink-0 text-textItemBlur', className)}
+      data-tooltip-id="tooltip"
+      data-tooltip-content={t('repeating_post', 'Repeating post')}
+    >
+      <RepeatIcon size={12} />
     </div>
   );
 };
@@ -1759,35 +2021,22 @@ export const SetSelectionModal: FC<{
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-lg font-medium">
-        {t('choose_set_or_continue', 'Pick a template, or continue without one')}
-      </div>
-
-      <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+      <div className="flex flex-col gap-[8px] max-h-[320px] overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         {sets.map((set) => (
-          <div
+          <button
             key={set.id}
+            type="button"
             onClick={() => onSelect(set)}
-            className="p-3 border border-tableBorder rounded-lg cursor-pointer hover:transition-colors"
+            className="shrink-0 min-h-[44px] px-[14px] py-[10px] text-start text-[14px] font-[500] break-words border border-newBorder rounded-[10px] transition-colors hover:bg-boxHover"
           >
-            <div className="font-medium">{set.name}</div>
-            {set.description && (
-              <div className="text-sm text-gray-400 mt-1">
-                {set.description}
-              </div>
-            )}
-          </div>
+            {set.name}
+          </button>
         ))}
       </div>
 
-      <div className="flex gap-2 pt-2 border-t border-tableBorder">
-        <button
-          onClick={onContinueWithoutSet}
-          className="flex-1 px-4 py-2 text-textColor rounded-lg hover:transition-colors"
-        >
-          {t('continue_without_set', 'Continue without template')}
-        </button>
-      </div>
+      <Button type="button" onClick={onContinueWithoutSet}>
+        {t('start_empty_post', 'Start with an empty post')}
+      </Button>
     </div>
   );
 };

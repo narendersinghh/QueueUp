@@ -32,11 +32,15 @@ export const AfterActivate = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-      });
+      }).catch((): null => null);
+      if (!response) {
+        setShowLoader(false);
+        return;
+      }
       if (response.headers.get('onboarding')) {
         return;
       }
-      const { can } = await response.json();
+      const { can } = await response.json().catch(() => ({} as any));
       if (!can) {
         setShowLoader(false);
       }
@@ -47,16 +51,29 @@ export const AfterActivate = () => {
       {showLoader ? (
         <LoadingComponent />
       ) : (
-        <>
-          This user is already activated,
-          <br />
-          <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
+        <div className="flex flex-col flex-1">
+          <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor">
+            {t('activation_link_dead', 'This link does not work anymore')}
+          </h1>
+          <p className="mt-[6px] text-[14px] leading-[20px] text-textItemBlur">
             {t(
-              'click_here_to_go_back_to_login',
-              'Click here to go back to login'
+              'activation_link_used_description',
+              'Your account is probably active: try to sign in. If that does not work, ask for a new email.'
             )}
+          </p>
+          <Link
+            href="/auth/login"
+            className="mt-[24px] h-[44px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center justify-center hover:brightness-[1.15] transition-[filter]"
+          >
+            {t('sign_in', 'Sign In')}
           </Link>
-        </>
+          <Link
+            href="/auth/activate"
+            className="mt-[20px] text-center text-[14px] text-newTableTextFocused font-[500] hover:underline underline-offset-2"
+          >
+            {t('resend_activation_email', 'Resend Activation Email')}
+          </Link>
+        </div>
       )}
     </>
   );

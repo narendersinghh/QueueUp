@@ -9,6 +9,7 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { getTimezone } from '@gitroom/frontend/components/layout/set.timezone';
 import clsx from 'clsx';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
   SettingsEmpty,
   SettingsIcon,
@@ -31,7 +32,7 @@ const useApprovedApps = () => {
 };
 
 export const ApprovedAppsComponent: FC = () => {
-  const fetch = useFetch();
+  const request = useSettingsRequest();
   const toaster = useToaster();
   const t = useT();
   const { data: apps, mutate } = useApprovedApps();
@@ -43,22 +44,22 @@ export const ApprovedAppsComponent: FC = () => {
           t(
             'are_you_sure_revoke_access',
             `Are you sure you want to revoke access for ${app.oauthApp?.name}?`,
-            { name: app.oauthApp?.name }
+            { name: app.oauthApp?.name, interpolation: { escapeValue: false } }
           )
         )
       ) {
-        try {
-          await fetch(`/user/approved-apps/${app.id}`, {
-            method: 'DELETE',
-          });
+        const revoked = await request(
+          `/user/approved-apps/${app.id}`,
+          { method: 'DELETE' },
+          t('failed_to_revoke', 'Failed to revoke access')
+        );
+        if (revoked) {
           toaster.show(
             t('access_revoked', 'Access revoked successfully'),
             'success'
           );
-          mutate();
-        } catch {
-          toaster.show(t('failed_to_revoke', 'Failed to revoke access'), 'warning');
         }
+        mutate();
       }
     },
     []

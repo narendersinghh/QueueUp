@@ -90,7 +90,7 @@ export const TestPostModal: FC<{
   }, [id, media, t]);
 
   return (
-    <div className="flex flex-col gap-[16px] max-w-[520px]">
+    <div className="flex flex-col gap-[16px]">
       <div className="text-[14px] leading-[21px] text-textItemBlur">
         {t(
           'test_post_description',

@@ -12,6 +12,7 @@ import { ValidUrlExtension } from '@gitroom/helpers/utils/valid.url.path';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import type { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { readText } from '@gitroom/frontend/components/creatives/creative.import';
 
 const MAX_ROWS = 500;
 // the /posts/valid requests are split, a file can hold hundreds of channels
@@ -29,6 +30,12 @@ export const CSV_COLUMNS = [
   'first_comment',
   'status',
 ] as const;
+
+const toColumn = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
 
 type Channel = Integrations & { refreshNeeded?: boolean };
 type Media = { id: string; path: string };
@@ -286,6 +293,11 @@ export const ImportCsvModal: FC<{
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
   const [header, setHeader] = useState<string[]>([]);
+  // "error" is in the file with the failed rows that is downloaded here
+  const unknownColumns = header.filter(
+    (p) =>
+      p.trim() && ![...CSV_COLUMNS, 'error'].some((name) => name === toColumn(p))
+  );
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [checking, setChecking] = useState(false);
   const [results, setResults] = useState<Record<string, RowResult>>({});
@@ -333,12 +345,7 @@ export const ImportCsvModal: FC<{
 
   const buildRows = useCallback(
     (records: string[][]) => {
-      const columns = records[0].map((p) =>
-        p
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_')
-      );
+      const columns = records[0].map(toColumn);
       const missing = ['date', 'time', 'text'].filter(
         (p) => !columns.includes(p)
       );
@@ -614,7 +621,7 @@ export const ImportCsvModal: FC<{
         setFileError(t('csv_not_csv', 'Choose a .csv file'));
         return;
       }
-      const records = parseCsv(await file.text());
+      const records = parseCsv(await readText(file));
       if (!records.length) {
         setFileError(t('csv_no_rows', 'The file has no posts in it.'));
         return;
@@ -930,8 +937,8 @@ export const ImportCsvModal: FC<{
             </div>
             <div className="text-[12px] text-textItemBlur">
               {t(
-                'csv_drop_hint',
-                'Up to {{max}} posts, comma or semicolon separated, UTF-8',
+                'csv_drop_hint_any',
+                'Up to {{max}} posts, comma or semicolon separated',
                 { ...plain, max: MAX_ROWS }
               )}
             </div>
@@ -1023,6 +1030,20 @@ export const ImportCsvModal: FC<{
               {t('csv_other_file', 'Choose another file')}
             </button>
           </div>
+
+          {!!unknownColumns.length && (
+            <div className="rounded-[10px] bg-amber-500/10 px-[14px] py-[10px] text-[13px] leading-[19px] text-newTextColor">
+              {t(
+                'csv_unknown_columns',
+                'Not imported, these columns are not known: {{columns}}. The names to use are {{known}}.',
+                {
+                  ...plain,
+                  columns: unknownColumns.join(', '),
+                  known: CSV_COLUMNS.join(', '),
+                }
+              )}
+            </div>
+          )}
 
           <div className="rounded-[12px] border border-newBorder overflow-hidden">
             <div className="grid grid-cols-[44px_120px_150px_minmax(0,1fr)_92px_36px] gap-[12px] items-center bg-newTableHeader text-[12px] uppercase tracking-[0.04em] text-textItemBlur px-[12px] py-[10px] mobile:hidden">
@@ -1178,10 +1199,12 @@ export const ImportCsvModal: FC<{
               onClick={startImport}
               className={primaryButton}
             >
-              {t('csv_import_n', 'Import {{total}} posts', {
-                ...plain,
-                total: ready.length,
-              })}
+              {ready.length === 1
+                ? t('csv_import_one', 'Import 1 post')
+                : t('csv_import_n', 'Import {{total}} posts', {
+                    ...plain,
+                    total: ready.length,
+                  })}
             </button>
           </div>
         </>

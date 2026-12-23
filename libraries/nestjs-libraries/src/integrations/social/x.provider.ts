@@ -470,18 +470,18 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'x-autoRepostPost',
-    title: 'Auto Repost Posts',
+    title: 'Repost popular posts',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reached a certain number of likes, repost it to increase engagement (1 week old posts)',
+      'When a post gets enough likes on its first day, it is reposted so more people see it.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
       {
         name: 'likesAmount',
         type: 'number',
-        placeholder: 'Amount of likes',
-        description: 'The amount of likes to trigger the repost',
+        placeholder: 'e.g. 50',
+        description: 'How many likes the post needs',
         validation: /^\d+$/,
       },
     ],
@@ -535,25 +535,25 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'x-autoPlugPost',
-    title: 'Auto plug post',
+    title: 'Reply to popular posts',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reached a certain number of likes, add another post to it so you followers get a notification about your promotion',
+      'When a post gets enough likes on its first day, your own text is added as a reply, for example a link to your offer.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
       {
         name: 'likesAmount',
         type: 'number',
-        placeholder: 'Amount of likes',
-        description: 'The amount of likes to trigger the repost',
+        placeholder: 'e.g. 50',
+        description: 'How many likes the post needs',
         validation: /^\d+$/,
       },
       {
         name: 'post',
         type: 'richtext',
-        placeholder: 'Post to plug',
-        description: 'Message content to plug',
+        placeholder: 'e.g. Like this? See more on our website.',
+        description: 'Text of the reply',
         validation: /^[\s\S]{3,}$/g,
       },
     ],

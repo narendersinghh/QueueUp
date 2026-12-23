@@ -568,7 +568,8 @@ export const Filters = () => {
             )}
           >
             {listStateOptions.map((option) => (
-              <div
+              <button
+                type="button"
                 key={option.value}
                 onClick={setListStateFilter(option.value)}
                 className={clsx(
@@ -576,8 +577,11 @@ export const Filters = () => {
                   'mobile:flex-1 mobile:px-[8px]'
                 )}
               >
-                {option.label}
-              </div>
+                {/* the list has no past posts under "all" */}
+                {option.value === 'all'
+                  ? t('upcoming', 'Upcoming')
+                  : option.label}
+              </button>
             ))}
           </div>
           <div

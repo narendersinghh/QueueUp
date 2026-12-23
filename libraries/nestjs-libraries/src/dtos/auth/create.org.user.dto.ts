@@ -11,8 +11,8 @@ import { Provider } from '@prisma/client';
 
 export class CreateOrgUserDto {
   @IsString()
-  @MinLength(3)
-  @MaxLength(64)
+  @MinLength(8, { message: 'Use at least 8 characters' })
+  @MaxLength(64, { message: 'Use at most 64 characters' })
   @IsDefined()
   @ValidateIf((o) => !o.providerToken)
   password: string;
@@ -34,15 +34,15 @@ export class CreateOrgUserDto {
   @ValidateIf((o) => !o.password)
   providerToken: string;
 
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   @IsDefined()
   @ValidateIf((o) => !o.providerToken)
   email: string;
 
   @IsString()
   @IsDefined()
-  @MinLength(3)
-  @MaxLength(128)
+  @MinLength(3, { message: 'Enter at least 3 characters' })
+  @MaxLength(128, { message: 'Use at most 128 characters' })
   company: string;
 
   datafast_visitor_id: string;

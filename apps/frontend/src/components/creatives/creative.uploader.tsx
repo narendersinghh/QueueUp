@@ -25,6 +25,9 @@ interface UploadingFile {
   progress: number;
 }
 
+// a design is made on top of a form, a pasted file is for the one in front
+const uploaders: symbol[] = [];
+
 // Upload images and videos by click, drop or paste, and put them in order.
 // It only uploads: designers and content creators don't see the media library
 export const CreativeUploader: FC<{
@@ -32,7 +35,9 @@ export const CreativeUploader: FC<{
   onChange: (media: CreativeMedia[]) => void;
   onUploading: (uploading: boolean) => void;
   imagesOnly?: boolean;
-}> = ({ value, onChange, onUploading, imagesOnly }) => {
+  // a new file takes the place of the old one
+  single?: boolean;
+}> = ({ value, onChange, onUploading, imagesOnly, single }) => {
   const t = useT();
   const [uploading, setUploading] = useState<UploadingFile[]>([]);
   // the uploader keeps its first callbacks
@@ -100,10 +105,24 @@ export const CreativeUploader: FC<{
     [uppy]
   );
 
+  const [uploader] = useState(() => Symbol());
+  useEffect(() => {
+    uploaders.push(uploader);
+    return () => {
+      uploaders.splice(uploaders.indexOf(uploader), 1);
+    };
+  }, [uploader]);
+
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const files = Array.from(event.clipboardData?.files || []);
-      if (!files.length) {
+      if (
+        !files.length ||
+        uploaders[uploaders.length - 1] !== uploader ||
+        // text of Word or Excel comes with a picture of itself
+        (/^(INPUT|TEXTAREA)$/.test((event.target as HTMLElement)?.tagName) &&
+          event.clipboardData?.getData('text/plain'))
+      ) {
         return;
       }
       event.preventDefault();
@@ -111,7 +130,7 @@ export const CreativeUploader: FC<{
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
-  }, [add]);
+  }, [add, uploader]);
 
   const { mediaProcessing } = useVariables();
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -174,6 +193,8 @@ export const CreativeUploader: FC<{
           <span className="text-[14px] font-[600] text-newTextColor">
             {isDragActive
               ? t('drop_to_upload', 'Drop to upload')
+              : single
+              ? t('add_an_image', 'Add an image')
               : imagesOnly
               ? t('add_images', 'Add images')
               : t('add_images_video_pdf', 'Add images, a video or a PDF')}
@@ -277,7 +298,7 @@ export const CreativeUploader: FC<{
             className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           >
             <CreativeIcon name="plus" />
-            {t('add_more', 'Add more')}
+            {single ? t('replace', 'Replace') : t('add_more', 'Add more')}
           </button>
           <CanvaButton
             onChange={addFromCanva}

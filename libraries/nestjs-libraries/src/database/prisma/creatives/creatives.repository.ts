@@ -199,12 +199,22 @@ export class CreativesRepository {
         ...(filters.search
           ? [
               {
-                OR: ['title' as const, 'brief' as const].map((field) => ({
-                  [field]: {
-                    contains: filters.search,
-                    mode: 'insensitive' as const,
+                OR: [
+                  ...['title' as const, 'brief' as const].map((field) => ({
+                    [field]: {
+                      contains: filters.search,
+                      mode: 'insensitive' as const,
+                    },
+                  })),
+                  {
+                    customer: {
+                      name: {
+                        contains: filters.search,
+                        mode: 'insensitive' as const,
+                      },
+                    },
                   },
-                })),
+                ],
               },
             ]
           : []),

@@ -362,27 +362,20 @@ export class PostsRepository {
     const pastOnly = stateFilter === 'published' || stateFilter === 'failed';
     const orderDirection: 'asc' | 'desc' = pastOnly ? 'desc' : 'asc';
 
-    const where = {
-      AND: [
-        {
-          OR: [
-            {
-              organizationId: orgId,
-            },
-          ],
-        },
-      ],
-      ...stateAndDate,
-      // Published and failed posts were due already (publishDate in the past),
-      // so fetch all of them; everything else stays upcoming. Ordering handles
-      // the rest.
-      ...(pastOnly
-        ? {}
-        : { publishDate: { gte: dayjs.utc().toDate() } }),
+    // a repeating post keeps its first date, so it is not found by date: it is
+    // listed once, on its next run, or on its last one with the published posts.
+    // A draft or a failed one doesn't run
+    const repeatingStates: State[] =
+      stateFilter === 'published'
+        ? [State.PUBLISHED]
+        : stateFilter === 'all' || stateFilter === 'scheduled'
+        ? [State.QUEUE, State.PUBLISHED]
+        : [];
+
+    const whereBase = {
+      organizationId: orgId,
       deletedAt: null as Date | null,
       parentPostId: null as string | null,
-      intervalInDays: null as number | null,
-
       integration: {
         deletedAt: null as any,
         organizationId: orgId,
@@ -399,47 +392,112 @@ export class PostsRepository {
       },
     };
 
-    const [posts, total] = await Promise.all([
+    const where = {
+      ...whereBase,
+      ...stateAndDate,
+      OR: [
+        { intervalInDays: null as number | null },
+        { state: { notIn: repeatingStates } },
+      ],
+      // Published and failed posts were due already (publishDate in the past),
+      // so fetch all of them; everything else stays upcoming. Ordering handles
+      // the rest. A draft whose date passed is still waiting for someone, so
+      // the drafts of the last month are listed too.
+      ...(pastOnly
+        ? {}
+        : {
+            publishDate: {
+              gte: (stateFilter === 'draft'
+                ? dayjs.utc().subtract(30, 'day')
+                : dayjs.utc()
+              ).toDate(),
+            },
+          }),
+    };
+
+    const select = {
+      id: true,
+      content: true,
+      publishDate: true,
+      releaseURL: true,
+      releaseId: true,
+      state: true,
+      intervalInDays: true,
+      group: true,
+      image: true,
+      creationMethod: true,
+      tags: {
+        where: {
+          tag: {
+            deletedAt: null as Date | null,
+          },
+        },
+        select: {
+          tag: true,
+        },
+      },
+      integration: {
+        select: {
+          id: true,
+          providerIdentifier: true,
+          name: true,
+          picture: true,
+        },
+      },
+    };
+
+    const repeating = !repeatingStates.length
+      ? []
+      : (
+          await this._post.model.post.findMany({
+            where: {
+              ...whereBase,
+              intervalInDays: { not: null },
+              state: { in: repeatingStates },
+            },
+            select,
+          })
+        ).map((post) => {
+          const firstDate = dayjs.utc(post.publishDate);
+          const runs =
+            dayjs.utc().diff(firstDate, 'day', true) /
+            Math.max(1, post.intervalInDays!);
+          const run = Math.max(0, pastOnly ? Math.floor(runs) : Math.ceil(runs));
+          return {
+            ...post,
+            publishDate: firstDate
+              .add(run * Math.max(1, post.intervalInDays!), 'day')
+              .toDate(),
+            actualDate: post.publishDate,
+            // the next run is still to be published
+            ...(pastOnly ? {} : { state: State.QUEUE }),
+          };
+        });
+
+    // each repeating post can move the page by one post at most: that many
+    // posts before it are loaded too, then the page is cut from both together
+    const from = Math.max(0, skip - repeating.length);
+    const [single, totalSingle] = await Promise.all([
       this._post.model.post.findMany({
         where,
-        skip,
-        take: limit,
+        skip: from,
+        take: skip + limit - from,
         orderBy: {
           publishDate: orderDirection,
         },
-        select: {
-          id: true,
-          content: true,
-          publishDate: true,
-          releaseURL: true,
-          releaseId: true,
-          state: true,
-          intervalInDays: true,
-          group: true,
-          image: true,
-          creationMethod: true,
-          tags: {
-            where: {
-              tag: {
-                deletedAt: null,
-              },
-            },
-            select: {
-              tag: true,
-            },
-          },
-          integration: {
-            select: {
-              id: true,
-              providerIdentifier: true,
-              name: true,
-              picture: true,
-            },
-          },
-        },
+        select,
       }),
       this._post.model.post.count({ where }),
     ]);
+
+    const posts = [...single, ...repeating]
+      .sort(
+        (a, b) =>
+          (a.publishDate.getTime() - b.publishDate.getTime()) *
+          (pastOnly ? -1 : 1)
+      )
+      .slice(skip - from, skip - from + limit);
+    const total = totalSingle + repeating.length;
 
     return {
       posts,

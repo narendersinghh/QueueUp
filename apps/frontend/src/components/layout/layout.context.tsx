@@ -82,7 +82,12 @@ function LayoutContextInner(params: { children: ReactNode }) {
         response?.headers?.get('onboarding');
       if (reloadOrOnboarding) {
         const getAndClear = returnUrl.getAndClear();
-        if (getAndClear) {
+        // a new account sees the first steps, unless an app waits for it
+        if (
+          getAndClear &&
+          (!response?.headers?.get('onboarding') ||
+            new URL(getAndClear).pathname.startsWith('/oauth/'))
+        ) {
           window.location.href = getAndClear;
           return true;
         }

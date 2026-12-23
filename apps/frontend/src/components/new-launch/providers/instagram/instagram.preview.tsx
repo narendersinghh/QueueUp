@@ -1,3 +1,5 @@
+import { PreviewNoMedia } from '@gitroom/frontend/components/new-launch/preview.media';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -12,6 +14,7 @@ export const InstagramPreview: FC<{
   maximumCharacters?: number;
 }> = (props) => {
   const { value: topValue, integration } = useIntegration();
+  const t = useT();
   const current = useLaunchStore((state) => state.current);
   const mediaDir = useMediaDirectory();
 
@@ -79,14 +82,21 @@ export const InstagramPreview: FC<{
               href={mediaDir.set(image.path)}
               target="_blank"
             >
-              <VideoOrImage autoplay={true} src={mediaDir.set(image.path)} />
+              <VideoOrImage
+                autoplay={true}
+                width={560}
+                src={mediaDir.set(image.path)}
+              />
             </a>
           ))}
         />
       ) : (
-        <div
-          style={{ background: 'url(/no-video-youtube.png)' }}
-          className="!bg-cover w-full aspect-[calc(16/9)] rounded-[8px] overflow-hidden"
+        <PreviewNoMedia
+          className="rounded-[8px]"
+          text={t(
+            'preview_add_media',
+            'Add a picture or a video to see it here'
+          )}
         />
       )}
       <div

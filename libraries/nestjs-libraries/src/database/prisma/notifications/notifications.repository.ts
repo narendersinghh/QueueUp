@@ -146,7 +146,7 @@ export class NotificationsRepository {
         orderBy: {
           createdAt: 'desc',
         },
-        take: 10,
+        take: 30,
         where: {
           organizationId,
           ...this.visibleTo(userId, onlyOwn),

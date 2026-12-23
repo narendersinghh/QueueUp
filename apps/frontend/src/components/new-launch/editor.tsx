@@ -1,5 +1,6 @@
 'use client';
 
+import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
 import React, {
   FC,
   useCallback,
@@ -13,6 +14,7 @@ import React, {
 } from 'react';
 import clsx from 'clsx';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { useClickOutside } from '@mantine/hooks';
 import EmojiPicker from 'emoji-picker-react';
 import { Theme } from 'emoji-picker-react';
 import { BoldText } from '@gitroom/frontend/components/new-launch/bold.text';
@@ -438,7 +440,7 @@ export const EditorWrapper: FC<{
       {!!internal && !existingData?.integration && (
         <div
           className="mt-[12px] flex gap-[20px] items-center cursor-pointer select-none mobile:mt-0 mobile:w-[40px] mobile:h-[40px] mobile:justify-center mobile:rounded-[8px] mobile:bg-btnSimple"
-          onClick={goBackToGlobal}
+          {...clickable(goBackToGlobal)}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
             <div className="w-[8px] h-[8px] rounded-full bg-newTableTextFocused" />
@@ -484,8 +486,8 @@ export const EditorWrapper: FC<{
             </div>
             <div className="text-[14px] font-[600] text-white mobile:text-textColor">
               {t(
-                'cant_edit_networks_when_creating_set',
-                "You can't edit networks when creating a set"
+                'template_same_text',
+                'A template has the same text for every channel'
               )}
             </div>
           </div>
@@ -495,10 +497,10 @@ export const EditorWrapper: FC<{
       {!canEdit && !isCreateSet && (
         <>
           <div
-            onClick={() => {
+            {...clickable(() => {
               setLoaded(false);
               addRemoveInternal(current);
-            }}
+            }, t('edit_content', 'Edit content'))}
             className="text-center absolute w-full h-full p-[20px] left-0 top-0 items-center justify-center flex z-[101] flex-col gap-[16px]"
           >
             <div>
@@ -596,7 +598,10 @@ export const EditorWrapper: FC<{
                 </div>
                 {items.length > 1 && (
                   <TrashIcon
-                    onClick={deletePost(index)}
+                    {...clickable(
+                      deletePost(index),
+                      t('delete_post_tooltip', 'Delete Post')
+                    )}
                     data-tooltip-id="tooltip"
                     data-tooltip-content={t(
                       'delete_post_tooltip',
@@ -665,6 +670,9 @@ export const Editor: FC<{
   } = props;
   const [id] = useState(makeId(10));
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const emojiRef = useClickOutside<HTMLDivElement>(() =>
+    setEmojiPickerOpen(false)
+  );
   const t = useT();
   const toaster = useToaster();
   const editorRef = useRef<undefined | { editor: any }>(undefined);
@@ -1086,50 +1094,52 @@ export const Editor: FC<{
                               />
                             </>
                           )}
-                        <div
-                          data-tooltip-id="tooltip"
-                          data-tooltip-content={t(
-                            'insert_emoji',
-                            'Insert Emoji'
-                          )}
-                          className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
-                          onClick={() => setEmojiPickerOpen(!emojiPickerOpen)}
-                        >
-                          <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />
-                        </div>
-                        <div className="relative">
-                          {emojiPickerOpen && (
-                            <div
-                              className="hidden mobile:block fixed inset-0 z-[499]"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEmojiPickerOpen(false);
-                              }}
-                            />
-                          )}
+                        <div ref={emojiRef} className="flex">
                           <div
-                            className={clsx(
-                              'absolute z-[500] -start-[50px]',
-                              num === 0 && allValues?.length > 1
-                                ? 'top-[35px]'
-                                : 'bottom-[35px]',
-                              // the toolbar scrolls on phones and would cut the picker
-                              'mobile:fixed mobile:inset-x-0 mobile:top-auto mobile:bottom-[72px] mobile:flex mobile:justify-center mobile:pointer-events-none mobile:child:pointer-events-auto'
+                            data-tooltip-id="tooltip"
+                            data-tooltip-content={t(
+                              'insert_emoji',
+                              'Insert Emoji'
                             )}
+                            className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+                            {...clickable(() => setEmojiPickerOpen(!emojiPickerOpen), t('insert_emoji', 'Insert Emoji'))}
                           >
-                            <EmojiPicker
-                              height={400}
-                              theme={
-                                (localStorage.getItem('mode') as Theme) ||
-                                Theme.DARK
-                              }
-                              onEmojiClick={(e) => {
-                                addText(e.emoji);
-                                setEmojiPickerOpen(false);
-                              }}
-                              open={emojiPickerOpen}
-                            />
+                            <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />
                           </div>
+                          <div className="relative">
+                            {emojiPickerOpen && (
+                              <div
+                                className="hidden mobile:block fixed inset-0 z-[499]"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEmojiPickerOpen(false);
+                                }}
+                              />
+                            )}
+                            <div
+                              className={clsx(
+                                'absolute z-[500] -start-[50px]',
+                                num === 0 && allValues?.length > 1
+                                  ? 'top-[35px]'
+                                  : 'bottom-[35px]',
+                                // the toolbar scrolls on phones and would cut the picker
+                                'mobile:fixed mobile:inset-x-0 mobile:top-auto mobile:bottom-[72px] mobile:flex mobile:justify-center mobile:pointer-events-none mobile:child:pointer-events-auto'
+                              )}
+                            >
+                              <EmojiPicker
+                                height={400}
+                                theme={
+                                  (localStorage.getItem('mode') as Theme) ||
+                                  Theme.DARK
+                                }
+                                onEmojiClick={(e) => {
+                                  addText(e.emoji);
+                                  setEmojiPickerOpen(false);
+                                }}
+                                open={emojiPickerOpen}
+                              />
+                            </div>
+                        </div>
                         </div>
                       </div>
                     }

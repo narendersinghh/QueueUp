@@ -5,11 +5,13 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import clsx from 'clsx';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
   asOpenSelect,
 }) => {
   const fetch = useFetch();
   const user = useUser();
+  const t = useT();
   const load = useCallback(async () => {
     return await (await fetch('/user/organizations')).json();
   }, []);
@@ -49,7 +51,12 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
             <div className="bg-btnPrimary !flex !relative max-w-[500px] mx-auto py-[12px] px-[12px]">Select Organization</div>
           )}
           {!asOpenSelect && (
-            <div className="flex items-center gap-[6px]">
+            <button
+              type="button"
+              aria-haspopup="true"
+              aria-label={t('switch_workspace', 'Switch workspace')}
+              className="flex items-center gap-[6px] h-[36px] rounded-[8px]"
+            >
               <svg
                 className={user?.tier.current === 'FREE' ? 'animate-bounce drop-shadow-glow': ''}
                 width="24"
@@ -66,12 +73,12 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
               {!!current?.name && (
                 <div className="max-w-[240px] truncate mobile:hidden">{current?.name}</div>
               )}
-            </div>
+            </button>
           )}
           {data?.length > 1 && (
             <div
               className={clsx(
-                'hidden p-[4px] group-hover:flex absolute top-[100%] end-0 z-[30] w-max min-w-[200px] max-w-[400px] bg-newBgColorInner text-newTextColor border border-newBorder rounded-[12px] shadow-[0_8px_24px_rgba(16,24,40,0.16)] gap-[2px] cursor-pointer flex-col',
+                'hidden p-[4px] group-hover:flex group-focus-within:flex absolute top-[100%] end-0 z-[30] w-max min-w-[200px] max-w-[400px] max-h-[60vh] overflow-y-auto bg-newBgColorInner text-newTextColor border border-newBorder rounded-[12px] shadow-[0_8px_24px_rgba(16,24,40,0.16)] gap-[2px] cursor-pointer flex-col',
                 asOpenSelect ? '!flex !relative max-w-[500px] mx-auto mb-[10px]' : '',
               )}
             >
@@ -81,10 +88,11 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                   id: string;
                   users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
                 }) => (
-                  <div
+                  <button
+                    type="button"
                     key={org?.id}
                     onClick={changeOrg(org)}
-                    className="h-[36px] px-[10px] rounded-[8px] text-[13px] leading-[36px] whitespace-nowrap truncate hover:bg-boxHover transition-colors"
+                    className="shrink-0 text-start h-[36px] px-[10px] rounded-[8px] text-[13px] leading-[36px] whitespace-nowrap truncate hover:bg-boxHover transition-colors"
                   >
                     {org?.name}
                     {!!org?.users?.[0]?.role && (
@@ -99,7 +107,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                         )
                       </span>
                     )}
-                  </div>
+                  </button>
                 )
               )}
             </div>
