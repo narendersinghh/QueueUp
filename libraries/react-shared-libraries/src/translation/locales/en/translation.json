@@ -2527,7 +2527,7 @@
   "canva_step_rest": "Under Configuration, check that",
   "canva_step_rest_on": "is turned on.",
   "canva_step_scopes": "Under Scopes, tick:",
-  "canva_step_redirect": "Under Redirect URLs, paste this address as URL 1:",
+  "canva_step_redirect": "and paste this address as URL 1:",
   "canva_redirect_url": "Redirect URL",
   "canva_step_keys": "Paste the Client ID and secret",
   "canva_step_keys_hint": "Both are under Configuration, Credentials. Click \"Generate secret\" and copy it at once, Canva shows it only one time.",
@@ -2566,12 +2566,14 @@
   "design_short": "Design",
   "design_with_name": "Design with {{name}}",
   "canva_step_mfa": "Turn on MFA in your Canva account first (the account needs a password). Without it, Canva does not let you go on in step 2.",
-  "canva_step_choose": "Choose",
+  "canva_step_choose": "On the first screen, choose",
   "integrations_description": "Connect outside services, like AI video and media tools, and use them while you write posts.",
   "connected_integrations": "Connected",
   "no_integrations_yet": "No Integrations Yet",
   "no_integrations_description": "Pick a service below to connect it to this workspace.",
   "available_integrations": "Available integrations",
   "canva_change": "Change Client ID or secret",
-  "canva_card_description": "Use designs from Canva in posts and creatives. Everyone connects their own account."
+  "canva_card_description": "Use designs from Canva in posts and creatives. Everyone connects their own account.",
+  "canva_step_choose_hint": "This cannot be changed after the app is created.",
+  "canva_step_redirect_open": "Under Outside Canva, open the page"
 }

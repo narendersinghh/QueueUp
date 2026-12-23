@@ -109,6 +109,14 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
             <span className={strong}>Create an app</span>.
           </li>
           <li>
+            {t('canva_step_choose', 'On the first screen, choose')}{' '}
+            <span className={strong}>Users sign in with Canva</span>.{' '}
+            {t(
+              'canva_step_choose_hint',
+              'This cannot be changed after the app is created.'
+            )}
+          </li>
+          <li>
             {t(
               'canva_step_name',
               'Give it a name of at most 18 characters, for example your company name. It must not look like it is made by Canva.'
@@ -121,10 +129,6 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
               'canva_step_who_hint',
               '"Only your organization" needs Canva Enterprise.'
             )}
-          </li>
-          <li>
-            {t('canva_step_choose', 'Choose')}{' '}
-            <span className={strong}>Users sign in with Canva</span>.
           </li>
         </ol>
       </Step>
@@ -155,10 +159,9 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
             .
           </li>
           <li>
-            {t(
-              'canva_step_redirect',
-              'Under Redirect URLs, paste this address as URL 1:'
-            )}
+            {t('canva_step_redirect_open', 'Under Outside Canva, open the page')}{' '}
+            <span className={strong}>Redirect URLs</span>{' '}
+            {t('canva_step_redirect', 'and paste this address as URL 1:')}
           </li>
         </ol>
         <div className="flex gap-[8px] mobile:flex-col">
