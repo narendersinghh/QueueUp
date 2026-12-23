@@ -9,6 +9,7 @@ import {
 import { ActivityLogQueryDto } from '@gitroom/nestjs-libraries/dtos/logs/logs.dto';
 import { DEFAULT_LOGS_RETENTION_DAYS } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { readableActivity } from '@gitroom/nestjs-libraries/logs/activity.routes';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import {
   formatLogsExport,
@@ -27,7 +28,8 @@ export type ActivityCategory =
   | 'other';
 
 export interface RecordActivityLog extends CreateActivityLog {
-  // channels the action was about, their names are added to the summary
+  // channels the action was about, their names take the place of {channel} in
+  // the summary or are added to it
   integrationIds?: string[];
 }
 
@@ -75,7 +77,14 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
             data.organizationId,
             integrationIds.slice(0, 20)
           );
-        if (integrations.length) {
+        if (summary.includes('{channel}')) {
+          const [channel] = integrations;
+          summary = summary.replace('{channel}', () =>
+            channel
+              ? `${channel.name} (${providerLabel(channel.providerIdentifier)})`
+              : 'a channel'
+          );
+        } else if (integrations.length) {
           summary +=
             ' for ' +
             integrations
@@ -202,7 +211,7 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
     ]);
 
     return {
-      items: items.map((item) => ({
+      items: items.map(readableActivity).map((item) => ({
         id: item.id,
         createdAt: item.createdAt,
         user: item.user
@@ -253,7 +262,7 @@ export class ActivityLogService implements OnModuleInit, OnModuleDestroy {
         to: query.to,
         scope: viewer.scope,
       },
-      rows.map(
+      rows.map(readableActivity).map(
         (row): LogsExportField[] => [
           ['Time', row.createdAt],
           [

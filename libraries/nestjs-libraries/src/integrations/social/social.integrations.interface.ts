@@ -6,6 +6,10 @@ export interface AppUsage {
   value: string;
   level?: 'ok' | 'warning' | 'danger';
   note?: string;
+  // what is left of a prepaid balance in USD, see prepaidCredits
+  balance?: number;
+  // why the balance may be another one
+  caveat?: string;
 }
 
 export interface ClientInformation {
@@ -289,9 +293,12 @@ export interface SocialProvider
   // "Check connection" and the daily connection check: a cheap read of the
   // channel's own account or page that publishes nothing, made with the
   // provider's fetch so a refused login throws RefreshToken (or Disconnect)
-  // like a post would. It runs for every channel every day: no paid calls,
-  // at most a unit of a daily quota (YouTube)
+  // like a post would. It runs for every channel every day: no paid calls
+  // (see connectionCheckCost), at most a unit of a daily quota (YouTube)
   checkConnection?(integration: Integration): Promise<void>;
+  // The platform bills every check: it only runs when someone clicks "Check
+  // connection", which shows this text, never by itself
+  connectionCheckCost?: string;
   // The post settings a plain "Send test post" uses, the defaults the editor
   // would fill in (e.g. a post type). Without it the test post has none
   testPostSettings?: Record<string, unknown>;
@@ -299,10 +306,19 @@ export interface SocialProvider
   // platform, a second redirect URL). Setup check shows the platform as
   // needing extra setup instead of ready
   extraSetup?: string[];
+  // Keys that add something but are not needed to connect, with the steps to
+  // get each. Listed in Setup check
+  optionalEnv?: { name: string; description: string; steps: string[] }[];
   // Settings > Setup check: the usage, credit or quota of this server's app
-  // on the platform, read with the server keys (never a channel's login).
+  // on the platform, read with the server keys, or with the login of a
+  // connected channel when usageNeedsLogin says these are not enough.
   // Should not throw: an entry can say the platform didn't answer
-  appUsage?(): Promise<AppUsage[]>;
+  appUsage?(login?: Integration): Promise<AppUsage[]>;
+  usageNeedsLogin?(): boolean;
+  canReadUsage?(login: Integration): boolean;
+  // Posting is paid from a balance (AppUsage.balance): it is checked daily,
+  // the instance admins hear when it runs low and the editor warns at zero
+  prepaidCredits?: boolean;
   // A daily limit of the server's app the platform doesn't report: Setup
   // check counts the posts sent to the platform in the last 24 hours
   dailyPostQuota?: { limit: number; note: string };

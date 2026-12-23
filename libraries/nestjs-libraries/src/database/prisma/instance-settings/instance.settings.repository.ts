@@ -36,6 +36,35 @@ export class InstanceSettingsRepository {
     }));
   }
 
+  // Who hears about the server itself, each in the organization they see it in
+  async getInstanceAdmins() {
+    const oldest = (await this.hasInstanceAdmin())
+      ? undefined
+      : await this._organization.model.organization.findFirst({
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+        });
+
+    return this._userOrganization.model.userOrganization.findMany({
+      where: {
+        disabled: false,
+        organization: { deletedAt: null },
+        ...(oldest
+          ? { organizationId: oldest.id, role: Role.SUPERADMIN }
+          : { user: { isSuperAdmin: true, deletedAt: null } }),
+      },
+      distinct: ['userId'],
+      orderBy: { createdAt: 'asc' },
+      select: {
+        organizationId: true,
+        user: {
+          select: { id: true, email: true, sendFailureEmails: true },
+        },
+      },
+    });
+  }
+
   // the super admin of the organization that was created first, the owner of
   // a self-hosted instance that never set an instance admin
   async isSuperAdminOfOldestOrganization(userId: string) {

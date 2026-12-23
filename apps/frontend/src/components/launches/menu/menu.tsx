@@ -618,10 +618,11 @@ export const Menu: FC<{
               )}
               onClick={checkConnection}
               aria-disabled={!!checkBlocked || checking}
-              {...(checkBlocked
+              {...(checkBlocked || findIntegration.connectionCheckCost
                 ? {
                     'data-tooltip-id': 'tooltip',
-                    'data-tooltip-content': checkBlocked,
+                    'data-tooltip-content':
+                      checkBlocked || findIntegration.connectionCheckCost,
                   }
                 : {})}
             >

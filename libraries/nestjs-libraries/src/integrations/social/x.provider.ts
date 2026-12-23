@@ -106,6 +106,43 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   toolTip =
     'You will be logged in into your current account, if you would like a different account, change it first on X';
 
+  // a user read costs $0.01, once a day per account
+  connectionCheckCost = 'X charges about $0.01 for a check';
+  prepaidCredits = true;
+  optionalEnv = [
+    {
+      name: 'X_BEARER_TOKEN',
+      description:
+        'Reads the credit balance without the login of a connected X channel',
+      steps: [
+        'Open console.x.com and choose the app of this server',
+        'Open Keys and tokens and generate the Bearer Token',
+        'Add it to the server as X_BEARER_TOKEN and restart QueueUp',
+      ],
+    },
+  ];
+
+  // GET /2/usage/credits takes an app token or an OAuth 2.0 login. An app
+  // token can't be made from X_CLIENT_ID
+  usageNeedsLogin() {
+    return (
+      !process.env.X_BEARER_TOKEN &&
+      !(process.env.X_API_KEY && process.env.X_API_SECRET)
+    );
+  }
+
+  // OAuth 1.0a logins can't read it
+  canReadUsage(login: Integration) {
+    return this.isOAuth2Token(login.token);
+  }
+
+  async checkConnection(integration: Integration) {
+    const url = 'https://api.x.com/2/users/me';
+    await this.fetch(url, {
+      headers: { Authorization: this.authHeader('GET', url, integration.token) },
+    });
+  }
+
   // The app's bearer token: X_BEARER_TOKEN, or one made from the OAuth 1.0a
   // app keys (client credentials)
   private async appBearerToken() {
@@ -132,16 +169,21 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   }
 
   // Pay-per-use credit balance of the developer account (USD)
-  async appUsage(): Promise<AppUsage[]> {
+  async appUsage(login?: Integration): Promise<AppUsage[]> {
     const label = 'API credit balance';
     try {
-      const token = await this.appBearerToken();
+      const appToken = await this.appBearerToken();
+      const token =
+        appToken ||
+        (login && this.canReadUsage(login)
+          ? this.withoutOAuth2Suffix(login.token)
+          : '');
       if (!token) {
         return [
           {
             label,
             value: 'Not checked',
-            note: 'Needs X_API_KEY and X_API_SECRET (or X_BEARER_TOKEN) to read it',
+            note: 'Connect an X channel, or set X_BEARER_TOKEN (steps below), to read it',
           },
         ];
       }
@@ -167,11 +209,20 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         {
           label,
           value: `$${total.toFixed(2)}`,
-          level: total <= 0 ? 'danger' : total < 5 ? 'warning' : 'ok',
+          balance: total,
+          level: total <= 0 ? 'danger' : 'ok',
           note:
             total <= 0
               ? 'Posting to X fails until credits are added in the X Developer Console'
               : 'Each post and media upload uses credits',
+          // X answers with the balance of "the payer", without saying who
+          // that is for a login of someone else than the owner of the app
+          ...(appToken
+            ? {}
+            : {
+                caveat:
+                  'Read with the login of a connected X channel. Compare it once with console.x.com: if it differs, set X_BEARER_TOKEN',
+              }),
         },
       ];
     } catch (err) {

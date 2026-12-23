@@ -297,10 +297,11 @@ export class IntegrationManager {
       .map((p) => p.identifier);
   }
 
-  // Providers that can check a login without publishing (checkConnection)
+  // Providers that can check a login without publishing (checkConnection) and
+  // without being billed for it
   getConnectionCheckIdentifiers() {
     return socialIntegrationList
-      .filter((p) => !!p.checkConnection)
+      .filter((p) => !!p.checkConnection && !p.connectionCheckCost)
       .map((p) => p.identifier);
   }
 
@@ -376,6 +377,10 @@ export class IntegrationManager {
           : ('none' as const),
         env,
         extraSetup: p.extraSetup || [],
+        optionalEnv: (p.optionalEnv || []).map((entry) => ({
+          ...entry,
+          set: !!process.env[entry.name]?.trim(),
+        })),
         hidden: this.isHiddenProvider(p.identifier),
         ...(redirect
           ? {
@@ -387,6 +392,14 @@ export class IntegrationManager {
       };
     });
   }
+
+  // The platforms that take the cost of a post from a prepaid balance
+  getPrepaidProviders() {
+    return socialIntegrationList.filter(
+      (p) => p.prepaidCredits && this.isConfigured(p.identifier)
+    );
+  }
+
   // The platforms with a daily limit Setup check counts posts against
   getDailyQuotaProviders() {
     return socialIntegrationList
@@ -396,7 +409,11 @@ export class IntegrationManager {
 
   // Settings > Setup check: usage, credits and quotas of the configured
   // platforms. sent: posts sent per platform in the last 24 hours
-  async getAppUsage(sent: Record<string, number>) {
+  async getAppUsage(
+    sent: Record<string, number>,
+    // the usage of one platform, for the ones read with a channel's login
+    read = (p: SocialProvider) => p.appUsage!()
+  ) {
     const list = socialIntegrationList.filter(
       (p) =>
         (p.appUsage || p.dailyPostQuota) && this.isConfigured(p.identifier)
@@ -404,7 +421,7 @@ export class IntegrationManager {
     return Promise.all(
       list.map(async (p) => {
         const usage = p.appUsage
-          ? await p.appUsage().catch((): AppUsage[] => [])
+          ? await read(p).catch((): AppUsage[] => [])
           : [];
         if (p.dailyPostQuota) {
           const count = sent[p.identifier] || 0;

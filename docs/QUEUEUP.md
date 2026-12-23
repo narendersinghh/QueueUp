@@ -276,9 +276,9 @@ A platform with a missing key can't be connected: *Add channel*, invite links an
 
 ### Credits, rate limits and quotas
 
-Under the platform list, Setup check asks the platforms what this server's apps have left, with the server keys (never a channel's login), each time the page opens:
+Under the platform list, Setup check asks the platforms what this server's apps have left, with the server keys, each time the page opens:
 
-- **X:** the API credit balance of the developer account (`GET /2/usage/credits`, pay-per-use plans), read with an app token made from `X_API_KEY` / `X_API_SECRET`, or `X_BEARER_TOKEN` if set. Red at $0: posting fails until credits are added in the X Developer Console.
+- **X:** the API credit balance of the developer account (`GET /2/usage/credits`, pay-per-use plans), read with `X_BEARER_TOKEN` if set, an app token made from `X_API_KEY` / `X_API_SECRET`, or else (only `X_CLIENT_ID` set) the OAuth 2.0 login of a connected X channel, renewed first when it has expired. X only documents that it returns *the payer's* balance, so with a channel's login compare the amount once with console.x.com, and set `X_BEARER_TOKEN` if it differs. To get `X_BEARER_TOKEN`: console.x.com → your app → *Keys and tokens* → generate the Bearer Token. The balance is also read once a day, and every hour while it is low. The instance admins get an email and a notification when it falls below the limit next to it ($5 unless changed) and again at $0; at $0 posting fails until credits are added in the X Developer Console, and the post editor asks before it schedules a post to X.
 - **Meta:** the Facebook app's rate-limit use of the last hour (the `X-App-Usage` header: calls, CPU and time, the highest is shown), which covers calls made with user and app tokens. Meta throttles them at 100%. Posting with Page and Instagram tokens is limited per Page or account instead (Meta's *Business Use Case* limits, and about 100 posts a day per Instagram account), which this doesn't show. Meta only sends the header once the app makes enough calls, so 0% is normal on a quiet server.
 - **YouTube:** Google doesn't report the quota left, so QueueUp counts the videos sent to YouTube (published or failed) in the last 24 hours against the default of 100 uploads a day (uploads have their own quota bucket since Google's change; it resets at midnight Pacific time).
 
@@ -331,9 +331,9 @@ Each channel's menu has *Send test post*. It publishes "QueueUp test post — pl
 
 ### Check connection and the daily connection check
 
-*Check connection* in a channel's menu asks the platform about the account with the channel's login, without posting anything, so it is the way to check Instagram, which can't delete a test post. It answers *The login of this channel works* or the platform's reason. A refused login is renewed when the channel has a refresh token; otherwise the channel gets the red *reconnect* mark and its admins are told, the same as when a post fails. Platforms with a check: Facebook Pages, Instagram (both logins), LinkedIn, LinkedIn Pages, YouTube (1 quota unit) and Threads. X has none, because every X API call is paid; use *Send test post* there.
+*Check connection* in a channel's menu asks the platform about the account with the channel's login, without posting anything, so it is the way to check Instagram, which can't delete a test post. It answers *The login of this channel works* or the platform's reason. A refused login is renewed when the channel has a refresh token; otherwise the channel gets the red *reconnect* mark and its admins are told, the same as when a post fails. Platforms with a check: Facebook Pages, Instagram (both logins), LinkedIn, LinkedIn Pages, YouTube (1 quota unit), Threads and X. X charges about $0.01 for a check, so it only runs when someone clicks it.
 
-Every day the orchestrator (`connectionCheckWorkflow`, with `RUN_CRON`) runs the same check on every live channel of those platforms, 50 at a time with a short pause between calls, so a dead login is flagged before a scheduled post fails on it. A platform that doesn't answer is not flagged: it is checked again the next day.
+Every day the orchestrator (`connectionCheckWorkflow`, with `RUN_CRON`) runs the same check on every live channel of those platforms except X, 50 at a time with a short pause between calls, so a dead login is flagged before a scheduled post fails on it. A platform that doesn't answer is not flagged: it is checked again the next day.
 
 ### Why a login was refused
 

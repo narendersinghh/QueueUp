@@ -892,6 +892,30 @@ export class IntegrationRepository {
     });
   }
 
+  getLatestLogins(provider: string) {
+    return this._integration.model.integration.findMany({
+      where: {
+        deletedAt: null,
+        disabled: false,
+        inBetweenSteps: false,
+        refreshNeeded: false,
+        type: 'social',
+        providerIdentifier: provider,
+        organization: {
+          deletedAt: null,
+        },
+      },
+      select: {
+        id: true,
+        organizationId: true,
+      },
+      orderBy: {
+        tokenExpiration: { sort: 'desc', nulls: 'last' },
+      },
+      take: 50,
+    });
+  }
+
   // Ids of the given channels that hold a refresh token: their login renews
   // when it expires
   async getChannelsWithRefreshToken(org: string, ids: string[]) {

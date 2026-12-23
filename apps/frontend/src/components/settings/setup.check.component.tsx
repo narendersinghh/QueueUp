@@ -1,10 +1,12 @@
 'use client';
 
-import React, { FC, useCallback, useMemo } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import copy from 'copy-to-clipboard';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { Button } from '@gitroom/react/form/button';
+import { Input } from '@gitroom/react/form/input';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
@@ -32,6 +34,13 @@ export interface SetupCheckProvider {
   env: { names: string[]; set: boolean }[];
   // steps outside QueueUp, shown while the status is extra
   extraSetup: string[];
+  // keys that add something, connecting works without them
+  optionalEnv: {
+    name: string;
+    description: string;
+    steps: string[];
+    set: boolean;
+  }[];
   // listed in HIDDEN_PROVIDERS
   hidden: boolean;
   // OAuth platforms: the redirect URL to register in their developer console
@@ -58,11 +67,14 @@ export const useSetupCheck = (enabled: boolean) => {
 
 export interface SetupCheckUsage {
   identifier: string;
+  // prepaid platforms: the admins hear when the balance is below it (USD)
+  creditLimit?: number;
   usage: {
     label: string;
     value: string;
     level?: 'ok' | 'warning' | 'danger';
     note?: string;
+    caveat?: string;
   }[];
 }
 
@@ -82,6 +94,70 @@ export const useSetupCheckUsage = (enabled: boolean) => {
     enabled ? 'setup-check-usage' : null,
     load,
     { revalidateOnFocus: false }
+  );
+};
+
+const CreditLimit: FC<{ identifier: string; limit: number }> = ({
+  identifier,
+  limit,
+}) => {
+  const t = useT();
+  const fetch = useFetch();
+  const toaster = useToaster();
+  const { mutate } = useSetupCheckUsage(true);
+  const [value, setValue] = useState(String(limit));
+  const [saving, setSaving] = useState(false);
+
+  const save = useCallback(async () => {
+    setSaving(true);
+    const response = await fetch('/setup-check/credit-limit', {
+      method: 'PUT',
+      body: JSON.stringify({ identifier, limit: Number(value) }),
+    });
+    setSaving(false);
+    if (!response.ok) {
+      toaster.show(
+        t('credit_limit_invalid', 'Enter an amount of 0 or more'),
+        'warning'
+      );
+      return;
+    }
+    toaster.show(t('saved', 'Saved'), 'success');
+    mutate();
+  }, [identifier, value]);
+
+  return (
+    <div className="flex flex-wrap items-center gap-[8px] text-[13px] text-textItemBlur">
+      {t('credit_limit_label', 'Email me when it falls below')}
+      <div className="flex items-center gap-[4px]">
+        $
+        <div className="w-[90px]">
+          <Input
+            name="creditLimit"
+            type="number"
+            min={0}
+            label=""
+            disableForm={true}
+            removeError={true}
+            className="!h-[36px]"
+            aria-label={t('credit_limit_label', 'Email me when it falls below')}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </div>
+      </div>
+      {!!value && Number(value) !== limit && (
+        <Button className="!h-[36px]" onClick={save} loading={saving}>
+          {t('save', 'Save')}
+        </Button>
+      )}
+      <span className="w-full text-[12px] leading-[17px]">
+        {t(
+          'credit_limit_hint',
+          'Checked every day, and every hour while it is low. You also hear when it is empty.'
+        )}
+      </span>
+    </div>
   );
 };
 
@@ -105,9 +181,7 @@ const UsageRow: FC<{ provider: SetupCheckUsage; name: string }> = ({
           <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
             <span className="text-[13px] text-textItemBlur">{line.label}</span>
             <SettingsBadge
-              tone={
-                line.level === 'ok' ? 'success' : line.level || 'neutral'
-              }
+              tone={line.level === 'ok' ? 'success' : line.level || 'neutral'}
             >
               {line.value}
             </SettingsBadge>
@@ -117,8 +191,19 @@ const UsageRow: FC<{ provider: SetupCheckUsage; name: string }> = ({
               {line.note}
             </div>
           )}
+          {!!line.caveat && (
+            <div className="text-[12px] leading-[17px] text-textItemBlur">
+              {line.caveat}
+            </div>
+          )}
         </div>
       ))}
+      {provider.creditLimit !== undefined && (
+        <CreditLimit
+          identifier={provider.identifier}
+          limit={provider.creditLimit}
+        />
+      )}
     </div>
   </div>
 );
@@ -233,6 +318,28 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
             ))}
           </ol>
         )}
+        {provider.optionalEnv?.map((key) => (
+          <details
+            key={key.name}
+            className="text-[13px] leading-[18px] text-textItemBlur"
+          >
+            <summary className="cursor-pointer">
+              <span className="font-mono text-[12px] text-newTextColor">
+                {key.name}
+              </span>{' '}
+              ·{' '}
+              {key.set
+                ? t('setup_check_env_set', 'Set on the server')
+                : t('optional', 'optional')}
+              <span className="block ps-[16px]">{key.description}</span>
+            </summary>
+            <ol className="list-decimal ps-[34px] pt-[6px] flex flex-col gap-[4px]">
+              {key.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </details>
+        ))}
         {provider.status === 'none' && (
           <div className="text-[13px] leading-[18px] text-textItemBlur">
             {t(
@@ -292,9 +399,7 @@ const SetupCheckRow: FC<{ provider: SetupCheckProvider }> = ({ provider }) => {
 export const SetupCheckSettings: FC = () => {
   const t = useT();
   const { data, error, isLoading } = useSetupCheck(true);
-  const { data: usage, isLoading: usageLoading } = useSetupCheckUsage(
-    !!data
-  );
+  const { data: usage, isLoading: usageLoading } = useSetupCheckUsage(!!data);
   const usageList = useMemo(
     () => (usage?.providers || []).filter((p) => p.usage.length),
     [usage]
@@ -393,7 +498,7 @@ export const SetupCheckSettings: FC = () => {
           title={t('setup_check_usage', 'Credits, rate limits and quotas')}
           description={t(
             'setup_check_usage_description',
-            "What this server's platform apps have left, read with the server keys when this page opens."
+            "What this server's platform apps have left, read when this page opens."
           )}
         >
           {usageLoading ? (

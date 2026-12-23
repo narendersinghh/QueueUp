@@ -5,6 +5,9 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 ## Unreleased
 
 - **PDFs:** upload one in Creatives, the post editor, Media or the Agent, review it page by page and post it on LinkedIn as a document, with its own title. The other platforms refuse a PDF with a clear message before anything is scheduled. **Servers that use their own nginx configuration for `/uploads/`** need the new `.pdf` block of `var/docker/nginx.conf` to show PDFs inside the app.
+- **X: check connection** in the channel's menu, without a public test post. X charges about $0.01 for it, so it only runs when you click it, never daily.
+- **X credits:** the balance is read with the login of a connected X channel when only the OAuth 2.0 keys are set (X doesn't say whose balance that is for a login of someone else than the app's owner, so compare it once with console.x.com); `X_BEARER_TOKEN` is listed as an optional key with the steps to get it. It is checked every day (every hour while it is low): the instance admins get an email and a notification below a limit set in Setup check ($5 at first) and again at $0. Scheduling a post to X without credits asks first.
+- **Activity log:** every entry reads as a sentence with the channel and the result, such as *Sent a test post to digitalnil (X)*, also the entries written before.
 - **Creatives show what happened to the post:** posted (with the link), scheduled, failed or deleted, per channel.
 - **Creatives:** designers and content creators can suggest a posting date, managers can fix a caption and approve it in one step (*Save and approve*), the board can be sorted by due or posting date and filtered to what is overdue, and people are reminded a day before a due date and managers once it has passed.
 - **Sharper images:** designs are kept up to 2048 pixels (it was 1000), and X gets JPEG instead of a 256-colour GIF.

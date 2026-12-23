@@ -38,7 +38,7 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { capitalize, sortBy } from 'lodash';
+import { capitalize, sortBy, uniqBy } from 'lodash';
 import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
 import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dummy.code.component';
@@ -759,6 +759,36 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           })),
         };
       });
+
+      // the platform refuses every post until credits are added
+      const noCredits = uniqBy(
+        selectedIntegrations
+          .map((p) => p.integration)
+          .filter(
+            (p) =>
+              p.outOfCredits && ['schedule', 'now'].includes(saveTypeOf(p.id))
+          ),
+        'identifier'
+      );
+      if (
+        !dummy &&
+        noCredits.length &&
+        !(await deleteDialog(
+          `${noCredits
+            .map((p) => capitalize(p.identifier.replace(/[-_]/g, ' ')))
+            .join(', ')} ${t(
+            'no_credits_question',
+            'has no credits left on this server. The post will fail unless the admin adds credits before it goes out.'
+          )}`,
+          t('schedule_anyway', 'Save it anyway'),
+          t('no_credits_title', 'No credits left'),
+          undefined,
+          true
+        ))
+      ) {
+        setLoading(false);
+        return;
+      }
 
       if (!dummy) {
         const validResponse = await fetch('/posts/valid', {

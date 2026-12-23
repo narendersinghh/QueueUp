@@ -282,13 +282,14 @@ export class IntegrationService {
     return this._integrationRepository.getIntegrationsList(org);
   }
 
-  // Settings > Setup check: platform usage, credits and quotas of this server
-  async getAppUsage() {
-    const sent = await this._integrationRepository.countSentPostsSince(
-      this._integrationManager.getDailyQuotaProviders(),
-      dayjs().subtract(24, 'hours').toDate()
-    );
-    return { providers: await this._integrationManager.getAppUsage(sent) };
+  countSentPostsSince(providers: string[], since: Date) {
+    return this._integrationRepository.countSentPostsSince(providers, since);
+  }
+
+  // Channels whose login may read something about the app, the ones that are
+  // valid the longest first
+  getLatestLogins(identifier: string) {
+    return this._integrationRepository.getLatestLogins(identifier);
   }
 
   getChannelHealth(org: string, includeDeleted = false) {

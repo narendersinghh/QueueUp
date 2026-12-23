@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { AppCreditsService } from '@gitroom/nestjs-libraries/database/prisma/integrations/app.credits.service';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { Organization, User } from '@prisma/client';
@@ -49,6 +50,7 @@ export class IntegrationsController {
   constructor(
     private _integrationManager: IntegrationManager,
     private _integrationService: IntegrationService,
+    private _appCreditsService: AppCreditsService,
     private _postService: PostsService,
     private _refreshIntegrationService: RefreshIntegrationService,
     private _automationService: AutomationService,
@@ -165,6 +167,7 @@ export class IntegrationsController {
       org.id,
       list
     );
+    const outOfCredits = await this._appCreditsService.getEmptyBalances();
 
     return {
       integrations: await Promise.all(
@@ -201,6 +204,9 @@ export class IntegrationsController {
             canDeletePost: !!findIntegration?.deletePost,
             // "Check connection" validates the login without posting
             canCheckConnection: !!findIntegration?.checkConnection,
+            connectionCheckCost: findIntegration?.connectionCheckCost,
+            // posts fail until credits are added on the platform
+            outOfCredits: outOfCredits.includes(p.providerIdentifier),
             ...loginExpiry.get(p.id),
             analyticsDays: findIntegration?.analyticsDays?.() || [],
             customer: p.customer,

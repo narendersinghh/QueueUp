@@ -55,6 +55,10 @@ export const DEFAULT_LEGAL_PAGES: LegalPages = {
   contactEmail: '',
 };
 
+// { x: 5 } = tell the instance admins when the X balance is below $5
+export const CREDIT_LIMITS_KEY = 'creditLimits';
+export const DEFAULT_CREDIT_LIMIT = 5;
+
 export const AI_SETTINGS_KEY = 'ai';
 const AI_KEY_INTERVAL = 60 * 1000;
 
@@ -128,6 +132,29 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
 
     return this._instanceSettingsRepository.isSuperAdminOfOldestOrganization(
       user.id
+    );
+  }
+
+  getInstanceAdmins() {
+    return this._instanceSettingsRepository.getInstanceAdmins();
+  }
+
+  async getCreditLimits(): Promise<Record<string, number>> {
+    try {
+      return JSON.parse(
+        (await this._instanceSettingsRepository.getSetting(
+          CREDIT_LIMITS_KEY
+        )) || '{}'
+      );
+    } catch (err) {
+      return {};
+    }
+  }
+
+  async setCreditLimit(identifier: string, limit: number) {
+    await this._instanceSettingsRepository.setSetting(
+      CREDIT_LIMITS_KEY,
+      JSON.stringify({ ...(await this.getCreditLimits()), [identifier]: limit })
     );
   }
 

@@ -7,6 +7,7 @@ import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { SubscriptionRepository } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.repository';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { AppCreditsService } from '@gitroom/nestjs-libraries/database/prisma/integrations/app.credits.service';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
@@ -92,6 +93,7 @@ import { ReportsService } from '@gitroom/nestjs-libraries/database/prisma/report
     WebhooksService,
     IntegrationService,
     IntegrationRepository,
+    AppCreditsService,
     PostsService,
     PostsRepository,
     StripeService,
