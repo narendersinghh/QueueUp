@@ -126,6 +126,32 @@ export const StageBadge: FC<{ status: CreativeStatus }> = ({ status }) => {
   );
 };
 
+// where it is with the client, next to the stage
+export const ClientChip: FC<{ creative: CreativeSummary }> = ({ creative }) => {
+  const t = useT();
+  if (!creative.clientApproved && !creative.waitingForClient) {
+    return null;
+  }
+  return (
+    <span
+      className={clsx(
+        'flex items-center gap-[4px] font-[600]',
+        creative.clientApproved
+          ? 'text-emerald-700 dark:text-emerald-400'
+          : 'text-textItemFocused'
+      )}
+    >
+      <CreativeIcon
+        name={creative.clientApproved ? 'check' : 'clock'}
+        size={13}
+      />
+      {creative.clientApproved
+        ? t('approved_by_client', 'Approved by the client')
+        : t('step_waiting_client', 'Waiting for the client')}
+    </span>
+  );
+};
+
 export const shortDate = (date: string) =>
   fromUtc(date).format(isUSCitizen() ? 'MMM D' : 'D MMM');
 
@@ -395,6 +421,9 @@ export const CreativeIcon: FC<{
 );
 
 const iconPaths = {
+  sparkle: (
+    <path d="M12 3l1.9 5.6a2.4 2.4 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.4 2.4 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.4 2.4 0 0 0-1.5-1.5L3 12l5.6-1.9a2.4 2.4 0 0 0 1.5-1.5L12 3Z" />
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -447,6 +476,7 @@ const iconPaths = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  expand: <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19 5l-6 6M5 19l6-6" />,
   pencil: (
     <path d="M14.5 5.5 18.5 9.5M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20Z" />
   ),

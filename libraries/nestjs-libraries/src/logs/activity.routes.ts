@@ -234,6 +234,36 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     action: 'Made a test image with the AI service',
     entityType: 'organization',
   },
+  'PUT /canva/settings': {
+    category: 'settings',
+    action: 'Set up Canva',
+    entityType: 'organization',
+  },
+  'DELETE /canva/settings': {
+    category: 'settings',
+    action: 'Removed Canva',
+    entityType: 'organization',
+  },
+  'POST /canva/connect': { skip: never },
+  'POST /canva/callback': {
+    category: 'settings',
+    action: 'Connected their Canva account',
+  },
+  'DELETE /canva/connection': {
+    category: 'settings',
+    action: 'Disconnected their Canva account',
+  },
+  'POST /canva/designs': {
+    category: 'media',
+    action: 'Created a design in Canva',
+  },
+  'POST /canva/exports': { skip: never },
+  'POST /canva/exports/:id/import': {
+    // it is asked again until the files are there
+    skip: (ctx) => ctx.result?.status !== 'success',
+    category: 'media',
+    action: 'Imported a design from Canva',
+  },
   'PUT /creatives/settings': {
     category: 'settings',
     action: 'Updated how long creative files are kept',
@@ -259,6 +289,32 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     entityType: 'customer',
     entityId: paramId,
   },
+  'PUT /creatives/clients/:id/brand': {
+    category: 'settings',
+    action: 'Updated client brand',
+    entityType: 'customer',
+    entityId: paramId,
+  },
+  'POST /creatives/clients/:id/fonts': {
+    category: 'settings',
+    action: 'Added client font',
+    entityType: 'customer',
+    entityId: paramId,
+  },
+  'DELETE /creatives/clients/:id/fonts/:fontId': {
+    category: 'settings',
+    action: 'Removed client font',
+    entityType: 'customer',
+    entityId: paramId,
+  },
+  'POST /creatives/designs': {
+    category: 'media',
+    action: 'Made a design with AI',
+  },
+  'POST /creatives/designs/:id/save': {
+    category: 'media',
+    action: 'Saved an AI design',
+  },
   'POST /creatives/:id/versions': creative('Submitted creative version'),
   'POST /creatives/:id/versions/:number/restore': creative(
     'Restored creative version'
@@ -269,6 +325,7 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   ),
   'POST /creatives/:id/changes': creative('Requested creative changes'),
   'POST /creatives/:id/approve': creative('Approved creative'),
+  'POST /creatives/:id/send': creative('Sent creative to the client'),
   'POST /creatives/:id/scheduled': creative('Scheduled creative'),
   'POST /creatives/:id/reopen': creative('Reopened creative'),
 

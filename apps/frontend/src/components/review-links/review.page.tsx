@@ -153,11 +153,19 @@ export const ChangesIcon: FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
-export const Header: FC<{ children?: ReactNode }> = ({ children }) => {
+export const Header: FC<{ children?: ReactNode; className?: string }> = ({
+  children,
+  className = 'max-w-[880px]',
+}) => {
   const t = useT();
   return (
     <header className="sticky top-0 z-[30] bg-newBgColorInner border-b border-newBorder">
-      <div className="mx-auto w-full max-w-[880px] min-h-[64px] px-[24px] mobile:px-[16px] flex items-center gap-[12px]">
+      <div
+        className={clsx(
+          'mx-auto w-full min-h-[64px] px-[24px] mobile:px-[16px] flex items-center gap-[12px]',
+          className
+        )}
+      >
         <div className="flex items-center gap-[10px] shrink-0">
           <SafeImage src={'/queueup.svg'} width={32} height={32} alt="Logo" />
           <span className="font-heading text-[19px] font-[700] mobile:hidden">

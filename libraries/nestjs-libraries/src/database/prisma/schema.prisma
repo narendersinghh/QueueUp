@@ -61,6 +61,8 @@ model Organization {
   postReviews         PostReview[]
   creatives           Creative[]
   creativeClientLinks CreativeClientLink[]
+  creativeFonts       CreativeFont[]
+  creativeDesigns     CreativeDesign[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -137,6 +139,7 @@ model User {
   activityLogs          ActivityLog[]
   errorLogs             ErrorLog[]           @relation("errorLogUser")
   resolvedErrorLogs     ErrorLog[]           @relation("errorLogResolvedBy")
+  canvaConnection       CanvaConnection?
 
   @@unique([email, providerName])
   @@index([providerId, providerName])
@@ -146,6 +149,19 @@ model User {
   @@index([lastOnline])
   @@index([pictureId])
   @@index([deletedAt])
+}
+
+// The Canva account of a member, the tokens are stored encrypted
+model CanvaConnection {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UsedCodes {
@@ -422,6 +438,12 @@ model Customer {
   website      String?
   about        String?
   brandNotes   String?
+  // what a design made with AI has to use
+  logoId       String?
+  brandColors  String[]      @default([])
+  headingFont  String?
+  textFont     String?
+  fonts        CreativeFont[]
   creatives    Creative[]
   creativeLinks CreativeClientLink[]
   media        Media[]
@@ -1024,6 +1046,9 @@ model Creative {
   assigneeIds    String[]          @default([])
   // the number of the current version, 0 = a brief without a version yet
   version        Int               @default(0)
+  // the version that was sent to the client while it is still in review
+  clientVersion  Int?
+  // null after the client approved it without a manager
   approvedById   String?
   approvedAt     DateTime?
   postGroup      String?
@@ -1095,7 +1120,7 @@ model CreativeEvent {
 }
 
 // The page (/review/creatives/:token) where a client approves the creatives a
-// manager approved before, without an account
+// manager approved or the team sent to them, without an account
 model CreativeClientLink {
   id             String       @id @default(uuid())
   organizationId String
@@ -1108,6 +1133,50 @@ model CreativeClientLink {
   customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, customerId])
+}
+
+// A font of a client, only used to render the designs made for it. Kept here
+// and not with the uploads: those are public, and most font licenses are not
+model CreativeFont {
+  id             String       @id @default(uuid())
+  organizationId String
+  customerId     String
+  family         String
+  // for @font-face: 700, or 100 900 for a variable font
+  weight         String
+  italic         Boolean      @default(false)
+  mime           String
+  data           Bytes
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, customerId])
+}
+
+// A graphic made with AI: a small web page that the server turns into an
+// image, or a picture of the image service. A change makes a new row
+model CreativeDesign {
+  id             String       @id @default(uuid())
+  organizationId String
+  customerId     String?
+  createdById    String?
+  prompt         String
+  method         String
+  width          Int
+  height         Int
+  html           String?
+  // [{ name, path }], the page points at them by name
+  images         Json         @default("[]")
+  // the finished image, null while it is made
+  path           String?
+  mediaId        String?
+  error          String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
 }
 
 enum TeamRole {
@@ -1132,6 +1201,7 @@ enum CreativeEventType {
   SCHEDULED
   REOPENED
   CLIENT_APPROVED
+  SENT_TO_CLIENT
 }
 
 enum PostReviewStatus {

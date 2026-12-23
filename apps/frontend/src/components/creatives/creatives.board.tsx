@@ -11,6 +11,7 @@ import {
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
   ChannelIcons,
+  ClientChip,
   ClientName,
   CreativeIcon,
   DueDate,
@@ -79,12 +80,7 @@ const CreativeCard: FC<{
               })}
             </span>
           )}
-          {creative.clientApproved && (
-            <span className="flex items-center gap-[4px] font-[600] text-emerald-700 dark:text-emerald-400">
-              <CreativeIcon name="check" size={13} />
-              {t('approved_by_client', 'Approved by the client')}
-            </span>
-          )}
+          <ClientChip creative={creative} />
           {!!creative.openNotes && (
             <span className="flex items-center gap-[4px] font-[600] text-amber-800 dark:text-amber-400">
               <CreativeIcon name="note" size={13} />

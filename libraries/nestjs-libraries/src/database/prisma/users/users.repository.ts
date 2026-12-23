@@ -15,7 +15,8 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 export class UsersRepository {
   constructor(
     private _user: PrismaRepository<'user'>,
-    private _transaction: PrismaTransaction
+    private _transaction: PrismaTransaction,
+    private _canvaConnection: PrismaRepository<'canvaConnection'>
   ) {}
 
   async switchUserCredentials(currentUserId: string, targetUserId: string) {
@@ -183,6 +184,11 @@ export class UsersRepository {
     if (!user || user.deletedAt) {
       return;
     }
+
+    // the row of the user stays, so nothing cascades
+    await this._canvaConnection.model.canvaConnection.deleteMany({
+      where: { userId },
+    });
 
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');

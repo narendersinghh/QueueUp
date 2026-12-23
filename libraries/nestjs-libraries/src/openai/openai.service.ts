@@ -41,6 +41,22 @@ const ClipsPrompt = z.object({
   ),
 });
 
+const designInstructions = `You are a senior graphic designer. You make one finished social media graphic as a single HTML page, which is turned into an image of exactly the size you are given.
+
+How to answer:
+- Answer with the HTML only, starting with <!doctype html>. No explanation, no markdown.
+- All CSS is in one <style>. No scripts, no links, no imports and no addresses of other sites: nothing outside of the page loads. Icons and shapes are inline SVG that you draw yourself.
+- The images you are given are used by name, like <img src="asset:logo"> or background-image: url(asset:photo1).
+- When the brief allows a photo and the graphic is better with one, write one line before the HTML: "PHOTO: " and a precise description of a photo or illustration, without any text in it. It is then made for you and used as asset:ai. Don't ask for one when flat shapes, type or the given images do the job.
+
+How to design:
+- body has the exact size, margin 0 and overflow hidden. Lay out with grid or flex so that nothing overlaps or runs out by accident. Keep text at least 6% away from every edge. On a story (9:16) also keep the top 13% and the bottom 17% free of text and logos, the app covers them.
+- One clear idea, one focal point, a strong hierarchy and generous space. Make it look like the work of an agency for this brand and this subject, not like a template: avoid the usual purple gradients, glowing blobs, rows of rounded cards and emoji.
+- It is read on a phone at a third of its size: the headline is very large, no text is smaller than 2.4% of the width, few words. Text has strong contrast to what is behind it, over a photo add a shade.
+- Letter spacing of headings is normal or slightly wide, never negative. Break headlines at sensible places. Leave room for long words.
+- Use the colours, the fonts and the logo of the brand when they are given. Show the logo as it is, undistorted, where it can be read, only once. Without one, don't invent a logo.
+- Use exactly the facts, prices, dates, names and phone numbers of the brief, in its language. Never invent any, also no placeholders. When something is missing, leave it out.`;
+
 @Injectable()
 export class OpenaiService {
   // An answer that fits the schema
@@ -340,6 +356,101 @@ Clips must not overlap. Write the title and the post in this language, whatever 
         : err?.status < 500
         ? `${name} could not make this image. Try other words, or ask the admin to try a test image in Settings → AI assistant`
         : `${name} could not be reached, try again in a minute`,
+      400
+    );
+  }
+
+  // A graphic as a web page, that the server turns into an image. Images are
+  // sent small, only so the model sees what it works with
+  async writeDesign(
+    brief: string,
+    images: string[]
+  ): Promise<{ html: string; photo?: string }> {
+    const connection = getAiConnection();
+    if (!connection) {
+      throw new HttpException(
+        'AI is not set up yet. The admin can do that in Settings → AI assistant',
+        400
+      );
+    }
+    const limit = isNativeOpenAi()
+      ? { max_completion_tokens: 32000 }
+      : { max_tokens: 32000 };
+    const seen = images.map((url) => ({
+      type: 'image_url' as const,
+      image_url: { url },
+    }));
+    // not every model sees images or writes this much, and only the answer
+    // tells
+    const attempts: { images: typeof seen; limit: object }[] = [
+      { images: seen, limit },
+      ...(seen.length ? [{ images: [], limit }] : []),
+      { images: [], limit: {} },
+    ];
+    for (const attempt of attempts) {
+      try {
+        const { choices } = await aiClient(
+          connection
+        ).chat.completions.create(
+          {
+            model: connection.model,
+            messages: [
+              { role: 'system', content: designInstructions },
+              {
+                role: 'user',
+                content: attempt.images.length
+                  ? [{ type: 'text', text: brief }, ...attempt.images]
+                  : brief,
+              },
+            ],
+            ...attempt.limit,
+          },
+          { timeout: 4 * 60 * 1000, maxRetries: 1 }
+        );
+        const answer = choices?.[0]?.message?.content || '';
+        const start = answer.search(/<(!doctype|html|head|style|body|div|svg)/i);
+        const end = answer.lastIndexOf('>') + 1;
+        if (start === -1 || choices[0].finish_reason === 'length') {
+          throw new HttpException(
+            'The AI did not finish the design. Try again, or describe it with fewer elements',
+            400
+          );
+        }
+        return {
+          html: answer.slice(start, end),
+          photo: /^\s*PHOTO:\s*(.+)$/im.exec(answer.slice(0, start))?.[1],
+        };
+      } catch (err: any) {
+        if (
+          [400, 404, 413, 422].includes(err?.status) &&
+          !(err instanceof HttpException) &&
+          attempt !== attempts[attempts.length - 1]
+        ) {
+          continue;
+        }
+        throw this.designError(connection, err);
+      }
+    }
+    throw new Error('The design has no answer');
+  }
+
+  private designError(connection: AiConnection, err: any) {
+    if (err instanceof HttpException) {
+      return err;
+    }
+    const { label } = getAiProvider(connection.provider)!;
+    const said = String(err?.error?.message || err?.message || '');
+    console.error('AI design failed:', said);
+    return new HttpException(
+      err?.status === 402 || /credit|billing|\bbalance\b/i.test(said)
+        ? `The ${label} account has no credit left. The admin can add some there`
+        : err?.status === 429
+        ? `${label} is busy. Wait a minute and try again`
+        : err?.status === 401 || err?.status === 403
+        ? `${label} refused the key. The admin can enter it again in Settings → AI assistant`
+        : err?.status < 500
+        ? `${label} could not make this design. Try other words, or another model in Settings → AI assistant`
+        : `${label} could not be reached, try again in a minute`,
       400
     );
   }

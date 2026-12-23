@@ -39,6 +39,7 @@ import {
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
   ChannelAvatar,
+  ClientChip,
   ClientName,
   CreativeEmpty,
   CreativeIcon,
@@ -69,7 +70,7 @@ import {
 } from '@gitroom/frontend/components/creatives/creative.timeline';
 import { Caption } from '@gitroom/frontend/components/creatives/creative.caption';
 import { ScheduleCreative } from '@gitroom/frontend/components/creatives/creative.schedule';
-import { useClientLink } from '@gitroom/frontend/components/creatives/client.link';
+import { useSendToClient } from '@gitroom/frontend/components/creatives/client.link';
 import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
 
 // The rarely used actions of a creative
@@ -263,8 +264,9 @@ const NextStep: FC<{
   const save = useCreativeAction();
   const toaster = useToaster();
   const forms = useCreativeForms();
-  const openLink = useClientLink();
+  const sendToClient = useSendToClient();
   const [approving, setApproving] = useState(false);
+  const [sending, setSending] = useState(false);
   const manager = !user?.creativeOnly;
   const posts = creative.posts || [];
   const maker = creative.assignees.length
@@ -298,6 +300,38 @@ const NextStep: FC<{
         : t('approve', 'Approve')}
     </Button>
   );
+
+  // shows managers the link again when it was sent before
+  const clientButton = (secondary = true) =>
+    !!creative.client &&
+    creative.canSendToClient &&
+    (manager || !creative.waitingForClient) && (
+      <Button
+        secondary={secondary || creative.waitingForClient}
+        loading={sending}
+        onClick={async () => {
+          setSending(true);
+          await sendToClient(creative);
+          setSending(false);
+        }}
+      >
+        {creative.waitingForClient
+          ? t('page_of_client', 'Link to the client’s page')
+          : t('send_to_client', 'Send to client')}
+      </Button>
+    );
+  const waitingForClient = {
+    title: t('step_waiting_client', 'Waiting for the client'),
+    hint: manager
+      ? t(
+          'step_waiting_client_review_hint',
+          'You get a notification once they answer. You can also decide for them.'
+        )
+      : t(
+          'step_waiting_client_team_hint',
+          'You get a notification once they answer.'
+        ),
+  };
 
   const steps: Record<
     CreativeDetail['status'],
@@ -345,12 +379,14 @@ const NextStep: FC<{
               ),
           buttons: (
             <>
+              {clientButton()}
               <Button secondary={true} onClick={askForChanges}>
                 {t('ask_for_changes', 'Ask for changes')}
               </Button>
               {approveButton()}
             </>
           ),
+          ...(creative.waitingForClient ? waitingForClient : {}),
         }
       : {
           title: t('step_waiting_review', 'Waiting for review'),
@@ -358,7 +394,13 @@ const NextStep: FC<{
             'step_waiting_review_hint',
             'You get a notification once there is a decision.'
           ),
-          buttons: upload(true),
+          buttons: (
+            <>
+              {upload(true)}
+              {clientButton(false)}
+            </>
+          ),
+          ...(creative.waitingForClient ? waitingForClient : {}),
         },
     CHANGES_REQUESTED: manager
       ? {
@@ -397,24 +439,24 @@ const NextStep: FC<{
               ),
           buttons: (
             <>
-              {!!creative.client && !creative.clientApproved && (
-                <Button
-                  secondary={true}
-                  onClick={() => openLink(creative.client!)}
-                >
-                  {t('send_to_client', 'Send to client')}
-                </Button>
-              )}
+              {clientButton()}
               <ScheduleCreative creative={creative} />
             </>
           ),
         }
       : {
-          title: t('step_approved_creative', 'Approved. Well done!'),
+          title: creative.clientApproved
+            ? t(
+                'step_client_approved_creative',
+                'The client approved it. Well done!'
+              )
+            : t('step_approved_creative', 'Approved. Well done!'),
           hint: t(
             'step_approved_creative_hint',
             'It is scheduled next, there is nothing left to do.'
           ),
+          ...(creative.waitingForClient ? waitingForClient : {}),
+          buttons: clientButton(),
         },
     SCHEDULED: {
       title: creative.postDeleted
@@ -470,7 +512,7 @@ const NextStep: FC<{
         {!!posts.length && <PostResults posts={posts} />}
       </div>
       {!!step.buttons && (
-        <div className="flex shrink-0 gap-[8px] mobile:[&>*]:flex-1 mobile:[&>*]:px-[8px]">
+        <div className="flex shrink-0 gap-[8px] mobile:flex-wrap mobile:[&>*]:flex-1 mobile:[&>*]:px-[8px] mobile:[&>*]:whitespace-nowrap">
           {step.buttons}
         </div>
       )}
@@ -899,6 +941,7 @@ export const CreativePage: FC<{
             </h2>
             <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[8px] text-[13px] text-textItemBlur">
               <StageBadge status={creative.status} />
+              <ClientChip creative={creative} />
               <ClientName client={creative.client} />
               {creative.assignees.map((person) => (
                 <span key={person.id} className="flex items-center gap-[6px]">

@@ -8,7 +8,6 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { Button } from '@gitroom/react/form/button';
 import {
   ChangesIcon,
-  ChannelAvatar,
   CheckIcon,
   formatShortDate,
   Header,
@@ -20,6 +19,12 @@ import {
   ClientCreative,
   useClientPage,
 } from '@gitroom/frontend/components/creatives/use.creatives';
+import { ShowCreativePreview } from '@gitroom/frontend/components/creatives/previews/show.all.previews';
+import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
+import {
+  ModalManager,
+  useModals,
+} from '@gitroom/frontend/components/layout/new-modal';
 import {
   CreativeEmpty,
   CreativeIcon,
@@ -34,32 +39,144 @@ import {
 } from '@gitroom/frontend/components/creatives/creative.viewer';
 import { NoteBox } from '@gitroom/frontend/components/creatives/creative.timeline';
 
+// how it was answered, the ones that wait are under their own heading
 const StatusChip: FC<{ creative: ClientCreative }> = ({ creative }) => {
   const t = useT();
-  const waiting = creative.status === 'waiting';
   const approved = creative.status === 'approved';
-  if (creative.status === 'scheduled') {
+  if (!approved && creative.status !== 'changes') {
     return null;
   }
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full text-[12px] font-[600] whitespace-nowrap shrink-0',
-        waiting
-          ? 'bg-boxFocused text-textItemFocused'
-          : approved
+        'inline-flex items-center gap-[5px] h-[24px] px-[8px] rounded-full text-[12px] font-[600] whitespace-nowrap shrink-0',
+        approved
           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
           : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
       )}
     >
-      {!waiting &&
-        (approved ? <CheckIcon size={14} /> : <ChangesIcon size={14} />)}
-      {waiting
-        ? t('client_waiting_for_you', 'Waiting for you')
-        : approved
+      {approved ? <CheckIcon size={14} /> : <ChangesIcon size={14} />}
+      {approved
         ? t('review_approved', 'Approved')
         : t('review_changes_requested', 'Changes requested')}
     </span>
+  );
+};
+
+type SendAnswer = (
+  answer: 'approve' | 'changes',
+  version: number,
+  body?: Partial<PinPosition> & { message?: string }
+) => Promise<boolean>;
+
+// The files in large, where a spot can be marked. It reads the page itself, so
+// a note that was just sent shows up on the image
+const LargeView: FC<{
+  token: string;
+  id: string;
+  start: number;
+  send: SendAnswer;
+}> = ({ token, id, start, send }) => {
+  const t = useT();
+  const { data } = useClientPage(token);
+  const creative = data?.creatives.find((p) => p.id === id);
+  const [index, setIndex] = useState(start);
+  const [draft, setDraft] = useState<PinPosition>();
+  const [selected, setSelected] = useState('');
+
+  const pinned = useMemo(
+    () =>
+      (creative?.notes || [])
+        .filter((p) => typeof p.x === 'number' && typeof p.y === 'number')
+        .map((p, i) => ({ ...p, pin: i + 1 })) as unknown as PinnedNote[],
+    [creative?.notes]
+  );
+  if (!creative) {
+    return null;
+  }
+
+  const selectedNote = pinned.find((p) => p.id === selected);
+  const file = creative.media[index];
+  const image = !!file && !isVideo(file) && !isPdf(file);
+  return (
+    <div className="flex flex-col gap-[10px]">
+      {creative.canAsk && image && (
+        <p className="text-[13px] leading-[19px] text-textItemBlur">
+          {t(
+            'client_click_spot',
+            'Click a spot on the image to say what should change there.'
+          )}
+        </p>
+      )}
+      <CreativeViewer
+        media={creative.media}
+        index={Math.min(index, Math.max(creative.media.length - 1, 0))}
+        onIndex={(next) => {
+          setIndex(next);
+          setDraft(undefined);
+          setSelected('');
+        }}
+        notes={pinned}
+        selected={selectedNote}
+        onSelect={(note) => {
+          setDraft(undefined);
+          setSelected(note?.id || '');
+        }}
+        draft={draft}
+        onDraft={
+          creative.canAsk
+            ? (pin) => {
+                setSelected('');
+                setDraft(pin);
+              }
+            : undefined
+        }
+        arrowKeys={false}
+        panel={
+          draft ? (
+            <NoteBox
+              key={`${draft.mediaIndex}-${draft.x}-${draft.y}`}
+              autoFocus={true}
+              placeholder={t(
+                'what_should_change_here',
+                'What should change here?'
+              )}
+              onCancel={() => setDraft(undefined)}
+              actions={[
+                {
+                  label: t('review_send_changes', 'Send request'),
+                  onSend: async (message) => {
+                    const sent = await send('changes', creative.version, {
+                      message,
+                      ...draft,
+                    });
+                    if (sent) {
+                      setDraft(undefined);
+                    }
+                    return sent;
+                  },
+                },
+              ]}
+            />
+          ) : selectedNote ? (
+            <div className="p-[12px] flex items-start gap-[10px] text-[14px] leading-[20px]">
+              <div className="flex-1 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[120px] overflow-y-auto">
+                {selectedNote.message}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected('')}
+                aria-label={t('close', 'Close')}
+                className="w-[26px] h-[26px] shrink-0 rounded-[8px] flex items-center justify-center text-textItemBlur hover:bg-boxHover"
+              >
+                <CreativeIcon name="close" size={15} />
+              </button>
+            </div>
+          ) : undefined
+        }
+        empty={null}
+      />
+    </div>
   );
 };
 
@@ -72,44 +189,29 @@ const CreativeCard: FC<{
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
+  const modals = useModals();
   const waiting = creative.status === 'waiting';
   // the answered ones only show their title, until someone looks at them
   const [open, setOpen] = useState(waiting);
-  const [index, setIndex] = useState(0);
-  const [draft, setDraft] = useState<PinPosition>();
-  const [selected, setSelected] = useState('');
+  const [tab, setTab] = useState(0);
   const [asking, setAsking] = useState(false);
   const [approving, setApproving] = useState(false);
+  const channel = creative.channels[tab] || creative.channels[0];
 
   useEffect(() => {
-    setIndex(0);
-    setDraft(undefined);
-    setSelected('');
     setAsking(false);
     if (waiting) {
       setOpen(true);
     }
   }, [creative.version, waiting]);
 
-  const pinned = useMemo(
-    () =>
-      creative.notes
-        .filter((p) => typeof p.x === 'number' && typeof p.y === 'number')
-        .map((p, i) => ({ ...p, pin: i + 1 })) as unknown as PinnedNote[],
-    [creative.notes]
-  );
-  const selectedNote = pinned.find((p) => p.id === selected);
-
-  const send = async (
-    answer: 'approve' | 'changes',
-    body: Partial<PinPosition> & { message?: string } = {}
-  ) => {
+  const send: SendAnswer = async (answer, version, body = {}) => {
     const response = await fetch(
       `/public/creatives-review/${token}/${creative.id}/${answer}`,
       {
         method: 'POST',
         body: JSON.stringify({
-          version: creative.version,
+          version,
           ...(name.trim() ? { name: name.trim() } : {}),
           ...body,
         }),
@@ -129,7 +231,6 @@ const CreativeCard: FC<{
       return false;
     }
     onAnswer(result);
-    setDraft(undefined);
     setAsking(false);
     // more changes can follow, an approved one makes room for the next
     setOpen(answer === 'changes');
@@ -144,102 +245,43 @@ const CreativeCard: FC<{
 
   const approve = async () => {
     setApproving(true);
-    await send('approve');
+    await send('approve', creative.version);
     setApproving(false);
   };
 
-  const sendLabel = t('review_send_changes', 'Send request');
-  const file = creative.media[index];
-  const image = !!file && !isVideo(file) && !isPdf(file);
-  const viewer = open && (
-    <CreativeViewer
-      media={creative.media}
-      index={Math.min(index, Math.max(creative.media.length - 1, 0))}
-      onIndex={(next) => {
-        setIndex(next);
-        setDraft(undefined);
-        setSelected('');
-      }}
-      notes={pinned}
-      selected={selectedNote}
-      onSelect={(note) => {
-        setDraft(undefined);
-        setSelected(note?.id || '');
-      }}
-      draft={draft}
-      onDraft={
-        creative.canAsk
-          ? (pin) => {
-              setSelected('');
-              setDraft(pin);
-            }
-          : undefined
-      }
-      arrowKeys={false}
-      panel={
-        draft ? (
-          <NoteBox
-            key={`${draft.mediaIndex}-${draft.x}-${draft.y}`}
-            autoFocus={true}
-            placeholder={t(
-              'what_should_change_here',
-              'What should change here?'
-            )}
-            onCancel={() => setDraft(undefined)}
-            actions={[
-              {
-                label: sendLabel,
-                onSend: (message) => send('changes', { message, ...draft }),
-              },
-            ]}
-          />
-        ) : selectedNote ? (
-          <div className="p-[12px] flex items-start gap-[10px] text-[14px] leading-[20px]">
-            <div className="flex-1 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[120px] overflow-y-auto">
-              {selectedNote.message}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelected('')}
-              aria-label={t('close', 'Close')}
-              className="w-[26px] h-[26px] shrink-0 rounded-[8px] flex items-center justify-center text-textItemBlur hover:bg-boxHover"
-            >
-              <CreativeIcon name="close" size={15} />
-            </button>
-          </div>
-        ) : undefined
-      }
-      empty={
-        <CreativeEmpty
-          icon="text"
-          title={t('caption_only', 'Text only')}
-          description={t(
-            'caption_only_hint',
-            'This version has a caption and no image or video.'
-          )}
-        />
-      }
-    />
-  );
+  const openLarge = (index: number) =>
+    modals.openModal({
+      title: creative.title,
+      size: 'min(960px, calc(100vw - 32px))',
+      top: 24,
+      children: (
+        <LargeView token={token} id={creative.id} start={index} send={send} />
+      ),
+    });
 
   return (
-    <article className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <article className="w-full max-w-[400px] bg-newBgColorInner border border-newBorder rounded-[14px] overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="w-full p-[20px] mobile:p-[16px] flex items-center gap-[12px] text-start"
+        className="w-full px-[12px] py-[10px] flex items-center gap-[10px] text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-btnPrimary"
       >
         {!open && !!creative.media[0] && (
-          <span className="relative w-[48px] h-[48px] shrink-0 rounded-[8px] overflow-hidden bg-newBgLineColor">
+          <span className="relative w-[40px] h-[40px] shrink-0 rounded-[8px] overflow-hidden bg-newBgLineColor">
             <MediaThumb media={creative.media[0]} />
           </span>
         )}
-        <span className="flex-1 min-w-0 flex flex-col gap-[2px]">
-          <span className="font-heading text-[16px] leading-[22px] font-[600] [overflow-wrap:anywhere]">
+        <span className="flex-1 min-w-0">
+          <span
+            className={clsx(
+              'block font-heading text-[14px] leading-[19px] font-[600] [overflow-wrap:anywhere]',
+              open ? 'line-clamp-2' : 'line-clamp-1'
+            )}
+          >
             {creative.title}
           </span>
-          <span className="text-[13px] leading-[19px] text-textItemBlur">
+          <span className="block text-[12px] leading-[17px] text-textItemBlur empty:hidden">
             {creative.scheduled
               ? t('step_scheduled', 'On the calendar')
               : creative.publishDate
@@ -256,86 +298,95 @@ const CreativeCard: FC<{
       </button>
 
       {open && (
-        <div className="px-[20px] pb-[20px] mobile:px-[16px] mobile:pb-[16px] flex flex-col gap-[16px]">
-          {viewer}
-          {creative.canAsk && image && !draft && (
-            <p className="text-[13px] text-textItemBlur -mt-[6px]">
-              {t(
-                'client_click_spot',
-                'Click a spot on the image to say what should change there.'
-              )}
-            </p>
-          )}
-          {!!creative.content && (
-            <div className="flex flex-col gap-[6px]">
-              <h3 className="text-[13px] font-[600] text-textItemBlur">
-                {t('caption', 'Caption')}
-              </h3>
-              <div className="text-[15px] leading-[1.6] whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {creative.content}
-              </div>
-            </div>
-          )}
-          {!!creative.channels.length && (
-            <div className="flex flex-wrap gap-x-[18px] gap-y-[10px]">
-              {creative.channels.map((channel, i) => (
-                <span
+        <>
+          {creative.channels.length > 1 && (
+            <div
+              role="group"
+              aria-label={t('client_show_post_on', 'Show the post on')}
+              className="px-[12px] pb-[10px] flex flex-wrap gap-[6px]"
+            >
+              {creative.channels.map((item, i) => (
+                <button
                   key={i}
-                  className="flex items-center gap-[10px] text-[13px] min-w-0"
+                  type="button"
+                  onClick={() => setTab(i)}
+                  aria-pressed={item === channel}
+                  aria-label={`${item.name} (${item.identifier})`}
+                  title={item.name}
+                  className={clsx(
+                    'w-[38px] h-[32px] rounded-[9px] border flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+                    item === channel
+                      ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused'
+                      : 'border-newBorder hover:bg-boxHover'
+                  )}
                 >
-                  <ChannelAvatar
-                    channel={{ ...channel, profile: null }}
-                    size={26}
+                  <PlatformIcon
+                    identifier={item.identifier}
+                    size={18}
+                    iconClassName="w-[18px] h-[18px] rounded-[5px]"
                   />
-                  <span className="truncate">{channel.name}</span>
-                </span>
+                </button>
               ))}
             </div>
           )}
+          <div className="border-t border-newBorder">
+            <ShowCreativePreview
+              key={channel?.identifier}
+              creative={creative}
+              channel={channel}
+              onOpen={openLarge}
+            />
+          </div>
           {!!creative.notes.length && (
-            <div className="flex flex-col gap-[8px] rounded-[10px] bg-amber-500/10 px-[14px] py-[12px]">
+            <div className="flex flex-col gap-[6px] bg-amber-500/10 px-[12px] py-[10px]">
               <h3 className="text-[13px] font-[600]">
                 {t('client_you_asked', 'What you asked to change')}
               </h3>
               {creative.notes.map((note) => (
                 <p
                   key={note.id}
-                  className="text-[14px] leading-[20px] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  className="text-[13px] leading-[19px] whitespace-pre-wrap [overflow-wrap:anywhere]"
                 >
                   {note.message}
                 </p>
               ))}
             </div>
           )}
-          {asking ? (
-            <NoteBox
-              autoFocus={true}
-              placeholder={t('review_what_to_change', 'What should we change?')}
-              onCancel={() => setAsking(false)}
-              actions={[
-                {
-                  label: sendLabel,
-                  onSend: (message) => send('changes', { message }),
-                },
-              ]}
-            />
-          ) : (
-            creative.canAsk && (
-              <div className="flex gap-[8px] justify-end mobile:[&>*]:flex-1">
-                <Button secondary={true} onClick={() => setAsking(true)}>
-                  {creative.notes.length
-                    ? t('client_add_change', 'Add another change')
-                    : t('review_request_changes', 'Request changes')}
-                </Button>
-                {waiting && (
-                  <Button loading={approving} onClick={approve}>
-                    {t('approve', 'Approve')}
+          {creative.canAsk && (
+            <div className="border-t border-newBorder p-[12px]">
+              {asking ? (
+                <NoteBox
+                  autoFocus={true}
+                  placeholder={t(
+                    'review_what_to_change',
+                    'What should we change?'
+                  )}
+                  onCancel={() => setAsking(false)}
+                  actions={[
+                    {
+                      label: t('review_send_changes', 'Send request'),
+                      onSend: (message) =>
+                        send('changes', creative.version, { message }),
+                    },
+                  ]}
+                />
+              ) : (
+                <div className="flex gap-[8px] [&>*]:flex-1 [&>*]:!px-[8px]">
+                  <Button secondary={true} onClick={() => setAsking(true)}>
+                    {creative.notes.length
+                      ? t('client_add_change', 'Add another change')
+                      : t('ask_for_changes', 'Ask for changes')}
                   </Button>
-                )}
-              </div>
-            )
+                  {waiting && (
+                    <Button loading={approving} onClick={approve}>
+                      {t('approve', 'Approve')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </article>
   );
@@ -450,99 +501,103 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      <main className="mx-auto w-full max-w-[880px] p-[24px] mobile:p-[16px] flex flex-col gap-[24px] mobile:gap-[16px]">
-        <section className="flex flex-col gap-[16px]">
-          <div className="flex flex-col gap-[4px]">
-            <div className="text-[13px] font-[600] text-textItemBlur">
-              {data.organizationName}
-            </div>
-            <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] leading-[1.25]">
-              {t('client_page_title', 'Creatives for {{client}}', {
-                client: data.clientName,
-                interpolation: { escapeValue: false },
-              })}
-            </h1>
-            <div className="text-[14px] text-textItemBlur">
-              {t(
-                'client_page_hint',
-                'Approve each one, or say what should change.'
-              )}
-            </div>
-          </div>
-          {!!data.creatives.length && (
-            <div className="flex flex-col gap-[6px] bg-newBgColorInner border border-newBorder rounded-[12px] p-[16px]">
-              <label htmlFor="client-name" className="text-[13px] font-[600]">
-                {t('review_your_name', 'Your name')}{' '}
-                <span className="font-[400] text-textItemBlur">
-                  ({t('optional', 'optional')})
-                </span>
-              </label>
-              <input
-                id="client-name"
-                value={name}
-                maxLength={100}
-                onChange={(e) => changeName(e.target.value)}
-                placeholder={t(
-                  'review_name_placeholder',
-                  'So the team knows who reviewed'
+    <ModalManager>
+      <div className="min-h-screen flex flex-col">
+        <Header className="max-w-[1120px] mobile:min-h-[52px]" />
+        <main className="mx-auto w-full max-w-[1120px] p-[24px] mobile:p-[12px] flex flex-col gap-[20px] mobile:gap-[14px]">
+          <section className="flex items-end gap-[24px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]">
+            <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
+              <div className="text-[13px] font-[600] text-textItemBlur">
+                {data.organizationName}
+              </div>
+              <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] leading-[1.25] [overflow-wrap:anywhere]">
+                {t('client_page_title', 'Creatives for {{client}}', {
+                  client: data.clientName,
+                  interpolation: { escapeValue: false },
+                })}
+              </h1>
+              <div className="text-[14px] leading-[20px] text-textItemBlur">
+                {t(
+                  'client_page_how',
+                  'This is how your posts will look. Approve each one or ask for changes. New ones show up on this same page, so keep the link.'
                 )}
-                className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+              </div>
+            </div>
+            {!!data.creatives.length && (
+              <div className="w-[300px] mobile:w-full shrink-0 flex flex-col gap-[4px]">
+                <label htmlFor="client-name" className="text-[13px] font-[600]">
+                  {t('review_your_name', 'Your name')}{' '}
+                  <span className="font-[400] text-textItemBlur">
+                    ({t('optional', 'optional')})
+                  </span>
+                </label>
+                <input
+                  id="client-name"
+                  value={name}
+                  maxLength={100}
+                  onChange={(e) => changeName(e.target.value)}
+                  placeholder={t(
+                    'review_name_placeholder',
+                    'So the team knows who reviewed'
+                  )}
+                  className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+                />
+              </div>
+            )}
+          </section>
+
+          {!waiting.length && (
+            <div className="bg-newBgColorInner border border-newBorder rounded-[12px]">
+              <CreativeEmpty
+                icon="check"
+                title={
+                  answeredNow.length
+                    ? t('client_all_done', 'All done, thank you')
+                    : t('review_nothing', 'Nothing to review')
+                }
+                description={t(
+                  'client_nothing_hint',
+                  'New creatives show up here once they are ready for you.'
+                )}
               />
             </div>
           )}
-        </section>
 
-        {!waiting.length && (
-          <div className="bg-newBgColorInner border border-newBorder rounded-[12px]">
-            <CreativeEmpty
-              icon="check"
-              title={
-                answeredNow.length
-                  ? t('client_all_done', 'All done, thank you')
-                  : t('review_nothing', 'Nothing to review')
-              }
-              description={t(
-                'client_nothing_hint',
-                'New creatives show up here once they are ready for you.'
-              )}
-            />
-          </div>
-        )}
+          {sections
+            .filter((p) => p.list.length)
+            .map((section) => (
+              <section key={section.key} className="flex flex-col gap-[12px]">
+                {!!section.count && (
+                  <h2 className="font-heading text-[16px] font-[600] flex items-center gap-[10px]">
+                    {section.title}
+                    <span className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-newBgLineColor text-[11px] font-[600] tabular-nums text-textItemBlur flex items-center justify-center">
+                      {section.count}
+                    </span>
+                  </h2>
+                )}
+                <div className="columns-[320px] gap-[16px] [&>*]:break-inside-avoid [&>*]:mb-[16px] mobile:[&>*]:mb-[12px]">
+                  {section.list.map((creative) => (
+                    <CreativeCard
+                      key={creative.id}
+                      token={token}
+                      creative={creative}
+                      name={name}
+                      onAnswer={onAnswer}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
 
-        {sections
-          .filter((p) => p.list.length)
-          .map((section) => (
-            <section key={section.key} className="flex flex-col gap-[12px]">
-              {!!section.count && (
-                <h2 className="font-heading text-[16px] font-[600] flex items-center gap-[10px]">
-                  {section.title}
-                  <span className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-newBgLineColor text-[11px] font-[600] tabular-nums text-textItemBlur flex items-center justify-center">
-                    {section.count}
-                  </span>
-                </h2>
-              )}
-              {section.list.map((creative) => (
-                <CreativeCard
-                  key={creative.id}
-                  token={token}
-                  creative={creative}
-                  name={name}
-                  onAnswer={onAnswer}
-                />
-              ))}
-            </section>
-          ))}
-
-        <p className="text-[12px] text-textItemBlur text-center pb-[8px]">
-          {t(
-            'review_footer',
-            'Your decisions are sent to {{organization}} right away. Nothing is published from this page.',
-            values
-          )}
-        </p>
-      </main>
-    </div>
+          <p className="text-[12px] text-textItemBlur text-center pb-[8px]">
+            {t(
+              'review_footer',
+              'Your decisions are sent to {{organization}} right away. Nothing is published from this page.',
+              values
+            )}
+          </p>
+        </main>
+      </div>
+    </ModalManager>
   );
 };

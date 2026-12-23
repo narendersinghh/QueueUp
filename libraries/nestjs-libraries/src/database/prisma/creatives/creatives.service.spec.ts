@@ -43,7 +43,12 @@ const row = (overrides: Record<string, any> = {}) => ({
   customerId: 'client-a',
   createdById: 'designer',
   assigneeIds: [] as string[],
-  customer: { id: 'client-a', name: 'Client A' },
+  clientVersion: null as number | null,
+  customer: {
+    id: 'client-a',
+    name: 'Client A',
+    _count: { creativeLinks: 1 },
+  },
   channels: [
     { integration: { id: 'channel-a', name: 'A', customerId: 'client-a' } },
     { integration: { id: 'channel-b', name: 'B', customerId: 'client-b' } },
@@ -194,7 +199,14 @@ describe('Creatives service', () => {
       expect(repository.changeStatus).toHaveBeenCalledWith(
         'org',
         'creative',
-        { version: 3, statuses: ['APPROVED', 'CHANGES_REQUESTED'] },
+        {
+          version: 3,
+          statuses: ['APPROVED', 'IN_REVIEW', 'CHANGES_REQUESTED'],
+          where: {
+            customerId: 'client-a',
+            OR: [{ status: { not: 'IN_REVIEW' } }, { clientVersion: 3 }],
+          },
+        },
         expect.objectContaining({ status: 'CHANGES_REQUESTED' }),
         expect.objectContaining({
           clientName: 'Asha',
@@ -230,10 +242,160 @@ describe('Creatives service', () => {
       });
     });
 
-    it('gives the link to managers only', async () => {
+    it('hides a creative in review that nobody sent, the client cannot answer it', async () => {
+      for (const clientVersion of [null, 2]) {
+        expect(
+          await open({ status: 'IN_REVIEW', clientVersion })
+        ).toBeUndefined();
+        await expect(
+          service.clientApprove('token', 'creative', { version: 3 })
+        ).rejects.toMatchObject({ status: 404 });
+        await expect(
+          service.clientRequestChanges('token', 'creative', {
+            version: 3,
+            message: 'x',
+          })
+        ).rejects.toMatchObject({ status: 404 });
+      }
+      expect(repository.changeStatus).not.toHaveBeenCalled();
+    });
+
+    it('approves a version in review once, without a manager', async () => {
+      expect(
+        await open({ status: 'IN_REVIEW', clientVersion: 3 })
+      ).toMatchObject({ status: 'waiting', content: 'Third', canAsk: true });
+      await service.clientApprove('token', 'creative', { version: 3 });
+      expect(repository.changeStatus.mock.calls[0].slice(2)).toEqual([
+        expect.objectContaining({ version: 3 }),
+        { status: 'APPROVED' },
+        expect.objectContaining({
+          type: 'CLIENT_APPROVED',
+          clientId: 'client-a',
+        }),
+      ]);
+
+      // someone else answered, or it moved to another client meanwhile
+      repository.changeStatus.mockResolvedValue(false);
       await expect(
-        service.getClientLink(designer, 'client-a')
-      ).rejects.toThrow('Only a social media manager');
+        service.clientApprove('token', 'creative', { version: 3 })
+      ).rejects.toMatchObject({ status: 409 });
+
+      repository.changeStatus.mockResolvedValue(true);
+      repository.getPost = vi.fn().mockResolvedValue({ group: 'group' });
+      repository.getCreative.mockResolvedValue(
+        row({
+          status: 'APPROVED',
+          clientVersion: 3,
+          approvedById: null,
+          events: [{ ...event('CLIENT_APPROVED', 3), clientId: 'client-a' }],
+        })
+      );
+      expect(
+        await service.scheduled(manager, 'creative', 'post')
+      ).toMatchObject({ clientApproved: true, waitingForClient: false });
+    });
+
+    it('gives the link to managers only', async () => {
+      await expect(service.getClientLink(designer, 'client-a')).rejects.toThrow(
+        'Only a social media manager'
+      );
+    });
+  });
+
+  describe('Sending it to the client', () => {
+    const send = (viewer = designer, version = 3) =>
+      service.sendToClient(viewer, 'creative', { version });
+
+    beforeEach(() => {
+      repository.createClientLink = vi.fn().mockResolvedValue({ token: 'new' });
+      repository.hadClientLink = vi.fn().mockResolvedValue(0);
+      repository.updateCreative = vi.fn().mockResolvedValue(true);
+    });
+
+    it('lets a designer send the version, and keeps the link for managers', async () => {
+      expect(await send()).toEqual({ token: null });
+      expect(repository.createClientLink).toHaveBeenCalledTimes(1);
+      expect(repository.changeStatus).toHaveBeenCalledWith(
+        'org',
+        'creative',
+        {
+          version: 3,
+          statuses: ['IN_REVIEW', 'APPROVED'],
+          where: { customerId: 'client-a' },
+        },
+        { clientVersion: 3 },
+        { type: 'SENT_TO_CLIENT', createdById: 'designer' }
+      );
+      await vi.waitFor(() =>
+        expect(
+          notification.notifyUsers.mock.calls[0][1].map((p: any) => p.id)
+        ).toEqual(['manager', 'other-manager'])
+      );
+    });
+
+    it('gives the link again without sending it twice', async () => {
+      repository.getClientLink.mockResolvedValue({ token: 'old' });
+      repository.getCreative.mockResolvedValue(row({ clientVersion: 3 }));
+      expect(await send(manager)).toEqual({ token: 'old' });
+      expect(await send()).toEqual({ token: null });
+      expect(repository.changeStatus).not.toHaveBeenCalled();
+      expect(
+        (await service.getCreative(designer, 'creative')).waitingForClient
+      ).toBe(true);
+    });
+
+    it('only lets a manager open a page again that was turned off', async () => {
+      repository.hadClientLink.mockResolvedValue(1);
+      await expect(send()).rejects.toThrow('turned off');
+      expect(repository.changeStatus).not.toHaveBeenCalled();
+      expect(await send(manager)).toEqual({ token: 'new' });
+    });
+
+    it('refuses other clients, old versions and what is not ready', async () => {
+      await expect(send(designer, 2)).rejects.toMatchObject({ status: 409 });
+      for (const overrides of [
+        { status: 'REQUESTED' },
+        { status: 'CHANGES_REQUESTED' },
+        { customerId: null, customer: null },
+        { customerId: 'client-b' },
+        { versions: [{ content: ' ', media: [] }] },
+        { filesRemovedAt: new Date() },
+        {
+          events: [
+            { type: 'CLIENT_APPROVED', version: 3, clientId: 'client-a' },
+          ],
+        },
+      ]) {
+        repository.getCreative.mockResolvedValue(row(overrides));
+        await expect(send()).rejects.toMatchObject({ status: 400 });
+      }
+      // a creative of another client is not found at all
+      repository.getCreative.mockResolvedValue(null);
+      await expect(send()).rejects.toMatchObject({ status: 404 });
+      expect(repository.changeStatus).not.toHaveBeenCalled();
+      expect(repository.createClientLink).not.toHaveBeenCalled();
+    });
+
+    it('takes it back when the client changes or it is opened again', async () => {
+      repository.getCreative.mockResolvedValue(row({ clientVersion: 3 }));
+      await service.updateCreative(manager, 'creative', { title: 'x' });
+      await service.updateCreative(manager, 'creative', {
+        customerId: 'client-b',
+      });
+      const [same, moved] = repository.updateCreative.mock.calls.map(
+        (p) => p[3]
+      );
+      expect(same).not.toHaveProperty('clientVersion');
+      expect(moved.clientVersion).toBeNull();
+
+      repository.getCreative.mockResolvedValue(
+        row({ status: 'APPROVED', clientVersion: 3 })
+      );
+      await service.reopen(manager, 'creative');
+      expect(repository.changeStatus.mock.calls[0][3]).toMatchObject({
+        status: 'IN_REVIEW',
+        clientVersion: null,
+      });
     });
   });
 
@@ -463,7 +625,11 @@ describe('Creatives service', () => {
 });
 
 describe('Versions of a creative', () => {
-  let creative: { version: number; status: string };
+  let creative: {
+    version: number;
+    status: string;
+    clientVersion?: number | null;
+  };
   let versions: any[];
   let events: any[];
 
@@ -475,6 +641,7 @@ describe('Versions of a creative', () => {
         }
         creative.version += data.version.increment;
         creative.status = data.status;
+        creative.clientVersion = data.clientVersion;
         return { count: 1 };
       },
       findUniqueOrThrow: async () => ({ version: creative.version }),
@@ -531,11 +698,16 @@ describe('Versions of a creative', () => {
 
   it('restores the oldest version as a new one', async () => {
     creative.status = 'APPROVED';
+    creative.clientVersion = 8;
     await add({ restoredFrom: 3 });
     expect(numbers()).toEqual([4, 5, 6, 7, 8, 9]);
     expect(versions.at(-1)).toMatchObject({ content: 'v3', restoredFrom: 3 });
     expect(events.at(-1)).toMatchObject({ type: 'RESTORED', version: 9 });
-    expect(creative.status).toBe('IN_REVIEW');
+    // the client doesn't see it until it is sent again
+    expect(creative).toMatchObject({
+      status: 'IN_REVIEW',
+      clientVersion: null,
+    });
   });
 
   it('refuses a version that was removed, and an empty one', async () => {

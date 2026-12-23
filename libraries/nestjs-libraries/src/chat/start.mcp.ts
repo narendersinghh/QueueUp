@@ -81,6 +81,8 @@ export const startMcp = async (app: INestApplication) => {
   // (/mcp, /mcp/:id, /sse/:id) and the ChatGPT app keep the full toolset.
   const directoryHiddenTools = [
     'generateImageTool',
+    'designImageTool',
+    'designStatusTool',
     'generateVideoTool',
     'videoStatusTool',
     'generateVideoOptions',

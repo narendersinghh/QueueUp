@@ -9,6 +9,11 @@ import { ClippingTool } from '@gitroom/nestjs-libraries/chat/tools/clipping.tool
 import { ClippingStatusTool } from '@gitroom/nestjs-libraries/chat/tools/clipping.status.tool';
 import { ClippingWidgetTicketTool } from '@gitroom/nestjs-libraries/chat/tools/clipping.widget.ticket.tool';
 import { GenerateImageTool } from '@gitroom/nestjs-libraries/chat/tools/generate.image.tool';
+import { DesignImageTool } from '@gitroom/nestjs-libraries/chat/tools/design.image.tool';
+import { DesignStatusTool } from '@gitroom/nestjs-libraries/chat/tools/design.status.tool';
+import { CanvaSearchTool } from '@gitroom/nestjs-libraries/chat/tools/canva.search.tool';
+import { CanvaCreateTool } from '@gitroom/nestjs-libraries/chat/tools/canva.create.tool';
+import { CanvaMediaTool } from '@gitroom/nestjs-libraries/chat/tools/canva.media.tool';
 import { IntegrationListTool } from '@gitroom/nestjs-libraries/chat/tools/integration.list.tool';
 import { GroupListTool } from '@gitroom/nestjs-libraries/chat/tools/group.list.tool';
 import { IntegrationConnectTool } from '@gitroom/nestjs-libraries/chat/tools/integration.connect.tool';
@@ -51,6 +56,11 @@ export const toolList = [
   ClippingStatusTool,
   ClippingWidgetTicketTool,
   GenerateImageTool,
+  DesignImageTool,
+  DesignStatusTool,
+  CanvaSearchTool,
+  CanvaCreateTool,
+  CanvaMediaTool,
   CreativeTeamTool,
   CreativeRequestTool,
   CreativeListTool,

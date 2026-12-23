@@ -4,6 +4,8 @@
 export interface AiProvider {
   id: string;
   label: string;
+  // what people call it, for buttons
+  name?: string;
   // empty: the admin enters it
   baseUrl: string;
   // where a key is made, and where credit is added
@@ -33,6 +35,7 @@ export const AI_PROVIDERS: AiProvider[] = [
   {
     id: 'openai',
     label: 'OpenAI (ChatGPT)',
+    name: 'ChatGPT',
     // a proxy of the server's own
     baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
     keyUrl: 'https://platform.openai.com/api-keys',
@@ -71,6 +74,7 @@ export const AI_PROVIDERS: AiProvider[] = [
   {
     id: 'anthropic',
     label: 'Anthropic (Claude)',
+    name: 'Claude',
     baseUrl: 'https://api.anthropic.com/v1',
     keyUrl: 'https://platform.claude.com/settings/keys',
     billingUrl: 'https://platform.claude.com/settings/billing',
@@ -83,6 +87,7 @@ export const AI_PROVIDERS: AiProvider[] = [
   {
     id: 'google',
     label: 'Google (Gemini)',
+    name: 'Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     keyUrl: 'https://aistudio.google.com/apikey',
     note: 'Texts work with a free key. Images need billing, turn it on for the key in Google AI Studio.',
@@ -99,6 +104,7 @@ export const AI_PROVIDERS: AiProvider[] = [
   {
     id: 'xai',
     label: 'xAI (Grok)',
+    name: 'Grok',
     baseUrl: 'https://api.x.ai/v1',
     keyUrl: 'https://console.x.ai',
     model: 'grok-4.7',

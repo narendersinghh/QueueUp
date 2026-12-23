@@ -64,6 +64,7 @@ import {
   PublicLogsController,
 } from '@gitroom/backend/api/routes/logs.controller';
 import { AiSettingsController } from '@gitroom/backend/api/routes/ai.settings.controller';
+import { CanvaController } from '@gitroom/backend/api/routes/canva.controller';
 import { UpdaterController } from '@gitroom/backend/api/routes/updater.controller';
 import {
   LegalController,
@@ -74,6 +75,7 @@ import {
   PublicReviewLinksController,
   ReviewLinksController,
 } from '@gitroom/backend/api/routes/review.links.controller';
+import { CreativeDesignsController } from '@gitroom/backend/api/routes/creative.designs.controller';
 import {
   CreativesController,
   PublicCreativesController,
@@ -107,10 +109,12 @@ const authenticatedController = [
   LogsController,
   UpdaterController,
   AiSettingsController,
+  CanvaController,
   LegalController,
   SetupCheckController,
   ReviewLinksController,
   ReportsController,
+  CreativeDesignsController,
   CreativesController,
 ];
 @Module({

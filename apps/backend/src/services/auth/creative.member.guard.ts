@@ -33,6 +33,16 @@ export const creativeMemberRoutes = [
   'POST /media/:endpoint',
   'GET /media/:id/status',
   'POST /logs/errors/client',
+  // their own Canva account, setting it up is for the instance admin
+  'GET /canva',
+  'POST /canva/connect',
+  'POST /canva/callback',
+  'DELETE /canva/connection',
+  'GET /canva/designs',
+  'POST /canva/designs',
+  'POST /canva/exports',
+  'GET /canva/exports/:id',
+  'POST /canva/exports/:id/import',
   // the assistant: they get other tools, none of them posts
   'POST /copilot/agent',
   'GET /copilot/list',

@@ -39,6 +39,7 @@ import {
   CreativeClientDto,
   CreativeCommentDto,
   CreativeMediaDto,
+  CreativeSendDto,
   CreativesQueryDto,
   CreativeVersionDto,
   UpdateCreativeDto,
@@ -147,13 +148,42 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private clientApproved(creative: CreativeRow) {
+  // the last answer of the client is a yes to the current version
+  private clientSaidYes(creative: CreativeRow) {
     const [last] = creative.events;
     return (
-      ['APPROVED', 'SCHEDULED'].includes(creative.status) &&
       last?.type === 'CLIENT_APPROVED' &&
       last.clientId === creative.customerId &&
       last.version === creative.version
+    );
+  }
+
+  private clientApproved(creative: CreativeRow) {
+    return (
+      ['APPROVED', 'SCHEDULED'].includes(creative.status) &&
+      this.clientSaidYes(creative)
+    );
+  }
+
+  // in review, and someone of the team sent this version to the client
+  private sentToClient(creative: {
+    status: CreativeStatus;
+    version: number;
+    clientVersion: number | null;
+  }) {
+    return (
+      creative.status === 'IN_REVIEW' &&
+      creative.clientVersion === creative.version
+    );
+  }
+
+  // it is on the page of the client, without an answer
+  private waitingForClient(creative: CreativeRow) {
+    return (
+      (creative.status === 'APPROVED' || this.sentToClient(creative)) &&
+      !creative.filesRemovedAt &&
+      !!creative.customer?._count.creativeLinks &&
+      !this.clientSaidYes(creative)
     );
   }
 
@@ -175,7 +205,10 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       createdAt: creative.createdAt,
       updatedAt: creative.updatedAt,
       postGroup: creative.postGroup,
-      client: creative.customer,
+      client: creative.customer && {
+        id: creative.customer.id,
+        name: creative.customer.name,
+      },
       channels: creative.channels
         .map((p) => p.integration)
         // a channel can move to another client after the creative was made
@@ -187,6 +220,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       media: (current?.media || []) as unknown as CreativeMedia[],
       openNotes: creative._count.events,
       clientApproved: this.clientApproved(creative),
+      canSendToClient: !this.clientSaidYes(creative),
+      waitingForClient: this.waitingForClient(creative),
     };
   }
 
@@ -232,19 +267,11 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
 
   async getCreative(viewer: CreativeViewer, id: string) {
     const creative = await this.load(viewer, id);
-    const [versions, events, posts, clientLink] = await Promise.all([
+    const [versions, events, posts] = await Promise.all([
       this._creativesRepository.getVersions(id),
       this._creativesRepository.getEvents(id),
       creative.status === 'SCHEDULED' && (creative.postId || creative.postGroup)
         ? this._creativesRepository.getPosts(viewer.orgId, creative)
-        : undefined,
-      creative.status === 'APPROVED' &&
-      creative.customerId &&
-      !this.clientApproved(creative)
-        ? this._creativesRepository.getClientLink(
-            viewer.orgId,
-            creative.customerId
-          )
         : undefined,
     ]);
     const person = await this.people(viewer, [
@@ -273,7 +300,6 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
               teamRoles: [],
             },
       })),
-      waitingForClient: !!clientLink,
       ...(posts
         ? {
             // unknown for the ones scheduled before the post was kept
@@ -843,6 +869,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
             ? new Date(body.publishDate)
             : null,
         customerId,
+        // the next client gets it once someone sends it to them
+        ...(newClient ? { clientVersion: null } : {}),
         assigneeIds,
       },
       channelIds
@@ -1008,6 +1036,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
           : status === 'SCHEDULED'
           ? {}
           : { approvedById: null, approvedAt: null }),
+        // back with the team, until someone sends it again
+        ...(status === 'IN_REVIEW' ? { clientVersion: null } : {}),
       },
       { ...event, createdById: viewer.userId }
     );
@@ -1164,6 +1194,89 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  // Puts the current version on the page of the client, everyone who works on
+  // the creative can. Only managers get the link to that page: whoever has it
+  // can answer for the client
+  async sendToClient(
+    viewer: CreativeViewer,
+    id: string,
+    body: CreativeSendDto
+  ) {
+    const statuses: CreativeStatus[] = ['IN_REVIEW', 'APPROVED'];
+    const creative = await this.load(viewer, id);
+    const { customerId, version } = creative;
+    if (version !== body.version) {
+      throw new ConflictException(NEWER_VERSION);
+    }
+    this.checkStatus(creative, statuses);
+    if (!customerId) {
+      throw new BadRequestException('Choose the client of this creative first');
+    }
+    await this.checkClient(viewer, customerId);
+    const [current] = creative.versions;
+    if (
+      creative.filesRemovedAt ||
+      (!current?.content?.trim() &&
+        !((current?.media || []) as unknown[]).length)
+    ) {
+      throw new BadRequestException(
+        'Add a caption, an image, a video or a PDF'
+      );
+    }
+    if (this.clientSaidYes(creative)) {
+      throw new BadRequestException('The client approved this version already');
+    }
+
+    const link = await this._creativesRepository.getClientLink(
+      viewer.orgId,
+      customerId
+    );
+    if (
+      !link &&
+      viewer.creativeOnly &&
+      (await this._creativesRepository.hadClientLink(viewer.orgId, customerId))
+    ) {
+      throw new BadRequestException(
+        'The page of this client is turned off. A social media manager can create a new link'
+      );
+    }
+    const { token } = link || (await this.newClientLink(viewer, customerId));
+    const answer = { token: viewer.creativeOnly ? null : token };
+    // only asks for the link again
+    if (link && creative.clientVersion === version) {
+      return answer;
+    }
+
+    const sent = await this._creativesRepository.changeStatus(
+      viewer.orgId,
+      id,
+      { version, statuses, where: { customerId } },
+      { clientVersion: version },
+      { type: 'SENT_TO_CLIENT', createdById: viewer.userId }
+    );
+    if (!sent) {
+      throw new ConflictException(NEWER_VERSION);
+    }
+
+    this.notify(
+      viewer,
+      await this.getCreative(viewer, id),
+      'managers',
+      'A creative was sent to the client',
+      'asked the client to approve'
+    );
+    return answer;
+  }
+
+  private newClientLink(viewer: CreativeViewer, customerId: string) {
+    return this._creativesRepository.createClientLink(
+      viewer.orgId,
+      customerId,
+      viewer.userId,
+      randomBytes(24).toString('base64url')
+    );
+  }
+
   private async checkClientLink(viewer: CreativeViewer, customerId: string) {
     this.onlyManagers(viewer);
     if (
@@ -1184,14 +1297,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
 
   async createClientLink(viewer: CreativeViewer, customerId: string) {
     const link = await this.getClientLink(viewer, customerId);
-    return link.token
-      ? link
-      : this._creativesRepository.createClientLink(
-          viewer.orgId,
-          customerId,
-          viewer.userId,
-          randomBytes(24).toString('base64url')
-        );
+    return link.token ? link : this.newClientLink(viewer, customerId);
   }
 
   async revokeClientLink(viewer: CreativeViewer, customerId: string) {
@@ -1219,7 +1325,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     const approved =
       last?.type === 'CLIENT_APPROVED' && last.version === creative.version;
     const scheduled = creative.status === 'SCHEDULED';
-    const waiting = creative.status === 'APPROVED' && !approved;
+    const open = creative.status === 'APPROVED' || this.sentToClient(creative);
+    const waiting = open && !approved;
     const number = waiting || scheduled ? creative.version : last?.version;
     const version = creative.versions.find((p) => p.number === number);
     if (!version) {
@@ -1243,8 +1350,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       // more than one note can be left, until the team sends a new version
       canAsk:
         creative.version === version.number &&
-        (creative.status === 'APPROVED' ||
-          (changes && creative.status === 'CHANGES_REQUESTED')),
+        (open || (changes && creative.status === 'CHANGES_REQUESTED')),
       publishDate: creative.publishDate,
       answeredAt: waiting ? null : last.createdAt,
       content: version.content,
@@ -1353,12 +1459,18 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
+    const open: CreativeStatus[] = ['APPROVED', 'IN_REVIEW'];
     const changed = await this._creativesRepository.changeStatus(
       link.organizationId,
       id,
       {
         version,
-        statuses: changes ? ['APPROVED', 'CHANGES_REQUESTED'] : ['APPROVED'],
+        statuses: changes ? [...open, 'CHANGES_REQUESTED'] : open,
+        // it can go to another client, or back to the team, meanwhile
+        where: {
+          customerId: link.customerId,
+          OR: [{ status: { not: 'IN_REVIEW' } }, { clientVersion: version }],
+        },
       },
       changes
         ? {
@@ -1366,7 +1478,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
             approvedById: null,
             approvedAt: null,
           }
-        : { status: 'APPROVED' },
+        : // the word of the client is enough, no manager has to approve it
+          { status: 'APPROVED' },
       {
         type: changes ? 'CHANGES_REQUESTED' : 'CLIENT_APPROVED',
         clientId: link.customerId,

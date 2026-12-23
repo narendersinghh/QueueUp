@@ -22,6 +22,7 @@ import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.reque
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { CanvaService } from '@gitroom/nestjs-libraries/database/prisma/canva/canva.service';
 import { MastraAgent } from '@ag-ui/mastra';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { RenameThreadDto } from '@gitroom/nestjs-libraries/dtos/copilot/rename.thread.dto';
@@ -57,6 +58,8 @@ export type ChannelsContext = {
   organization: string;
   ui: string;
   userId: string;
+  // the accounts of this user that the assistant can work in
+  connections: string[];
   // only set for a graphic designer or content creator
   creativeViewer: CreativeViewer;
 };
@@ -106,7 +109,8 @@ const copilotCors = () => ({
 export class CopilotController {
   constructor(
     private _subscriptionService: SubscriptionService,
-    private _mastraService: MastraService
+    private _mastraService: MastraService,
+    private _canvaService: CanvaService
   ) {}
   @Post('/chat')
   chatAgent(
@@ -169,6 +173,10 @@ export class CopilotController {
     requestContext.set('organization', JSON.stringify(organization));
     requestContext.set('ui', 'true');
     requestContext.set('userId', user.id);
+    requestContext.set(
+      'connections',
+      (await this._canvaService.isConnected(user.id)) ? ['canva'] : []
+    );
 
     const agents = MastraAgent.getLocalAgents({
       resourceId: chatsOf(viewer),

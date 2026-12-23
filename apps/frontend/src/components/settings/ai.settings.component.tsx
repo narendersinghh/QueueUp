@@ -84,7 +84,7 @@ const useAiModels = (
 const link =
   'text-newTableTextFocused underline underline-offset-2 hover:no-underline';
 
-const Step: FC<{ number: number; title: string; children: ReactNode }> = ({
+export const Step: FC<{ number: number; title: string; children: ReactNode }> = ({
   number,
   title,
   children,

@@ -28,6 +28,10 @@ import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { ThirdPartyMedia } from '@gitroom/frontend/components/third-parties/third-party.media';
+import {
+  CanvaButton,
+  CanvaMedia,
+} from '@gitroom/frontend/components/canva/canva.button';
 import { ReactSortable } from 'react-sortablejs';
 import { MediaComponentInner } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
 import { AiVideo } from '@gitroom/frontend/components/launches/ai.video';
@@ -335,6 +339,20 @@ export const MediaBox: FC<{
     onEnd: () => setLoading(false),
   });
 
+  const addFromCanva = async (files: CanvaMedia[]) => {
+    const moved =
+      !!uploadClient &&
+      (await moveMedia(
+        files.map((p) => p.id),
+        uploadClient
+      ));
+    showNewFiles(moved ? uploadClient : undefined);
+    await refresh();
+    if (!standalone) {
+      setSelected((prevSelected) => [...prevSelected, ...files]);
+    }
+  };
+
   // uploader messages (errors, processing warnings) stay after the upload ends
   const [uploadInfo, setUploadInfo] = useState(false);
   useEffect(() => {
@@ -557,12 +575,21 @@ export const MediaBox: FC<{
     !!results.length &&
     results.every((media) => selected.some((p) => p.id === media.id));
   const importButton = (
-    <ThirdPartyMediaLibrary
-      onImported={() => {
-        showNewFiles();
-        refresh();
-      }}
-    />
+    <>
+      <ThirdPartyMediaLibrary
+        onImported={() => {
+          showNewFiles();
+          refresh();
+        }}
+      />
+      <CanvaButton
+        onChange={addFromCanva}
+        formats={
+          type === 'video' ? ['mp4'] : type ? ['png'] : ['png', 'pdf', 'mp4']
+        }
+        className="cursor-pointer flex gap-[8px] h-[40px] px-[14px] justify-center items-center rounded-[10px] border border-newBorder bg-btnSimple text-[14px] font-[500] whitespace-nowrap hover:bg-boxHover transition-colors"
+      />
+    </>
   );
 
   return (
@@ -1219,6 +1246,12 @@ export const MultiMediaComponent: FC<{
                     )}
                   </>
                 )}
+                <CanvaButton
+                  onChange={changeMedia}
+                  formats={insertInContent ? ['png'] : undefined}
+                  iconClassName="w-[16px] h-[16px] mobile:w-[20px] mobile:h-[20px]"
+                  className="cursor-pointer h-[30px] mobile:h-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex gap-[5px] bg-newColColor mobile:bg-newSettings px-[8px] text-[10px] font-[600]"
+                />
               </div>
             )}
             {/* separates the media buttons from the toolbar, nothing to separate without one */}

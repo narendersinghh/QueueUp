@@ -58,6 +58,8 @@ export interface CreativeSummary {
   openNotes: number;
   // the current version, on the page of the client
   clientApproved: boolean;
+  canSendToClient: boolean;
+  waitingForClient: boolean;
 }
 
 export interface CreativeVersion {
@@ -81,7 +83,8 @@ export interface CreativeEvent {
     | 'APPROVED'
     | 'SCHEDULED'
     | 'REOPENED'
-    | 'CLIENT_APPROVED';
+    | 'CLIENT_APPROVED'
+    | 'SENT_TO_CLIENT';
   message?: string | null;
   mediaIndex?: number | null;
   x?: number | null;
@@ -102,7 +105,6 @@ export interface CreativePost {
 
 export interface CreativeDetail extends CreativeSummary {
   postDeleted?: boolean;
-  waitingForClient: boolean;
   posts?: CreativePost[];
   versions: CreativeVersion[];
   events: CreativeEvent[];
@@ -193,6 +195,56 @@ export const useCreativeClientLink = (id: string) => {
     load,
     { revalidateOnFocus: false }
   );
+};
+
+// what designs made with AI follow
+export interface ClientBrand {
+  logo: CreativeMedia | null;
+  colors: string[];
+  headingFont: string | null;
+  textFont: string | null;
+  fonts: { id: string; family: string; weight: string; italic: boolean }[];
+  // the ones every client can use
+  defaultFonts: string[];
+}
+
+export const useClientBrand = (id: string) => {
+  const load = useLoadCreatives();
+  return useSWR<ClientBrand>(`/creatives/clients/${id}/brand`, load, {
+    revalidateOnFocus: false,
+  });
+};
+
+export interface CreativeDesign {
+  id: string;
+  customerId: string | null;
+  prompt: string;
+  width: number;
+  height: number;
+  status: 'working' | 'ready' | 'failed';
+  path: string | null;
+  mediaId: string | null;
+  error: string | null;
+}
+
+export const useCreativeDesign = (id: string) => {
+  const load = useLoadCreatives();
+  return useSWR<CreativeDesign>(id ? `/creatives/designs/${id}` : null, load, {
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+    refreshInterval: (design) => (design?.status === 'working' ? 2000 : 0),
+  });
+};
+
+// what this server can make
+export const useDesignSetup = () => {
+  const load = useLoadCreatives();
+  return useSWR<{
+    configured: boolean;
+    design: boolean;
+    picture: boolean;
+    name: string | null;
+  }>('/creatives/designs/setup', load, { revalidateOnFocus: false });
 };
 
 // what a client sees of a creative, without an account

@@ -313,6 +313,26 @@ const useToolLabels = () => {
         t('agent_making_image', 'Making your image…'),
         t('agent_made_image', 'Made your image'),
       ],
+      designImageTool: [
+        t('agent_designing', 'Designing your graphic…'),
+        t('agent_designed', 'Designed your graphic'),
+      ],
+      designStatusTool: [
+        t('agent_designing_finish', 'Finishing your graphic…'),
+        t('agent_designed', 'Designed your graphic'),
+      ],
+      canvaSearchTool: [
+        t('agent_canva_searching', 'Looking in your Canva…'),
+        t('agent_canva_searched', 'Looked in your Canva'),
+      ],
+      canvaCreateTool: [
+        t('agent_canva_making', 'Making it in Canva…'),
+        t('agent_canva_made', 'Made it in Canva'),
+      ],
+      canvaMediaTool: [
+        t('agent_canva_bringing', 'Getting your design from Canva…'),
+        t('agent_canva_brought', 'Got your design from Canva'),
+      ],
       uploadFromUrlTool: [
         t('agent_uploading_media', 'Saving the file to your media library…'),
         t('agent_uploaded_media', 'Saved to your media library'),
@@ -579,6 +599,16 @@ const MediaCard: FC<ToolProps> = (props) => {
       </div>
     ) : (
       <ToolStatus {...props} />
+    );
+  }
+
+  if (data.pages?.length) {
+    return (
+      <div className="flex flex-wrap gap-[12px]">
+        {data.pages.map((page: any) => (
+          <MadeMedia key={page.id} media={page} title={props.args?.title || ''} />
+        ))}
+      </div>
     );
   }
 
@@ -868,6 +898,10 @@ const CARDS: Record<string, FC<ToolProps>> = {
   integrationAnalyticsTool: AnalyticsCard,
   postAnalyticsTool: AnalyticsCard,
   generateImageTool: MediaCard,
+  designImageTool: MediaCard,
+  designStatusTool: MediaCard,
+  canvaCreateTool: MediaCard,
+  canvaMediaTool: MediaCard,
   uploadFromUrlTool: MediaCard,
   videoStatusTool: MediaCard,
   clippingStatusTool: ClipsCard,

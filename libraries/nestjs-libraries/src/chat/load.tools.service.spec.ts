@@ -32,11 +32,35 @@ describe('the tools of the assistant', () => {
     // a new tool is only theirs when it is added here on purpose
     expect(Object.keys(tools).sort()).toEqual([
       ...creativeTools,
+      'designImageTool',
+      'designStatusTool',
       'generateImageTool',
     ]);
     expect(await agent.getInstructions({ requestContext })).toContain(
       'can not publish'
     );
+  });
+
+  it('has the tools of Canva only for someone who connected it', async () => {
+    const agent = await service.agent();
+    const canva = ['canvaSearchTool', 'canvaCreateTool', 'canvaMediaTool'];
+    for (const viewer of [undefined, { creativeOnly: true }]) {
+      const requestContext = new RequestContext<any>();
+      requestContext.set('creativeViewer', viewer);
+      requestContext.set('connections', ['canva']);
+      expect(Object.keys(await agent.listTools({ requestContext }))).toEqual(
+        expect.arrayContaining(canva)
+      );
+      expect(await agent.getInstructions({ requestContext })).toContain(
+        'connected Canva'
+      );
+    }
+    for (const names of [
+      Object.keys(await agent.listTools()),
+      service.coreToolNames(),
+    ]) {
+      expect(names.filter((p) => canva.includes(p))).toEqual([]);
+    }
   });
 
   it('keeps the tools of everyone else, also over MCP', async () => {

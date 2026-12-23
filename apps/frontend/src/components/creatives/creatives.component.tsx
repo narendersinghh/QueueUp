@@ -14,6 +14,7 @@ import {
   CreativeStatus,
   useCreativeClients,
   useCreatives,
+  useDesignSetup,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
   CreativeIcon,
@@ -30,9 +31,10 @@ import { useCreativeForms } from '@gitroom/frontend/components/creatives/creativ
 // How it works, for a workspace without creatives
 const FirstCreative: FC<{
   submit: () => void;
+  design: () => void;
   request: () => void;
   importCalendar: () => void;
-}> = ({ submit, request, importCalendar }) => {
+}> = ({ submit, design, request, importCalendar }) => {
   const t = useT();
   const manager = !useUser()?.creativeOnly;
   const steps = [
@@ -102,6 +104,9 @@ const FirstCreative: FC<{
             {t('request_creative', 'Request a creative')}
           </Button>
         )}
+        <Button secondary={true} onClick={design}>
+          {t('design_with_ai', 'Design with AI')}
+        </Button>
         <Button onClick={submit}>
           {t('submit_creative', 'Submit creative')}
         </Button>
@@ -126,6 +131,7 @@ export const CreativesComponent: FC = () => {
   const params = useSearchParams();
   const stages = useStages();
   const forms = useCreativeForms();
+  const { data: setup } = useDesignSetup();
   const importRequests = useImportRequests();
   const phone = useMediaQuery('(max-width: 1025px)', undefined, {
     getInitialValueInEffect: false,
@@ -227,6 +233,18 @@ export const CreativesComponent: FC = () => {
                   : t('request_creative', 'Request a creative')}
               </Button>
             )}
+            <Button
+              secondary={true}
+              onClick={() => forms.designCreative(open, customer)}
+            >
+              {phone
+                ? t('design_short', 'Design')
+                : setup?.design && setup.name
+                ? t('design_with_name', 'Design with {{name}}', {
+                    name: setup.name,
+                  })
+                : t('design_with_ai', 'Design with AI')}
+            </Button>
             <Button onClick={() => forms.submitCreative(open, customer)}>
               {phone
                 ? t('submit_short', 'Submit')
@@ -247,6 +265,7 @@ export const CreativesComponent: FC = () => {
       ) : isEmpty ? (
         <FirstCreative
           submit={() => forms.submitCreative(open)}
+          design={() => forms.designCreative(open)}
           request={() => forms.requestCreative(open)}
           importCalendar={() => importRequests()}
         />

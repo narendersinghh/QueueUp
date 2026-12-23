@@ -7,6 +7,10 @@ import { ReactSortable } from 'react-sortablejs';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
+import {
+  CanvaButton,
+  CanvaMedia,
+} from '@gitroom/frontend/components/canva/canva.button';
 import { CreativeMedia } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
   CreativeIcon,
@@ -27,7 +31,8 @@ export const CreativeUploader: FC<{
   value: CreativeMedia[];
   onChange: (media: CreativeMedia[]) => void;
   onUploading: (uploading: boolean) => void;
-}> = ({ value, onChange, onUploading }) => {
+  imagesOnly?: boolean;
+}> = ({ value, onChange, onUploading, imagesOnly }) => {
   const t = useT();
   const [uploading, setUploading] = useState<UploadingFile[]>([]);
   // the uploader keeps its first callbacks
@@ -35,7 +40,9 @@ export const CreativeUploader: FC<{
   latest.current = { value, onChange, onUploading };
 
   const uppy = useUppyUploader({
-    allowedFileTypes: 'image/*,video/mp4,application/pdf',
+    allowedFileTypes: imagesOnly
+      ? 'image/*'
+      : 'image/*,video/mp4,application/pdf',
     onUploadSuccess: (files) => {
       latest.current.onChange([
         ...latest.current.value,
@@ -118,6 +125,20 @@ export const CreativeUploader: FC<{
     [value, onChange]
   );
 
+  const addFromCanva = useCallback(
+    (files: CanvaMedia[]) =>
+      onChange([
+        ...value,
+        ...files.map(({ id, path, thumbnail, alt }) => ({
+          id,
+          path,
+          thumbnail,
+          alt,
+        })),
+      ]),
+    [value, onChange]
+  );
+
   const hasFiles = !!value.length || !!uploading.length;
   const tile =
     'relative w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] overflow-hidden border border-newBorder bg-newBgLineColor';
@@ -133,9 +154,13 @@ export const CreativeUploader: FC<{
     >
       <input
         {...getInputProps()}
-        accept={`image/*,video/mp4,${
-          mediaProcessing ? 'video/quicktime,' : ''
-        }application/pdf`}
+        accept={
+          imagesOnly
+            ? 'image/*'
+            : `image/*,video/mp4,${
+                mediaProcessing ? 'video/quicktime,' : ''
+              }application/pdf`
+        }
       />
       {!hasFiles && (
         <button
@@ -149,6 +174,8 @@ export const CreativeUploader: FC<{
           <span className="text-[14px] font-[600] text-newTextColor">
             {isDragActive
               ? t('drop_to_upload', 'Drop to upload')
+              : imagesOnly
+              ? t('add_images', 'Add images')
               : t('add_images_video_pdf', 'Add images, a video or a PDF')}
           </span>
           <span className="text-[13px] text-textItemBlur mobile:hidden">
@@ -156,9 +183,19 @@ export const CreativeUploader: FC<{
               'add_images_or_video_hint',
               'Click to choose, drop files here, or paste'
             )}{' '}
-            {t('pdf_for_linkedin', 'A PDF can be posted on LinkedIn.')}
+            {!imagesOnly &&
+              t('pdf_for_linkedin', 'A PDF can be posted on LinkedIn.')}
           </span>
         </button>
+      )}
+      {!hasFiles && (
+        <div className="flex justify-center pb-[20px] empty:hidden">
+          <CanvaButton
+            onChange={addFromCanva}
+            formats={imagesOnly ? ['png'] : undefined}
+            className="h-[36px] px-[14px] rounded-[10px] border border-newBorder bg-btnSimple text-newTextColor hover:bg-boxHover flex items-center gap-[8px] text-[13px] font-[600] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+          />
+        </div>
       )}
       {hasFiles && (
         <div className="flex flex-wrap gap-[10px]">
@@ -242,6 +279,12 @@ export const CreativeUploader: FC<{
             <CreativeIcon name="plus" />
             {t('add_more', 'Add more')}
           </button>
+          <CanvaButton
+            onChange={addFromCanva}
+            formats={imagesOnly ? ['png'] : undefined}
+            iconClassName="w-[18px] h-[18px]"
+            className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-newBorder text-textItemBlur hover:text-newTextColor hover:bg-boxHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+          />
         </div>
       )}
       {value.length > 1 && (

@@ -11,6 +11,9 @@ export interface AgentToolInterface {
   creative?: 'also' | 'only';
   // a tool of a feature this install has not configured is left out everywhere
   available?(): boolean;
+  // works in an account that everyone connects themselves (such as canva):
+  // only there for a user who did, so never over MCP
+  connection?: string;
   // a self-hosted instance without it can still connect through the cloud
   // relay, calling it there asks to update the instance
   optionalOnSelfHosted?: boolean;

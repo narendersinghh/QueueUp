@@ -1,144 +1,8 @@
-import { Button } from '@gitroom/react/form/button';
-import { FC, useCallback, useState } from 'react';
+import { FC, useCallback } from 'react';
 import clsx from 'clsx';
-import Loading from '@gitroom/frontend/components/layout/loading';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useDesignStudio } from '@gitroom/frontend/components/creatives/creative.design';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
-import { ImagesSetup } from '@gitroom/frontend/components/settings/ai.settings.component';
-const list = [
-  'Realistic',
-  'Cartoon',
-  'Anime',
-  'Fantasy',
-  'Abstract',
-  'Pixel Art',
-  'Sketch',
-  'Watercolor',
-  'Minimalist',
-  'Cyberpunk',
-  'Monochromatic',
-  'Surreal',
-  'Pop Art',
-  'Fantasy Realism',
-];
-
-const AiImageModal: FC<{
-  close: () => void;
-  setLoading: (loading: boolean) => void;
-  onChange: (params: { id: string; path: string }) => void;
-}> = (props) => {
-  const { close, setLoading, onChange } = props;
-  const t = useT();
-  const fetch = useFetch();
-  const toaster = useToaster();
-  const setLocked = useLaunchStore((p) => p.setLocked);
-  const { data: chats, isLoading } = useThreads();
-  const [prompt, setPrompt] = useState('');
-  const [style, setStyle] = useState(list[0]);
-
-  const generate = useCallback(async () => {
-    if (!prompt.trim()) {
-      toaster.show(
-        t('please_type_your_prompt', 'Please type your prompt'),
-        'warning'
-      );
-      return;
-    }
-
-    const failed = t(
-      'image_not_made',
-      'The image could not be made, try again'
-    );
-    setLoading(true);
-    close();
-    setLocked(true);
-    try {
-      const response = await fetch('/media/generate-image-with-prompt', {
-        method: 'POST',
-        body: JSON.stringify({
-          prompt: `
-<!-- description -->
-${prompt}
-<!-- /description -->
-
-<!-- style -->
-${style}
-<!-- /style -->
-
-`,
-        }),
-      });
-      const image = await response.json();
-      if (!response.ok) {
-        toaster.show(image.message || failed, 'warning');
-      } else if (image) {
-        onChange(image);
-      } else {
-        toaster.show(
-          t('no_image_credits', 'There are no AI image credits left'),
-          'warning'
-        );
-      }
-    } catch (e) {
-      toaster.show(failed, 'warning');
-    }
-    setLocked(false);
-    setLoading(false);
-  }, [prompt, style, onChange]);
-
-  if (isLoading) {
-    return <Loading height={24} width={24} color="var(--new-textItemBlur)" />;
-  }
-
-  if (chats?.images === false) {
-    return <ImagesSetup configured={chats.configured} />;
-  }
-
-  return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="flex flex-col gap-[6px]">
-        <div className="text-[14px]">{t('prompt', 'Prompt')}</div>
-        <textarea
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t(
-            'describe_the_image_you_want_to_generate',
-            'Describe the image you want to generate'
-          )}
-          className="bg-input min-h-[150px] p-[16px] outline-none border-fifth border rounded-[4px] text-inputText placeholder-inputText"
-        />
-      </div>
-      <div className="flex flex-col gap-[6px]">
-        <div className="text-[14px]">{t('style', 'Style')}</div>
-        <div className="flex flex-wrap gap-[8px]">
-          {list.map((p) => (
-            <div
-              key={p}
-              onClick={() => setStyle(p)}
-              className={clsx(
-                'cursor-pointer rounded-[4px] px-[10px] h-[30px] flex items-center text-[12px] border',
-                style === p
-                  ? 'bg-[#101EC5] border-[#101EC5] text-white'
-                  : 'bg-newColColor border-newBgLineColor'
-              )}
-            >
-              {p}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="flex">
-        <Button type="button" onClick={generate} className="flex-1">
-          {t('generate', 'Generate')}
-        </Button>
-      </div>
-    </div>
-  );
-};
 
 export const AiImage: FC<{
   value: string;
@@ -146,24 +10,17 @@ export const AiImage: FC<{
 }> = (props) => {
   const t = useT();
   const { onChange } = props;
-  const [loading, setLoading] = useState(false);
-  const modals = useModals();
+  const openStudio = useDesignStudio();
+  // the brand of the client the post is for
+  const client = useLaunchStore(
+    (p) => p.selectedIntegrations[0]?.integration?.customer?.id
+  );
 
-  const openImageModal = useCallback(() => {
-    if (loading) {
-      return;
-    }
-    modals.openModal({
-      title: t('generate_ai_image', 'Generate AI Image'),
-      children: (close) => (
-        <AiImageModal
-          close={close}
-          setLoading={setLoading}
-          onChange={onChange}
-        />
-      ),
-    });
-  }, [loading, onChange]);
+  const openImageModal = useCallback(
+    () =>
+      openStudio({ client, onUse: ({ id, path }) => onChange({ id, path }) }),
+    [openStudio, client, onChange]
+  );
 
   return (
     <div className="relative">
@@ -173,17 +30,7 @@ export const AiImage: FC<{
           'cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]'
         )}
       >
-        {loading && (
-          <div className="absolute start-[50%] -translate-x-[50%]">
-            <Loading height={15} width={15} type="spin" color="#fff" />
-          </div>
-        )}
-        <div
-          className={clsx(
-            'flex gap-[5px] items-center',
-            loading && 'invisible'
-          )}
-        >
+        <div className="flex gap-[5px] items-center">
           <div>
             <svg
               xmlns="http://www.w3.org/2000/svg"

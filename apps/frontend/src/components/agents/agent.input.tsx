@@ -11,6 +11,11 @@ import {
   ChannelsPopover,
 } from '@gitroom/frontend/components/agents/agent.channels';
 import {
+  graphicsLine,
+  GraphicsPicker,
+  useGraphics,
+} from '@gitroom/frontend/components/agents/agent.graphics';
+import {
   AgentMedia,
   useAgentContext,
 } from '@gitroom/frontend/components/agents/agent';
@@ -47,6 +52,7 @@ export const Input: FC<
   const user = useUser();
   const modals = useModals();
   const { properties, setChannels, composer } = useAgentContext();
+  const graphics = useGraphics();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
@@ -133,11 +139,11 @@ ${
       )}
 `
     : ''
-}The user's timezone is ${getTimezone()}: read and show dates in it, the tools use UTC
+}${graphicsLine(graphics.graphics)}The user's timezone is ${getTimezone()}: read and show dates in it, the tools use UTC
 [--integrations--]`
       );
     },
-    [inProgress, disabled, onSend, properties]
+    [inProgress, disabled, onSend, properties, graphics.graphics]
   );
 
   const sendDraft = useCallback(() => {
@@ -333,6 +339,11 @@ ${
                 {t('channels', 'Channels')}
               </button>
             )}
+            <GraphicsPicker
+              {...graphics}
+              className={toolButton}
+              disabled={disabled}
+            />
             {properties.slice(0, MAX_CHIPS).map((p, index) => (
               <span
                 key={p.id}

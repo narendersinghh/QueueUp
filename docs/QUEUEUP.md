@@ -30,6 +30,7 @@ QueueUp has X OAuth 2.0 and LinkedIn Page support in its source code. If your de
 | `INSTAGRAM_CONFIG_ID` | Optional | Switches Instagram without a Facebook Page to Meta's Unified Login: the ID of its configuration. Then needs `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` instead. See section 4.1 |
 | `LINKEDIN_PERSONAL_ORG_SCOPES` | Optional | `true` brings back the old behaviour (personal app also asks for organization scopes). Leave it unset |
 | `LINKEDIN_PAGE_DAILY_CALLS` | Optional | The daily API call limit of the Page app, for Setup check. Unset: 500 per app and 100 per login (Development tier). Set the app's own limit (LinkedIn Developer portal → Analytics) after the Standard tier is approved |
+| `CHROMIUM_PATH` | Optional | The browser that turns AI designs into images. The Docker image has one (`/usr/bin/chromium-headless-shell`), set it only without Docker |
 
 The single sign-on variables are named `QUEUEUP_GENERIC_OAUTH`, `QUEUEUP_OAUTH_*` and `NEXT_PUBLIC_QUEUEUP_OAUTH_*`, and the API headers `x-queueup-org` and `x-queueup-include-deleted`. The names from before the rename still work.
 
@@ -245,14 +246,14 @@ The templates are a starting point, not legal advice: read them and change what 
 
 ### Approval page for creatives
 
-Creatives have a page of their own for the client, before anything is scheduled. Open **Creatives → Clients → Approval link** (or **Send to client** on an approved creative), create the link once and send it to the client. No account is needed.
+Creatives have a page of their own for the client, before anything is scheduled. Open a creative and click **Send to client**: designers and content creators can do this as soon as it is in review, managers also after they approved it. It is on the client's page right away. Managers also get the link, to copy or to share by WhatsApp or email; designers and content creators don't, because whoever has the link can answer for the client. **Each client has one link for all their creatives and it stays the same:** they can keep it and open it anytime to see what is new. No account is needed.
 
-1. A creative appears on the page once a social media manager approved it. New ones appear by themselves, the link stays the same.
-2. The client clicks **Approve**, or **Request changes** and says what should change. They can also click a spot on an image to leave the note there.
-3. Changes go back to the designer with the note, and the page keeps showing the version the client answered. The next version appears once a manager approved it.
-4. Managers and the people who made it are notified. The creative shows *Approved by the client* and the timeline has the name the client typed.
+1. The page shows each creative as a small preview of the post on its channel (Instagram, Facebook, LinkedIn, X, TikTok and so on). The client can switch between the channels and click an image to see it larger.
+2. The client clicks **Approve**, or **Ask for changes** and says what should change. In the large image they can also click a spot to leave the note there.
+3. When they approve, the creative is approved and a manager can schedule it. Changes go back to the designer with the note. A new version is hidden from the client until someone sends it or a manager approves it.
+4. Managers and the people who made it are notified. The board shows what waits for the client and what the client approved, and the timeline has the name the client typed.
 
-A manager can schedule without waiting for the client. The page shows the title, caption, files, planned date and channel names of that client only, never the brief, the notes of the team or earlier versions. **Turn off** in the same dialog closes the link at once; a new link has another address. Only managers can create or turn off a link.
+A manager can decide without waiting for the client. The page shows the title, caption, files, planned date and channel names of that client only, never the brief, the notes of the team or earlier versions. Managers also find the link in **Creatives → Clients → Approval link**, where **Turn off** closes it at once; a new link has another address. Only managers can turn it off or on again, schedule or post.
 
 ## 11. CSV import and export
 
@@ -383,11 +384,47 @@ An admin invites people in **Settings → Teams → Add another member**: by ema
 - A link opened from the email needs no activation email. A copied link does (when the server sends emails), because it does not prove the address.
 - Someone removed from their only team can't sign in until they are invited again. Their account stays.
 
+### Designs with AI
+
+**Creatives → Design with AI** (it carries the name of your service, like *Design with Claude*), *Design with AI* next to an upload field, and *AI Image* in the post editor open the same window. Choose the client, say what it should show with every text and date, choose a size, and click **Make the design**. It takes a minute or two. Then say what should change, save it to Media or send it for review. The window keeps your last designs.
+
+There are three ways to make a graphic:
+
+- **Design:** the text service (Claude, OpenAI, Gemini and so on) writes the design and QueueUp turns it into an image. Texts, prices and logos are sharp and correct. It needs no image service. A capable model gives much better designs than a small, cheap one.
+- **AI picture:** the image service makes a realistic photo or an illustration. Texts in it can come out wrong.
+- **Automatic:** a design, with an AI photo in it when that looks better and an image service is set up.
+
+The **Agent** chooses between them by what you ask for. *Graphics* in its message box makes it always use one way. MCP clients have the same tools (`designImageTool`, `designStatusTool`, `generateImageTool`).
+
+Each design uses your API key: one or two answers of the text service, and a picture when it has one. At most three are made at the same time per organization. Designs that were not saved are deleted after 30 days.
+
+The AI's page is opened by a browser on the server without scripts, without network access and as a user without rights, and only the image is kept.
+
+### Brand of a client
+
+**Creatives → Clients → Edit** has the logo, up to six colours, the font for headings and the font for other text. Every design for that client follows them, together with the brand notes.
+
+- **Google fonts** that are always there: Inter, Inter Tight, DM Sans, Figtree, Montserrat, Outfit, Poppins, Space Grotesk, Anton, Bebas Neue, Oswald, DM Serif Display, Lora, Playfair Display, Caveat, Baloo 2, Mukta and Tiro Devanagari Marathi. The last three also have Hindi and Marathi letters.
+- **Your own fonts:** upload TTF, OTF, WOFF or WOFF2 files (5 MB each, 12 per client), one for each weight. The name and the weight come from the file name, like `Gilroy-Bold.otf`. Only that client's designs use them. Upload only fonts whose license allows it.
+
+### Canva
+Settings → Canva (instance admins) shows the steps to create an app at Canva, the scopes to tick and the redirect URL to paste there (`FRONTEND_URL` + `/canva/callback`). The client secret and the sign-ins of the members are stored encrypted. Each member, also designers and content creators, connects their own Canva account with the *Canva* button and can disconnect it there. When the scopes change, everyone has to connect again.
+
+A design is added as PNG (one image per page, at most 35 pages), PDF or MP4 and saved in the media library. Later changes in Canva are not taken over: choose the design again. Changing the Client ID or removing the app disconnects everyone.
+
+Someone who connected Canva also has it in the Agent (`canvaSearchTool`, `canvaCreateTool`, `canvaMediaTool`):
+- It finds templates and designs. Only brand templates with data fields can be filled, which needs a paid Canva plan. In Canva: *Bulk Create* → *Labels* → give each text and image a data field, then publish it as a brand template.
+- It fills a template with texts and images of the media library. The new design is in Canva and in the media library.
+- It puts a graphic of `designImageTool` in Canva as an editable copy (sent as a PDF).
+- It can't change single elements of a design in Canva. The AI of Canva is not used: its API is a preview, and Canva refuses apps that use it when they are reviewed.
+
+The chats of managers are shared in the organization, also the titles of designs that were looked up in someone's Canva. These tools are not there over MCP. For tests only: `CANVA_API_URL` and `CANVA_AUTHORIZE_URL` point QueueUp to another server.
+
 ### AI assistant
 
 The Agent page and the AI text and image buttons use the AI service chosen by the instance admin. It is set up once, in **Settings → System → AI assistant** or right on the Agent page, in three steps:
 
-1. **Choose a service.** OpenAI, OpenRouter, Google (Gemini) and xAI (Grok) write texts and make images with one key. Anthropic (Claude), Mistral, DeepSeek and Groq only write. *Another service* is any with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM).
+1. **Choose a service.** OpenAI, OpenRouter, Google (Gemini) and xAI (Grok) write texts and make images with one key. Anthropic (Claude), Mistral, DeepSeek and Groq only write; with them you can still make designs, see below. *Another service* is any with an OpenAI-compatible address, also one of your own (Ollama, LiteLLM).
 2. **Get a key and paste it.** The page links to where the key is made and where credit is added.
 3. **Check and save.** A good model is chosen already; *Use another model* lists the ones the key may use.
 

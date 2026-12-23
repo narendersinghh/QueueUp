@@ -29,6 +29,7 @@ import {
   CreativeCommentDto,
   CreativeRequestsDto,
   CreativeScheduledDto,
+  CreativeSendDto,
   CreativesQueryDto,
   CreativesSettingsDto,
   CreativeVersionDto,
@@ -203,6 +204,15 @@ export class CreativesController {
     @Body() body: ApproveCreativeDto
   ) {
     return this._creativesService.approve(viewer, id, body);
+  }
+
+  @Post('/:id/send')
+  sendToClient(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string,
+    @Body() body: CreativeSendDto
+  ) {
+    return this._creativesService.sendToClient(viewer, id, body);
   }
 
   @Post('/:id/scheduled')

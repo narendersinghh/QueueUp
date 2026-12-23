@@ -38,6 +38,7 @@ const creativeSelect = {
   publishDate: true,
   filesRemovedAt: true,
   version: true,
+  clientVersion: true,
   createdAt: true,
   updatedAt: true,
   postGroup: true,
@@ -49,6 +50,16 @@ const creativeSelect = {
     select: {
       id: true,
       name: true,
+      // is there a page where the client can approve
+      _count: {
+        select: {
+          creativeLinks: {
+            where: {
+              revokedAt: null as Date | null,
+            },
+          },
+        },
+      },
     },
   },
   channels: {
@@ -425,6 +436,16 @@ export class CreativesRepository {
     });
   }
 
+  // also when it was turned off
+  hadClientLink(orgId: string, customerId: string) {
+    return this._creativeClientLink.model.creativeClientLink.count({
+      where: {
+        organizationId: orgId,
+        customerId,
+      },
+    });
+  }
+
   createClientLink(
     orgId: string,
     customerId: string,
@@ -482,23 +503,29 @@ export class CreativesRepository {
     });
   }
 
-  // what a client can see: approved by a manager, or answered by the client
+  // what a client can see: approved by a manager, sent to the client, or
+  // answered by the client
   async getClientCreatives(orgId: string, customerId: string, id?: string) {
-    const [approved, answered] = await Promise.all([
-      this.findClientCreatives(orgId, customerId, { id, status: 'APPROVED' }),
+    const ready: Prisma.CreativeWhereInput[] = [
+      { status: 'APPROVED' },
+      // only set while the current version is with the client
+      { status: 'IN_REVIEW', clientVersion: { not: null } },
+    ];
+    const [waiting, answered] = await Promise.all([
+      this.findClientCreatives(orgId, customerId, { id, OR: ready }),
       this.findClientCreatives(
         orgId,
         customerId,
         {
           id,
-          status: { not: 'APPROVED' },
+          NOT: ready,
           events: { some: { clientId: customerId } },
         },
         // the history is cut off, what waits for an answer never is
         50
       ),
     ]);
-    return [...approved, ...answered];
+    return [...waiting, ...answered];
   }
 
   private findClientCreatives(
@@ -524,6 +551,7 @@ export class CreativesRepository {
         title: true,
         status: true,
         version: true,
+        clientVersion: true,
         publishDate: true,
         createdById: true,
         assigneeIds: true,
@@ -845,6 +873,7 @@ export class CreativesRepository {
             increment: 1,
           },
           status: 'IN_REVIEW',
+          clientVersion: null,
           approvedById: null,
           approvedAt: null,
           filesRemovedAt: null,
@@ -939,7 +968,11 @@ export class CreativesRepository {
   changeStatus(
     orgId: string,
     id: string,
-    from: { version: number; statuses: CreativeStatus[] },
+    from: {
+      version: number;
+      statuses: CreativeStatus[];
+      where?: Prisma.CreativeWhereInput;
+    },
     data: Prisma.CreativeUncheckedUpdateManyInput,
     event: Omit<
       Prisma.CreativeEventUncheckedCreateInput,
@@ -949,6 +982,7 @@ export class CreativesRepository {
     return this._transaction.model.$transaction(async (tx) => {
       const { count } = await tx.creative.updateMany({
         where: {
+          ...from.where,
           id,
           organizationId: orgId,
           deletedAt: null,
@@ -964,21 +998,23 @@ export class CreativesRepository {
       }
 
       // two people of the client at once: the second waited for the row
-      if (
-        event.type === 'CLIENT_APPROVED' &&
-        (await tx.creativeEvent.findFirst({
+      if (event.type === 'CLIENT_APPROVED') {
+        const last = await tx.creativeEvent.findFirst({
           where: {
             creativeId: id,
             version: from.version,
-            type: event.type,
             clientId: event.clientId,
           },
-          select: {
-            id: true,
+          orderBy: {
+            createdAt: 'desc',
           },
-        }))
-      ) {
-        return false;
+          select: {
+            type: true,
+          },
+        });
+        if (last?.type === event.type) {
+          return false;
+        }
       }
 
       await tx.creativeEvent.create({

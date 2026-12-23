@@ -14,6 +14,14 @@ import {
   newDayjs,
 } from '@gitroom/frontend/components/layout/set.timezone';
 import { CreativeUploader } from '@gitroom/frontend/components/creatives/creative.uploader';
+import {
+  BrandDraft,
+  BrandFields,
+} from '@gitroom/frontend/components/creatives/creative.brand';
+import {
+  DesignLink,
+  useDesignStudio,
+} from '@gitroom/frontend/components/creatives/creative.design';
 import { CaptionLimits } from '@gitroom/frontend/components/creatives/creative.caption';
 import {
   ChannelAvatar,
@@ -25,6 +33,7 @@ import {
   CreativeDetail,
   CreativeMedia,
   CreativePerson,
+  useClientBrand,
   useCreativeAction,
   useCreativeClients,
   useCreativePeople,
@@ -33,7 +42,7 @@ import {
 // the channels without a client are offered as their own entry
 export const NO_CLIENT = 'none';
 
-const textArea =
+export const textArea =
   'px-[12px] py-[10px] bg-newBgColorInner focus-visible:!outline-none border border-newBorder rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30';
 
 export const Field: FC<{
@@ -271,9 +280,10 @@ const titleFrom = (content: string, client?: string) => {
 
 export const SubmitCreative: FC<{
   client?: string;
+  media?: CreativeMedia;
   close: () => void;
   onCreated: (id: string) => void;
-}> = ({ client, close, onCreated }) => {
+}> = ({ client, media: first, close, onCreated }) => {
   const t = useT();
   const save = useCreativeAction();
   const toaster = useToaster();
@@ -282,7 +292,7 @@ export const SubmitCreative: FC<{
   const [content, setContent] = useState('');
   const [note, setNote] = useState('');
   const [publishDate, setPublishDate] = useState('');
-  const [media, setMedia] = useState<CreativeMedia[]>([]);
+  const [media, setMedia] = useState<CreativeMedia[]>(first ? [first] : []);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -339,7 +349,15 @@ export const SubmitCreative: FC<{
   return (
     <div className="flex flex-col gap-[18px] whitespace-normal">
       <ClientField clients={clients} />
-      <Field label={t('files_to_post', 'Images, video or PDF')}>
+      <Field
+        label={t('files_to_post', 'Images, video or PDF')}
+        action={
+          <DesignLink
+            client={clients.customerId}
+            onUse={(file) => setMedia((list) => [...list, file])}
+          />
+        }
+      >
         <CreativeUploader
           value={media}
           onChange={setMedia}
@@ -808,6 +826,12 @@ export const NewVersion: FC<{
         </div>
       )}
       <Field
+        action={
+          <DesignLink
+            client={creative.client?.id}
+            onUse={(file) => setMedia((list) => [...list, file])}
+          />
+        }
         label={t('files_to_post', 'Images, video or PDF')}
         hint={
           !!creative.media.length &&
@@ -894,6 +918,10 @@ export const EditClient: FC<{
   const [about, setAbout] = useState(client.about || '');
   const [brandNotes, setBrandNotes] = useState(client.brandNotes || '');
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const { data: brand } = useClientBrand(client.id);
+  // only what was changed here, a removed font also changes the saved ones
+  const [draft, setDraft] = useState<Partial<BrandDraft>>({});
 
   const submit = useCallback(async () => {
     setLoading(true);
@@ -902,11 +930,21 @@ export const EditClient: FC<{
       about: about.trim(),
       brandNotes: brandNotes.trim(),
     });
+    const { logo, colors, headingFont, textFont } = { ...brand, ...draft };
+    const branded =
+      saved &&
+      (!Object.keys(draft).length ||
+        (await save('PUT', `/clients/${client.id}/brand`, {
+          logoId: logo?.id || null,
+          colors: colors || [],
+          headingFont: headingFont || null,
+          textFont: textFont || null,
+        })));
     setLoading(false);
-    if (saved) {
+    if (branded) {
       close();
     }
-  }, [client, website, about, brandNotes, save, close]);
+  }, [client, website, about, brandNotes, brand, draft, save, close]);
 
   return (
     <div className="flex flex-col gap-[18px] whitespace-normal">
@@ -939,17 +977,27 @@ export const EditClient: FC<{
           value={brandNotes}
           onChange={(e) => setBrandNotes(e.target.value)}
           placeholder={t(
-            'brand_notes_placeholder',
-            'Colours, fonts, logo, tone, what to avoid, links to files'
+            'brand_notes_hint',
+            'The style, the tone, what to avoid, links to files'
           )}
           className={clsx(textArea, 'min-h-[130px]')}
         />
       </Field>
+      {!!brand && (
+        <BrandFields
+          client={client.id}
+          brand={brand}
+          value={{ ...brand, ...draft }}
+          onChange={(change) => setDraft((old) => ({ ...old, ...change }))}
+          onUploading={setUploading}
+        />
+      )}
       <FormActions
         label={t('save', 'Save')}
         onSubmit={submit}
         close={close}
         loading={loading}
+        disabled={uploading || !brand}
       />
     </div>
   );
@@ -959,6 +1007,7 @@ export const EditClient: FC<{
 export const useCreativeForms = () => {
   const modals = useModals();
   const t = useT();
+  const openStudio = useDesignStudio();
 
   const open = useCallback(
     (title: string, children: (close: () => void) => ReactNode) => {
@@ -976,11 +1025,27 @@ export const useCreativeForms = () => {
     [modals]
   );
 
+  const submitCreative = (
+    onCreated: (id: string) => void,
+    client?: string,
+    media?: CreativeMedia
+  ) =>
+    open(t('submit_creative', 'Submit creative'), (close) => (
+      <SubmitCreative
+        close={close}
+        onCreated={onCreated}
+        client={client}
+        media={media}
+      />
+    ));
+
   return {
-    submitCreative: (onCreated: (id: string) => void, client?: string) =>
-      open(t('submit_creative', 'Submit creative'), (close) => (
-        <SubmitCreative close={close} onCreated={onCreated} client={client} />
-      )),
+    submitCreative,
+    designCreative: (onCreated: (id: string) => void, client?: string) =>
+      openStudio({
+        client,
+        onReview: (media, of) => submitCreative(onCreated, of, media),
+      }),
     requestCreative: (onCreated: (id: string) => void, client?: string) =>
       open(t('request_creative', 'Request a creative'), (close) => (
         <RequestCreative close={close} onCreated={onCreated} client={client} />

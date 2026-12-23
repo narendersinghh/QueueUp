@@ -70,6 +70,14 @@ interface StoredAiSettings {
   image?: AiConnection;
 }
 
+export const CANVA_SETTINGS_KEY = 'canva';
+
+// the secret is stored encrypted
+export interface CanvaApp {
+  clientId: string;
+  clientSecret: string;
+}
+
 // Details set on the server (LEGAL_* in the compose file) fill what the
 // instance admin has not saved in Settings → Legal pages
 const legalPagesFromEnv = (): Partial<LegalPages> =>
@@ -378,7 +386,50 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     return this.getAiSettings();
   }
 
-  private decryptToken(token: string) {
+  private async getStoredCanvaApp(): Promise<Partial<CanvaApp>> {
+    try {
+      return JSON.parse(
+        (await this._instanceSettingsRepository.getSetting(
+          CANVA_SETTINGS_KEY
+        )) || '{}'
+      );
+    } catch {
+      return {};
+    }
+  }
+
+  // undefined: not set up, Canva is hidden for everyone but the instance admin
+  async getCanvaApp(): Promise<CanvaApp | undefined> {
+    const { clientId, clientSecret } = await this.getStoredCanvaApp();
+    if (!clientId || !clientSecret) {
+      return undefined;
+    }
+    try {
+      return { clientId, clientSecret: await this.decryptToken(clientSecret) };
+    } catch (err) {
+      // the secret of the server changed: it has to be entered again
+      console.error('The saved Canva secret could not be decrypted', err);
+      return undefined;
+    }
+  }
+
+  // null removes it
+  async saveCanvaApp(app: CanvaApp | null) {
+    await this._instanceSettingsRepository.setSetting(
+      CANVA_SETTINGS_KEY,
+      JSON.stringify(
+        app
+          ? {
+              clientId: app.clientId,
+              clientSecret: await this.encryptToken(app.clientSecret),
+            }
+          : {}
+      )
+    );
+  }
+
+  // also for the Canva tokens of the members
+  decryptToken(token: string) {
     if (token.startsWith(FIXED_ENCRYPTION_PREFIX)) {
       return AuthService.fixedDecryption(
         token.slice(FIXED_ENCRYPTION_PREFIX.length)
@@ -388,7 +439,7 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     return this._encryptionService.decrypt(token);
   }
 
-  private async encryptToken(token: string) {
+  async encryptToken(token: string) {
     if (this._encryptionService.canEncrypt()) {
       return this._encryptionService.encrypt(token);
     }

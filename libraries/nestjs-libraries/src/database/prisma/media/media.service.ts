@@ -109,7 +109,8 @@ export class MediaService {
   async generateImage(
     prompt: string,
     org: Organization,
-    generatePromptFirst?: boolean
+    generatePromptFirst?: boolean,
+    isVertical?: boolean
   ) {
     try {
       const generating = await this._subscriptionService.useCredit(
@@ -120,7 +121,7 @@ export class MediaService {
             prompt = await this._openAi.generatePromptForPicture(prompt);
             console.log('Prompt:', prompt);
           }
-          return this._openAi.generateImage(prompt);
+          return this._openAi.generateImage(prompt, isVertical);
         },
         !!process.env.STRIPE_PUBLISHABLE_KEY
       );
@@ -134,7 +135,12 @@ export class MediaService {
   // Streams the remote body straight into storage: only the sniffing prefix
   // and a few upload parts are ever in memory, so a 1 GB video does not cost
   // 1 GB of heap
-  async uploadFromUrl(org: string, url: string, adjust?: boolean) {
+  async uploadFromUrl(
+    org: string,
+    url: string,
+    adjust?: boolean,
+    originalName?: string
+  ) {
     let response: globalThis.Response;
     try {
       response = await fetch(url, {
@@ -166,8 +172,18 @@ export class MediaService {
       declaredSize
     );
     return adjust
-      ? this.saveUploadedFile(org, uploaded.originalname, uploaded.path)
-      : this.saveFile(org, uploaded.originalname, uploaded.path);
+      ? this.saveUploadedFile(
+          org,
+          uploaded.originalname,
+          uploaded.path,
+          originalName
+        )
+      : this.saveFile(
+          org,
+          uploaded.originalname,
+          uploaded.path,
+          originalName
+        );
   }
 
   saveFile(

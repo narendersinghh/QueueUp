@@ -228,6 +228,11 @@ export class ApproveCreativeDto {
   message?: string;
 }
 
+export class CreativeSendDto {
+  @IsInt()
+  version: number;
+}
+
 // The client's page, the name is what the client typed
 export class ClientApproveDto {
   @IsInt()
