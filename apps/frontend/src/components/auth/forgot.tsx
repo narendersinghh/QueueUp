@@ -40,7 +40,7 @@ export function Forgot() {
       <FormProvider {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <div>
-            <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[20px]">
+            <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor mb-[20px]">
               {t('forgot_password_1', 'Forgot Password')}
             </h1>
           </div>

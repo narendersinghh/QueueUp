@@ -1101,7 +1101,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               mobileTab === 'preview' && 'mobile:flex-none'
             )}
           >
-            <div className="bg-newBgColor h-[65px] rounded-s-[16px] !rounded-b-[0] mobile:hidden flex items-center gap-[12px] px-[20px] font-heading text-[18px] tracking-[-0.01em] font-[600]">
+            <div className="bg-newBgColor h-[65px] rounded-s-[16px] !rounded-b-[0] mobile:hidden flex items-center gap-[12px] px-[20px] font-heading text-[18px] font-[600]">
               {existingData?.group
                 ? t('edit_post_title', 'Edit Post')
                 : t('create_post_title', 'Create Post')}
@@ -1304,7 +1304,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               mobileTab === 'edit' && 'mobile:hidden'
             )}
           >
-            <div className="bg-newBgColor h-[65px] rounded-e-[16px] !rounded-b-[0] mobile:hidden flex items-center px-[20px] font-heading text-[18px] tracking-[-0.01em] font-[600]">
+            <div className="bg-newBgColor h-[65px] rounded-e-[16px] !rounded-b-[0] mobile:hidden flex items-center px-[20px] font-heading text-[18px] font-[600]">
               <div className="flex-1">{t('post_preview', 'Post Preview')}</div>
               <div className="cursor-pointer mobile:hidden w-[32px] h-[32px] -me-[6px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors">
                 <CloseIcon onClick={askClose} />

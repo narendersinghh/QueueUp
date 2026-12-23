@@ -355,7 +355,7 @@ export const ContinueIntegration: FC<{
               />
             </svg>
           </div>
-          <div className="font-heading text-[19px] font-[650] tracking-[-0.015em] mb-[8px]">
+          <div className="font-heading text-[19px] font-[650] mb-[8px]">
             {t('channel_connected', 'Channel Connected!')}
           </div>
           <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
@@ -380,7 +380,7 @@ export const ContinueIntegration: FC<{
         <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
           <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[32px] mobile:p-[20px] flex flex-col gap-[24px]">
             <div className="flex flex-col gap-[8px] text-center">
-              <h1 className="font-heading text-[19px] font-[650] tracking-[-0.015em]">
+              <h1 className="font-heading text-[19px] font-[650]">
                 {t('configure_your_channel', 'Configure Your Channel')}
               </h1>
               <p className="text-[14px] text-textItemBlur">
@@ -448,7 +448,7 @@ export const ContinueIntegration: FC<{
               />
             </svg>
           </div>
-          <div className="font-heading text-[19px] font-[650] tracking-[-0.015em] mb-[8px]">
+          <div className="font-heading text-[19px] font-[650] mb-[8px]">
             {t('could_not_add_provider', 'Could not add provider')}
           </div>
           <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
@@ -469,7 +469,7 @@ export const ContinueIntegration: FC<{
     <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden px-[16px]">
 
       <div className="relative z-10 text-center">
-        <div className="font-heading text-[19px] font-[650] tracking-[-0.015em] mb-[8px]">
+        <div className="font-heading text-[19px] font-[650] mb-[8px]">
           {t('adding_channel', 'Adding Channel')}
         </div>
         <div className="text-[14px] text-textItemBlur">

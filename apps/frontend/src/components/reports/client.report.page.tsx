@@ -105,7 +105,7 @@ const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
       <header className="flex items-start justify-between gap-[24px] pb-[24px] border-b border-newBorder mobile:flex-col">
         <div className="flex items-center gap-[10px]" aria-label="QueueUp">
           <LogoMark size={36} />
-          <span className="font-heading text-[22px] font-[700] tracking-[-0.03em] leading-none">
+          <span className="font-heading text-[22px] font-[700] leading-none">
             Queue<span className="text-brand-blue">Up</span>
           </span>
         </div>
@@ -113,7 +113,7 @@ const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
           <div className="text-[12px] font-[600] uppercase tracking-[0.06em] text-textItemBlur">
             {t('client_report', 'Client report')}
           </div>
-          <h1 className="font-heading text-[24px] font-[700] tracking-[-0.02em] leading-tight">
+          <h1 className="font-heading text-[24px] font-[700] leading-tight">
             {report.customer?.name ||
               t('review_link_all_channels', 'All channels')}
           </h1>

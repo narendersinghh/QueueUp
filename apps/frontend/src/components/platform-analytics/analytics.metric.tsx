@@ -179,7 +179,7 @@ export const MetricTile: FC<{
         )}
       </div>
       <div
-        className="font-heading text-[28px] leading-[32px] font-[650] tracking-[-0.02em] tabular-nums truncate"
+        className="font-heading text-[28px] leading-[32px] font-[650] tabular-nums truncate"
         title={formatMetric(value, metric, false)}
       >
         {formatMetric(value, metric)}

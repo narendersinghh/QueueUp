@@ -263,7 +263,7 @@ const PlanCard: FC<{
         )}
       </div>
       <div className="flex items-baseline gap-[6px]">
-        <div className="font-heading text-[36px] leading-[44px] font-[650] tracking-[-0.02em] tabular-nums">
+        <div className="font-heading text-[36px] leading-[44px] font-[650] tabular-nums">
           ${price}
         </div>
         <div

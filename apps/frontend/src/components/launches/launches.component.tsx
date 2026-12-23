@@ -15,6 +15,7 @@ import {
 import {
   clientColor,
   clientInitials,
+  clientWash,
 } from '@gitroom/frontend/components/launches/select.customer';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
 import {
@@ -52,10 +53,6 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
-
-// a see-through layer of a client's colour, over the surface below it
-const clientWash = (color: string, percent: number) =>
-  `linear-gradient(color-mix(in srgb, ${color} ${percent}%, transparent), color-mix(in srgb, ${color} ${percent}%, transparent))`;
 
 export const SVGLine = () => {
   return (
@@ -490,10 +487,11 @@ export const MenuComponent: FC<
     >
       <div
         className={clsx(
-          'relative flex justify-center items-center shrink-0',
-          isBrandMark(integration.identifier)
-            ? 'isolate'
-            : integration.disabled && 'opacity-50'
+          // isolated: the reconnect mark stays under the popups
+          'relative isolate flex justify-center items-center shrink-0',
+          !isBrandMark(integration.identifier) &&
+            integration.disabled &&
+            'opacity-50'
         )}
       >
         {(integration.inBetweenSteps || integration.refreshNeeded) && (

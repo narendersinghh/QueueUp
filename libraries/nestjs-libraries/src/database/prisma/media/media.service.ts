@@ -1,5 +1,8 @@
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
-import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
+import {
+  MediaFilters,
+  MediaRepository,
+} from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { generationError } from '@gitroom/nestjs-libraries/openai/generation.error';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -492,8 +495,55 @@ export class MediaService {
     );
   }
 
-  getMedia(org: string, page: number, search?: string) {
-    return this._mediaRepository.getMedia(org, page, search);
+  getMedia(
+    org: string,
+    page: number,
+    search?: string,
+    filters?: MediaFilters
+  ) {
+    return this._mediaRepository.getMedia(org, page, search, filters);
+  }
+
+  async getMediaDetails(org: string, id: string) {
+    const media = await this._mediaRepository.getMediaDetails(org, id);
+    if (!media) {
+      throw new HttpException('Media not found', 404);
+    }
+
+    const { posts, creatives } = await this._mediaRepository.getUsage(
+      org,
+      media
+    );
+    return {
+      ...media,
+      posts: posts.map(({ integration, ...post }) => ({
+        ...post,
+        channel: {
+          id: integration.id,
+          name: integration.customName || integration.name,
+          picture: integration.picture,
+          identifier: integration.providerIdentifier,
+        },
+      })),
+      creatives,
+    };
+  }
+
+  // null takes the files out of the folder of their client
+  async changeCustomer(org: string, ids: string[], customerId: string | null) {
+    if (
+      customerId &&
+      !(await this._mediaRepository.getCustomer(org, customerId))
+    ) {
+      throw new HttpException('Client not found', 404);
+    }
+
+    const { count } = await this._mediaRepository.changeCustomer(
+      org,
+      ids,
+      customerId || null
+    );
+    return { count };
   }
 
   saveMediaInformation(org: string, data: SaveMediaInformationDto) {

@@ -35,6 +35,8 @@ import {
 } from '@gitroom/frontend/components/agents/agent';
 import { useThreads } from '@gitroom/frontend/components/agents/agent.chats';
 import { Input } from '@gitroom/frontend/components/agents/agent.input';
+import { AiKeyForm } from '@gitroom/frontend/components/settings/ai.settings.component';
+import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { ManualPosting } from '@gitroom/frontend/components/agents/agent.manual';
 import {
   RunningContext,
@@ -112,6 +114,7 @@ const ChatHeader: FC = () => {
 
 const NotConfigured: FC = () => {
   const t = useT();
+  const { data: access } = useUpdaterAccess();
   return (
     <>
       <div className="flex-1 min-h-0 overflow-y-auto flex">
@@ -120,29 +123,18 @@ const NotConfigured: FC = () => {
             <h2 className="font-heading text-[18px] leading-[24px] font-[600]">
               {t('agent_not_configured', 'The assistant is not set up yet')}
             </h2>
-            <p className="text-[14px] leading-[21px] text-textItemBlur">
-              {t(
-                'agent_not_configured_text',
-                'It needs an OpenAI key. Whoever manages this server can turn it on:'
-              )}
+            <p className="text-[14px] leading-[21px] text-textItemBlur mb-[8px]">
+              {access?.allowed
+                ? t(
+                    'agent_needs_key',
+                    'It answers with OpenAI, so it needs a key of your OpenAI account. You only do this once.'
+                  )
+                : t(
+                    'agent_ask_admin',
+                    'Ask the person who manages this server to add an OpenAI key in Settings → AI assistant.'
+                  )}
             </p>
-            <ol className="flex flex-col gap-[8px] mt-[6px] text-[14px] leading-[21px] list-decimal ps-[20px]">
-              <li>
-                {t(
-                  'agent_not_configured_key',
-                  'Add this line to the settings (environment) of the server, with your own key:'
-                )}
-                <code className="block mt-[6px] px-[12px] py-[8px] rounded-[8px] bg-newBgLineColor text-[13px] break-all">
-                  OPENAI_API_KEY=sk-...
-                </code>
-              </li>
-              <li>
-                {t(
-                  'agent_not_configured_restart',
-                  'Restart QueueUp, then open this page again.'
-                )}
-              </li>
-            </ol>
+            {!!access?.allowed && <AiKeyForm />}
           </div>
         </div>
       </div>
@@ -734,7 +726,7 @@ const StartScreen: FC = () => {
     <div className="flex-1 min-h-0 overflow-y-auto flex">
       <div className="m-auto w-full max-w-[760px] px-[20px] mobile:px-[12px] py-[24px] flex flex-col gap-[24px] mobile:gap-[18px]">
         <div className="flex flex-col gap-[6px]">
-          <h1 className="font-heading text-[28px] leading-[34px] mobile:text-[23px] mobile:leading-[29px] font-[650] tracking-[-0.02em]">
+          <h1 className="font-heading text-[28px] leading-[34px] mobile:text-[23px] mobile:leading-[29px] font-[650]">
             {greeting}
           </h1>
           <p className="text-[15px] leading-[22px] text-textItemBlur">

@@ -39,7 +39,8 @@ interface WorkflowChannelsState {
 }
 
 const model = new ChatOpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
+  // read for every request, it can be changed in Settings
+  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
   model: 'gpt-6.2-sol',
 });
 

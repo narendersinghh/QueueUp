@@ -63,7 +63,7 @@ export default async function LegalPage(props: { params: Promise<{ page: string 
         ))}
       </nav>
       <article className="bg-newBgColorInner rounded-[16px] p-[32px] mobile:p-[20px] text-[15px]">
-        <h1 className="font-heading text-[32px] mobile:text-[26px] font-[700] tracking-[-0.02em]">{item.title}</h1>
+        <h1 className="font-heading text-[32px] mobile:text-[26px] font-[700]">{item.title}</h1>
         <div className="text-textItemBlur text-[14px] mt-[4px] mb-[20px]">
           {company}
           {effective ? ` · Effective ${effective}` : ''}

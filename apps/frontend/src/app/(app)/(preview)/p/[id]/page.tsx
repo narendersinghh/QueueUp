@@ -63,7 +63,7 @@ export default async function Auth(
                 height={32}
                 alt="Logo"
               />
-              <span className="font-heading text-[19px] font-[700] tracking-[-0.03em] mobile:hidden">
+              <span className="font-heading text-[19px] font-[700] mobile:hidden">
                 Queue
                 <span className="text-brand-blue dark:text-brand-yellow">
                   Up

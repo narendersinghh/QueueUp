@@ -69,7 +69,7 @@ export function Activate() {
   return (
     <div className="flex flex-col flex-1">
       <div>
-        <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[20px]">
+        <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor mb-[20px]">
           {t('activate_your_account', 'Activate your account')}
         </h1>
       </div>

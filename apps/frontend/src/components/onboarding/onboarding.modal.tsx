@@ -14,20 +14,8 @@ import { AddProviderComponent } from '@gitroom/frontend/components/launches/add.
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import {
-  AnyMcpClient,
-  CopyButton,
-  getMcpConfig,
-  isChatOnlyMcpClient,
-  isSelfHosted,
-  getCliSteps,
-  McpAuth,
-  McpClient,
-  mcpClients,
-  mcpConnectorUrls,
-} from '@gitroom/frontend/components/public-api/public.component';
-import { McpClientIcon } from '@gitroom/frontend/components/public-api/mcp.client.icons';
+import { ConnectAssistant } from '@gitroom/frontend/components/public-api/connect.assistant.component';
+import { DocsLink } from '@gitroom/frontend/components/public-api/copy.code.component';
 
 interface OnboardingModalProps {
   onClose: () => void;
@@ -41,7 +29,7 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
   const steps = useMemo(
     () => [
       t('connect_channels', 'Connect Channels'),
-      t('connect_agents', 'Connect Agents'),
+      t('connect_assistant_step', 'Connect an assistant'),
       t('watch_tutorial', 'Watch Tutorial'),
     ],
     [t]
@@ -270,390 +258,44 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
   );
 };
 
-const onboardingAgents = [
-  'Claude',
-  'ChatGPT',
-  'Claude Code',
-  'Cursor',
-  'Codex',
-  'Grok Bot',
-] as const;
-
-type OnboardingAgent = (typeof onboardingAgents)[number];
-
-// Every other MCP client, grouped under one tab with its own picker
-const otherTab = 'Other agents' as const;
-const otherAgents = mcpClients.filter(
-  (client) => !(onboardingAgents as readonly string[]).includes(client)
-);
-
-// Not an agent, a tab showing the raw API key for people integrating by hand
-const apiTab = 'API' as const;
-type OnboardingTab = OnboardingAgent | typeof otherTab | typeof apiTab;
-
 const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
   onBack,
   onNext,
 }) => {
   const t = useT();
   const user = useUser();
-  const { backendUrl, mcpUrl, billingEnabled } = useVariables();
-  const [tab, setTab] = useState<OnboardingTab>('Claude');
-  const [otherAgent, setOtherAgent] = useState<McpClient>(otherAgents[0]);
-  // The client the cards describe: the tab itself, or the pick inside "Other agents"
-  const agent: AnyMcpClient | typeof apiTab =
-    tab === otherTab ? otherAgent : tab;
-  const [auth, setAuth] = useState<McpAuth>('oauth');
-  const [revealed, setRevealed] = useState(false);
-  const mcpBase = mcpUrl || backendUrl;
-  const apiKey = user?.publicApi || '';
-  const available = !!apiKey && !!user?.tier?.public_api;
-  // the official connectors work for self-hosted installs too
-  const officialConnectors = billingEnabled || isSelfHosted;
-
-  const { config, hint } =
-    agent === apiTab
-      ? { config: '', hint: '' }
-      : getMcpConfig(agent, auth, mcpBase, apiKey);
-
-  const maskedConfig =
-    revealed || auth === 'oauth' || !apiKey
-      ? config
-      : config.replace(
-          new RegExp(apiKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
-          '*'.repeat(apiKey.length)
-        );
-
-  const connector =
-    agent === 'Claude' && officialConnectors
-      ? {
-          href: mcpConnectorUrls.Claude,
-          label: t('add_to_claude', 'Add to Claude'),
-        }
-      : agent === 'ChatGPT' && officialConnectors
-      ? {
-          href: mcpConnectorUrls.ChatGPT,
-          label: t('add_to_chatgpt', 'Add to ChatGPT'),
-        }
-      : agent === 'Cursor' && officialConnectors
-      ? {
-          href: mcpConnectorUrls.Cursor,
-          label: t('add_to_cursor', 'Add to Cursor'),
-        }
-      : agent === 'Grok Bot' && officialConnectors
-      ? {
-          href: mcpConnectorUrls['Grok Bot'],
-          label: t('add_to_grok_bot', 'Add to Grok Bot'),
-        }
-      : null;
-
-  const maskedApiKey = revealed ? apiKey : '*'.repeat(apiKey.length);
-  const cliCommands = getCliSteps(backendUrl, apiKey).map((step) => step.code);
-  const shownCliCommands = getCliSteps(backendUrl, maskedApiKey).map(
-    (step) => step.code
-  );
-
-  const chatSection = (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-      <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-        <div className="text-[15px] font-[600]">{t('chat', 'Chat')}</div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
-          {t(
-            'chat_onboarding_description',
-            'No MCP or CLI settings needed. Paste this into the chat, the agent installs the Postiz CLI (it works with QueueUp) and asks you for your API URL and API key.'
-          )}
-        </div>
-      </div>
-      <div className="p-[20px] flex flex-col gap-[16px]">
-        <div className="flex flex-col gap-[8px]">
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
-            {config}
-          </pre>
-          <div className="flex gap-[8px]">
-            <CopyButton text={config} label={t('copy', 'Copy')} />
-          </div>
-        </div>
-        <div className="flex flex-col gap-[8px]">
-          <div className="text-[13px] font-[600] text-customColor18">
-            {t('api_key', 'API Key')}
-          </div>
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
-            {maskedApiKey}
-          </pre>
-          <div className="flex gap-[8px]">
-            <button
-              type="button"
-              onClick={() => setRevealed(!revealed)}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
-            >
-              {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-            </button>
-            <CopyButton text={apiKey} label={t('copy', 'Copy')} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const apiSection = (
-    <>
-      <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder px-[20px] py-[14px] flex items-center justify-between gap-[12px]">
-        <div>
-          <div className="text-[15px] font-[600]">
-            {t('documentation', 'Documentation')}
-          </div>
-          <div className="text-[13px] text-customColor18 mt-[2px]">
-            {t(
-              'api_onboarding_description',
-              'Use the QueueUp API from your own code, n8n or any other automation'
-            )}
-          </div>
-        </div>
-        <a
-          className="cursor-pointer px-[24px] h-[44px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[14px] font-[600] flex items-center gap-[8px] shrink-0"
-          href="https://docs.postiz.com/public-api/introduction"
-          target="_blank"
-        >
-          <McpClientIcon client={apiTab} size={18} />
-          {t('read_the_api_docs', 'Read the API docs')}
-        </a>
-      </div>
-      <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-        <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-          <div className="text-[15px] font-[600]">
-            {t('api_key', 'API Key')}
-          </div>
-          <div className="text-[13px] text-customColor18 mt-[2px]">
-            {t(
-              'api_key_onboarding_description',
-              'Send it as the Authorization header on every request'
-            )}
-          </div>
-        </div>
-        <div className="p-[20px] flex flex-col gap-[8px]">
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
-            {maskedApiKey}
-          </pre>
-          <div className="flex gap-[8px]">
-            <button
-              type="button"
-              onClick={() => setRevealed(!revealed)}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
-            >
-              {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-            </button>
-            <CopyButton text={apiKey} label={t('copy', 'Copy')} />
-          </div>
-        </div>
-      </div>
-    </>
-  );
-
-  const connectorSection = connector && (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder px-[20px] py-[14px] flex items-center justify-between gap-[12px]">
-      <div>
-        <div className="text-[15px] font-[600]">
-          {t('connector', 'Connector')}
-        </div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
-          {isSelfHosted
-            ? t(
-                'connector_self_hosted_description',
-                'The official connector works with self-hosted QueueUp too. When asked to sign in, choose "Use self-hosted" and enter {{url}} with your API key.',
-                { url: mcpBase, interpolation: { escapeValue: false } }
-              )
-            : t(
-                'connector_onboarding_description',
-                'The fastest way: add QueueUp with one click, you will be asked to sign in'
-              )}
-        </div>
-      </div>
-      <a
-        className="cursor-pointer px-[24px] h-[44px] bg-[#101EC5] hover:bg-[#0b16a0] text-white transition-colors rounded-[8px] text-[14px] font-[600] flex items-center gap-[8px] shrink-0"
-        href={connector.href}
-        target="_blank"
-      >
-        <McpClientIcon client={agent} size={18} />
-        {connector.label}
-      </a>
-    </div>
-  );
-
-  const mcpSection = (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden flex flex-col">
-      <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-        <div className="text-[15px] font-[600]">{t('mcp', 'MCP')}</div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
-          {t(
-            'mcp_onboarding_description',
-            'Give your agent QueueUp tools to create, schedule and manage posts'
-          )}
-        </div>
-      </div>
-      <div className="p-[20px] flex flex-col gap-[16px] flex-1">
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[13px] font-[600] text-customColor18">
-            {t('auth_method', 'Authentication')}
-          </div>
-          <div className="flex gap-[6px]">
-            {(['oauth', 'apikey'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
-                  auth === m
-                    ? 'bg-[#101EC5] text-white'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
-                )}
-                onClick={() => setAuth(m)}
-              >
-                {m === 'oauth'
-                  ? t('sign_in_no_api_key', 'Sign in with QueueUp (no API key)')
-                  : t('api_key', 'API Key')}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-col gap-[8px]">
-          <div className="text-[12px] text-customColor18 font-[500]">
-            {hint}
-            {auth === 'oauth' &&
-              ` ${t(
-                'oauth_sign_in_hint',
-                'Your agent will open a browser window to sign in to QueueUp.'
-              )}`}
-          </div>
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
-            {maskedConfig}
-          </pre>
-          <div className="flex gap-[8px]">
-            {auth === 'apikey' && (
-              <button
-                type="button"
-                onClick={() => setRevealed(!revealed)}
-                className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
-              >
-                {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-              </button>
-            )}
-            <CopyButton text={config} label={t('copy', 'Copy')} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const cliSection = (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden flex flex-col">
-      <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-        <div className="text-[15px] font-[600]">{t('cli', 'CLI')}</div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
-          {t(
-            'cli_onboarding_description',
-            'Install the Postiz CLI (it works with QueueUp), point it at this server and add the skill that teaches your agent how to use it'
-          )}
-        </div>
-      </div>
-      <div className="p-[20px] flex flex-col gap-[8px] flex-1">
-        <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5] flex-1">
-          {shownCliCommands.join('\n')}
-        </pre>
-        <div className="text-[12px] text-customColor18">
-          {t(
-            'cli_profile_hint',
-            'Add the two export lines to your shell profile (or to your agent or CI environment) so every new terminal uses this server. Without POSTIZ_API_URL the CLI talks to the hosted Postiz.'
-          )}
-        </div>
-        <div className="flex gap-[8px]">
-          <CopyButton
-            text={cliCommands.join(' && ')}
-            label={t('copy', 'Copy')}
-          />
-        </div>
-      </div>
-    </div>
-  );
+  const available = !!user?.publicApi && !!user?.tier?.public_api;
 
   return (
     <div className="flex flex-col gap-[24px] flex-1">
       <div className="flex gap-[4px] flex-col text-center">
         <div className="text-[24px] font-semibold">
-          {t('connect_your_ai_agent', 'Connect Your AI Agent')}
+          {t('connect_your_ai_assistant', 'Connect Your AI Assistant')}
         </div>
-        <div className="text-[14px] text-customColor18">
+        <div className="text-[14px] text-textItemBlur">
           {t(
-            'connect_agent_description',
-            'Pick the agent you use and let it create and schedule posts for you'
+            'connect_assistant_optional',
+            'Optional: you can skip this and do it later in Settings > API & developers'
           )}
         </div>
       </div>
 
       {available ? (
-        <div className="flex flex-col gap-[16px] w-full max-w-[1100px] mx-auto">
-          <div className="flex flex-wrap justify-center gap-[6px]">
-            {[...onboardingAgents, otherTab, apiTab].map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors flex items-center gap-[8px]',
-                  tab === item
-                    ? 'bg-[#101EC5] text-white'
-                    : item === apiTab
-                    ? 'bg-btnSimple text-[#a78bfa] hover:bg-boxHover hover:text-[#c4b5fd]'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
-                )}
-                onClick={() => setTab(item)}
-              >
-                <McpClientIcon client={item} />
-                {item}
-              </button>
-            ))}
+        <div className="flex flex-col gap-[16px] w-full max-w-[860px] mx-auto">
+          <ConnectAssistant />
+          <div className="flex flex-wrap items-center gap-[8px] text-[13px] text-textItemBlur">
+            {t(
+              'onboarding_api_docs',
+              'Do you use n8n, Make, Zapier or your own program?'
+            )}
+            <DocsLink page="automations" />
           </div>
-          {tab === otherTab && (
-            <div className="flex flex-wrap justify-center gap-[6px]">
-              {otherAgents.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={clsx(
-                    'cursor-pointer px-[12px] h-[32px] text-[12px] font-[500] rounded-[8px] transition-colors flex items-center gap-[6px]',
-                    otherAgent === item
-                      ? 'bg-[#101EC5] text-white'
-                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
-                  )}
-                  onClick={() => setOtherAgent(item)}
-                >
-                  <McpClientIcon client={item} size={14} />
-                  {item}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {agent === apiTab ? (
-            apiSection
-          ) : isChatOnlyMcpClient(agent) ? (
-            <>
-              {connectorSection}
-              {chatSection}
-            </>
-          ) : (
-            <>
-              {connectorSection}
-              <div className="grid grid-cols-2 gap-[16px]">
-                {mcpSection}
-                {cliSection}
-              </div>
-            </>
-          )}
         </div>
       ) : (
-        <div className="bg-newTableHeader rounded-[8px] p-[16px] text-[14px] text-customColor18 text-center w-full max-w-[860px] mx-auto">
+        <div className="bg-newTableHeader rounded-[8px] p-[16px] text-[14px] text-textItemBlur text-center w-full max-w-[860px] mx-auto">
           {t(
-            'agent_access_unavailable',
-            'Agent access is not available for your current plan or role. You can set it up later under Settings > Agents / Dev.'
+            'assistant_access_unavailable',
+            'Only an admin whose plan includes the API can connect an assistant. You can continue without it.'
           )}
         </div>
       )}
@@ -681,12 +323,6 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
           </svg>
           {t('back', 'Back')}
         </button>
-        <div className="text-[13px] text-customColor18 text-center">
-          {t(
-            'agent_settings_later',
-            'More agents and full instructions are available under Settings > Agents / Dev'
-          )}
-        </div>
         <button
           onClick={onNext}
           className="group flex items-center gap-[12px] bg-gradient-to-r from-[#622aff] to-[#8b5cf6] hover:from-[#7c3aff] hover:to-[#9d6eff] text-white font-semibold px-[32px] py-[14px] rounded-[12px] text-[16px] transition-all shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40"

@@ -9,8 +9,19 @@ import {
   MediaBox,
   mediaLibrarySize,
 } from '@gitroom/frontend/components/media/media.component';
-import copy from 'copy-to-clipboard';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Button } from '@gitroom/react/form/button';
+import { Input } from '@gitroom/react/form/input';
+import {
+  CopyButton,
+  DocsLink,
+} from '@gitroom/frontend/components/public-api/copy.code.component';
+import {
+  dangerButton,
+  SettingsRow,
+  SettingsSection,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
 const useOAuthApp = () => {
   const fetch = useFetch();
@@ -27,41 +38,6 @@ const useOAuthApp = () => {
     revalidateOnReconnect: false,
     revalidateIfStale: false,
   });
-};
-
-const CopyButton = ({
-  text,
-  label,
-}: {
-  text: string;
-  label: string;
-}) => {
-  const toaster = useToaster();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        copy(text);
-        toaster.show(`${label} copied to clipboard`, 'success');
-      }}
-      className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-      </svg>
-      {label}
-    </button>
-  );
 };
 
 export const DeveloperComponent: FC = () => {
@@ -216,393 +192,170 @@ export const DeveloperComponent: FC = () => {
     return null;
   }
 
-  // No app yet — show create prompt
-  if (!app && !creating) {
-    return (
-      <div className="flex flex-col gap-[16px]">
-        <div className="text-[13px] text-textItemBlur leading-[1.6]">
-          {t(
-            'oauth_app_note_line1',
-            'Create an OAuth App to let other QueueUp users authorize your product to post on their behalf.'
-          )}
-          <br />
-          {t(
-            'oauth_app_note_line2',
-            'After a user completes the OAuth2 flow, you receive a pos_ prefixed token that works everywhere an API Key does — API, MCP, and CLI.'
-          )}
-        </div>
-        <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
-            <div>
-              <div className="text-[14px] font-[600]">
-                {t('oauth_application', 'OAuth Application')}
-              </div>
-              <div className="text-[13px] text-textItemBlur mt-[2px]">
-                {t(
-                  'create_an_oauth_application',
-                  'Create an OAuth application to allow third-party integrations with QueueUp on behalf of your users.'
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href="https://docs.postiz.com/public-api/oauth"
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('read_the_docs', 'Docs')}
-              </a>
-            </div>
-          </div>
-          <div className="p-[20px]">
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="cursor-pointer px-[16px] h-[40px] bg-btnPrimary hover:brightness-[1.15] transition-[filter] text-white rounded-[10px] text-[14px] font-[600]"
-            >
-              {t('create_oauth_app', 'Create OAuth App')}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Create form
-  if (creating && !app) {
-    return (
-      <div className="flex flex-col gap-[16px]">
-        <div className="text-[13px] text-textItemBlur leading-[1.6]">
-          {t(
-            'oauth_app_note_line1',
-            'Create an OAuth App to let other QueueUp users authorize your product to post on their behalf.'
-          )}
-          <br />
-          {t(
-            'oauth_app_note_line2',
-            'After a user completes the OAuth2 flow, you receive a pos_ prefixed token that works everywhere an API Key does — API, MCP, and CLI.'
-          )}
-        </div>
-        <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-            <div className="text-[14px] font-[600]">
-              {t('create_oauth_app', 'Create OAuth App')}
-            </div>
-            <div className="text-[13px] text-textItemBlur mt-[2px]">
-              {t(
-                'fill_in_the_details_for_your_oauth_application',
-                'Fill in the details for your OAuth application.'
-              )}
-            </div>
-          </div>
-          <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('app_name', 'App Name')} *
-              </label>
-              <input
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary text-newTextColor outline-none"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="My Application"
-                maxLength={100}
-              />
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('description', 'Description')}
-              </label>
-              <textarea
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor outline-none min-h-[80px] focus:border-btnPrimary"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe what your app does"
-                maxLength={500}
-              />
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('profile_picture', 'Profile Picture')}
-              </label>
-              <div className="flex items-center gap-[12px]">
-                {picturePath ? (
-                  <img
-                    src={picturePath}
-                    alt="App picture"
-                    className="w-[48px] h-[48px] rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-[48px] h-[48px] rounded-full bg-btnSimple flex items-center justify-center text-textItemBlur">
-                    ?
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={openMedia}
-                  className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500]"
-                >
-                  {t('choose_image', 'Choose Image')}
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('redirect_url', 'Redirect URL')} *
-              </label>
-              <input
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary text-newTextColor outline-none"
-                value={redirectUrl}
-                onChange={(e) => setRedirectUrl(e.target.value)}
-                placeholder="https://yourapp.com/callback"
-              />
-            </div>
-            <div className="flex flex-wrap gap-[8px]">
-              <button
-                type="button"
-                onClick={createApp}
-                className="cursor-pointer px-[16px] h-[40px] bg-btnPrimary hover:brightness-[1.15] transition-[filter] text-white rounded-[10px] text-[14px] font-[600]"
-              >
-                {t('create', 'Create')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreating(false)}
-                className="cursor-pointer px-[14px] h-[40px] bg-btnSimple border border-newBorder hover:bg-boxHover transition-colors rounded-[10px] text-[14px] font-[600]"
-              >
-                {t('cancel', 'Cancel')}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // App exists — show details
-  return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="text-[13px] text-textItemBlur leading-[1.6]">
-        {t(
-          'oauth_app_note_line1',
-          'Create an OAuth App to let other QueueUp users authorize your product to post on their behalf.'
+  const form = (
+    <div className="py-[20px] mobile:py-[16px] flex flex-col gap-[16px]">
+      <Input
+        label={t('oauth_app_name', 'Name of the app')}
+        name="oauthAppName"
+        disableForm={true}
+        removeError={true}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={100}
+      />
+      <label className="flex flex-col gap-[6px]">
+        <span className="text-[14px]">
+          {t('oauth_app_description', 'What it does (optional)')}
+        </span>
+        <textarea
+          className="w-full bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor outline-none min-h-[80px] focus-visible:border-btnPrimary"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={500}
+        />
+      </label>
+      <div className="flex items-center gap-[12px]">
+        {!!picturePath && (
+          <img
+            src={picturePath}
+            alt=""
+            className="w-[48px] h-[48px] rounded-full object-cover"
+          />
         )}
-        <br />
-        {t(
-          'oauth_app_note_line2',
-          'After a user completes the OAuth2 flow, you receive a pos_ prefixed token that works everywhere an API Key does — API, MCP, and CLI.'
-        )}
+        <Button secondary={true} className={smallButton} onClick={openMedia}>
+          {t('choose_logo', 'Choose a logo')}
+        </Button>
       </div>
-      {/* App details / edit */}
-      <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
-          <div>
-            <div className="text-[14px] font-[600]">
-              {t('oauth_application', 'OAuth Application')}
-            </div>
-            <div className="text-[13px] text-textItemBlur mt-[2px]">
-              {t(
-                'manage_your_oauth_application',
-                'Manage your OAuth application for third-party integrations.'
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
-            <a
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-              href="https://docs.postiz.com/public-api/oauth"
-              target="_blank"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              {t('read_the_docs', 'Docs')}
-            </a>
-          </div>
-        </div>
-
-        {editing ? (
-          <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('app_name', 'App Name')} *
-              </label>
-              <input
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary text-newTextColor outline-none"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="My Application"
-                maxLength={100}
-              />
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('description', 'Description')}
-              </label>
-              <textarea
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor outline-none min-h-[80px] focus:border-btnPrimary"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe what your app does"
-                maxLength={500}
-              />
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('profile_picture', 'Profile Picture')}
-              </label>
-              <div className="flex items-center gap-[12px]">
-                {picturePath ? (
-                  <img
-                    src={picturePath}
-                    alt="App picture"
-                    className="w-[48px] h-[48px] rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-[48px] h-[48px] rounded-full bg-btnSimple flex items-center justify-center text-textItemBlur">
-                    ?
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={openMedia}
-                  className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500]"
-                >
-                  {t('choose_image', 'Choose Image')}
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-[500] text-newTextColor">
-                {t('redirect_url', 'Redirect URL')} *
-              </label>
-              <input
-                className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary text-newTextColor outline-none"
-                value={redirectUrl}
-                onChange={(e) => setRedirectUrl(e.target.value)}
-                placeholder="https://yourapp.com/callback"
-              />
-            </div>
-            <div className="flex flex-wrap gap-[8px]">
-              <button
-                type="button"
-                onClick={updateApp}
-                className="cursor-pointer px-[16px] h-[40px] bg-btnPrimary hover:brightness-[1.15] transition-[filter] text-white rounded-[10px] text-[14px] font-[600]"
-              >
-                {t('save', 'Save')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="cursor-pointer px-[14px] h-[40px] bg-btnSimple border border-newBorder hover:bg-boxHover transition-colors rounded-[10px] text-[14px] font-[600]"
-              >
-                {t('cancel', 'Cancel')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-            <div className="flex items-center gap-[12px]">
-              {app.picture?.path ? (
-                <img
-                  src={app.picture.path}
-                  alt={app.name}
-                  className="w-[48px] h-[48px] rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-[48px] h-[48px] rounded-full bg-btnSimple flex items-center justify-center text-textItemBlur text-[18px] font-[600]">
-                  {app.name?.[0]?.toUpperCase() || '?'}
-                </div>
-              )}
-              <div>
-                <div className="text-[14px] font-[600]">{app.name}</div>
-                {app.description && (
-                  <div className="text-textItemBlur text-[13px]">
-                    {app.description}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-col gap-[4px]">
-              <div className="text-[13px] font-[500] text-newTextColor">
-                {t('redirect_url', 'Redirect URL')}
-              </div>
-              <div className="text-[14px] break-all">{app.redirectUrl}</div>
-            </div>
-            <div className="flex flex-wrap gap-[8px]">
-              <button
-                type="button"
-                onClick={startEditing}
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                {t('edit_app', 'Edit App')}
-              </button>
-            </div>
-          </div>
+      <Input
+        label={t(
+          'oauth_app_redirect_url',
+          'Redirect URL (where people return after they approve)'
         )}
-      </div>
-
-      {/* Credentials */}
-      <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
-          <div className="text-[14px] font-[600]">
-            {t('credentials', 'Credentials')}
-          </div>
-        </div>
-        <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-          <div className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[500] text-newTextColor">
-              {t('client_id', 'Client ID')}
-            </div>
-            <div className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary flex items-center overflow-hidden">
-              <code className="text-[14px] flex-1 truncate">{app.clientId}</code>
-            </div>
-          </div>
-          <div className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[500] text-newTextColor">
-              {t('client_secret', 'Client Secret')}
-            </div>
-            <div className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary mobile:h-auto mobile:min-h-[44px] mobile:py-[10px] flex items-center overflow-hidden">
-              {plaintextSecret ? (
-                <code className="text-[14px] flex-1 truncate">
-                  {plaintextSecret}
-                </code>
-              ) : (
-                <span className="text-textItemBlur text-[13px]">
-                  {t(
-                    'secret_only_shown_on_creation',
-                    'Secret is only shown on creation or rotation'
-                  )}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-[8px]">
-            <CopyButton text={app.clientId} label={t('copy_id', 'Copy ID')} />
-            {plaintextSecret && (
-              <CopyButton
-                text={plaintextSecret}
-                label={t('copy_secret', 'Copy Secret')}
-              />
-            )}
-            <button
-              type="button"
-              onClick={rotateSecret}
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.5 2v6h-6" /><path d="M21.34 15.57a10 10 0 11-.57-8.38L21.5 8" /></svg>
-              {t('rotate_secret', 'Rotate Secret')}
-            </button>
-            <button
-              type="button"
-              onClick={deleteApp}
-              className="cursor-pointer px-[16px] h-[36px] bg-red-600 hover:bg-red-700 text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-              {t('delete_app', 'Delete App')}
-            </button>
-          </div>
-        </div>
+        name="oauthAppRedirectUrl"
+        disableForm={true}
+        removeError={true}
+        value={redirectUrl}
+        onChange={(e) => setRedirectUrl(e.target.value)}
+        placeholder="https://yourapp.com/callback"
+      />
+      <div className="flex flex-wrap gap-[8px]">
+        <Button onClick={app ? updateApp : createApp}>
+          {app ? t('save', 'Save') : t('create', 'Create')}
+        </Button>
+        <Button
+          secondary={true}
+          onClick={() => (app ? setEditing(false) : setCreating(false))}
+        >
+          {t('cancel', 'Cancel')}
+        </Button>
       </div>
     </div>
+  );
+
+  return (
+    <SettingsSection
+      title={t('oauth_app', 'OAuth app')}
+      description={t(
+        'oauth_app_short_description',
+        'Lets other people connect their own QueueUp account to a product you build, without giving you their API key. For your own account the API key is enough.'
+      )}
+      action={<DocsLink page="oauth" />}
+    >
+      {creating || editing ? (
+        form
+      ) : !app ? (
+        <div className="py-[20px] mobile:py-[16px] flex">
+          <Button onClick={() => setCreating(true)}>
+            {t('create_an_oauth_app', 'Create an OAuth app')}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <SettingsRow
+            label={
+              <span className="flex items-center gap-[10px]">
+                {!!app.picture?.path && (
+                  <img
+                    src={app.picture.path}
+                    alt=""
+                    className="w-[32px] h-[32px] rounded-full object-cover"
+                  />
+                )}
+                {app.name}
+              </span>
+            }
+            description={
+              <span className="[overflow-wrap:anywhere]">
+                {!!app.description && <>{app.description} · </>}
+                {t('redirects_to', 'Redirects to')} {app.redirectUrl}
+              </span>
+            }
+          >
+            <Button
+              secondary={true}
+              className={smallButton}
+              onClick={startEditing}
+            >
+              {t('edit', 'Edit')}
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            label={t('client_id', 'Client ID')}
+            description={
+              <code className="[overflow-wrap:anywhere]">{app.clientId}</code>
+            }
+          >
+            <CopyButton text={app.clientId} />
+          </SettingsRow>
+          <SettingsRow
+            label={t('client_secret', 'Client Secret')}
+            description={
+              plaintextSecret ? (
+                <>
+                  <code className="[overflow-wrap:anywhere]">
+                    {plaintextSecret}
+                  </code>
+                  <div className="mt-[4px]">
+                    {t(
+                      'client_secret_shown_once',
+                      'Copy it now, it is not shown again.'
+                    )}
+                  </div>
+                </>
+              ) : (
+                t(
+                  'client_secret_hidden',
+                  'It was shown once, when it was made. If you lost it, make a new one.'
+                )
+              )
+            }
+          >
+            {!!plaintextSecret && <CopyButton text={plaintextSecret} />}
+            <Button
+              secondary={true}
+              className={smallButton}
+              onClick={rotateSecret}
+            >
+              {t('new_client_secret', 'New secret')}
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            label={t('delete_oauth_app', 'Delete this app')}
+            description={t(
+              'delete_oauth_app_description',
+              'Everyone who connected through it is disconnected.'
+            )}
+          >
+            <Button
+              secondary={true}
+              className={`${smallButton} ${dangerButton}`}
+              onClick={deleteApp}
+            >
+              {t('delete', 'Delete')}
+            </Button>
+          </SettingsRow>
+        </>
+      )}
+    </SettingsSection>
   );
 };

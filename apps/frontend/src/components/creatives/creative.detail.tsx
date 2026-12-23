@@ -372,7 +372,7 @@ const NextStep: FC<{
       )}
     >
       <div className="flex-1 min-w-0">
-        <div className="font-heading text-[16px] leading-[22px] font-[600] tracking-[-0.01em] text-newTextColor">
+        <div className="font-heading text-[16px] leading-[22px] font-[600] text-newTextColor">
           {step.title}
         </div>
         {!!step.hint && (
@@ -806,7 +806,7 @@ export const CreativePage: FC<{
             <CreativeIcon name="back" size={20} className="rtl:rotate-180" />
           </button>
           <div className="flex-1 min-w-0 flex flex-col gap-[6px] pt-[4px]">
-            <h2 className="font-heading text-[20px] leading-[27px] font-[650] tracking-[-0.015em] text-newTextColor [overflow-wrap:anywhere]">
+            <h2 className="font-heading text-[20px] leading-[27px] font-[650] text-newTextColor [overflow-wrap:anywhere]">
               {creative.title}
             </h2>
             <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[8px] text-[13px] text-textItemBlur">

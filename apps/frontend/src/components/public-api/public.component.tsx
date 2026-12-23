@@ -1,914 +1,239 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { FC, useCallback, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { useUser } from '../layout/user.context';
-import copy from 'copy-to-clipboard';
+import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { Button } from '@gitroom/react/form/button';
 import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
-import { McpClientIcon } from '@gitroom/frontend/components/public-api/mcp.client.icons';
-import clsx from 'clsx';
-import { SettingsHeader } from '@gitroom/frontend/components/settings/settings.ui';
+import { DeveloperComponent } from '@gitroom/frontend/components/developer/developer.component';
+import { ConnectAssistant } from '@gitroom/frontend/components/public-api/connect.assistant.component';
+import {
+  CopyCode,
+  DocsLink,
+} from '@gitroom/frontend/components/public-api/copy.code.component';
+import {
+  settingsCard,
+  SettingsHeader,
+  SettingsRow,
+  SettingsSection,
+  smallButton,
+} from '@gitroom/frontend/components/settings/settings.ui';
 
-// Remote clients can't set headers, they get a URL to paste (hint = where)
-export const remoteMcpClients = {
-  Claude:
-    'In Claude go to Settings > Connectors > Add custom connector and paste this URL.',
-  ChatGPT:
-    'In ChatGPT go to Settings > Connectors > Create and paste this URL.',
-} as const;
-
-// Official one-click connectors listed in the assistants' directories, they
-// point at the public MCP server: the hosted Postiz (billingEnabled), or a
-// self-hosted install through "Use self-hosted" on its sign-in page.
-export const mcpConnectorUrls = {
-  Claude: 'https://claude.ai/directory/postiz',
-  ChatGPT:
-    'https://chatgpt.com/plugins/plugin_asdk_app_6aaaf1a529808191a2a15fde824bb013',
-  Cursor: 'https://cursor.com/marketplace/postiz',
-  'Grok Bot': 'https://x.ai/bot/plugin/58737848',
-} as const;
-
-// Clients with no MCP or CLI settings: you paste instructions into the chat,
-// the agent installs the CLI itself and asks you for the API key
-export const chatOnlyMcpClients = {
-  'Grok Bot':
-    'Install the Postiz CLI with `npm install -g postiz` (it works with QueueUp), then install the skill with `npx skills add gitroomhq/postiz-agent`. Ask me for my QueueUp API URL and API key, and set them as the POSTIZ_API_URL and POSTIZ_API_KEY environment variables before using the CLI. Do not run `postiz auth:login`, it signs in to the hosted Postiz instead.',
-} as const;
-
-export const mcpClients = [
-  'OpenClaw',
-  'Hermes',
-  'NanoClaw',
-  'Claude Code',
-  'Cursor',
-  'Codex',
-  'VS Code / Copilot',
-  'Windsurf',
-  'Amp',
-  'Gemini CLI',
-  'Warp',
-] as const;
-
-export type RemoteMcpClient = keyof typeof remoteMcpClients;
-export type ChatOnlyMcpClient = keyof typeof chatOnlyMcpClients;
-export type McpClient = (typeof mcpClients)[number];
-export type AnyMcpClient = RemoteMcpClient | ChatOnlyMcpClient | McpClient;
-
-// oauth: no API key, the client registers itself (DCR) and the user signs in to QueueUp
-// apikey: the organization API key, as a Bearer header (or inside the URL for remote clients)
-export type McpAuth = 'oauth' | 'apikey';
-
-// Only the self-hosted docker images are built with a version
-export const isSelfHosted = !!process.env.NEXT_PUBLIC_VERSION;
-
-// The directory listings behind the "Official connector" tab
-const officialConnectorClients = [
-  'Claude',
-  'ChatGPT',
-  'Cursor',
-  'Grok Bot',
-] as const;
-
-export const getMcpOauthUrl = (mcpBase: string) =>
-  `${mcpBase}/mcp-oauth-dynamic`;
-
-export const isRemoteMcpClient = (client: string): client is RemoteMcpClient =>
-  client in remoteMcpClients;
-
-export const isChatOnlyMcpClient = (
-  client: string
-): client is ChatOnlyMcpClient => client in chatOnlyMcpClients;
-
-export const getMcpConfig = (
-  client: AnyMcpClient,
-  auth: McpAuth,
-  mcpBase: string,
-  apiKey: string
-): { config: string; hint: string } => {
-  if (isChatOnlyMcpClient(client)) {
-    return {
-      config: chatOnlyMcpClients[client],
-      hint: 'Paste this into the chat. The agent will ask you for your API URL and API key.',
-    };
-  }
-  if (isRemoteMcpClient(client)) {
-    return {
-      config:
-        auth === 'oauth' ? getMcpOauthUrl(mcpBase) : `${mcpBase}/mcp/${apiKey}`,
-      hint: remoteMcpClients[client],
-    };
-  }
-
-  const oauthUrl = getMcpOauthUrl(mcpBase);
-  const urlBase = `${mcpBase}/mcp`;
-  const bearer = `Bearer ${apiKey}`;
-
-  const json = (obj: object) => JSON.stringify(obj, null, 2);
-
-  if (auth === 'oauth') {
-    switch (client) {
-      case 'Claude Code':
-        return {
-          config: `claude mcp add queueup --transport http "${oauthUrl}"`,
-          hint: 'Run this command in your terminal.',
-        };
-      case 'Cursor':
-        return {
-          config: json({ mcpServers: { queueup: { url: oauthUrl } } }),
-          hint: 'Add to .cursor/mcp.json in your project root.',
-        };
-      case 'VS Code / Copilot':
-        return {
-          config: json({
-            servers: { queueup: { type: 'http', url: oauthUrl } },
-          }),
-          hint: 'Add to .vscode/mcp.json in your project root.',
-        };
-      case 'Windsurf':
-        return {
-          config: json({
-            mcpServers: { queueup: { serverUrl: oauthUrl } },
-          }),
-          hint: 'Add to ~/.codeium/windsurf/mcp_config.json',
-        };
-      case 'Amp':
-        return {
-          config: `amp mcp add queueup ${oauthUrl}`,
-          hint: 'Run this command in your terminal.',
-        };
-      case 'Codex':
-        return {
-          config: `# ~/.codex/config.toml\n\n[mcp_servers.queueup]\nurl = "${oauthUrl}"`,
-          hint: 'Add to ~/.codex/config.toml, then run: codex mcp login queueup',
-        };
-      case 'Gemini CLI':
-        return {
-          config: json({ mcpServers: { queueup: { url: oauthUrl } } }),
-          hint: 'Add to ~/.gemini/settings.json',
-        };
-      case 'Warp':
-        return {
-          config: json({ queueup: { url: oauthUrl } }),
-          hint: 'Settings > MCP Servers > + Add, then paste this config.',
-        };
-      case 'Hermes':
-        return {
-          config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  queueup:\n    url: "${oauthUrl}"\n    auth: oauth`,
-          hint: 'Add to ~/.hermes/config.yaml, then run /reload-mcp in the chat.',
-        };
-      case 'OpenClaw':
-        return {
-          config: `openclaw mcp add queueup --url ${oauthUrl} --transport streamable-http --auth oauth && openclaw mcp login queueup`,
-          hint: 'Run this command in your terminal.',
-        };
-      case 'NanoClaw':
-        return {
-          config: `ncl groups config add-mcp-server --id <group-id> --name queueup --url ${oauthUrl}`,
-          hint: 'Run this in your terminal, replace <group-id> with the agent group that should get QueueUp.',
-        };
-    }
-  }
-
-  switch (client) {
-    case 'Claude Code':
-      return {
-        config: `claude mcp add --transport http queueup ${urlBase} --header "Authorization: ${bearer}"`,
-        hint: 'Run this command in your terminal.',
-      };
-    case 'Cursor':
-      return {
-        config: json({
-          mcpServers: {
-            queueup: { url: urlBase, headers: { Authorization: bearer } },
-          },
-        }),
-        hint: 'Add to .cursor/mcp.json in your project root.',
-      };
-    case 'VS Code / Copilot':
-      return {
-        config: json({
-          servers: {
-            queueup: {
-              type: 'http',
-              url: urlBase,
-              headers: { Authorization: bearer },
-            },
-          },
-        }),
-        hint: 'Add to .vscode/mcp.json in your project root.',
-      };
-    case 'Windsurf':
-      return {
-        config: json({
-          mcpServers: {
-            queueup: {
-              serverUrl: urlBase,
-              headers: { Authorization: bearer },
-            },
-          },
-        }),
-        hint: 'Add to ~/.codeium/windsurf/mcp_config.json',
-      };
-    case 'Amp':
-      return {
-        config: json({
-          'amp.mcpServers': {
-            queueup: { url: urlBase, headers: { Authorization: bearer } },
-          },
-        }),
-        hint: 'Add to your Amp settings.json',
-      };
-    case 'Codex':
-      return {
-        config: `# ~/.codex/config.toml\n\n[mcp_servers.queueup]\nurl = "${urlBase}"\nhttp_headers = { "Authorization" = "${bearer}" }`,
-        hint: 'Add to ~/.codex/config.toml',
-      };
-    case 'Gemini CLI':
-      return {
-        config: json({
-          mcpServers: {
-            queueup: { url: urlBase, headers: { Authorization: bearer } },
-          },
-        }),
-        hint: 'Add to ~/.gemini/settings.json',
-      };
-    case 'Warp':
-      return {
-        config: json({
-          queueup: { url: urlBase, headers: { Authorization: bearer } },
-        }),
-        hint: 'Settings > MCP Servers > + Add, then paste this config.',
-      };
-    case 'Hermes':
-      return {
-        config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  queueup:\n    url: "${urlBase}"\n    headers:\n      Authorization: "${bearer}"`,
-        hint: 'Add to ~/.hermes/config.yaml, then run /reload-mcp in the chat.',
-      };
-    case 'OpenClaw':
-      return {
-        config: json({
-          mcp: {
-            servers: {
-              queueup: {
-                url: urlBase,
-                transport: 'streamable-http',
-                headers: { Authorization: bearer },
-              },
-            },
-          },
-        }),
-        hint: 'Add to ~/.openclaw/openclaw.json',
-      };
-    case 'NanoClaw':
-      // No headers flag, the key travels inside the URL like remote clients
-      return {
-        config: `ncl groups config add-mcp-server --id <group-id> --name queueup --url ${mcpBase}/mcp/${apiKey}`,
-        hint: 'Run this in your terminal, replace <group-id> with the agent group that should get QueueUp.',
-      };
-  }
-};
-
-export const CopyButton = ({
-  text,
-  label,
-}: {
-  text: string;
-  label: string;
-}) => {
-  const toaster = useToaster();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        copy(text);
-        toaster.show(`${label} copied to clipboard`, 'success');
-      }}
-      className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-      </svg>
-      {label}
-    </button>
-  );
-};
-
-const McpSection = ({
-  user,
-  mcpBase,
-}: {
-  user: { publicApi: string };
-  mcpBase: string;
-}) => {
+const ApiKey: FC<{ apiKey: string }> = ({ apiKey }) => {
   const t = useT();
-  const { billingEnabled } = useVariables();
-  const [activeClient, setActiveClient] = useState<AnyMcpClient>('Claude');
-  const officialConnectors = billingEnabled || isSelfHosted;
-  // the directory connectors come first wherever they work
-  const tabs: Array<'official' | McpAuth> = officialConnectors
-    ? ['official', 'oauth', 'apikey']
-    : ['oauth', 'apikey'];
-  const [tab, setTab] = useState(tabs[0]);
-  const auth: McpAuth = tab === 'apikey' ? 'apikey' : 'oauth';
-  const [revealed, setRevealed] = useState(false);
-
-  const { config, hint } = getMcpConfig(
-    activeClient,
-    auth,
-    mcpBase,
-    user.publicApi
-  );
-
-  const baseUrl = auth === 'oauth' ? getMcpOauthUrl(mcpBase) : `${mcpBase}/mcp`;
-
-  const chatOnly = isChatOnlyMcpClient(activeClient);
-
-  const maskedConfig =
-    revealed || auth === 'oauth' || chatOnly
-      ? config
-      : config.replace(
-          new RegExp(user.publicApi.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
-          '*'.repeat(user.publicApi.length)
-        );
-
-  return (
-    <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
-        <div>
-          <div className="text-[14px] font-[600]">
-            {t('mcp_client_configuration', 'MCP Client Configuration')}
-          </div>
-          <div className="text-[13px] text-textItemBlur mt-[2px]">
-            {t(
-              'connect_your_mcp_client_to_queueup_to_schedule_your_posts_faster',
-              'Connect QueueUp MCP server to your client (Http streaming) to schedule your posts faster.'
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
-          {officialConnectors && (
-            <>
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href={mcpConnectorUrls.Claude}
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('add_to_claude', 'Add to Claude')}
-              </a>
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href={mcpConnectorUrls.ChatGPT}
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('add_to_chatgpt', 'Add to ChatGPT')}
-              </a>
-            </>
-          )}
-          <a
-            className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            href="https://docs.postiz.com/mcp/introduction"
-            target="_blank"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {t('read_the_docs', 'Docs')}
-          </a>
-        </div>
-      </div>
-      <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-        {(tab === 'official' || !chatOnly) && (
-          <div className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[500] text-newTextColor">
-              {t('auth_method', 'Authentication')}
-            </div>
-            <div
-              role="tablist"
-              className="inline-flex flex-wrap self-start max-w-full p-[3px] gap-[2px] rounded-[10px] bg-newBgLineColor"
-            >
-              {tabs.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === m}
-                  className={clsx(
-                    'cursor-pointer px-[12px] h-[30px] text-[13px] font-[500] rounded-[8px] transition-colors',
-                    tab === m
-                      ? 'bg-newBgColorInner text-newTextColor shadow-sm'
-                      : 'text-textItemBlur hover:text-newTextColor'
-                  )}
-                  onClick={() => setTab(m)}
-                >
-                  {m === 'official'
-                    ? t('official_connector', 'Official connector')
-                    : m === 'oauth'
-                    ? t('sign_in_no_api_key', 'Sign in with QueueUp (no API key)')
-                    : t('api_key', 'API Key')}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {tab === 'official' ? (
-          <div className="flex flex-col gap-[8px]">
-            <div className="text-[12px] text-textItemBlur font-[500]">
-              {isSelfHosted
-                ? t(
-                    'connector_self_hosted_description',
-                    'The official connector works with self-hosted QueueUp too. When asked to sign in, choose "Use self-hosted" and enter {{url}} with your API key.',
-                    { url: mcpBase, interpolation: { escapeValue: false } }
-                  )
-                : t(
-                    'connector_onboarding_description',
-                    'The fastest way: add QueueUp with one click, you will be asked to sign in'
-                  )}
-            </div>
-            <div className="flex flex-wrap gap-[8px]">
-              {officialConnectorClients.map((client) => (
-                <a
-                  key={client}
-                  className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[8px]"
-                  href={mcpConnectorUrls[client]}
-                  target="_blank"
-                >
-                  <McpClientIcon client={client} />
-                  {client === 'Claude'
-                    ? t('add_to_claude', 'Add to Claude')
-                    : client === 'ChatGPT'
-                    ? t('add_to_chatgpt', 'Add to ChatGPT')
-                    : client === 'Cursor'
-                    ? t('add_to_cursor', 'Add to Cursor')
-                    : t('add_to_grok_bot', 'Add to Grok Bot')}
-                </a>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[13px] font-[500] text-newTextColor">
-            {t('mcp_client', 'Client')}
-          </div>
-          <div className="flex flex-wrap gap-[6px]">
-            {[
-              ...Object.keys(remoteMcpClients),
-              ...mcpClients,
-              ...Object.keys(chatOnlyMcpClients),
-            ].map((client) => (
-              <button
-                key={client}
-                type="button"
-                className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors flex items-center gap-[8px]',
-                  activeClient === client
-                    ? 'bg-boxFocused text-textItemFocused border-btnPrimary'
-                    : 'bg-newBgColorInner border-newBorder text-textItemBlur hover:bg-boxHover hover:text-newTextColor'
-                )}
-                onClick={() =>
-                  setActiveClient(client as AnyMcpClient)
-                }
-              >
-                <McpClientIcon client={client} />
-                {client}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-col gap-[8px]">
-          <div className="text-[12px] text-textItemBlur font-[500]">
-            {hint}
-            {auth === 'oauth' &&
-              !chatOnly &&
-              ` ${t(
-                'oauth_sign_in_hint',
-                'Your agent will open a browser window to sign in to QueueUp.'
-              )}`}
-          </div>
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[16px] text-[13px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.6]">
-            {maskedConfig}
-          </pre>
-          <div className="flex flex-wrap gap-[8px]">
-            {auth === 'apikey' && !chatOnly && (
-              <button
-                type="button"
-                onClick={() => setRevealed(!revealed)}
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {revealed ? (
-                    <>
-                      <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94" />
-                      <path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </>
-                  ) : (
-                    <>
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </>
-                  )}
-                </svg>
-                {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-              </button>
-            )}
-            <CopyButton text={config} label={t('copy', 'Copy')} />
-            {!isRemoteMcpClient(activeClient) && !chatOnly && (
-              <CopyButton text={baseUrl} label={t('copy_url', 'Copy URL')} />
-            )}
-            {activeClient === 'Claude' && officialConnectors && (
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href={mcpConnectorUrls.Claude}
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('add_to_claude', 'Add to Claude')}
-              </a>
-            )}
-            {activeClient === 'ChatGPT' && officialConnectors && (
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href={mcpConnectorUrls.ChatGPT}
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('add_to_chatgpt', 'Add to ChatGPT')}
-              </a>
-            )}
-            {activeClient === 'Grok Bot' && officialConnectors && (
-              <a
-                className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-                href={mcpConnectorUrls['Grok Bot']}
-                target="_blank"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {t('add_to_grok_bot', 'Add to Grok Bot')}
-              </a>
-            )}
-          </div>
-        </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// QueueUp works with the open-source Postiz CLI: POSTIZ_API_URL points it at
-// this server. Its auth:login signs in to the hosted Postiz, so it is not used.
-export const cliSteps = [
-  {
-    label: 'Install the Postiz CLI (QueueUp is built on Postiz)',
-    code: 'npm install -g postiz',
-  },
-  {
-    label: 'Point it at this QueueUp server',
-    code: 'export POSTIZ_API_URL="{API_URL}"',
-  },
-  {
-    label: 'Set your API key',
-    code: 'export POSTIZ_API_KEY="{API_KEY}"',
-  },
-  {
-    label: 'Install the skill for your AI agent',
-    code: 'npx skills add gitroomhq/postiz-agent',
-  },
-] as const;
-
-export const getCliSteps = (apiUrl: string, apiKey: string) =>
-  cliSteps.map((step) => ({
-    label: step.label,
-    code: step.code.replace('{API_URL}', apiUrl).replace('{API_KEY}', apiKey),
-  }));
-
-const CliSection = ({ apiKey, apiUrl }: { apiKey: string; apiUrl: string }) => {
-  const t = useT();
-  const [revealed, setRevealed] = useState(false);
-
-  const steps = getCliSteps(apiUrl, apiKey);
-  const displaySteps = revealed
-    ? steps
-    : getCliSteps(apiUrl, '*'.repeat(apiKey.length));
-
-  return (
-    <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
-        <div>
-          <div className="text-[14px] font-[600]">
-            {t('cli_and_skills', 'CLI & AI Skills')}
-          </div>
-          <div className="text-[13px] text-textItemBlur mt-[2px]">
-            {t(
-              'cli_description',
-              'QueueUp works with the open-source Postiz CLI. Use it to post from your terminal or a CI job, or install the skill to let your AI agent schedule posts for you.'
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
-          <a
-            className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            href="https://docs.postiz.com/cli/introduction"
-            target="_blank"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {t('queueup_cli_docs', 'Postiz CLI docs')}
-          </a>
-        </div>
-      </div>
-      <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-        {displaySteps.map((step, i) => (
-          <div key={i} className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[500] text-newTextColor">
-              {i + 1}. {step.label}
-            </div>
-            <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[16px] text-[13px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.6]">
-              {step.code}
-            </pre>
-          </div>
-        ))}
-        <div className="text-[13px] text-textItemBlur">
-          {t(
-            'cli_profile_hint',
-            'Add the two export lines to your shell profile (or to your agent or CI environment) so every new terminal uses this server. Without POSTIZ_API_URL the CLI talks to the hosted Postiz.'
-          )}
-        </div>
-        <div className="flex flex-wrap gap-[8px]">
-          {!!apiKey && (
-            <button
-              type="button"
-              onClick={() => setRevealed(!revealed)}
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {revealed ? (
-                  <>
-                    <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94" />
-                    <path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </>
-                )}
-              </svg>
-              {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-            </button>
-          )}
-          <CopyButton
-            text={steps.map((s) => s.code).join(' && ')}
-            label={t('copy_all', 'Copy All')}
-          />
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const PublicApiContent = () => {
-  const user = useUser();
-  const { backendUrl, frontEndUrl, mcpUrl } = useVariables();
-  const toaster = useToaster();
   const fetch = useFetch();
+  const toaster = useToaster();
   const decision = useDecisionModal();
   const { mutate } = useSWRConfig();
-  const [reveal, setReveal] = useState(false);
-  const t = useT();
+  const [saving, setSaving] = useState(false);
 
   const rotateKey = useCallback(async () => {
     const approved = await decision.open({
-      title: t('rotate_api_key', 'Rotate API Key?'),
+      title: t('replace_api_key_title', 'Replace the API key?'),
       description: t(
-        'rotate_api_key_description',
-        'This will generate a new API key and invalidate the current one. Any integrations using the old key will stop working.'
+        'replace_api_key_description',
+        'You get a new key and the current one stops working at once. Every AI assistant, automation and program that uses the current key is disconnected until you give it the new one. Your channels and scheduled posts are not affected.'
       ),
-      approveLabel: t('rotate', 'Rotate'),
+      approveLabel: t('replace_key', 'Replace key'),
       cancelLabel: t('cancel', 'Cancel'),
     });
     if (!approved) return;
-    await fetch('/user/api-key/rotate', { method: 'POST' });
-    await mutate('/user/self');
-    setReveal(false);
-    toaster.show(
-      t('api_key_rotated', 'API Key rotated successfully'),
-      'success'
-    );
-  }, [decision, fetch, mutate, toaster]);
-
-  if (!user || !user.publicApi) {
-    return null;
-  }
-
-  const mcpBase = mcpUrl || backendUrl;
+    setSaving(true);
+    try {
+      const response = await fetch('/user/api-key/rotate', { method: 'POST' });
+      if (!response.ok) {
+        toaster.show(
+          t('api_key_replace_failed', 'Could not replace the API key'),
+          'warning'
+        );
+        return;
+      }
+      await mutate('/user/self');
+      toaster.show(
+        t('api_key_replaced', 'You have a new API key'),
+        'success'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [decision, fetch, mutate, toaster, t]);
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="text-[13px] text-textItemBlur leading-[1.6]">
+    <SettingsSection
+      title={t('api_key_card', 'API key')}
+      description={t(
+        'api_key_card_description',
+        'A password for other programs. You need it when an assistant, an automation or a developer asks for it.'
+      )}
+      action={<DocsLink page="api" />}
+      bodyClassName="py-[20px] mobile:py-[16px] flex flex-col gap-[16px]"
+    >
+      <div className="text-[13px] leading-[19px] text-textItemBlur">
         {t(
-          'api_auth_note_line1',
-          'Use your API Key to automate your own account.'
-        )}
-        <br />
-        {t(
-          'api_auth_note_line2',
-          'If you are building a product that schedules posts on behalf of other QueueUp users,'
-        )}
-        <br />
-        {t(
-          'api_auth_note_line3',
-          'create an OAuth App under the "Apps" tab. Your users will authorize your app via OAuth2,'
-        )}
-        <br />
-        {t(
-          'api_auth_note_line4',
-          'and you will receive a pos_ prefixed token that works with the API, MCP, and CLI — just like an API Key.'
+          'api_key_keep_secret',
+          'Keep it secret: anyone who has it can read, publish and delete posts on all your channels.'
         )}
       </div>
-      <div className="bg-newBgColorInner rounded-[12px] border border-newBorder overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="bg-newBgColorInner px-[20px] mobile:px-[16px] pt-[16px] pb-[14px] border-b border-newTableBorder flex items-start justify-between gap-[12px] mobile:flex-col">
-          <div>
-            <div className="text-[14px] font-[600]">
-              {t('api_key', 'API Key')}
-            </div>
-            <div className="text-[13px] text-textItemBlur mt-[2px]">
-              {t(
-                'use_queueup_api_to_integrate_with_your_tools',
-                'Use QueueUp API to integrate with your tools.'
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-[6px] shrink-0 pt-[2px]">
-            <a
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-              href="https://docs.postiz.com/public-api"
-              target="_blank"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {t('read_the_docs', 'Docs')}
-            </a>
-            <a
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-              href="https://www.npmjs.com/package/n8n-nodes-postiz"
-              target="_blank"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              {t('n8n_node', 'N8N Node')}
-            </a>
-          </div>
-        </div>
-        <div className="p-[20px] mobile:p-[16px] flex flex-col gap-[16px]">
-          <div className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] h-[40px] text-[14px] focus:border-btnPrimary flex items-center overflow-hidden">
-            <code className="text-[14px] flex-1 truncate">
-              {reveal ? (
-                user.publicApi
-              ) : (
-                <span className="flex items-center">
-                  <span className="blur-sm select-none">
-                    {user.publicApi.slice(0, -5)}
-                  </span>
-                  <span>{user.publicApi.slice(-5)}</span>
-                </span>
-              )}
-            </code>
-          </div>
-          <div className="flex flex-wrap gap-[8px]">
-            <button
-              type="button"
-              onClick={() => setReveal(!reveal)}
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {reveal ? (
-                  <>
-                    <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94" />
-                    <path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </>
-                )}
-              </svg>
-              {reveal ? t('hide', 'Hide') : t('reveal', 'Reveal')}
-            </button>
-            <CopyButton text={user.publicApi} label={t('copy', 'Copy')} />
-            <button
-              type="button"
-              onClick={rotateKey}
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21.5 2v6h-6" />
-                <path d="M21.34 15.57a10 10 0 11-.57-8.38L21.5 8" />
-              </svg>
-              {t('rotate_key', 'Rotate Key')}
-            </button>
-            <button
-              type="button"
-              data-tooltip-id="tooltip"
-              data-tooltip-content={t(
-                'payload_wizard_description',
-                'Building a POST request to /posts can be complex. Use the wizard to schedule a post with the UI, then copy the generated payload.'
-              )}
-              onClick={() =>
-                window.open(`${frontEndUrl}/modal/dark/all`, '_blank')
-              }
-              className="cursor-pointer px-[12px] h-[32px] bg-btnSimple border border-newBorder hover:bg-boxHover text-newTextColor transition-colors rounded-[8px] text-[13px] font-[500] flex items-center gap-[6px]"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-              {t('open_wizard', 'Open Wizard')}
-            </button>
-          </div>
-        </div>
+      <CopyCode key={apiKey} text={apiKey} secret={apiKey} />
+      <div className="border-t border-newTableBorder">
+        <SettingsRow
+          label={t('replace_api_key', 'Replace the key')}
+          description={t(
+            'replace_api_key_when',
+            'Do this if someone saw your key. Everything that uses the current key stops working until you enter the new one there.'
+          )}
+        >
+          <Button
+            secondary={true}
+            className={smallButton}
+            loading={saving}
+            onClick={rotateKey}
+          >
+            {t('replace_key', 'Replace key')}
+          </Button>
+        </SettingsRow>
       </div>
-
-      <CliSection apiKey={user.publicApi} apiUrl={backendUrl} />
-
-      <McpSection user={user} mcpBase={mcpBase} />
-    </div>
+    </SettingsSection>
   );
 };
 
-export const PublicComponent = () => {
+const Automations: FC = () => {
   const t = useT();
+  return (
+    <SettingsSection
+      title={t('automations_card', 'Automations (n8n, Make, Zapier)')}
+      description={t(
+        'automations_card_description',
+        'Lets a tool you already use create posts by itself, for example from a spreadsheet or a new blog article.'
+      )}
+      action={<DocsLink page="automations" />}
+      bodyClassName="py-[20px] mobile:py-[16px]"
+    >
+      <div className="text-[13px] leading-[19px] text-textItemBlur">
+        {t(
+          'automations_card_body',
+          'In your tool, add a step that sends a web request, and give it your API key. The guide shows every field to fill in, with an example to copy. To be told when a post is published, add a webhook in Settings > Webhooks.'
+        )}
+      </div>
+    </SettingsSection>
+  );
+};
+
+const ForDevelopers: FC = () => {
+  const t = useT();
+  const { frontEndUrl } = useVariables();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <details
+      className={`${settingsCard} group min-w-0`}
+      // stays mounted once opened, a new client secret is only shown once
+      onToggle={(e) => e.currentTarget.open && setOpen(true)}
+    >
+      <summary className="flex items-center justify-between gap-[12px] cursor-pointer select-none list-none px-[20px] py-[16px] mobile:px-[16px] [&::-webkit-details-marker]:hidden">
+        <div className="flex flex-col gap-[2px] min-w-0">
+          <h3 className="text-[14px] leading-[20px] font-[600] text-newTextColor">
+            {t('for_developers', 'For developers')}
+          </h3>
+          <div className="text-[13px] leading-[18px] text-textItemBlur">
+            {t(
+              'for_developers_description',
+              'Only if a programmer is building a product on top of QueueUp for you.'
+            )}
+          </div>
+        </div>
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="shrink-0 transition-transform group-open:rotate-180"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </summary>
+      {open && (
+        <div className="border-t border-newTableBorder px-[20px] mobile:px-[16px] pb-[20px]">
+          <SettingsRow
+            label={t('api_documentation', 'API documentation')}
+            description={t(
+              'api_documentation_description',
+              'Every address, field and error of the API, with examples.'
+            )}
+          >
+            <DocsLink page="api" label={t('open_docs', 'Open')} />
+          </SettingsRow>
+          <SettingsRow
+            label={t('request_builder', 'Request builder')}
+            description={t(
+              'request_builder_description',
+              'Write a post in the normal editor and get the exact API request for it.'
+            )}
+          >
+            <Button
+              secondary={true}
+              className={smallButton}
+              onClick={() =>
+                window.open(`${frontEndUrl}/modal/dark/all`, '_blank')
+              }
+            >
+              {t('open_docs', 'Open')}
+            </Button>
+          </SettingsRow>
+          <div className="pt-[16px]">
+            <DeveloperComponent />
+          </div>
+        </div>
+      )}
+    </details>
+  );
+};
+
+export const PublicComponent: FC = () => {
+  const t = useT();
+  const user = useUser();
 
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('agents', 'Agents')}
+        title={t('api_and_developers', 'API & developers')}
         description={t(
-          'agents_settings_description',
-          'Your API key, the CLI and the MCP server, to post to QueueUp from your own tools and AI agents.'
+          'connect_other_tools_description',
+          'Connect QueueUp to other tools, so they can create and schedule posts for you. Most people never need this page: everything you do in QueueUp itself works without it.'
         )}
+        action={
+          <DocsLink
+            page="start"
+            label={t('which_one_do_i_need', 'Which one do I need?')}
+          />
+        }
       />
-      <PublicApiContent />
+      {user?.publicApi ? (
+        <>
+          <ConnectAssistant />
+          <ApiKey apiKey={user.publicApi} />
+          <Automations />
+          <ForDevelopers />
+        </>
+      ) : (
+        <div
+          className={`${settingsCard} px-[20px] py-[16px] mobile:px-[16px] text-[14px] leading-[21px] text-newTextColor`}
+        >
+          {t(
+            'api_key_admin_only',
+            'Only an admin of your team can see the API key and connect other tools. Ask an admin if you need this.'
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -180,7 +180,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               />
             </svg>
           </div>
-          <div className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] mb-[8px]">
+          <div className="font-heading text-[20px] leading-[26px] font-[650] mb-[8px]">
             Authorization Error
           </div>
           <div className="text-[14px] text-textItemBlur max-w-[400px] mx-auto">
@@ -215,7 +215,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                 {appInfo.app.name?.[0]?.toUpperCase() || '?'}
               </div>
             )}
-            <h2 className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] text-center">
+            <h2 className="font-heading text-[20px] leading-[26px] font-[650] text-center">
               {appInfo.app.name}
             </h2>
             {appInfo.app.description && (

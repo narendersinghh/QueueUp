@@ -63,6 +63,7 @@ import {
   LogsController,
   PublicLogsController,
 } from '@gitroom/backend/api/routes/logs.controller';
+import { AiSettingsController } from '@gitroom/backend/api/routes/ai.settings.controller';
 import { UpdaterController } from '@gitroom/backend/api/routes/updater.controller';
 import {
   LegalController,
@@ -102,6 +103,7 @@ const authenticatedController = [
   AdminController,
   LogsController,
   UpdaterController,
+  AiSettingsController,
   LegalController,
   SetupCheckController,
   ReviewLinksController,

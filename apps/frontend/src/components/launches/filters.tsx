@@ -534,7 +534,7 @@ export const Filters = () => {
               />
             </svg>
           </button>
-          <div className="ms-[6px] mobile:ms-0 shrink-0 whitespace-nowrap mobile:shrink mobile:min-w-0 font-heading text-[17px] tablet:text-[16px] mobile:text-[15px] font-[600] tracking-[-0.01em] text-newTextColor mobile:truncate mobile:order-2 mobile:flex-1 mobile:text-center">
+          <div className="ms-[6px] mobile:ms-0 shrink-0 whitespace-nowrap mobile:shrink mobile:min-w-0 font-heading text-[17px] tablet:text-[16px] mobile:text-[15px] font-[600] text-newTextColor mobile:truncate mobile:order-2 mobile:flex-1 mobile:text-center">
             <span className="mobile:hidden">{getDisplayText()}</span>
             <span className="hidden mobile:inline">{getDisplayText(true)}</span>
           </div>

@@ -225,7 +225,7 @@ export const Component: FC<{
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center min-h-[24px]">
-                <div className="font-heading text-[18px] leading-[24px] tracking-[-0.01em] font-[600] flex-1 pe-[40px]">
+                <div className="font-heading text-[18px] leading-[24px] font-[600] flex-1 pe-[40px]">
                   {modal.title}
                 </div>
                 {typeof modal.withCloseButton === 'undefined' ||

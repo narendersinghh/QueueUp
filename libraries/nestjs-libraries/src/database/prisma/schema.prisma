@@ -251,7 +251,11 @@ model Media {
   thumbnailTimestamp Int?
   status             String              @default("ready")
   processingError    String?
+  // the client whose folder the file was put in, what a client uses in posts
+  // and creatives is found from there
+  customerId         String?
   organization       Organization        @relation(fields: [organizationId], references: [id])
+  customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
   agencies           SocialMediaAgency[]
   userPicture        User[]
   oauthApps          OAuthApp[]
@@ -261,6 +265,7 @@ model Media {
   // read every file of the organization from the table.
   @@index([organizationId, createdAt, deletedAt, status])
   @@index([path])
+  @@index([customerId])
 }
 
 model SocialMediaAgency {
@@ -392,6 +397,7 @@ model Customer {
   about        String?
   brandNotes   String?
   creatives    Creative[]
+  media        Media[]
 
   @@unique([orgId, name, deletedAt])
 }

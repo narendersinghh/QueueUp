@@ -21,6 +21,9 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/p/') ||
     // privacy, terms and data deletion pages, opened by platform reviewers
     nextUrl.pathname.startsWith('/legal/') ||
+    // the built-in documentation, also read by AI assistants (no account)
+    nextUrl.pathname === '/docs' ||
+    nextUrl.pathname.startsWith('/docs/') ||
     // the review links the agency sends to its clients (no account)
     nextUrl.pathname.startsWith('/review/') ||
     nextUrl.pathname.startsWith('/provider/') ||

@@ -8,7 +8,7 @@ export const NotFoundCard = async () => {
     <main className="bg-newBgColor min-h-screen flex items-center justify-center p-[24px] mobile:p-[16px]">
       <div className="w-full max-w-[460px] flex flex-col items-center text-center gap-[8px] px-[24px] py-[40px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <LogoMark size={44} className="mb-[8px]" />
-        <div className="font-heading text-[40px] leading-none font-[700] tracking-[-0.02em] text-newTextColor">
+        <div className="font-heading text-[40px] leading-none font-[700] text-newTextColor">
           404
         </div>
         <h1 className="font-heading text-[18px] font-[600] text-newTextColor">

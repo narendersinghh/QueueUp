@@ -9,6 +9,8 @@ export interface LegalPages {
   privacy?: string;
   terms?: string;
   dataDeletion?: string;
+  // shown on /docs/start
+  docsNotes?: string;
 }
 
 export type LegalPageKey = 'privacy' | 'terms' | 'data-deletion';
@@ -19,11 +21,11 @@ export const LEGAL_PAGES: { key: LegalPageKey; field: 'privacy' | 'terms' | 'dat
   { key: 'data-deletion', field: 'dataDeletion', title: 'Data Deletion Instructions' },
 ];
 
-const H: FC<{ children: ReactNode }> = ({ children }) => (
+export const H: FC<{ children: ReactNode }> = ({ children }) => (
   <h2 className="font-heading text-[20px] font-[700] mt-[28px] mb-[8px]">{children}</h2>
 );
-const P: FC<{ children: ReactNode }> = ({ children }) => <p className="mb-[12px] leading-[1.7]">{children}</p>;
-const UL: FC<{ children: ReactNode }> = ({ children }) => (
+export const P: FC<{ children: ReactNode }> = ({ children }) => <p className="mb-[12px] leading-[1.7]">{children}</p>;
+export const UL: FC<{ children: ReactNode }> = ({ children }) => (
   <ul className="list-disc ps-[22px] mb-[12px] leading-[1.7] flex flex-col gap-[4px]">{children}</ul>
 );
 

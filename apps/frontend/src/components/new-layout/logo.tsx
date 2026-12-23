@@ -15,7 +15,7 @@ export const Logo = ({ collapsed }: { collapsed?: boolean }) => (
   <div className="flex items-center gap-[10px] min-w-0" title="QueueUp">
     <LogoMark size={34} className="shrink-0" />
     {!collapsed && (
-      <span className="font-heading text-[19px] font-[700] tracking-[-0.02em] truncate">
+      <span className="font-heading text-[19px] font-[700] truncate">
         Queue<span className="text-btnPrimary dark:text-brand-yellow">Up</span>
       </span>
     )}

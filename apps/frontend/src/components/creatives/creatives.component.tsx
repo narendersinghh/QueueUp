@@ -61,7 +61,7 @@ const FirstCreative: FC<{
   return (
     <div className="max-w-[860px] mx-auto w-full py-[40px] mobile:py-[16px] flex flex-col items-center gap-[28px]">
       <div className="text-center flex flex-col gap-[6px]">
-        <h2 className="font-heading text-[22px] leading-[30px] font-[650] tracking-[-0.015em] text-newTextColor">
+        <h2 className="font-heading text-[22px] leading-[30px] font-[650] text-newTextColor">
           {t('creatives_empty_title', 'From idea to approved post')}
         </h2>
         <p className="text-[14px] leading-[21px] text-textItemBlur">

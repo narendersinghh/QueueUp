@@ -91,7 +91,7 @@ const Status: FC<{
           </div>
         )}
       </div>
-      <div className="font-heading text-[20px] leading-[26px] font-[650] tracking-[-0.01em] mb-[8px]">{title}</div>
+      <div className="font-heading text-[20px] leading-[26px] font-[650] mb-[8px]">{title}</div>
       <div className="text-[14px] text-textItemBlur">{children}</div>
     </div>
   </Wrapper>
@@ -232,7 +232,7 @@ export const ConnectLink: FC<{
               <div className="text-[14px] font-[600] text-textItemBlur">
                 {data.name}
               </div>
-              <h1 className="font-heading text-[20px] leading-[28px] font-[650] tracking-[-0.01em]">
+              <h1 className="font-heading text-[20px] leading-[28px] font-[650]">
                 {data.organizationName
                   ? t(
                       'connect_link_title_org',

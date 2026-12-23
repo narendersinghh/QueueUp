@@ -45,7 +45,7 @@ export class LegalPagesDto {
   effectiveDate?: string;
 
   // own text replacing the built-in template of a page, capped so that all
-  // three fit in the default 100kb JSON body limit
+  // of them and the docs notes fit in the default 100kb JSON body limit
   @IsOptional()
   @IsString()
   @MaxLength(20000)
@@ -60,4 +60,10 @@ export class LegalPagesDto {
   @IsString()
   @MaxLength(20000)
   dataDeletion?: string;
+
+  // shown on the first page of the public documentation (/docs/start)
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  docsNotes?: string;
 }

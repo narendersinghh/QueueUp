@@ -128,7 +128,7 @@ export const FirstBillingComponent = () => {
   const JoinOver = () => {
     return (
       <>
-        <div className="font-heading text-[40px] font-[650] tracking-[-0.02em] leading-[110%] tablet:text-[32px] mobile:!text-[26px] whitespace-pre-line text-balance">
+        <div className="font-heading text-[40px] font-[650] leading-[110%] tablet:text-[32px] mobile:!text-[26px] whitespace-pre-line text-balance">
           {t('billing_grow_with', 'Grow your social presence with')}{' '}
           <span className="text-newTableTextFocused">QueueUp</span>
         </div>
@@ -282,7 +282,7 @@ export const FirstBillingComponent = () => {
                       {capitalize(key)}
                     </div>
                     <div className="text-[13px] text-textItemBlur">
-                      <span className="font-heading text-[36px] mobile:text-[28px] font-[650] tracking-[-0.02em] text-newTextColor">
+                      <span className="font-heading text-[36px] mobile:text-[28px] font-[650] text-newTextColor">
                         $
                         {
                           value[

@@ -351,7 +351,7 @@ export const CreativeEmpty: FC<{
     <div className="w-[48px] h-[48px] rounded-[14px] bg-boxFocused text-textItemFocused flex items-center justify-center mb-[8px]">
       <CreativeIcon name={icon} size={24} />
     </div>
-    <div className="font-heading text-[18px] leading-[24px] font-[600] tracking-[-0.01em] text-newTextColor">
+    <div className="font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
       {title}
     </div>
     {!!description && (

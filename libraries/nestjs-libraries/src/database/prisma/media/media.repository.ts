@@ -1,10 +1,38 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
+import {
+  MediaTypeFilter,
+  NO_CLIENT,
+} from '@gitroom/nestjs-libraries/dtos/media/media.library.dto';
+
+const PAGE_SIZE = 18;
+// how many posts are read, and how many files are looked up, in one query
+const BATCH_SIZE = 2000;
+
+export interface MediaFilters {
+  // a client, or NO_CLIENT for the files that belong to none
+  customer?: string;
+  integration?: string;
+  type?: MediaTypeFilter;
+}
+
+interface MediaRow {
+  id: string;
+  path: string;
+  createdAt: Date;
+}
 
 @Injectable()
 export class MediaRepository {
-  constructor(private _media: PrismaRepository<'media'>) {}
+  constructor(
+    private _media: PrismaRepository<'media'>,
+    private _post: PrismaRepository<'post'>,
+    private _creative: PrismaRepository<'creative'>,
+    private _integration: PrismaRepository<'integration'>,
+    private _customer: PrismaRepository<'customer'>
+  ) {}
 
   saveFile(org: string, fileName: string, filePath: string, originalName?: string) {
     return this._media.model.media.create({
@@ -119,36 +147,373 @@ export class MediaRepository {
     });
   }
 
-  async getMedia(org: string, page: number, search?: string) {
-    const pageNum = (page || 1) - 1;
-    const trimmedSearch = search?.trim();
-    const searchFilter = trimmedSearch
-      ? {
-          originalName: {
-            contains: trimmedSearch,
-            mode: 'insensitive' as const,
-          },
-        }
-      : {};
-    const query = {
+  getCustomer(org: string, id: string) {
+    return this._customer.model.customer.findFirst({
       where: {
-        organization: {
-          id: org,
-        },
+        id,
+        orgId: org,
         deletedAt: null,
-        status: { not: 'processing' },
-        ...searchFilter,
       },
-    };
-    const pages = Math.ceil((await this._media.model.media.count(query)) / 18);
-    const results = await this._media.model.media.findMany({
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  changeCustomer(org: string, ids: string[], customerId: string | null) {
+    return this._media.model.media.updateMany({
+      where: {
+        id: {
+          in: ids,
+        },
+        organizationId: org,
+        deletedAt: null,
+      },
+      data: {
+        customerId,
+      },
+    });
+  }
+
+  // the latest posts and creatives with this file
+  async getUsage(org: string, media: { id: string; path: string }) {
+    const [posts, creatives] = await Promise.all([
+      this._post.model.post.findMany({
+        where: {
+          organizationId: org,
+          deletedAt: null,
+          // a post of the API has the path with an id of its own
+          OR: [media.id, media.path].flatMap((mark) => [
+            { image: { contains: mark } },
+            { settings: { contains: mark } },
+          ]),
+        },
+        orderBy: {
+          publishDate: 'desc',
+        },
+        // a thread is one post
+        distinct: ['group', 'integrationId'],
+        take: 10,
+        select: {
+          id: true,
+          publishDate: true,
+          state: true,
+          integration: {
+            select: {
+              id: true,
+              name: true,
+              customName: true,
+              picture: true,
+              providerIdentifier: true,
+            },
+          },
+        },
+      }),
+      this._creative.model.creative.findMany({
+        where: {
+          organizationId: org,
+          deletedAt: null,
+          mediaIds: {
+            has: media.id,
+          },
+        },
+        orderBy: {
+          updatedAt: 'desc',
+        },
+        take: 10,
+        select: {
+          id: true,
+          title: true,
+          status: true,
+        },
+      }),
+    ]);
+
+    return { posts, creatives };
+  }
+
+  getMediaDetails(org: string, id: string) {
+    return this._media.model.media.findFirst({
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        path: true,
+        alt: true,
+        fileSize: true,
+        customerId: true,
+      },
+    });
+  }
+
+  private typeWhere(type?: MediaTypeFilter): Prisma.MediaWhereInput {
+    const has = (extension: string) => ({
+      path: { contains: extension, mode: 'insensitive' as const },
+    });
+    switch (type) {
+      case 'video':
+        return has('.mp4');
+      case 'image':
+        return { NOT: has('.mp4') };
+      case 'image-static':
+        return { OR: ['.jpg', '.jpeg', '.png'].map(has) };
+      default:
+        return {};
+    }
+  }
+
+  // files are saved as { id, path, thumbnail? }, in the settings of a post at
+  // any depth
+  private collectFiles(value: any, ids: Set<string>, paths: Set<string>) {
+    if (!value || typeof value !== 'object') {
+      return;
+    }
+    if (typeof value.path === 'string') {
+      paths.add(value.path);
+      if (typeof value.id === 'string') {
+        ids.add(value.id);
+      }
+      if (typeof value.thumbnail === 'string') {
+        paths.add(value.thumbnail);
+      }
+    }
+    for (const child of Object.values(value)) {
+      this.collectFiles(child, ids, paths);
+    }
+  }
+
+  // every file in the posts of these channels and in these creatives
+  private async getUsedFiles(
+    org: string,
+    integrations: string[],
+    creativeWhere: Prisma.CreativeWhereInput
+  ) {
+    const ids = new Set<string>();
+    const paths = new Set<string>();
+
+    let after: string | undefined;
+    do {
+      const posts: {
+        id: string;
+        image: string | null;
+        settings: string | null;
+      }[] = await this._post.model.post.findMany({
+        where: {
+          organizationId: org,
+          integrationId: {
+            in: integrations,
+          },
+          deletedAt: null,
+          OR: [
+            { image: { contains: '"path"' } },
+            { settings: { contains: '"path"' } },
+          ],
+          ...(after ? { id: { gt: after } } : {}),
+        },
+        orderBy: {
+          id: 'asc',
+        },
+        take: BATCH_SIZE,
+        select: {
+          id: true,
+          image: true,
+          settings: true,
+        },
+      });
+      for (const json of posts.flatMap((p) => [p.image, p.settings])) {
+        try {
+          this.collectFiles(JSON.parse(json || 'null'), ids, paths);
+        } catch (err) {
+          /** old posts can have something else in it **/
+        }
+      }
+      after =
+        posts.length === BATCH_SIZE ? posts[posts.length - 1].id : undefined;
+    } while (after);
+
+    const creatives = await this._creative.model.creative.findMany({
       where: {
         organizationId: org,
         deletedAt: null,
-        // still being normalized: it shows up once the workflow releases it
-        status: { not: 'processing' },
-        ...searchFilter,
+        ...creativeWhere,
       },
+      select: {
+        mediaIds: true,
+        versions: {
+          select: {
+            media: true,
+          },
+        },
+      },
+    });
+    for (const creative of creatives) {
+      creative.mediaIds.forEach((id) => ids.add(id));
+      this.collectFiles(creative.versions, ids, paths);
+    }
+
+    return { ids, paths };
+  }
+
+  private findRows(where: Prisma.MediaWhereInput[]): Promise<MediaRow[]> {
+    return this._media.model.media.findMany({
+      where: {
+        AND: where,
+      },
+      select: {
+        id: true,
+        path: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  // in batches, a query can't have more than 32767 values
+  private async findUsedRows(
+    where: Prisma.MediaWhereInput,
+    used: { ids: Set<string>; paths: Set<string> }
+  ) {
+    const rows: MediaRow[] = [];
+    for (const field of ['id', 'path'] as const) {
+      const values = [...(field === 'id' ? used.ids : used.paths)];
+      for (let i = 0; i < values.length; i += BATCH_SIZE) {
+        rows.push(
+          ...(await this.findRows([
+            where,
+            { [field]: { in: values.slice(i, i + BATCH_SIZE) } },
+          ]))
+        );
+      }
+    }
+    return rows;
+  }
+
+  private async getChannelRows(
+    org: string,
+    where: Prisma.MediaWhereInput,
+    integration: string
+  ) {
+    return this.findUsedRows(
+      where,
+      await this.getUsedFiles(org, [integration], {
+        channels: { some: { integrationId: integration } },
+      })
+    );
+  }
+
+  private async getCustomerRows(
+    org: string,
+    where: Prisma.MediaWhereInput,
+    customer: string
+  ) {
+    const noClient = customer === NO_CLIENT;
+    // a deleted client counts as no client
+    const client = noClient ? { deletedAt: null as Date | null } : { id: customer };
+    const integrations = await this._integration.model.integration.findMany({
+      where: {
+        organizationId: org,
+        customer: client,
+      },
+      select: {
+        id: true,
+      },
+    });
+    const used = await this.getUsedFiles(
+      org,
+      integrations.map((p) => p.id),
+      {
+        OR: [
+          { customer: client },
+          { channels: { some: { integration: { customer: client } } } },
+        ],
+      }
+    );
+
+    if (noClient) {
+      const rows = await this.findRows([
+        where,
+        {
+          OR: [
+            { customerId: null },
+            { customer: { deletedAt: { not: null } } },
+          ],
+        },
+      ]);
+      return rows.filter((p) => !used.ids.has(p.id) && !used.paths.has(p.path));
+    }
+
+    return [
+      ...(await this.findRows([where, { customerId: customer }])),
+      ...(await this.findUsedRows(where, used)),
+    ];
+  }
+
+  // The files of a client and/or a channel, newest first
+  private async getFilteredIds(
+    org: string,
+    where: Prisma.MediaWhereInput,
+    { customer, integration }: MediaFilters
+  ) {
+    const [first, second] = await Promise.all([
+      ...(customer ? [this.getCustomerRows(org, where, customer)] : []),
+      ...(integration ? [this.getChannelRows(org, where, integration)] : []),
+    ]);
+    const both = second && new Set(second.map((p) => p.id));
+    const rows = new Map(
+      first.filter((p) => !both || both.has(p.id)).map((p) => [p.id, p])
+    );
+
+    return [...rows.values()]
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          a.id.localeCompare(b.id)
+      )
+      .map((p) => p.id);
+  }
+
+  async getMedia(
+    org: string,
+    page: number,
+    search?: string,
+    filters: MediaFilters = {}
+  ) {
+    const pageNum = (page || 1) - 1;
+    const trimmedSearch = search?.trim();
+    const where: Prisma.MediaWhereInput = {
+      organizationId: org,
+      deletedAt: null,
+      // still being normalized: it shows up once the workflow releases it
+      status: { not: 'processing' },
+      ...(trimmedSearch
+        ? {
+            originalName: {
+              contains: trimmedSearch,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+      ...this.typeWhere(filters.type),
+    };
+
+    const ids =
+      filters.customer || filters.integration
+        ? await this.getFilteredIds(org, where, filters)
+        : undefined;
+    const total = ids
+      ? ids.length
+      : await this._media.model.media.count({ where });
+    const results = await this._media.model.media.findMany({
+      where: ids
+        ? {
+            organizationId: org,
+            id: {
+              in: ids.slice(pageNum * PAGE_SIZE, (pageNum + 1) * PAGE_SIZE),
+            },
+          }
+        : where,
       orderBy: {
         createdAt: 'desc',
       },
@@ -161,13 +526,14 @@ export class MediaRepository {
         alt: true,
         thumbnailTimestamp: true,
         createdAt: true,
+        customerId: true,
       },
-      skip: pageNum * 18,
-      take: 18,
+      ...(ids ? {} : { skip: pageNum * PAGE_SIZE, take: PAGE_SIZE }),
     });
 
     return {
-      pages,
+      pages: Math.ceil(total / PAGE_SIZE),
+      total,
       results,
     };
   }

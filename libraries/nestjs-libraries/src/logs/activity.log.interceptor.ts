@@ -205,6 +205,16 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     action: 'Created creative requests',
     entityType: 'creative',
   },
+  'PUT /ai-settings': {
+    category: 'settings',
+    action: 'Changed the AI key',
+    entityType: 'organization',
+  },
+  'DELETE /ai-settings': {
+    category: 'settings',
+    action: 'Removed the AI key',
+    entityType: 'organization',
+  },
   'PUT /creatives/settings': {
     category: 'settings',
     action: 'Updated how long creative files are kept',

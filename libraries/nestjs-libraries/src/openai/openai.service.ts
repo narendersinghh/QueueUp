@@ -5,7 +5,8 @@ import { zodResponseFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
+  // read for every request, it can be changed in Settings
+  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
 });
 
 const PicturePrompt = z.object({
@@ -31,6 +32,34 @@ const ClipsPrompt = z.object({
 
 @Injectable()
 export class OpenaiService {
+  // A real (very small) question: the only way to see that the key is right,
+  // may use the model and has credit. Returns what is wrong with it.
+  async checkKey(apiKey: string): Promise<string | undefined> {
+    try {
+      await new OpenAI({ apiKey, timeout: 20000, maxRetries: 0 }).chat.completions.create({
+        model: 'gpt-6.2-sol',
+        messages: [{ role: 'user', content: 'Answer with: ok' }],
+        max_completion_tokens: 16,
+      });
+    } catch (err: any) {
+      if (err?.status === 401) {
+        return 'OpenAI does not know this key. Copy the whole key again, it starts with sk-';
+      }
+      if (err?.code === 'insufficient_quota' || err?.code === 'billing_not_active') {
+        return 'The key is right, but the OpenAI account has no credit. Add credit under Billing at platform.openai.com, then save the key again';
+      }
+      if (err?.status === 403 || err?.status === 404) {
+        return 'This key may not use the AI model. Create a key with all permissions, in an OpenAI project that allows every model';
+      }
+      // the answer was cut at the limit, or too many questions at once: it works
+      if (err?.status === 400 || err?.status === 429) {
+        return undefined;
+      }
+      return 'OpenAI could not be reached, try again in a minute';
+    }
+    return undefined;
+  }
+
   // The model answers with line numbers and not times, so a clip can only
   // start and end where the transcript really has a boundary
   async pickClips(

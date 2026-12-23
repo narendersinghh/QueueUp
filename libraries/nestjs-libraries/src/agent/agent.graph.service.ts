@@ -24,7 +24,8 @@ const tools = !process.env.TAVILY_API_KEY
 const toolNode = new ToolNode(tools);
 
 const model = new ChatOpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
+  // read for every request, it can be changed in Settings
+  apiKey: async () => process.env.OPENAI_API_KEY || 'sk-proj-',
   model: 'gpt-6.2-sol',
   // gpt-6 models only call tools (the research step) through the Responses API
   useResponsesApi: true,

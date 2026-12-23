@@ -104,7 +104,7 @@ const SummaryCard: FC<{ label: string; value: number }> = ({
     <div className="text-[13px] font-[500] text-textItemBlur line-clamp-2 min-h-[20px]">
       {label}
     </div>
-    <div className="font-heading text-[28px] leading-[32px] font-[650] tracking-[-0.02em] tabular-nums">
+    <div className="font-heading text-[28px] leading-[32px] font-[650] tabular-nums">
       {value.toLocaleString()}
     </div>
   </div>

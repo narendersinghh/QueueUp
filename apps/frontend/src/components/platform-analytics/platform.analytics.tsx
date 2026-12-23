@@ -1,8 +1,8 @@
 'use client';
 
 import useSWR from 'swr';
-import { useCallback, useMemo, useState } from 'react';
-import { orderBy, uniqBy } from 'lodash';
+import { FC, useCallback, useMemo, useState } from 'react';
+import { groupBy, orderBy, uniqBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import {
@@ -17,6 +17,11 @@ import { useRouter } from 'next/navigation';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
+import {
+  clientColor,
+  clientInitials,
+  clientWash,
+} from '@gitroom/frontend/components/launches/select.customer';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 
 // Every provider with channel analytics, for the empty state
@@ -35,12 +40,194 @@ const useAnalyticsProviders = (enabled: boolean) => {
   });
 };
 
+// A channel of the list
+const ChannelRow: FC<{
+  integration: any;
+  active: boolean;
+  onSelect: (integration: any) => void;
+}> = ({ integration, active, onSelect }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    title={integration.name}
+    onClick={() => onSelect(integration)}
+    className={clsx(
+      'relative flex gap-[10px] items-center h-[40px] px-[8px] rounded-[10px] text-[14px] text-start group/profile transition-colors shrink-0 group-[.sidebar]:justify-center mobile:h-[36px] mobile:pe-[12px] mobile:rounded-full mobile:border',
+      active
+        ? 'bg-boxFocused text-textItemFocused font-[600] mobile:border-transparent'
+        : 'hover:bg-boxHover mobile:border-newBorder'
+    )}
+  >
+    {active && (
+      <span className="absolute start-[-8px] top-[10px] bottom-[10px] w-[3px] rounded-e-[3px] bg-brand-yellow group-[.sidebar]:start-[-8px] mobile:hidden" />
+    )}
+    {/* a brand mark can't be dimmed with its row (see isBrandMark) */}
+    <div
+      className={clsx(
+        // isolated: the reconnect mark stays under the popups
+        'relative isolate flex justify-center items-center shrink-0',
+        !isBrandMark(integration.identifier) &&
+          integration.disabled &&
+          'opacity-50'
+      )}
+    >
+      {(integration.inBetweenSteps || integration.refreshNeeded) && (
+        <div className="absolute start-0 top-0 w-[28px] h-[28px]">
+          <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
+            !
+          </div>
+          <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-full z-[199]" />
+        </div>
+      )}
+      <ImageWithFallback
+        fallbackSrc="/no-picture.jpg"
+        src={integration.picture || '/no-picture.jpg'}
+        className={clsx(
+          'rounded-full min-w-[28px] min-h-[28px]',
+          isBrandMark(integration.identifier) &&
+            integration.disabled &&
+            'opacity-50'
+        )}
+        alt={integration.identifier}
+        width={28}
+        height={28}
+      />
+      {/* a brand mark stays above the reconnect overlay (z-[199]),
+                      the wrapper is isolated so it stays under the tooltips */}
+      <PlatformIcon
+        identifier={integration.identifier}
+        size={14}
+        inactive={integration.disabled}
+        className="absolute -bottom-[3px] -end-[4px]"
+        iconClassName="z-10 rounded-full border-[1.5px] border-newBgColorInner"
+        markClassName="z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner"
+      />
+    </div>
+    <div
+      className={clsx(
+        'flex-1 min-w-0 truncate group-[.sidebar]:hidden mobile:flex-none mobile:max-w-[160px]',
+        integration.disabled && 'opacity-50'
+      )}
+    >
+      {integration.name}
+    </div>
+  </button>
+);
+
+// The channels of a client, in a box of the client's colour like in the
+// calendar. On phones the channels are one row, the client is a label in it.
+const ClientFolder: FC<{
+  client: { id: string; name: string; channels: any[] };
+  header: boolean;
+  collapsed: boolean;
+  current?: string;
+  onSelect: (integration: any) => void;
+}> = ({ client, header, collapsed, current, onSelect }) => {
+  const t = useT();
+  const storage = `analytics_${client.id || 'none'}_isOpen`;
+  const [isOpen, setIsOpen] = useState(
+    () => localStorage.getItem(storage) !== '0'
+  );
+  const toggle = useCallback(() => {
+    localStorage.setItem(storage, isOpen ? '0' : '1');
+    setIsOpen(!isOpen);
+  }, [isOpen, storage]);
+  const color = clientColor(client.id);
+  const label = client.name || t('no_client', 'No client');
+  const wash = (amount: number) =>
+    color && !collapsed
+      ? { backgroundImage: clientWash(color, amount) }
+      : undefined;
+
+  return (
+    <div
+      className={clsx(
+        'flex flex-col shrink-0 rounded-[12px] mobile:flex-row mobile:items-center mobile:gap-[6px] mobile:p-[4px]',
+        header && !collapsed && 'border border-newBorder p-[6px]',
+        header && 'mb-[6px] mobile:mb-0'
+      )}
+      style={header ? wash(9) : undefined}
+    >
+      {header && (
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          title={`${label} (${client.channels.length})`}
+          onClick={toggle}
+          className={clsx(
+            'flex items-center gap-[8px] h-[32px] px-[6px] rounded-[8px] text-start hover:bg-boxHover transition-colors mobile:shrink-0',
+            collapsed && 'justify-center'
+          )}
+          style={wash(16)}
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className={clsx(
+              'shrink-0 text-textItemBlur transition-transform group-[.sidebar]:hidden',
+              !isOpen && '-rotate-90'
+            )}
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+          <span
+            className={clsx(
+              'w-[20px] h-[20px] shrink-0 rounded-[6px] flex items-center justify-center text-[9px] font-[700]',
+              client.id
+                ? 'text-white'
+                : 'border border-dashed border-textItemBlur text-textItemBlur'
+            )}
+            style={{ backgroundColor: color }}
+          >
+            {client.id ? clientInitials(client.name) : '?'}
+          </span>
+          <span
+            className={clsx(
+              'flex-1 min-w-0 truncate text-[13px] group-[.sidebar]:hidden mobile:flex-none mobile:max-w-[140px]',
+              client.id ? 'font-[600]' : 'font-[500] text-textItemBlur'
+            )}
+          >
+            {label}
+          </span>
+          <span className="text-[11px] font-[500] tabular-nums text-textItemBlur group-[.sidebar]:hidden">
+            {client.channels.length}
+          </span>
+        </button>
+      )}
+      {isOpen && (
+        <div
+          className={clsx(
+            'flex flex-col gap-[2px] mobile:flex-row mobile:gap-[6px]',
+            header && 'pt-[4px] mobile:pt-0'
+          )}
+        >
+          {client.channels.map((integration) => (
+            <ChannelRow
+              key={integration.id}
+              integration={integration}
+              active={current === integration.id}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const PlatformAnalytics = () => {
   const fetch = useFetch();
   const t = useT();
   const router = useRouter();
 
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState<string>();
   const [key, setKey] = useState(7);
   const [refresh, setRefresh] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
@@ -69,9 +256,47 @@ export const PlatformAnalytics = () => {
   const { data: analyticsProviders } = useAnalyticsProviders(
     !isLoading && !sortedIntegrations.length
   );
+  // the client folders, the channels without a client come last
+  const clients = useMemo(
+    () =>
+      orderBy(
+        Object.values(
+          groupBy(sortedIntegrations, (p: any) => p.customer?.id || '')
+        ).map((channels: any[]) => ({
+          id: (channels[0].customer?.id || '') as string,
+          name: (channels[0].customer?.name || '') as string,
+          channels,
+        })),
+        [(p) => !p.id, (p) => p.name.toLowerCase()],
+        ['asc', 'asc']
+      ),
+    [sortedIntegrations]
+  );
   const currentIntegration = useMemo(() => {
-    return sortedIntegrations[current];
-  }, [current, sortedIntegrations]);
+    const channels = clients.flatMap((p) => p.channels);
+    return (
+      channels.find((p) => p.id === current) ||
+      channels.find((p) => !p.refreshNeeded) ||
+      channels[0]
+    );
+  }, [current, clients]);
+  const select = useCallback((integration: any) => {
+    if (integration.refreshNeeded) {
+      toaster.show(
+        t(
+          'reconnect_from_calendar',
+          'Please reconnect the channel from the calendar'
+        ),
+        'warning'
+      );
+      return;
+    }
+    setRefresh(true);
+    setTimeout(() => {
+      setRefresh(false);
+    }, 10);
+    setCurrent(integration.id);
+  }, []);
   const options = useMemo(() => {
     if (!currentIntegration) {
       return [];
@@ -144,7 +369,10 @@ export const PlatformAnalytics = () => {
               ).join(', ')}
             </div>
           )}
-          <Button className="mt-[12px]" onClick={() => router.push('/launches')}>
+          <Button
+            className="mt-[12px]"
+            onClick={() => router.push('/launches')}
+          >
             {t(
               'go_to_the_calendar_to_add_channels',
               'Go to the calendar to add channels'
@@ -191,91 +419,17 @@ export const PlatformAnalytics = () => {
           </button>
         </div>
         <div className="flex flex-col gap-[2px] px-[8px] pb-[16px] overflow-y-auto mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto mobile:p-[12px] scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">
-          {sortedIntegrations.map((integration, index) => {
-            const active = currentIntegration.id === integration.id;
-            return (
-              <button
-                type="button"
-                key={integration.id}
-                aria-pressed={active}
-                title={integration.name}
-                onClick={() => {
-                  if (integration.refreshNeeded) {
-                    toaster.show(
-                      'Please reconnect the channel from the calendar',
-                      'warning'
-                    );
-                    return;
-                  }
-                  setRefresh(true);
-                  setTimeout(() => {
-                    setRefresh(false);
-                  }, 10);
-                  setCurrent(index);
-                }}
-                className={clsx(
-                  'relative flex gap-[10px] items-center h-[40px] px-[8px] rounded-[10px] text-[14px] text-start group/profile transition-colors shrink-0 group-[.sidebar]:justify-center mobile:h-[36px] mobile:pe-[12px] mobile:rounded-full mobile:border',
-                  active
-                    ? 'bg-boxFocused text-textItemFocused font-[600] mobile:border-transparent'
-                    : 'hover:bg-boxHover mobile:border-newBorder'
-                )}
-              >
-                {active && (
-                  <span className="absolute start-[-8px] top-[10px] bottom-[10px] w-[3px] rounded-e-[3px] bg-brand-yellow group-[.sidebar]:start-[-8px] mobile:hidden" />
-                )}
-                {/* a brand mark can't be dimmed with its row (see isBrandMark) */}
-                <div
-                  className={clsx(
-                    'relative flex justify-center items-center shrink-0',
-                    isBrandMark(integration.identifier)
-                      ? 'isolate'
-                      : integration.disabled && 'opacity-50'
-                  )}
-                >
-                  {(integration.inBetweenSteps ||
-                    integration.refreshNeeded) && (
-                    <div className="absolute start-0 top-0 w-[28px] h-[28px]">
-                      <div className="bg-red-500 text-white w-[13px] h-[13px] rounded-full -start-[5px] -top-[4px] absolute z-[200] text-[9px] flex justify-center items-center">
-                        !
-                      </div>
-                      <div className="bg-primary/60 w-[28px] h-[28px] start-0 top-0 absolute rounded-full z-[199]" />
-                    </div>
-                  )}
-                  <ImageWithFallback
-                    fallbackSrc="/no-picture.jpg"
-                    src={integration.picture || '/no-picture.jpg'}
-                    className={clsx(
-                      'rounded-full min-w-[28px] min-h-[28px]',
-                      isBrandMark(integration.identifier) &&
-                        integration.disabled &&
-                        'opacity-50'
-                    )}
-                    alt={integration.identifier}
-                    width={28}
-                    height={28}
-                  />
-                  {/* a brand mark stays above the reconnect overlay (z-[199]),
-                      the wrapper is isolated so it stays under the tooltips */}
-                  <PlatformIcon
-                    identifier={integration.identifier}
-                    size={14}
-                    inactive={integration.disabled}
-                    className="absolute -bottom-[3px] -end-[4px]"
-                    iconClassName="z-10 rounded-full border-[1.5px] border-newBgColorInner"
-                    markClassName="z-[201] -mb-[5px] -me-[3px] bg-newBgColorInner"
-                  />
-                </div>
-                <div
-                  className={clsx(
-                    'flex-1 min-w-0 truncate group-[.sidebar]:hidden mobile:flex-none mobile:max-w-[160px]',
-                    integration.disabled && 'opacity-50'
-                  )}
-                >
-                  {integration.name}
-                </div>
-              </button>
-            );
-          })}
+          {clients.map((client) => (
+            <ClientFolder
+              key={client.id}
+              client={client}
+              // without any client there is nothing to tell apart
+              header={clients.length > 1 || !!client.id}
+              collapsed={collapseMenu === '1'}
+              current={currentIntegration?.id}
+              onSelect={select}
+            />
+          ))}
         </div>
       </div>
       <div className="bg-newBgColor flex-1 min-w-0 flex flex-col p-[24px] mobile:p-[16px] gap-[24px] overflow-y-auto">

@@ -71,7 +71,7 @@ export function Login() {
       <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="flex flex-col flex-1">
           <div>
-            <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor">
+            <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor">
               {t('sign_in', 'Sign In')}
             </h1>
             <p className="mt-[6px] text-[14px] text-textItemBlur">

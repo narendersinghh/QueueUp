@@ -50,7 +50,8 @@ h2,
 h3,
 .font-heading {
   font-family: var(--font-heading), 'Inter Tight', var(--font-body), sans-serif;
-  letter-spacing: -0.02em;
+  /* Inter Tight is drawn narrow, this gives the letters normal room */
+  letter-spacing: 0.02em;
 }
 
 ::selection {

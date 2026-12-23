@@ -213,7 +213,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           />
                         </svg>
                       </button>
-                      <div className="font-heading text-[19px] mobile:text-[17px] font-[650] tracking-[-0.015em] flex flex-1 min-w-0 truncate">
+                      <div className="font-heading text-[19px] mobile:text-[17px] font-[650] flex flex-1 min-w-0 truncate">
                         <Title />
                       </div>
                       <div className="flex gap-[6px] items-center text-textItemBlur [&>*]:shrink-0">

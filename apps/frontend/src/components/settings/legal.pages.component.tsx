@@ -12,6 +12,7 @@ import {
   LEGAL_PAGES,
   LegalPages,
 } from '@gitroom/frontend/components/legal/legal.templates';
+import { DOCS_PAGES } from '@gitroom/frontend/components/legal/docs/docs.ui';
 import {
   SettingsHeader,
   SettingsItem,
@@ -27,6 +28,7 @@ const EMPTY: LegalPages = {
   privacy: '',
   terms: '',
   dataDeletion: '',
+  docsNotes: '',
 };
 
 export const useLegalPages = () => {
@@ -52,6 +54,40 @@ const WHERE: Record<string, string> = {
     'Meta: App settings → Basic → Terms of Service URL · X: User authentication settings → Terms of service',
   'data-deletion':
     'Meta: App settings → Basic → User data deletion → Data deletion instructions URL',
+};
+
+const PublicLink: FC<{ title: string; url: string; description: string }> = ({
+  title,
+  url,
+  description,
+}) => {
+  const t = useT();
+  const toaster = useToaster();
+  return (
+    <SettingsItem
+      title={title}
+      description={
+        <>
+          <a href={url} target="_blank" rel="noreferrer" className="text-newTableTextFocused hover:underline underline-offset-2 break-all">
+            {url}
+          </a>
+          <div className="text-[12px] mt-[2px]">{description}</div>
+        </>
+      }
+      actions={
+        <button
+          type="button"
+          onClick={() => {
+            copy(url);
+            toaster.show(t('copied', 'Copied'), 'success');
+          }}
+          className="h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder text-[13px] font-[500] hover:bg-boxHover shrink-0"
+        >
+          {t('copy_link', 'Copy link')}
+        </button>
+      }
+    />
+  );
 };
 
 export const LegalPagesSettings: FC = () => {
@@ -137,35 +173,31 @@ export const LegalPagesSettings: FC = () => {
       />
 
       <SettingsSection title={t('legal_public_links', 'Public links')}>
-        {LEGAL_PAGES.map((p) => {
-          const url = `${origin}/legal/${p.key}`;
-          return (
-            <SettingsItem
-              key={p.key}
-              title={p.title}
-              description={
-                <>
-                  <a href={url} target="_blank" rel="noreferrer" className="text-newTableTextFocused hover:underline underline-offset-2 break-all">
-                    {url}
-                  </a>
-                  <div className="text-[12px] mt-[2px]">{WHERE[p.key]}</div>
-                </>
-              }
-              actions={
-                <button
-                  type="button"
-                  onClick={() => {
-                    copy(url);
-                    toaster.show(t('copied', 'Copied'), 'success');
-                  }}
-                  className="h-[32px] px-[12px] rounded-[8px] bg-btnSimple border border-newBorder text-[13px] font-[500] hover:bg-boxHover shrink-0"
-                >
-                  {t('copy_link', 'Copy link')}
-                </button>
-              }
-            />
-          );
-        })}
+        {LEGAL_PAGES.map((p) => (
+          <PublicLink
+            key={p.key}
+            title={p.title}
+            url={`${origin}/legal/${p.key}`}
+            description={WHERE[p.key]}
+          />
+        ))}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('docs_public_links', 'Documentation')}
+        description={t(
+          'docs_public_links_description',
+          'Built-in guides for connecting other tools to QueueUp. Always up to date with this server, and anyone with the link can read them.'
+        )}
+      >
+        {DOCS_PAGES.map((p) => (
+          <PublicLink
+            key={p.key}
+            title={p.title}
+            url={`${origin}/docs/${p.key}`}
+            description={p.description}
+          />
+        ))}
       </SettingsSection>
 
       {isLoading ? (
@@ -215,6 +247,20 @@ export const LegalPagesSettings: FC = () => {
               ))}
             </div>
           </details>
+
+          <label className="flex flex-col gap-[6px]">
+            <span className="text-[14px] font-[500]">{t('docs_own_notes', 'Your own notes')}</span>
+            <span className="text-[13px] text-textItemBlur">
+              {t('docs_own_notes_description', 'Optional. Shown to everyone at the top of the documentation page "Start here", for example who to ask for help. "## " starts a heading, "- " a list item, a blank line a new paragraph.')}
+            </span>
+            <textarea
+              value={values.docsNotes || ''}
+              onChange={set('docsNotes')}
+              rows={5}
+              maxLength={10000}
+              className="w-full rounded-[10px] bg-newBgColorInner border border-newBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+            />
+          </label>
 
           <div className="flex gap-[12px] items-center justify-end">
             <a href="/legal/privacy" target="_blank" rel="noreferrer" className="text-[14px] text-textItemBlur hover:text-newTextColor underline underline-offset-2">

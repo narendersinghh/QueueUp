@@ -135,7 +135,7 @@ const Action: FC<{
         {icon}
       </span>
       <span className="flex flex-col gap-[3px] min-w-0">
-        <span className="font-heading text-[16px] leading-[20px] font-[600] tracking-[-0.01em]">
+        <span className="font-heading text-[16px] leading-[20px] font-[600]">
           {title}
         </span>
         <span
@@ -172,7 +172,7 @@ const Panel: FC<{ title: string; action?: ReactNode; children: ReactNode }> = ({
 }) => (
   <section className="rounded-[14px] border border-newBorder bg-newBgColorInner overflow-hidden">
     <div className="h-[52px] px-[18px] flex items-center justify-between gap-[12px]">
-      <h2 className="font-heading text-[16px] font-[600] tracking-[-0.01em] text-newTextColor">
+      <h2 className="font-heading text-[16px] font-[600] text-newTextColor">
         {title}
       </h2>
       {action}
@@ -448,7 +448,7 @@ export const HomeComponent: FC = () => {
     <div className="flex-1 min-w-0 bg-newBgColor text-newTextColor">
       <div className="mx-auto w-full max-w-[1160px] px-[28px] py-[28px] mobile:px-[16px] mobile:py-[20px] flex flex-col gap-[20px]">
         <div className="flex flex-col gap-[2px]">
-          <div className="font-heading text-[26px] mobile:text-[22px] leading-[32px] font-[600] tracking-[-0.02em]">
+          <div className="font-heading text-[26px] mobile:text-[22px] leading-[32px] font-[600]">
             {greeting}
           </div>
           <div className="text-[14px] text-textItemBlur">

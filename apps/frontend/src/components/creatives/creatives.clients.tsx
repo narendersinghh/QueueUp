@@ -91,7 +91,7 @@ export const CreativesClients: FC<{
               style={{ backgroundColor: clientColor(client.id) }}
             />
             <div className="flex-1 min-w-0">
-              <h3 className="font-heading text-[16px] leading-[24px] font-[600] tracking-[-0.01em] text-newTextColor [overflow-wrap:anywhere]">
+              <h3 className="font-heading text-[16px] leading-[24px] font-[600] text-newTextColor [overflow-wrap:anywhere]">
                 {client.name}
               </h3>
               {!!client.website && (
@@ -180,7 +180,7 @@ export const CreativesClients: FC<{
       {!!data.unassigned?.length && (
         <section className="rounded-[14px] border border-dashed border-newSep p-[18px] flex flex-col gap-[14px]">
           <div>
-            <h3 className="font-heading text-[16px] leading-[24px] font-[600] tracking-[-0.01em] text-newTextColor">
+            <h3 className="font-heading text-[16px] leading-[24px] font-[600] text-newTextColor">
               {t('channels_without_client', 'Channels without a client')}
             </h3>
             <div className="text-[13px] leading-[19px] text-textItemBlur">

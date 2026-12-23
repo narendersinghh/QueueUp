@@ -18,6 +18,9 @@ export const clientColor = (id?: string | null) => {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
   return CLIENT_COLORS[Math.abs(h) % CLIENT_COLORS.length];
 };
+// a see-through layer of a client's colour, over the surface below it
+export const clientWash = (color: string, percent: number) =>
+  `linear-gradient(color-mix(in srgb, ${color} ${percent}%, transparent), color-mix(in srgb, ${color} ${percent}%, transparent))`;
 export const clientInitials = (name = '') =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
 

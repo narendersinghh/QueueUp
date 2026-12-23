@@ -21,7 +21,7 @@ export const SettingsHeader: FC<{
 }> = ({ title, description, action }) => (
   <div className="flex items-start justify-between gap-[16px] mobile:flex-col mobile:items-stretch mobile:gap-[12px]">
     <div className="flex flex-col gap-[4px] min-w-0">
-      <h2 className="font-heading text-[18px] leading-[24px] font-[600] tracking-[-0.01em] text-newTextColor">
+      <h2 className="font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
         {title}
       </h2>
       {!!description && (
@@ -328,6 +328,12 @@ const iconPaths = {
       <path d="M3 9h18" />
       <path d="M7 6.5h.01" />
       <path d="M10 6.5h.01" />
+    </>
+  ),
+  ai: (
+    <>
+      <path d="M12 4.5 13.8 10 19.5 12l-5.7 2L12 19.5 10.2 14l-5.7-2 5.7-2Z" />
+      <path d="M18.5 4v3M17 5.5h3" />
     </>
   ),
   agents: (

@@ -363,6 +363,10 @@ The page pickers of Facebook, Instagram and LinkedIn Pages take several pages: t
 
 *Create post* starts with the client picker: *All clients* or one client, whose channels are then the only ones offered (channels of other clients are unselected). When a selected channel has a location setting (Facebook, Instagram, TikTok), *Add location* above the editor opens the channel settings at it.
 
+### AI assistant key
+
+The Agent page and the AI text and image buttons use OpenAI. The instance admin adds the key in **Settings → System → AI assistant** (or on the Agent page): it is tried with one very small question, stored encrypted in the database and used at once by the backend, and within a minute by the background jobs. Everyone on the server shares it. Without a saved key, `OPENAI_API_KEY` of the compose file is used. An OpenAI API account with credit is needed; a ChatGPT subscription does not include it. The *Image Text Slides* video generator and clipping need more keys; for those two, set `OPENAI_API_KEY` in the compose file as well, because they are switched on when the server starts.
+
 ## 15. Billing and error reporting
 
 - **Billing** is off unless `STRIPE_PUBLISHABLE_KEY` is set, and `DISABLE_BILLING=true` turns it off even when it is. With billing off every feature is unlocked, the billing pages, menu item and upgrade prompts are hidden (`/billing` opens the calendar) and the Stripe / payment webhook routes answer 404. The frontend reads it at runtime, no rebuild needed.

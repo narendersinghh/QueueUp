@@ -160,7 +160,7 @@ const Header: FC<{ children?: ReactNode }> = ({ children }) => {
       <div className="mx-auto w-full max-w-[880px] min-h-[64px] px-[24px] mobile:px-[16px] flex items-center gap-[12px]">
         <div className="flex items-center gap-[10px] shrink-0">
           <SafeImage src={'/queueup.svg'} width={32} height={32} alt="Logo" />
-          <span className="font-heading text-[19px] font-[700] tracking-[-0.03em] mobile:hidden">
+          <span className="font-heading text-[19px] font-[700] mobile:hidden">
             Queue
             <span className="text-brand-blue dark:text-brand-yellow">Up</span>
           </span>
@@ -737,7 +737,7 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
             <div className="text-[13px] font-[600] text-textItemBlur">
               {data.organizationName}
             </div>
-            <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] tracking-[-0.02em] leading-[1.25]">
+            <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] leading-[1.25]">
               {data.customerName
                 ? t('review_title_client', 'Posts for {{client}}', {
                     client: data.customerName,

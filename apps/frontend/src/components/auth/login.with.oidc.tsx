@@ -15,7 +15,7 @@ export const LoginWithOidc = () => {
   return (
     <>
       <div>
-        <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[20px]">
+        <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor mb-[20px]">
           {t('sign_up', 'Sign Up')}
         </h1>
       </div>

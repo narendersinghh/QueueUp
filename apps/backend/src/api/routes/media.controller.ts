@@ -27,6 +27,10 @@ import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/sa
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
 import { UploadDto } from '@gitroom/nestjs-libraries/dtos/media/upload.dto';
+import {
+  MediaCustomerDto,
+  MediaFiltersDto,
+} from '@gitroom/nestjs-libraries/dtos/media/media.library.dto';
 
 @ApiTags('Media')
 @Controller('/media')
@@ -182,6 +186,19 @@ export class MediaController {
     return this._mediaService.uploadFromUrl(org.id, body.url, body.adjust);
   }
 
+  // also before '/:endpoint'
+  @Post('/customer')
+  changeCustomer(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: MediaCustomerDto
+  ) {
+    return this._mediaService.changeCustomer(
+      org.id,
+      body.ids,
+      body.customerId
+    );
+  }
+
   @Post('/:endpoint')
   async uploadFile(
     @GetOrgFromRequest() org: Organization,
@@ -218,13 +235,22 @@ export class MediaController {
     return this._mediaService.getMediaStatus(org.id, id);
   }
 
+  @Get('/:id/details')
+  getMediaDetails(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._mediaService.getMediaDetails(org.id, id);
+  }
+
   @Get('/')
   getMedia(
     @GetOrgFromRequest() org: Organization,
+    @Query() filters: MediaFiltersDto,
     @Query('page') page: number,
     @Query('search') search?: string
   ) {
-    return this._mediaService.getMedia(org.id, page, search);
+    return this._mediaService.getMedia(org.id, page, search, filters);
   }
 
   @Get('/video-options')

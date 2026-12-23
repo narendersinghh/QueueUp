@@ -5,7 +5,7 @@ export default async function LoginRequiredPage() {
   const t = await getT();
   return (
     <div className="flex flex-col flex-1">
-      <h1 className="font-heading text-[28px] leading-[34px] font-[650] tracking-[-0.02em] text-start text-newTextColor mb-[12px]">
+      <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor mb-[12px]">
         {t('login_required', 'Sign in required')}
       </h1>
       <p className="text-[14px] text-textItemBlur">

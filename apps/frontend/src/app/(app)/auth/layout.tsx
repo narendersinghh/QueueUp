@@ -50,7 +50,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <div className="relative hidden lg:flex flex-1 min-w-0 m-[12px] ms-0 rounded-[20px] bg-[#0f1330] text-white overflow-hidden">
           <div className="relative flex flex-col justify-center gap-[40px] w-full max-w-[620px] mx-auto px-[56px] py-[48px]">
             <div>
-              <h2 className="font-heading text-[40px] leading-[1.08] font-[700] tracking-[-0.03em]">
+              <h2 className="font-heading text-[40px] leading-[1.08] font-[700]">
                 {t('auth_headline_1', "Every client's social,")}{' '}
                 <span className="block text-brand-yellow">{t('auth_headline_2', 'queued up.')}</span>
               </h2>
