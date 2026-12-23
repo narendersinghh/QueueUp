@@ -15,14 +15,14 @@ import {
   useCanvaSettings,
 } from '@gitroom/frontend/components/canva/use.canva';
 import { Step } from '@gitroom/frontend/components/settings/ai.settings.component';
+import { SettingsItem } from '@gitroom/frontend/components/settings/settings.ui';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import {
-  dangerButton,
-  SettingsBadge,
-  SettingsIcon,
-  SettingsItem,
-  SettingsSection,
-  smallButton,
-} from '@gitroom/frontend/components/settings/settings.ui';
+  ThirdPartyComponent,
+  ThirdPartyDelete,
+  ThirdPartyMenu,
+} from '@gitroom/frontend/components/third-parties/third-party.component';
+import { ThirdPartyCard } from '@gitroom/frontend/components/third-parties/third-party.list.component';
 
 const APPS_URL = 'https://www.canva.com/developers/apps';
 // as they are called in the Canva Developer Portal
@@ -252,14 +252,25 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
   );
 };
 
-export const CanvaSettingsComponent: FC = () => {
+// The integrations, with Canva for who can set it up
+export const IntegrationsSettings: FC<{ canSetUp: boolean }> = ({
+  canSetUp,
+}) => {
   const t = useT();
   const toaster = useToaster();
+  const modals = useModals();
   const action = useCanvaAction();
   const { mutate: mutateAll } = useSWRConfig();
-  const { data, error, mutate } = useCanvaSettings();
-  const [edit, setEdit] = useState(false);
-  const close = useCallback(() => setEdit(false), []);
+  const { data, mutate } = useCanvaSettings(canSetUp);
+
+  const open = useCallback(() => {
+    modals.openModal({
+      title: t('set_up_canva', 'Set up Canva'),
+      size: 760,
+      closeOnClickOutside: false,
+      children: (close) => <CanvaForm data={data!} onSaved={close} />,
+    });
+  }, [modals, data, t]);
 
   const remove = useCallback(async () => {
     if (
@@ -276,7 +287,6 @@ export const CanvaSettingsComponent: FC = () => {
     }
     try {
       await mutate(await action<CanvaSettings>('DELETE', '/settings'), false);
-      setEdit(false);
       mutateAll('/canva');
     } catch (err: any) {
       toaster.show(err.message, 'warning');
@@ -284,82 +294,52 @@ export const CanvaSettingsComponent: FC = () => {
   }, [action, mutate, mutateAll, t]);
 
   return (
-    <SettingsSection>
-      <SettingsItem
-        leading={
-          <div className="w-[32px] h-[32px] rounded-[8px] bg-newBgLineColor text-newTextColor flex items-center justify-center">
-            <SettingsIcon name="canva" />
-          </div>
-        }
-        title="Canva"
-        meta={
-          data?.configured && (
-            <SettingsBadge tone="success">{t('ai_ready', 'Ready')}</SettingsBadge>
-          )
-        }
-        description={
-          error ? (
-            t(
-              'canva_settings_error',
-              'The settings could not be loaded, try again later.'
-            )
-          ) : data?.configured ? (
-            <>
-              {t('canva_client_id', 'Client ID')}: {data.clientId}
-              <br />
-              {t(
-                'canva_ready_hint',
-                'Everyone finds the Canva button where they add images and videos. If Canva refuses other people, the app still has to be reviewed by Canva.'
-              )}
-            </>
-          ) : (
-            <>
-              {t(
-                'canva_settings_description',
-                'Your team takes designs from Canva straight into posts and creatives. You set it up once, then everyone connects their own Canva account.'
-              )}{' '}
-              {t(
-                'canva_set_up_hint',
-                'About ten minutes. You need a Canva account.'
-              )}
-            </>
-          )
-        }
-        actions={
-          !!data && (
-            <>
-              <Button
-                type="button"
-                secondary={true}
-                className={smallButton}
-                aria-expanded={edit}
-                onClick={() => setEdit(!edit)}
-              >
-                {edit
-                  ? t('close', 'Close')
-                  : data.configured
-                    ? t('change', 'Change')
-                    : t('set_up', 'Set up')}
-              </Button>
-              {data.configured && (
-                <Button
-                  type="button"
-                  secondary={true}
-                  className={`${smallButton} ${dangerButton}`}
-                  onClick={remove}
+    <ThirdPartyComponent
+      connected={
+        data?.configured && (
+          <SettingsItem
+            leading={
+              <img
+                src="/icons/third-party/canva.png"
+                className="rounded-[8px]"
+                alt=""
+                width={32}
+                height={32}
+              />
+            }
+            title="Canva"
+            description={t(
+              'canva_ready_hint',
+              'Everyone finds the Canva button where they add images and videos. If Canva refuses other people, the app still has to be reviewed by Canva.'
+            )}
+            actions={
+              <ThirdPartyMenu>
+                <div
+                  className="flex items-center h-[34px] px-[10px] rounded-[8px] text-[13px] font-[500] text-newTextColor hover:bg-boxHover"
+                  onClick={open}
                 >
-                  {t('remove', 'Remove')}
-                </Button>
-              )}
-            </>
-          )
-        }
-      />
-      {edit && !!data && (
-        <div className="py-[20px]">
-          <CanvaForm data={data} onSaved={close} />
-        </div>
-      )}
-    </SettingsSection>
+                  {t('canva_change', 'Change Client ID or secret')}
+                </div>
+                <ThirdPartyDelete onClick={remove} />
+              </ThirdPartyMenu>
+            }
+          />
+        )
+      }
+      available={
+        !!data &&
+        !data.configured && (
+          <ThirdPartyCard
+            identifier="canva"
+            title="Canva"
+            description={t(
+              'canva_card_description',
+              'Use designs from Canva in posts and creatives. Everyone connects their own account.'
+            )}
+            onClick={open}
+          />
+        )
+      }
+    />
   );
 };

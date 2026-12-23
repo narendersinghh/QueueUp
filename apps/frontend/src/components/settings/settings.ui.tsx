@@ -380,13 +380,6 @@ const iconPaths = {
       <path d="M5 12h14" />
     </>
   ),
-  canva: (
-    <>
-      <rect x="3.5" y="3.5" width="12" height="12" rx="3" />
-      <path d="M19 8.5a1.5 1.5 0 0 1 1.5 1.5v7.5a3 3 0 0 1-3 3H10A1.5 1.5 0 0 1 8.5 19" />
-      <path d="M9.5 7v5M7 9.5h5" />
-    </>
-  ),
 };
 
 export type SettingsIconName = keyof typeof iconPaths;

@@ -2539,10 +2539,6 @@
   "canva_step_review_hint": "You can try it right away with the Canva account that made the app. Before everyone else can use it, Canva has to review the app: submit it in the Developer Portal. Canva does not say whether team mates can use it before that.",
   "canva_remove_confirm": "The Canva button disappears for everyone, and everyone has to connect again if you set it up later. Files that were added stay.",
   "canva_remove_title": "Remove Canva?",
-  "canva_settings_description": "Your team takes designs from Canva straight into posts and creatives. You set it up once, then everyone connects their own Canva account.",
-  "canva_settings_error": "The settings could not be loaded, try again later.",
-  "canva_set_up_hint": "About ten minutes. You need a Canva account.",
-  "canva_app": "Canva app",
   "canva_ready_hint": "Everyone finds the Canva button where they add images and videos. If Canva refuses other people, the app still has to be reviewed by Canva.",
   "agent_designing": "Designing your graphic…",
   "agent_designed": "Designed your graphic",
@@ -2571,10 +2567,11 @@
   "design_with_name": "Design with {{name}}",
   "canva_step_mfa": "Turn on MFA in your Canva account first (the account needs a password). Without it, Canva does not let you go on in step 2.",
   "canva_step_choose": "Choose",
-  "set_up": "Set up",
   "integrations_description": "Connect outside services, like AI video and media tools, and use them while you write posts.",
   "connected_integrations": "Connected",
   "no_integrations_yet": "No Integrations Yet",
   "no_integrations_description": "Pick a service below to connect it to this workspace.",
-  "available_integrations": "Available integrations"
+  "available_integrations": "Available integrations",
+  "canva_change": "Change Client ID or secret",
+  "canva_card_description": "Use designs from Canva in posts and creatives. Everyone connects their own account."
 }

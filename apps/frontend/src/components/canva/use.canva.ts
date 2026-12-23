@@ -47,8 +47,9 @@ const useLoad = () => {
 
 export const useCanva = () => useSWR<CanvaStatus>('/canva', useLoad());
 
-export const useCanvaSettings = () =>
-  useSWR<CanvaSettings>('/canva/settings', useLoad(), {
+// only for who can set it up
+export const useCanvaSettings = (allowed: boolean) =>
+  useSWR<CanvaSettings>(allowed ? '/canva/settings' : null, useLoad(), {
     revalidateOnFocus: false,
   });
 

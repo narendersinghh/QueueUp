@@ -32,7 +32,7 @@ import { Autopost } from '@gitroom/frontend/components/autopost/autopost';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LegalPagesSettings } from '@gitroom/frontend/components/settings/legal.pages.component';
 import { AiSettingsComponent } from '@gitroom/frontend/components/settings/ai.settings.component';
-import { CanvaSettingsComponent } from '@gitroom/frontend/components/settings/canva.settings.component';
+import { IntegrationsSettings } from '@gitroom/frontend/components/settings/canva.settings.component';
 import { SetupCheckSettings } from '@gitroom/frontend/components/settings/setup.check.component';
 import { AppearanceSettings } from '@gitroom/frontend/components/settings/appearance.component';
 import { CreativesSettings } from '@gitroom/frontend/components/creatives/creatives.settings';
@@ -43,7 +43,6 @@ import {
 } from '@gitroom/frontend/components/settings/updater.component';
 import { GlobalSettings } from '@gitroom/frontend/components/settings/global.settings';
 import { AppsComponent } from '@gitroom/frontend/components/settings/apps.component';
-import { ThirdPartyComponent } from '@gitroom/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@gitroom/frontend/components/plugs/plugs';
 import {
   SettingsIcon,
@@ -445,9 +444,7 @@ export const SettingsPopup: FC<{
 
               {tab === 'integrations' && (
                 <div>
-                  <ThirdPartyComponent>
-                    {isInstanceAdmin && <CanvaSettingsComponent />}
-                  </ThirdPartyComponent>
+                  <IntegrationsSettings canSetUp={isInstanceAdmin} />
                 </div>
               )}
 
