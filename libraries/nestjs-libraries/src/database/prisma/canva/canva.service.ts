@@ -76,7 +76,7 @@ interface CanvaTemplateFill {
   images?: Record<string, Buffer>;
 }
 
-interface CanvaImport {
+export interface CanvaImport {
   status: 'in_progress' | 'success' | 'failed';
   media?: { id: string; path: string }[];
   message?: string;
