@@ -423,7 +423,10 @@ export class AuthService {
     const reset = await this._userService.resetPassword(user.id, body.password);
     if (reset) {
       // whoever asked for it may be the reason for the new password
-      await ioRedis.del(`change-email:${user.id}`);
+      await ioRedis.del(
+        `change-email:${user.id}`,
+        `password-tries:${user.id}`
+      );
     }
     return reset;
   }

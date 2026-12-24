@@ -3056,8 +3056,10 @@
   "change_email": "Change email",
   "password_link_sent": "Look in your inbox, the link to set a password works for 20 minutes",
   "sign_in_method": "Sign-in method",
-  "password_description": "You need your current password to change it.",
+  "password_description": "Change it with your current password, or with a link we email you.",
   "no_password_description": "You have none yet. Set one to sign in with your email, the sign-in with Google is gone.",
   "label_current_password": "Current password",
-  "label_new_email": "New email"
+  "label_new_email": "New email",
+  "forgot_current_password": "Do not remember your current password? We send a link to {{email}} to set a new one.",
+  "email_me_a_link": "Email me a link"
 }

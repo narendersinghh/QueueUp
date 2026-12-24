@@ -26,6 +26,67 @@ const passwordResolver = classValidatorResolver(ChangePasswordDto);
 const emailResolver = classValidatorResolver(ChangeEmailDto);
 const codeResolver = classValidatorResolver(ConfirmEmailDto);
 
+// for who has no password yet, or does not remember it
+const usePasswordLink = () => {
+  const t = useT();
+  const user = useUser();
+  const toaster = useToaster();
+  const request = useSettingsRequest();
+  const [sending, setSending] = useState(false);
+
+  const sendLink = useCallback(async () => {
+    setSending(true);
+    const sent = await request(
+      '/auth/forgot',
+      { method: 'POST', body: JSON.stringify({ email: user?.email }) },
+      t('could_not_send_email', 'Could not send the email. Please try again.')
+    );
+    setSending(false);
+    if (sent) {
+      toaster.show(
+        sent.forgot
+          ? t(
+              'password_link_sent',
+              'Look in your inbox, the link to set a password works for 20 minutes'
+            )
+          : t(
+              'could_not_send_email',
+              'Could not send the email. Please try again.'
+            ),
+        sent.forgot ? 'success' : 'warning'
+      );
+    }
+  }, [user?.email, t]);
+
+  return { sending, sendLink };
+};
+
+const ForgotPassword: FC = () => {
+  const t = useT();
+  const user = useUser();
+  const { sending, sendLink } = usePasswordLink();
+
+  return (
+    <div className="mt-[12px] flex flex-col gap-[8px] border-t border-newTableBorder pt-[16px]">
+      <p className="text-[13px] leading-[18px] text-textItemBlur [overflow-wrap:anywhere]">
+        {t(
+          'forgot_current_password',
+          'Do not remember your current password? We send a link to {{email}} to set a new one.',
+          { email: user?.email, interpolation: { escapeValue: false } }
+        )}
+      </p>
+      <Button
+        type="button"
+        secondary={true}
+        loading={sending}
+        onClick={sendLink}
+      >
+        {t('email_me_a_link', 'Email me a link')}
+      </Button>
+    </div>
+  );
+};
+
 const ChangePassword: FC = () => {
   const t = useT();
   const toaster = useToaster();
@@ -86,6 +147,7 @@ const ChangePassword: FC = () => {
         >
           {t('change_password', 'Change Password')}
         </Button>
+        <ForgotPassword />
       </form>
     </FormProvider>
   );
@@ -211,6 +273,7 @@ const ChangeEmail: FC = () => {
         >
           {t('continue', 'Continue')}
         </Button>
+        <ForgotPassword />
       </form>
     </FormProvider>
   );
@@ -220,9 +283,7 @@ const AuthenticationComponent = () => {
   const t = useT();
   const user = useUser();
   const modals = useModals();
-  const toaster = useToaster();
-  const request = useSettingsRequest();
-  const [sending, setSending] = useState(false);
+  const { sending, sendLink } = usePasswordLink();
 
   const changeEmail = useCallback(() => {
     modals.openModal({
@@ -241,31 +302,6 @@ const AuthenticationComponent = () => {
       children: <ChangePassword />,
     });
   }, [modals, t]);
-
-  // an account without a password gets its first one by email
-  const sendLink = useCallback(async () => {
-    setSending(true);
-    const sent = await request(
-      '/auth/forgot',
-      { method: 'POST', body: JSON.stringify({ email: user?.email }) },
-      t('could_not_send_email', 'Could not send the email. Please try again.')
-    );
-    setSending(false);
-    if (sent) {
-      toaster.show(
-        sent.forgot
-          ? t(
-              'password_link_sent',
-              'Look in your inbox, the link to set a password works for 20 minutes'
-            )
-          : t(
-              'could_not_send_email',
-              'Could not send the email. Please try again.'
-            ),
-        sent.forgot ? 'success' : 'warning'
-      );
-    }
-  }, [user?.email, t]);
 
   const methods: Record<
     string,
@@ -334,7 +370,7 @@ const AuthenticationComponent = () => {
             user.providerName === 'LOCAL'
               ? t(
                   'password_description',
-                  'You need your current password to change it.'
+                  'Change it with your current password, or with a link we email you.'
                 )
               : t(
                   'no_password_description',

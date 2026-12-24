@@ -398,7 +398,7 @@ An admin invites people in **Settings → Workspace & team → Invite someone**:
 
 ### Change your email or password
 
-**Settings → My account** has *Change email* and *Change Password*, both ask for the current password. The new address gets a code with 6 digits first, and the old address gets a message about the change. Without an email service on the server the address changes at once. Whoever forgot the password uses *Forgot password* on the sign-in page.
+**Settings → My account** has *Change email* and *Change Password*, both ask for the current password. The new address gets a code with 6 digits first, and the old address gets a message about the change. Without an email service on the server the address changes at once. Whoever does not remember it clicks *Email me a link* in the same window, or *Forgot password* on the sign-in page.
 
 ### View the app as a member
 
