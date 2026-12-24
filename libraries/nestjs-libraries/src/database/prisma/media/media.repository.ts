@@ -290,6 +290,7 @@ export class MediaRepository {
           select: {
             id: true,
             logoId: true,
+            logoDarkId: true,
             website: true,
             about: true,
             brandNotes: true,

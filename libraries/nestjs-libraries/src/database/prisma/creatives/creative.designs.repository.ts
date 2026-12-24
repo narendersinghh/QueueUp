@@ -173,6 +173,7 @@ export class CreativeDesignsRepository {
         about: true,
         brandNotes: true,
         logoId: true,
+        logoDarkId: true,
         brandColors: true,
         headingFont: true,
         textFont: true,
@@ -226,6 +227,7 @@ export class CreativeDesignsRepository {
     customerId: string,
     data: {
       logoId?: string | null;
+      logoDarkId?: string | null;
       brandColors?: string[];
       headingFont?: string | null;
       textFont?: string | null;

@@ -445,6 +445,8 @@ model Customer {
   brandNotes   String?
   // what a design made with AI has to use
   logoId       String?
+  // the one for dark backgrounds
+  logoDarkId   String?
   brandColors  String[]      @default([])
   headingFont  String?
   textFont     String?

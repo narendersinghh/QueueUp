@@ -41,6 +41,7 @@ import {
   useCreativesSettings,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
+  brandLogos,
   ChannelAvatar,
   ClientChip,
   ClientName,
@@ -588,9 +589,10 @@ const BrandKit: FC<{ brand: ClientBrand }> = ({ brand }) => {
   const fonts = uniq([brand.headingFont, brand.textFont].filter((p) => p));
   return (
     <div className="flex flex-wrap items-center gap-[8px] text-[13px] text-newTextColor">
-      {!!brand.logo && (
+      {brandLogos(brand).map(({ media, background }, index) => (
         <a
-          href={mediaDirectory.set(brand.logo.path)}
+          key={index}
+          href={mediaDirectory.set(media.path)}
           download=""
           target="_blank"
           rel="noreferrer"
@@ -599,13 +601,13 @@ const BrandKit: FC<{ brand: ClientBrand }> = ({ brand }) => {
           className="h-[36px] px-[8px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex items-center gap-[6px] text-textItemBlur"
         >
           <img
-            src={mediaDirectory.set(brand.logo.path)}
+            src={mediaDirectory.set(media.path)}
             alt=""
-            className="h-[24px] max-w-[90px] object-contain"
+            className={clsx('h-[24px] max-w-[90px] object-contain', background)}
           />
           <CreativeIcon name="download" size={15} />
         </a>
-      )}
+      ))}
       {brand.colors.map((color, index) => (
         <button
           key={index}
@@ -644,6 +646,7 @@ const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
   const { data: brand } = useClientBrand(creative.client?.id || '');
   const hasBrand = !!(
     brand?.logo ||
+    brand?.logoDark ||
     brand?.colors.length ||
     brand?.headingFont ||
     brand?.textFont

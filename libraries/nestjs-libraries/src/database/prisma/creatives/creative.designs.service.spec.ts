@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
@@ -196,6 +197,62 @@ describe('CreativeDesignsService', () => {
     expect(pdf).toBe(true);
   });
 
+  it('draws the logo that can be read on what is behind it', async () => {
+    const flat = (background: string, alpha = 1) =>
+      sharp({
+        create: { width: 40, height: 20, channels: 4, background },
+      })
+        .ensureAlpha(alpha)
+        .png()
+        .toBuffer();
+    // no box around it: the corners are transparent
+    const logo = async (color: string) =>
+      sharp(await flat('#00000000'))
+        .composite([
+          {
+            input: Buffer.from(
+              `<svg width="40" height="20"><circle cx="20" cy="10" r="8" fill="${color}"/></svg>`
+            ),
+          },
+        ])
+        .png()
+        .toBuffer();
+    const files = [
+      { name: 'logo', data: await logo('#0b1b4d') },
+      { name: 'logodark', data: await logo('#ffffff') },
+    ];
+    let back = '';
+    service.render = vi.fn(async (page: string) =>
+      sharp(await flat(back))
+        .composite([
+          { input: Buffer.from(page.match(/base64,([^"]+)/)![1], 'base64') },
+        ])
+        .png()
+        .toBuffer()
+    );
+    service.page = (html: string) => html;
+    const used = async (color: string, html = '<img src="asset:logo">') => {
+      back = color;
+      return (await service.draw(html, files, { width: 40, height: 20 })).html;
+    };
+    expect(await used('#ffffff')).toContain('asset:logo"');
+    expect(await used('#0b1b4d')).toContain('asset:logodark"');
+    // a layout made on dark, with other colours now
+    expect(await used('#fafafa', '<img src="asset:logodark">')).toContain(
+      'asset:logo"'
+    );
+    expect(service.render).toHaveBeenCalledTimes(9);
+
+    // a file with a white box is fine on white, on navy the other one is better
+    const boxed = await sharp(await logo('#0b1b4d'))
+      .flatten({ background: '#ffffff' })
+      .png()
+      .toBuffer();
+    files[0] = { name: 'logo', data: boxed };
+    expect(await used('#ffffff')).toContain('asset:logo"');
+    expect(await used('#0b1b4d')).toContain('asset:logodark"');
+  });
+
   it('keeps a photo that a newer design still has', async () => {
     const photo = (path: string) => [{ name: 'ai', path }];
     repository.getOldDesigns.mockResolvedValue([
@@ -329,6 +386,7 @@ describe('CreativeDesignsService', () => {
       expect(prompt).toContain('Save now');
       await vi.waitFor(() =>
         expect(repository.updateDesign).toHaveBeenCalledWith('design', {
+          html,
           path: 'https://app/uploads/made.png',
         })
       );

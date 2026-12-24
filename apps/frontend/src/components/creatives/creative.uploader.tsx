@@ -41,6 +41,10 @@ export const CreativeUploader: FC<{
   errorId?: string;
   // where a file comes from, on its tile
   labelOf?: (media: CreativeMedia) => string | undefined;
+  // what a logo is shown on, completely
+  background?: string;
+  // of two in one form, a pasted file is for the other one until this is used
+  second?: boolean;
 }> = ({
   value,
   onChange,
@@ -49,6 +53,8 @@ export const CreativeUploader: FC<{
   single,
   errorId,
   labelOf,
+  background,
+  second,
 }) => {
   const t = useT();
   const [uploading, setUploading] = useState<UploadingFile[]>([]);
@@ -119,10 +125,15 @@ export const CreativeUploader: FC<{
 
   const [uploader] = useState(() => Symbol());
   useEffect(() => {
-    uploaders.push(uploader);
+    uploaders.splice(second ? -1 : uploaders.length, 0, uploader);
     return () => {
       uploaders.splice(uploaders.indexOf(uploader), 1);
     };
+  }, [uploader, second]);
+  // the one that is pointed at gets a pasted file
+  const use = useCallback(() => {
+    uploaders.splice(uploaders.indexOf(uploader), 1);
+    uploaders.push(uploader);
   }, [uploader]);
 
   useEffect(() => {
@@ -177,6 +188,8 @@ export const CreativeUploader: FC<{
   return (
     <div
       {...getRootProps()}
+      onPointerEnter={use}
+      onFocusCapture={use}
       className={clsx(
         'rounded-[12px] border-[1.5px] border-dashed transition-colors whitespace-normal',
         isDragActive
@@ -261,8 +274,11 @@ export const CreativeUploader: FC<{
             className="contents"
           >
             {value.map((media, index) => (
-              <div key={media.id} className={clsx(tile, 'cursor-move')}>
-                <MediaThumb media={media} />
+              <div
+                key={media.id}
+                className={clsx(tile, 'cursor-move', background)}
+              >
+                <MediaThumb media={media} contain={!!background} />
                 {isVideo(media) && <PlayBadge size={30} />}
                 {value.length > 1 && (
                   <span className="absolute top-[6px] start-[6px] min-w-[20px] h-[20px] px-[5px] rounded-[6px] bg-black/60 text-white text-[12px] font-[600] flex items-center justify-center">

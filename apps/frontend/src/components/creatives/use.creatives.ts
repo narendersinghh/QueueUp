@@ -216,6 +216,8 @@ export const useCreativeClientLink = (id: string) => {
 // what designs made with AI follow
 export interface ClientBrand {
   logo: CreativeMedia | null;
+  // for dark backgrounds
+  logoDark: CreativeMedia | null;
   colors: string[];
   headingFont: string | null;
   textFont: string | null;

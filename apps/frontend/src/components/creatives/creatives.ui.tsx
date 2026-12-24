@@ -20,6 +20,7 @@ import {
   clientInitials,
 } from '@gitroom/frontend/components/launches/select.customer';
 import {
+  ClientBrand,
   CreativeChannel,
   CreativeMedia,
   CreativePerson,
@@ -515,6 +516,23 @@ const iconPaths = {
   ),
   send: <path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6Z" />,
 };
+
+// the logos of a client. With two, each is shown on what it is made for
+export const brandLogos = ({ logo, logoDark }: ClientBrand) =>
+  [
+    { media: logo, background: 'bg-white' },
+    { media: logoDark, background: 'bg-black' },
+  ].flatMap(({ media, background }) =>
+    media
+      ? [
+          {
+            media,
+            background:
+              logo && logoDark && `${background} rounded-[4px] px-[4px]`,
+          },
+        ]
+      : []
+  );
 
 // if a text is cut by its line-clamp, so "read more" only shows when needed
 export const useReadMore = (text: string) => {

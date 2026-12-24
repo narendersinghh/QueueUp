@@ -28,7 +28,7 @@ export class ClientBrandTool implements AgentToolInterface {
   run() {
     return createTool({
       id: 'clientBrandTool',
-      description: `Save the website, about text, brand notes, colours, fonts and logo of a client (group). QueueUp uses them for every text and graphic it makes for this client. Only for admins of the workspace.
+      description: `Save the website, about text, brand notes, colours, fonts and logos of a client (group). QueueUp uses them for every text and graphic it makes for this client. Only for admins of the workspace.
                     Only what you send is changed, and it replaces what was there. With only the group nothing is changed and you get what is saved now: do that first, show the user what will change and get their confirmation`,
       inputSchema: z.object({
         group: z
@@ -71,7 +71,13 @@ export class ClientBrandTool implements AgentToolInterface {
           .string()
           .optional()
           .describe(
-            'Id of an image from the mediaListTool or uploadFromUrlTool, empty = remove the logo'
+            'Logo for light backgrounds. Id of an image from the mediaListTool or uploadFromUrlTool, empty = remove the logo'
+          ),
+        logoDark: z
+          .string()
+          .optional()
+          .describe(
+            'The same logo for dark backgrounds, usually white. An id like logo, empty = remove it. Designs use the one that is readable'
           ),
       }),
       mcp: {
@@ -94,6 +100,7 @@ export class ClientBrandTool implements AgentToolInterface {
             headingFont: z.string().nullish(),
             textFont: z.string().nullish(),
             logo: z.object({ id: z.string(), path: z.string() }).nullish(),
+            logoDark: z.object({ id: z.string(), path: z.string() }).nullish(),
             availableFonts: z.array(z.string()),
           })
           .or(z.object({ errors: z.string() })),
@@ -123,6 +130,9 @@ export class ClientBrandTool implements AgentToolInterface {
                 headingFont: saved.headingFont,
                 textFont: saved.textFont,
                 ...(input.logo !== undefined ? { logoId: input.logo } : {}),
+                ...(input.logoDark !== undefined
+                  ? { logoDarkId: input.logoDark }
+                  : {}),
                 ...(input.colors ? { colors: input.colors } : {}),
                 ...(input.headingFont !== undefined
                   ? { headingFont: input.headingFont }
@@ -149,6 +159,7 @@ export class ClientBrandTool implements AgentToolInterface {
               headingFont: brand.headingFont,
               textFont: brand.textFont,
               logo: brand.logo,
+              logoDark: brand.logoDark,
               availableFonts: [
                 ...new Set([
                   ...brand.fonts.map((p) => p.family),

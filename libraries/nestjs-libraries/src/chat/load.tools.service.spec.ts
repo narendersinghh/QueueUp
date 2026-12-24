@@ -123,6 +123,12 @@ describe('the tools of the assistant', () => {
       headingFont: 'Lora',
       textFont: 'Archivo',
     });
+    await save('ADMIN', { logoDark: 'white' });
+    expect(designs.updateBrand).toHaveBeenLastCalledWith(
+      'viewer',
+      'client',
+      expect.objectContaining({ logoId: 'logo', logoDarkId: 'white' })
+    );
     // not in the chat of the app, where members without the role are too
     expect(service.coreToolNames()).not.toContain('clientBrandTool');
     expect(Object.keys(await service.loadTools(true))).toContain(

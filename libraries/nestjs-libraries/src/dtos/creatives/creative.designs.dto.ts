@@ -130,6 +130,11 @@ export class ClientBrandDto {
   @IsString()
   logoId?: string | null;
 
+  // for dark backgrounds, left out = stays as it is
+  @IsOptional()
+  @IsString()
+  logoDarkId?: string | null;
+
   @IsArray()
   @ArrayMaxSize(6)
   @IsHexColor({ each: true })

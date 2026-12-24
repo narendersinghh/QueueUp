@@ -18,7 +18,10 @@ import {
   Field,
   textArea,
 } from '@gitroom/frontend/components/creatives/creative.form';
-import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.ui';
+import {
+  brandLogos,
+  CreativeIcon,
+} from '@gitroom/frontend/components/creatives/creatives.ui';
 import {
   CreativeDesign,
   CreativeMedia,
@@ -126,16 +129,18 @@ const BrandLine: FC<{ client: { id: string; name: string } }> = ({
   const fonts = [brand.headingFont, brand.textFont].filter(
     (font, index, list) => font && list.indexOf(font) === index
   );
-  const empty = !brand.logo && !brand.colors.length && !fonts.length;
+  const logos = brandLogos(brand);
+  const empty = !logos.length && !brand.colors.length && !fonts.length;
   return (
     <div className="flex items-center flex-wrap gap-x-[10px] gap-y-[6px] text-[13px] leading-[18px] text-textItemBlur">
-      {!!brand.logo && (
+      {logos.map(({ media, background }, index) => (
         <img
-          src={brand.logo.path}
+          key={index}
+          src={media.path}
           alt={t('logo', 'Logo')}
-          className="h-[26px] max-w-[90px] object-contain"
+          className={clsx('h-[26px] max-w-[90px] object-contain', background)}
         />
-      )}
+      ))}
       {!!brand.colors.length && (
         <span className="flex gap-[4px]">
           {brand.colors.map((color, index) => (

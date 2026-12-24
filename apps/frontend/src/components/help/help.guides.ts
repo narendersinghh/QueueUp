@@ -365,13 +365,13 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         id: 'client-brand',
-        title: 'Save the logo, colours and fonts of a client',
+        title: 'Save the logos, colours and fonts of a client',
         steps: [
           'Open the tab **Clients** and find the client.',
           'Click **Edit**.',
-          'Add the logo, the brand colours, the fonts and the brand notes, then save.',
+          'Add the logo, the same logo for dark backgrounds, the brand colours, the fonts and the brand notes, then save.',
         ],
-        tip: 'You can choose a font or use **Upload a font** for your own file. Designers see all of this, and AI designs use it too.',
+        tip: 'You can choose a font or use **Upload a font** for your own file. Designers see all of this, and AI designs use it too. With two logos, each design gets the one that is easier to read on it.',
       },
       {
         id: 'design-with-ai',

@@ -20,6 +20,7 @@ const MAX_COLORS = 6;
 
 export interface BrandDraft {
   logo: CreativeMedia | null;
+  logoDark: CreativeMedia | null;
   colors: string[];
   headingFont: string | null;
   textFont: string | null;
@@ -185,16 +186,46 @@ export const BrandFields: FC<{
 }> = ({ client, brand, value, onChange, onUploading }) => {
   const t = useT();
   const { colors } = value;
+  // saving waits until both logos are there
+  const uploads = useRef({ logo: false, logoDark: false });
+  const uploadingOf = (name: 'logo' | 'logoDark') => (uploading: boolean) => {
+    uploads.current[name] = uploading;
+    onUploading(uploads.current.logo || uploads.current.logoDark);
+  };
   return (
     <>
-      <Field label={t('logo', 'Logo')} optional={true}>
+      <Field
+        label={t('logo_light', 'Logo for light backgrounds')}
+        optional={true}
+      >
         <CreativeUploader
           value={value.logo ? [value.logo] : []}
           // a new file takes the place of the old one
           onChange={(list) => onChange({ logo: list[list.length - 1] || null })}
-          onUploading={onUploading}
+          onUploading={uploadingOf('logo')}
           imagesOnly={true}
           single={true}
+          background="!bg-white p-[8px]"
+        />
+      </Field>
+      <Field
+        label={t('logo_dark', 'Logo for dark backgrounds')}
+        optional={true}
+        hint={t(
+          'logo_dark_hint',
+          'Usually the white version. Each design gets the logo that is easier to read on it.'
+        )}
+      >
+        <CreativeUploader
+          value={value.logoDark ? [value.logoDark] : []}
+          onChange={(list) =>
+            onChange({ logoDark: list[list.length - 1] || null })
+          }
+          onUploading={uploadingOf('logoDark')}
+          imagesOnly={true}
+          single={true}
+          background="!bg-black p-[8px]"
+          second={true}
         />
       </Field>
       <Field label={t('brand_colors', 'Brand colours')} optional={true}>

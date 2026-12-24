@@ -103,7 +103,8 @@ const FONT_WEIGHTS: [RegExp, string][] = [
 
 const WORKING_MINUTES = 12;
 const MAX_WORKING = 3;
-// new texts for a design take a second each, a carousel is that many at once
+// new texts for a design take a second or two each, a carousel is that many at
+// once
 const MAX_FILLING = 30;
 const KEEP_DAYS = 30;
 const MAX_HTML = 300 * 1024;
@@ -128,6 +129,13 @@ const PRINT_STYLE =
 // for an image the page names but was not given
 const EMPTY_IMAGE =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+// The logos of the client. A page only has asset:logo, the readable one of the
+// two takes its place when it is drawn
+const LOGOS = ['logo', 'logodark'];
+const ANY_LOGO = /asset:logo(dark)?\b/gi;
+// more contrast than this makes a logo no better
+const FULL_CONTRAST = 4.5;
 
 interface DesignImage {
   name: string;
@@ -417,7 +425,7 @@ export class CreativeDesignsService {
       images: (await Promise.all(
         (design.images as unknown as DesignImage[])
           // the logo is always the one the client has now
-          .filter((p) => p.name !== 'logo')
+          .filter((p) => !LOGOS.includes(p.name))
           .map(async (p) => ({ name: p.name, path: await copy(p.path) }))
       )) as any,
       path: await copy(design.path),
@@ -646,7 +654,7 @@ export class CreativeDesignsService {
     const photoIds = uniq(body.mediaIds || []);
     const files = await this._designsRepository.getImages(viewer.orgId, [
       ...photoIds,
-      ...(brand?.logoId ? [brand.logoId] : []),
+      ...this.logoIds(brand),
     ]);
     const pathOf = (id?: string | null) => files.find((p) => p.id === id)?.path;
     if (photoIds.some((id) => !pathOf(id))) {
@@ -666,9 +674,8 @@ export class CreativeDesignsService {
     }
 
     const kept = ((previous?.images as unknown as DesignImage[]) || []).filter(
-      (p) => p.name !== 'logo'
+      (p) => !LOGOS.includes(p.name)
     );
-    const logo = pathOf(brand?.logoId);
     const photos = kept.filter((p) => p.name.startsWith('photo')).length;
     const { width, height } = previous || DESIGN_SIZES[body.size || 'square'];
     const design = await this._designsRepository.createDesign({
@@ -690,7 +697,7 @@ export class CreativeDesignsService {
       width,
       height,
       images: [
-        ...(logo ? [{ name: 'logo', path: logo }] : []),
+        ...this.logosOf(brand, files),
         ...kept,
         ...photoIds.map((id, index) => ({
           name: `photo${photos + index + 1}`,
@@ -761,7 +768,7 @@ export class CreativeDesignsService {
     const photoIds = uniq(mediaIds || []);
     const files = await this._designsRepository.getImages(viewer.orgId, [
       ...photoIds,
-      ...(brand?.logoId ? [brand.logoId] : []),
+      ...this.logoIds(brand),
     ]);
     const pathOf = (id?: string | null) => files.find((p) => p.id === id)?.path;
     if (photoIds.some((id) => !pathOf(id))) {
@@ -770,9 +777,9 @@ export class CreativeDesignsService {
     this.onlyImages(files);
     const [logos, photos] = partition(
       previous.images as unknown as DesignImage[],
-      (p) => p.name === 'logo'
+      (p) => LOGOS.includes(p.name)
     );
-    const logo = pathOf(brand?.logoId);
+    const brandLogos = this.logosOf(brand, files);
     const design = await this._designsRepository.createDesign({
       organizationId: viewer.orgId,
       customerId: previous.customerId,
@@ -787,7 +794,7 @@ export class CreativeDesignsService {
       height: previous.height,
       html,
       images: [
-        ...(logo ? [{ name: 'logo', path: logo }] : logos),
+        ...(brandLogos.length ? brandLogos : logos),
         // new photos take the places of the ones in it
         ...photos.map((p, index) =>
           photoIds[index] ? { name: p.name, path: pathOf(photoIds[index])! } : p
@@ -803,14 +810,10 @@ export class CreativeDesignsService {
             data: await this.read(p.path),
           }))
         );
+        const drawn = await this.draw(html, used, design);
         await this._designsRepository.updateDesign(design.id, {
-          path: await this.store(
-            await this.render(
-              await this.compose(html, used, design),
-              design.width,
-              design.height
-            )
-          ),
+          html: drawn.html,
+          path: await this.store(drawn.image),
         });
       })()
     );
@@ -885,9 +888,17 @@ export class CreativeDesignsService {
       `Images you are given, attached in this order: ${
         images.map((p) => `asset:${p.name}`).join(', ') || 'none'
       }.`,
+      ...(images.some((p) => p.name === 'logodark')
+        ? [
+            'asset:logodark is the same logo for dark backgrounds. Only write asset:logo: the one of the two that is readable there is put in its place. So put it directly on any background, without a box behind it.',
+          ]
+        : []),
       ...(previous?.html
         ? [
-            `This is the page you made before, the last attached image shows how it looks:\n${previous.html}`,
+            `This is the page you made before, the last attached image shows how it looks:\n${previous.html.replace(
+              ANY_LOGO,
+              'asset:logo'
+            )}`,
             `Change this and leave the rest as it is, then answer with the whole page: ${design.prompt}`,
           ]
         : []),
@@ -945,15 +956,7 @@ export class CreativeDesignsService {
             ({ html } = await write(false));
           }
         }
-        return {
-          html,
-          used,
-          image: await this.render(
-            await this.compose(html, used, design),
-            width,
-            height
-          ),
-        };
+        return { used, ...(await this.draw(html, used, design)) };
       },
       enforce
     );
@@ -966,6 +969,133 @@ export class CreativeDesignsService {
       images: used.map(({ name, path }) => ({ name, path })),
       path: await this.store(image),
     });
+  }
+
+  private logoIds(
+    brand: Awaited<ReturnType<CreativeDesignsRepository['getBrand']>>
+  ) {
+    return [brand?.logoId, brand?.logoDarkId].filter((p): p is string => !!p);
+  }
+
+  // with only one of them, that is the logo for everything
+  private logosOf(
+    brand: Awaited<ReturnType<CreativeDesignsRepository['getBrand']>>,
+    files: { id: string; path: string }[]
+  ): DesignImage[] {
+    return this.logoIds(brand)
+      .flatMap((id) => files.find((p) => p.id === id) || [])
+      .map(({ path }, index) => ({ name: LOGOS[index], path }));
+  }
+
+  // The picture of a page. With two logos it is drawn with both and without
+  // one: that shows where the logo is and what is behind it
+  private async draw(
+    page: string,
+    files: { name: string; data: Buffer }[],
+    design: DesignRow
+  ) {
+    const { width, height } = design;
+    const html = page.replace(ANY_LOGO, 'asset:logo');
+    const logos = LOGOS.flatMap(
+      (name) => files.find((p) => p.name === name) || []
+    );
+    const shoot = async (name: string) => {
+      const used = html.replace(ANY_LOGO, `asset:${name}`);
+      return {
+        html: used,
+        image: await this.render(
+          await this.compose(used, files, design),
+          width,
+          height
+        ),
+      };
+    };
+    if (logos.length < 2 || html === html.replace(ANY_LOGO, '')) {
+      return shoot('logo');
+    }
+
+    const drawn = [await shoot('logo'), await shoot('logodark')];
+    const [light, dark, empty] = await Promise.all(
+      [...drawn, await shoot('logonone')].map((p) =>
+        sharp(p.image).flatten().toColourspace('srgb').raw().toBuffer()
+      )
+    );
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let i = 0; i < empty.length; i += 3) {
+      const changed = [light, dark].some(
+        (p) =>
+          Math.abs(p[i] - empty[i]) +
+            Math.abs(p[i + 1] - empty[i + 1]) +
+            Math.abs(p[i + 2] - empty[i + 2]) >
+          30
+      );
+      if (changed) {
+        count++;
+        sum.forEach((_, c) => (sum[c] += empty[i + c]));
+      }
+    }
+    // the logo is not visible at all, or the page has no place for it
+    if (!count) {
+      return drawn[0];
+    }
+    const behind = sum.map((p) => p / count);
+    const [first, second] = await Promise.all(
+      logos.map((p) => this.readable(p.data, behind))
+    );
+    return drawn[second > first ? 1 : 0];
+  }
+
+  // How well a logo can be read on a colour, 1 to FULL_CONTRAST
+  private async readable(logo: Buffer, behind: number[]) {
+    const { data, info } = await sharp(logo)
+      .rotate()
+      .resize(200, 200, { fit: 'inside' })
+      .toColourspace('srgb')
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const light = (color: ArrayLike<number>) =>
+      [0.2126, 0.7152, 0.0722].reduce((all, part, c) => {
+        const value = color[c] / 255;
+        return (
+          all +
+          part *
+            (value <= 0.04045
+              ? value / 12.92
+              : ((value + 0.055) / 1.055) ** 2.4)
+        );
+      }, 0.05);
+    const far = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+      Math.max(...[0, 1, 2].map((c) => Math.abs(a[c] - b[c]))) > 40;
+
+    // a file without transparency brings a box of its own colour
+    const corners = [
+      0,
+      info.width - 1,
+      info.width * (info.height - 1),
+      info.width * info.height - 1,
+    ].map((p) => data.subarray(p * 4, p * 4 + 4));
+    const box = corners.every((p) => p[3] > 250 && !far(p, corners[0]))
+      ? corners[0]
+      : undefined;
+    const back = light(box || behind);
+    let total = 0;
+    let weight = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const color = data.subarray(i, i + 3);
+      if (box && !far(color, box)) {
+        continue;
+      }
+      const own = light(color);
+      total +=
+        data[i + 3] *
+        Math.min(Math.max(own, back) / Math.min(own, back), FULL_CONTRAST);
+      weight += data[i + 3];
+    }
+    const contrast = weight ? total / weight : 1;
+    // readable, but a box on another colour looks worse than none
+    return box && far(box, behind) ? contrast / 2 : contrast;
   }
 
   // the page of a design, with its images and fonts inside
@@ -986,6 +1116,9 @@ export class CreativeDesignsService {
           .map(async (p) => [p.name, await this.dataUrl(p.data, 1600)] as const)
       )
     );
+    if (files.some((p) => p.name === 'logodark')) {
+      await this.sameSize(urls);
+    }
     return this.page(
       html.replace(
         /asset:([a-z0-9]+)/gi,
@@ -995,6 +1128,29 @@ export class CreativeDesignsService {
       height,
       await this.fontsOf(html, organizationId, customerId)
     );
+  }
+
+  // The second logo, and none, in a frame with the size of the first: nothing on
+  // the page moves when one takes the place of the other
+  private async sameSize(urls: Map<string, string>) {
+    const [logo, dark] = LOGOS.map((name) => urls.get(name));
+    if (!logo) {
+      return;
+    }
+    const { width, height } = await sharp(
+      Buffer.from(logo.split(',')[1], 'base64')
+    ).metadata();
+    const frame = (content: string) =>
+      `data:image/svg+xml;base64,${Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${content}</svg>`
+      ).toString('base64')}`;
+    urls.set('logonone', frame(''));
+    if (dark) {
+      urls.set(
+        'logodark',
+        frame(`<image width="100%" height="100%" href="${dark}"/>`)
+      );
+    }
   }
 
   // for a program that needs the files of images in the media library
@@ -1353,11 +1509,13 @@ export class CreativeDesignsService {
 
   async getBrand(viewer: CreativeViewer, customerId: string) {
     const brand = await this.clientBrand(viewer, customerId);
-    const [logo] = brand.logoId
-      ? await this._designsRepository.getImages(viewer.orgId, [brand.logoId])
+    const ids = this.logoIds(brand);
+    const logos = ids.length
+      ? await this._designsRepository.getImages(viewer.orgId, ids)
       : [];
     return {
-      logo: logo || null,
+      logo: logos.find((p) => p.id === brand.logoId) || null,
+      logoDark: logos.find((p) => p.id === brand.logoDarkId) || null,
       colors: brand.brandColors,
       headingFont: brand.headingFont,
       textFont: brand.textFont,
@@ -1373,14 +1531,18 @@ export class CreativeDesignsService {
   ) {
     this.onlyManagers(viewer);
     const brand = await this.clientBrand(viewer, customerId);
-    if (body.logoId) {
-      const logo = await this._designsRepository.getImages(viewer.orgId, [
-        body.logoId,
-      ]);
-      if (!logo.length) {
+    const logoIds = uniq([body.logoId, body.logoDarkId]).filter(
+      (p): p is string => !!p
+    );
+    if (logoIds.length) {
+      const logos = await this._designsRepository.getImages(
+        viewer.orgId,
+        logoIds
+      );
+      if (logos.length !== logoIds.length) {
         throw new BadRequestException('Media not found');
       }
-      this.onlyImages(logo);
+      this.onlyImages(logos);
     }
     const fonts = [...Object.keys(FONTS), ...brand.fonts.map((p) => p.family)];
     for (const font of [body.headingFont, body.textFont]) {
@@ -1390,6 +1552,9 @@ export class CreativeDesignsService {
     }
     await this._designsRepository.updateBrand(viewer.orgId, customerId, {
       logoId: body.logoId || null,
+      ...(body.logoDarkId === undefined
+        ? {}
+        : { logoDarkId: body.logoDarkId || null }),
       brandColors: body.colors,
       headingFont: body.headingFont || null,
       textFont: body.textFont || null,

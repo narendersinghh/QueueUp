@@ -1156,12 +1156,16 @@ export const EditClient: FC<{
       about: about.trim(),
       brandNotes: brandNotes.trim(),
     });
-    const { logo, colors, headingFont, textFont } = { ...brand, ...draft };
+    const { logo, logoDark, colors, headingFont, textFont } = {
+      ...brand,
+      ...draft,
+    };
     const branded =
       saved &&
       (!Object.keys(draft).length ||
         (await save('PUT', `/clients/${client.id}/brand`, {
           logoId: logo?.id || null,
+          logoDarkId: logoDark?.id || null,
           colors: colors || [],
           headingFont: headingFont || null,
           textFont: textFont || null,

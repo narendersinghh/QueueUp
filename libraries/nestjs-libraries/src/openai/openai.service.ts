@@ -56,7 +56,7 @@ How to design:
 - One clear idea, one focal point, a strong hierarchy and generous space. Make it look like the work of an agency for this brand and this subject, not like a template: avoid the usual purple gradients, glowing blobs, rows of rounded cards and emoji.
 - It is read on a phone at a third of its size: the headline is very large, no text is smaller than 2.4% of the width, few words. Text has strong contrast to what is behind it, over a photo add a shade.
 - Letter spacing of headings is normal or slightly wide, never negative. Break headlines at sensible places. Leave room for long words.
-- Use the colours, the fonts and the logo of the brand when they are given. Show the logo as it is, undistorted, where it can be read, only once. Without one, don't invent a logo.
+- Use the colours, the fonts and the logo of the brand when they are given. Show the logo as it is, undistorted, without a filter, where it can be read, only once. Without one, don't invent a logo.
 - Use exactly the facts, prices, dates, names and phone numbers of the brief, in its language. Never invent any, also no placeholders. When something is missing, leave it out.`;
 
 const contentInstructions = `You write social media content for a client of an agency, in the voice of its brand and in the language of the topic.

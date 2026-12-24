@@ -256,6 +256,7 @@ describe('Files that are used', () => {
       ['creative', { versions: [{ media: [{ path }] }] }, '0a1b2c3d4e5f'],
       ['creativeDesign', { images: [{ name: 'photo1', path }] }, '0a1b2c3d4e5f'],
       ['customer', { logoId: 'media-id-1234' }, 'media-id-1234'],
+      ['customer', { logoDarkId: 'media-id-1234' }, 'media-id-1234'],
       [
         'integration',
         { picture: `/image?url=${encodeURIComponent(path)}` },
