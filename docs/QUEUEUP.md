@@ -396,6 +396,10 @@ An admin invites people in **Settings → Workspace & team → Invite someone**:
 - A link opened from the email needs no activation email. A copied link does (when the server sends emails), because it does not prove the address.
 - Someone removed from their only team can't sign in until they are invited again. Their account stays.
 
+### Change your email or password
+
+**Settings → My account** has *Change email* and *Change Password*, both ask for the current password. The new address gets a code with 6 digits first, and the old address gets a message about the change. Without an email service on the server the address changes at once. Whoever forgot the password uses *Forgot password* on the sign-in page.
+
 ### View the app as a member
 
 The super admin of a workspace has *View as …* next to every member in **Settings → Workspace & team**, except other super admins and people who manage the server. The app then has the menus, clients and rights of that person, and what is done there is done in their name. The yellow bar on top has *Back to my view*; closing the browser or signing out ends it too.

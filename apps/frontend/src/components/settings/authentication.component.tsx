@@ -1,16 +1,271 @@
 'use client';
 
-import React from 'react';
+import React, { FC, useCallback, useState } from 'react';
+import { useSWRConfig } from 'swr';
+import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
+import { classValidatorResolver } from '@hookform/resolvers/class-validator';
+import { Button } from '@gitroom/react/form/button';
+import { Input } from '@gitroom/react/form/input';
+import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
+import { ChangePasswordDto } from '@gitroom/nestjs-libraries/dtos/users/change.password.dto';
+import {
+  ChangeEmailDto,
+  ConfirmEmailDto,
+} from '@gitroom/nestjs-libraries/dtos/users/change.email.dto';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import {
   SettingsRow,
   SettingsSection,
+  smallButton,
 } from '@gitroom/frontend/components/settings/settings.ui';
+
+const passwordResolver = classValidatorResolver(ChangePasswordDto);
+const emailResolver = classValidatorResolver(ChangeEmailDto);
+const codeResolver = classValidatorResolver(ConfirmEmailDto);
+
+const ChangePassword: FC = () => {
+  const t = useT();
+  const toaster = useToaster();
+  const modals = useModals();
+  const request = useSettingsRequest();
+  const form = useForm<ChangePasswordDto>({
+    resolver: passwordResolver,
+    defaultValues: { currentPassword: '', password: '', repeatPassword: '' },
+  });
+  const save: SubmitHandler<ChangePasswordDto> = async (data) => {
+    const saved = await request(
+      '/user/password',
+      { method: 'POST', body: JSON.stringify(data) },
+      t(
+        'could_not_change_password',
+        'Could not change the password. Please try again.'
+      )
+    );
+    if (saved) {
+      toaster.show(t('password_changed', 'Password changed'), 'success');
+      modals.closeCurrent();
+    }
+  };
+
+  return (
+    <FormProvider {...form}>
+      <form
+        className="flex flex-col gap-[4px]"
+        onSubmit={form.handleSubmit(save)}
+      >
+        <Input
+          label="Current password"
+          translationKey="label_current_password"
+          {...form.register('currentPassword')}
+          type="password"
+          autoComplete="current-password"
+          autoFocus={true}
+        />
+        <Input
+          label="New Password"
+          translationKey="label_new_password"
+          {...form.register('password')}
+          type="password"
+          autoComplete="new-password"
+          placeholder={t('at_least_8_characters', 'At least 8 characters')}
+        />
+        <Input
+          label="Repeat Password"
+          translationKey="label_repeat_password"
+          {...form.register('repeatPassword')}
+          type="password"
+          autoComplete="new-password"
+        />
+        <Button
+          type="submit"
+          className="mt-[8px]"
+          loading={form.formState.isSubmitting}
+        >
+          {t('change_password', 'Change Password')}
+        </Button>
+      </form>
+    </FormProvider>
+  );
+};
+
+const ChangeEmail: FC = () => {
+  const t = useT();
+  const toaster = useToaster();
+  const modals = useModals();
+  const request = useSettingsRequest();
+  const { mutate } = useSWRConfig();
+  // the address the code went to
+  const [sentTo, setSentTo] = useState('');
+  const form = useForm<ChangeEmailDto>({
+    resolver: emailResolver,
+    defaultValues: { email: '', currentPassword: '' },
+  });
+  const codeForm = useForm<ConfirmEmailDto>({
+    resolver: codeResolver,
+    defaultValues: { code: '' },
+  });
+  const error = t(
+    'could_not_change_email',
+    'Could not change your email. Please try again.'
+  );
+  const done = () => {
+    mutate('/user/self');
+    mutate('/api/teams');
+    toaster.show(t('email_changed', 'Your email is changed'), 'success');
+    modals.closeCurrent();
+  };
+  const ask: SubmitHandler<ChangeEmailDto> = async (data) => {
+    const saved = await request(
+      '/user/email',
+      { method: 'POST', body: JSON.stringify(data) },
+      error
+    );
+    if (saved) {
+      saved.changed ? done() : setSentTo(data.email);
+    }
+  };
+  const confirm: SubmitHandler<ConfirmEmailDto> = async (data) => {
+    if (
+      await request(
+        '/user/email/confirm',
+        { method: 'POST', body: JSON.stringify(data) },
+        error
+      )
+    ) {
+      done();
+    }
+  };
+
+  if (sentTo) {
+    return (
+      <FormProvider {...codeForm} key="code">
+        <form
+          className="flex flex-col gap-[4px]"
+          onSubmit={codeForm.handleSubmit(confirm)}
+        >
+          <p className="mb-[12px] text-[14px] leading-[20px] text-textItemBlur [overflow-wrap:anywhere]">
+            {t(
+              'email_code_sent',
+              'We sent a code with 6 digits to {{email}}. Enter it here within 20 minutes. Until then you sign in with your old email.',
+              { email: sentTo, interpolation: { escapeValue: false } }
+            )}
+          </p>
+          <Input
+            label="Code"
+            translationKey="label_code"
+            {...codeForm.register('code')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            autoFocus={true}
+          />
+          <div className="mt-[8px] flex gap-[8px]">
+            <Button
+              type="button"
+              secondary={true}
+              onClick={() => setSentTo('')}
+            >
+              {t('back', 'Back')}
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1"
+              loading={codeForm.formState.isSubmitting}
+            >
+              {t('change_email', 'Change email')}
+            </Button>
+          </div>
+        </form>
+      </FormProvider>
+    );
+  }
+
+  return (
+    <FormProvider {...form} key="email">
+      <form
+        className="flex flex-col gap-[4px]"
+        onSubmit={form.handleSubmit(ask)}
+      >
+        <Input
+          label="New email"
+          translationKey="label_new_email"
+          {...form.register('email')}
+          type="email"
+          autoComplete="email"
+          autoFocus={true}
+        />
+        <Input
+          label="Current password"
+          translationKey="label_current_password"
+          {...form.register('currentPassword')}
+          type="password"
+          autoComplete="current-password"
+        />
+        <Button
+          type="submit"
+          className="mt-[8px]"
+          loading={form.formState.isSubmitting}
+        >
+          {t('continue', 'Continue')}
+        </Button>
+      </form>
+    </FormProvider>
+  );
+};
 
 const AuthenticationComponent = () => {
   const t = useT();
   const user = useUser();
+  const modals = useModals();
+  const toaster = useToaster();
+  const request = useSettingsRequest();
+  const [sending, setSending] = useState(false);
+
+  const changeEmail = useCallback(() => {
+    modals.openModal({
+      title: t('change_email', 'Change email'),
+      withCloseButton: true,
+      size: 440,
+      children: <ChangeEmail />,
+    });
+  }, [modals, t]);
+
+  const changePassword = useCallback(() => {
+    modals.openModal({
+      title: t('change_password', 'Change Password'),
+      withCloseButton: true,
+      size: 440,
+      children: <ChangePassword />,
+    });
+  }, [modals, t]);
+
+  // an account without a password gets its first one by email
+  const sendLink = useCallback(async () => {
+    setSending(true);
+    const sent = await request(
+      '/auth/forgot',
+      { method: 'POST', body: JSON.stringify({ email: user?.email }) },
+      t('could_not_send_email', 'Could not send the email. Please try again.')
+    );
+    setSending(false);
+    if (sent) {
+      toaster.show(
+        sent.forgot
+          ? t(
+              'password_link_sent',
+              'Look in your inbox, the link to set a password works for 20 minutes'
+            )
+          : t(
+              'could_not_send_email',
+              'Could not send the email. Please try again.'
+            ),
+        sent.forgot ? 'success' : 'warning'
+      );
+    }
+  }, [user?.email, t]);
 
   const methods: Record<
     string,
@@ -57,12 +312,55 @@ const AuthenticationComponent = () => {
             {user.email}
           </div>
         )}
+        {user.providerName === 'LOCAL' && (
+          <Button
+            secondary={true}
+            className={smallButton}
+            onClick={changeEmail}
+          >
+            {t('change_email', 'Change email')}
+          </Button>
+        )}
         {method.showId && (
           <div className="text-[14px] text-textItemBlur truncate max-w-[320px]">
             {t('user_id', 'User ID')}: {user.id}
           </div>
         )}
       </SettingsRow>
+      {['LOCAL', 'GOOGLE'].includes(user.providerName) && (
+        <SettingsRow
+          label={t('label_password', 'Password')}
+          description={
+            user.providerName === 'LOCAL'
+              ? t(
+                  'password_description',
+                  'You need your current password to change it.'
+                )
+              : t(
+                  'no_password_description',
+                  'You have none yet. Set one to sign in with your email, the sign-in with Google is gone.'
+                )
+          }
+        >
+          {user.providerName === 'LOCAL' ? (
+            <Button
+              secondary={true}
+              className={smallButton}
+              onClick={changePassword}
+            >
+              {t('change_password', 'Change Password')}
+            </Button>
+          ) : (
+            <Button
+              className={smallButton}
+              loading={sending}
+              onClick={sendLink}
+            >
+              {t('set_a_password', 'Set a password')}
+            </Button>
+          )}
+        </SettingsRow>
+      )}
     </SettingsSection>
   );
 };

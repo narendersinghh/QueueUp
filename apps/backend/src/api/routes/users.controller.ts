@@ -32,6 +32,11 @@ import { ApiTags } from '@nestjs/swagger';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
+import { ChangePasswordDto } from '@gitroom/nestjs-libraries/dtos/users/change.password.dto';
+import {
+  ChangeEmailDto,
+  ConfirmEmailDto,
+} from '@gitroom/nestjs-libraries/dtos/users/change.email.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { OrganizationNameDto } from '@gitroom/nestjs-libraries/dtos/organizations/organization.name.dto';
 import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
@@ -288,6 +293,56 @@ export class UsersController {
     @Body() body: UserDetailDto
   ) {
     return this._userService.changePersonal(user.id, body);
+  }
+
+  // the admin who impersonates someone does not know their password either
+  private assertNotImpersonating(req: Request) {
+    if (req.cookies.impersonate || req.headers.impersonate) {
+      throw new HttpException('Not possible while impersonating', 400);
+    }
+  }
+
+  @Post('/password')
+  async changePassword(
+    @GetUserFromRequest() user: User,
+    @Body() body: ChangePasswordDto,
+    @Req() req: Request
+  ) {
+    this.assertNotImpersonating(req);
+    try {
+      await this._authService.changePassword(user.id, body);
+      return { changed: true };
+    } catch (err: any) {
+      throw new HttpException(err.message, 400);
+    }
+  }
+
+  @Post('/email')
+  async changeEmail(
+    @GetUserFromRequest() user: User,
+    @Body() body: ChangeEmailDto,
+    @Req() req: Request
+  ) {
+    this.assertNotImpersonating(req);
+    try {
+      return await this._authService.changeEmail(user.id, body);
+    } catch (err: any) {
+      throw new HttpException(err.message, 400);
+    }
+  }
+
+  @Post('/email/confirm')
+  async confirmEmail(
+    @GetUserFromRequest() user: User,
+    @Body() body: ConfirmEmailDto,
+    @Req() req: Request
+  ) {
+    this.assertNotImpersonating(req);
+    try {
+      return await this._authService.confirmEmail(user.id, body.code);
+    } catch (err: any) {
+      throw new HttpException(err.message, 400);
+    }
   }
 
   @Get('/email-notifications')

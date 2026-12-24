@@ -115,6 +115,11 @@ export async function proxy(request: NextRequest) {
     );
   }
 
+  // the link of the reset email also works while signed in
+  if (nextUrl.pathname.startsWith('/auth/forgot')) {
+    return topResponse;
+  }
+
   // If the url is /auth and the cookie exists, redirect to /
   if (nextUrl.pathname.startsWith('/auth') && authCookie) {
     return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));

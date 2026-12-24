@@ -10,12 +10,15 @@ import {
 import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
 import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
 import dayjs from 'dayjs';
+import { randomInt } from 'crypto';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { ChangePasswordDto } from '@gitroom/nestjs-libraries/dtos/users/change.password.dto';
+import { ChangeEmailDto } from '@gitroom/nestjs-libraries/dtos/users/change.email.dto';
 import { AcceptInviteDto } from '@gitroom/nestjs-libraries/dtos/auth/accept.invite.dto';
 
 @Injectable()
@@ -383,6 +386,7 @@ export class AuthService {
 
     const resetValues = AuthChecker.signJWT({
       id: user.id,
+      email: user.email,
       expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
     });
 
@@ -393,8 +397,8 @@ export class AuthService {
     );
   }
 
-  forgotReturn(body: ForgotReturnPasswordDto) {
-    let user: { id: string; expires: string };
+  async forgotReturn(body: ForgotReturnPasswordDto) {
+    let user: { id: string; email?: string; expires: string };
     try {
       user = AuthChecker.verifyJWT(body.token) as typeof user;
     } catch (err) {
@@ -410,7 +414,128 @@ export class AuthService {
       return false;
     }
 
-    return this._userService.resetPassword(user.id, body.password);
+    // a link in the mailbox of an address they no longer use
+    const current = await this._userService.getUserById(user.id);
+    if (!current || current.email !== user.email) {
+      return false;
+    }
+
+    const reset = await this._userService.resetPassword(user.id, body.password);
+    if (reset) {
+      // whoever asked for it may be the reason for the new password
+      await ioRedis.del(`change-email:${user.id}`);
+    }
+    return reset;
+  }
+
+  // a signed-in browser alone is not enough to take over the account
+  private async assertPassword(id: string, password: string) {
+    const user = await this._userService.getUserById(id);
+    if (!user || user.providerName !== Provider.LOCAL || !user.password) {
+      throw new Error('You do not sign in with a password');
+    }
+    await this.assertTries(`password-tries:${id}`);
+    if (!AuthChecker.comparePassword(password, user.password)) {
+      throw new Error('Your current password is not right');
+    }
+    await ioRedis.del(`password-tries:${id}`);
+    return user;
+  }
+
+  private async assertTries(key: string) {
+    const tries = await ioRedis.incr(key);
+    if (tries === 1) {
+      await ioRedis.expire(key, 900);
+    }
+    if (tries > 5) {
+      throw new Error('Too many tries. Wait 15 minutes and try again');
+    }
+  }
+
+  async changePassword(id: string, body: ChangePasswordDto) {
+    const user = await this.assertPassword(id, body.currentPassword);
+    await this._userService.updatePassword(id, body.password);
+    await ioRedis.del(`change-email:${id}`);
+    this._emailService
+      .sendEmailSync(
+        user.email,
+        'Your password was changed',
+        `The password of your QueueUp account was changed. If this was not you, <a href="${process.env.FRONTEND_URL}/auth/forgot">set a new one</a> right away`
+      )
+      .catch(() => {});
+  }
+
+  // The new address gets a code first: with a typing mistake in it nobody
+  // could sign in or reset the password anymore
+  async changeEmail(id: string, body: ChangeEmailDto) {
+    const email = body.email.toLowerCase();
+    if (process.env.DISALLOW_PLUS && email.includes('+')) {
+      throw new Error('Email with plus sign is not allowed');
+    }
+    const user = await this.assertPassword(id, body.currentPassword);
+    if (user.email.toLowerCase() === email) {
+      throw new Error('This is your email already');
+    }
+    if (await this._userService.getUserByEmail(email)) {
+      throw new Error('This email has a QueueUp account already');
+    }
+    if (!this._emailService.hasProvider()) {
+      await this.saveEmail(id, email);
+      return { changed: true };
+    }
+
+    const code = String(randomInt(1000000)).padStart(6, '0');
+    await ioRedis.set(
+      `change-email:${id}`,
+      JSON.stringify({ email, code }),
+      'EX',
+      1200
+    );
+    const sent = await this._emailService.sendEmailSync(
+      email,
+      'Confirm your new email',
+      `Enter this code in QueueUp to use this address for your account: <strong>${code}</strong><br />The code works for 20 minutes. If you did not ask for it, you can ignore this email`
+    );
+    if (!sent) {
+      throw new Error('Could not send the code. Please try again');
+    }
+    return { changed: false };
+  }
+
+  // the address can be taken between the check and here
+  private async saveEmail(id: string, email: string) {
+    try {
+      await this._userService.updateEmail(id, email);
+    } catch (err) {
+      throw new Error('This email has a QueueUp account already');
+    }
+  }
+
+  async confirmEmail(id: string, code: string) {
+    const waiting = await ioRedis.get(`change-email:${id}`);
+    if (!waiting) {
+      throw new Error('This code does not work anymore. Ask for a new one');
+    }
+    await this.assertTries(`change-email-tries:${id}`);
+    const change = JSON.parse(waiting) as { email: string; code: string };
+    if (change.code !== code) {
+      throw new Error('This code is not right');
+    }
+    // somebody can have taken it since
+    if (await this._userService.getUserByEmail(change.email)) {
+      throw new Error('This email has a QueueUp account already');
+    }
+    const user = await this._userService.getUserById(id);
+    await this.saveEmail(id, change.email);
+    await ioRedis.del(`change-email:${id}`, `change-email-tries:${id}`);
+    this._emailService
+      .sendEmailSync(
+        user!.email,
+        'Your email was changed',
+        `Your QueueUp account uses ${change.email} from now on. If this was not you, tell the admin of your workspace right away`
+      )
+      .catch(() => {});
+    return { changed: true };
   }
 
   async activate(code: string, tracking: string) {

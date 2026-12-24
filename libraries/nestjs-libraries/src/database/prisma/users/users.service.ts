@@ -160,6 +160,10 @@ export class UsersService {
     return this._usersRepository.updatePassword(id, password);
   }
 
+  updateEmail(id: string, email: string) {
+    return this._usersRepository.updateEmail(id, email);
+  }
+
   getUserWithoutPassword(email: string) {
     return this._usersRepository.getUserWithoutPassword(email);
   }

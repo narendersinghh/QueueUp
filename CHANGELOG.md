@@ -4,6 +4,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Change your email and password** in Settings → My account. A new email address is confirmed with a code first. The link of a *Forgot password* email also works while you are signed in.
 - **Settings are rearranged** into *You*, *Workspace*, *Connections* and *This server*, and every entry says what it is for. The name of the workspace, its members and invitations are on one page (*Workspace & team*). The AI assistant is with the other connections. Everything that is deleted by itself is on one page (*Storage & clean-up*). Old links still open the right page.
 - **Post tools** is a new page in the main menu: hashtag groups, signatures, post templates, short links, Auto Post and Auto actions moved there from Settings, each with how it works in three steps. In the post editor the hashtag button has its name, and *Save as a group* saves the hashtags of the open post.
 - **Separate workspaces:** the instance admin creates an empty workspace in Settings → Workspace & team, also with `DISABLE_REGISTRATION` on, so the reviewer of an app can test without seeing client data. A workspace can be renamed, and deleted when it has no channels.

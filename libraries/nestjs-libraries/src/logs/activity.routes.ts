@@ -475,6 +475,15 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   'POST /user/impersonate': { category: 'auth', action: 'Impersonated user' },
   'POST /user/delete-account': { category: 'auth', action: 'Deleted account' },
   'POST /user/personal': { category: 'settings', action: 'Updated profile' },
+  'POST /user/password': { category: 'auth', action: 'Changed their password' },
+  'POST /user/email': {
+    category: 'auth',
+    action: 'Asked to change their email',
+  },
+  'POST /user/email/confirm': {
+    category: 'auth',
+    action: 'Changed their email',
+  },
   'POST /user/email-notifications': {
     category: 'settings',
     action: 'Updated email notifications',

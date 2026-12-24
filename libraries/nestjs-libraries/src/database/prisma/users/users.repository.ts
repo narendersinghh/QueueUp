@@ -262,6 +262,21 @@ export class UsersRepository {
     });
   }
 
+  // only for who signs in with it, at the others the service decides
+  updateEmail(id: string, email: string) {
+    return this._user.model.user.update({
+      where: {
+        id,
+        providerName: Provider.LOCAL,
+        deletedAt: null,
+      },
+      data: {
+        email,
+      },
+      select: { id: true },
+    });
+  }
+
   changeAudienceSize(userId: string, audience: number) {
     return this._user.model.user.update({
       where: {

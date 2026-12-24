@@ -3049,5 +3049,15 @@
   "month_view": "Month view",
   "list_view": "List view",
   "search_or_jump": "Search or jump to",
-  "search": "Search"
+  "search": "Search",
+  "could_not_change_email": "Could not change your email. Please try again.",
+  "email_changed": "Your email is changed",
+  "email_code_sent": "We sent a code with 6 digits to {{email}}. Enter it here within 20 minutes. Until then you sign in with your old email.",
+  "change_email": "Change email",
+  "password_link_sent": "Look in your inbox, the link to set a password works for 20 minutes",
+  "sign_in_method": "Sign-in method",
+  "password_description": "You need your current password to change it.",
+  "no_password_description": "You have none yet. Set one to sign in with your email, the sign-in with Google is gone.",
+  "label_current_password": "Current password",
+  "label_new_email": "New email"
 }
