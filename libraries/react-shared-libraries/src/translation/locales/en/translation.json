@@ -2010,7 +2010,6 @@
   "connect_auth_method": "How the assistant signs in",
   "connect_with_key": "Use my API key",
   "connect_with_sign_in": "Sign in",
-  "connect_sign_in_unsupported": "Signing in usually does not work on this server, because its API shares one address with the app. If the assistant cannot connect, choose \"Use my API key\".",
   "ready_made_description": "The assistants list a connector named \"Postiz\". It is made by Postiz, the software QueueUp is based on, and it works with this server too. Your requests and your API key pass through the servers of Postiz, and it only knows the tools that Postiz has: newer QueueUp ones, like creative requests, are missing. Use your own link when you can.",
   "ready_made_open_step": "Open the connector of your assistant and add it.",
   "ready_made_self_hosted_step": "On the Postiz sign-in page that opens, do not sign in: choose \"Use self-hosted\".",

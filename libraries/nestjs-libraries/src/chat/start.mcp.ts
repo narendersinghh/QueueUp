@@ -204,6 +204,18 @@ export const startMcp = async (app: INestApplication) => {
     });
   }
 
+  // The API can be under a path of the domain (https://example.com/api): it is
+  // part of the public addresses, while the proxy takes it off the requests
+  const publicUrl = new URL(process.env.NEXT_PUBLIC_BACKEND_URL!);
+  const basePath = publicUrl.pathname.replace(/\/+$/, '');
+  const withBase = (path: string) => `${publicUrl.origin}${basePath}${path}`;
+  // The metadata of such an address is asked at the root of the domain with
+  // the path in it: /.well-known/oauth-protected-resource/api/mcp-oauth-dynamic
+  const withoutBase = (path: string) =>
+    basePath && path.startsWith(`${basePath}/`)
+      ? path.slice(basePath.length)
+      : path;
+
   // Two RFC 8414 path-based issuers backed by the same endpoints and code.
   // /mcp-oauth-chatgpt is what the ChatGPT app submission points at: it does
   // not advertise a registration_endpoint, so the OpenAI builder defaults to
@@ -217,19 +229,19 @@ export const startMcp = async (app: INestApplication) => {
   // grant, so the root is answered only when that client is configured
   const authorizationServers: Record<string, { issuer: string; registration: boolean; refresh: boolean }> = {
     '/mcp-oauth-chatgpt': {
-      issuer: new URL('/mcp-oauth-chatgpt', process.env.NEXT_PUBLIC_BACKEND_URL!).toString(),
+      issuer: withBase('/mcp-oauth-chatgpt'),
       registration: false,
       refresh: false,
     },
     '/mcp-oauth-dynamic': {
-      issuer: new URL('/mcp-oauth-dynamic', process.env.NEXT_PUBLIC_BACKEND_URL!).toString(),
+      issuer: withBase('/mcp-oauth-dynamic'),
       registration: true,
       refresh: false,
     },
     ...(hubspotOAuthClientId
       ? {
           '/': {
-            issuer: new URL(process.env.NEXT_PUBLIC_BACKEND_URL!).origin,
+            issuer: publicUrl.origin,
             registration: false,
             refresh: true,
           },
@@ -264,7 +276,7 @@ export const startMcp = async (app: INestApplication) => {
   const createResourceMiddleware = (mcpPath: string, authorizationServer: string) =>
     createOAuthMiddleware({
       oauth: {
-        resource: new URL(mcpPath, process.env.NEXT_PUBLIC_BACKEND_URL!).toString(),
+        resource: withBase(mcpPath),
         authorizationServers: [authorizationServers[authorizationServer].issuer],
         scopesSupported: oauthScopes,
         validateToken: async (token: string) => {
@@ -325,7 +337,7 @@ export const startMcp = async (app: INestApplication) => {
     // Only the paths in oauthResources are OAuth-protected.
     // Answering discovery on any other path (including the root, which clients
     // fall back to) makes them demand OAuth for /mcp/:id too
-    const resource = oauthResources[req.path];
+    const resource = oauthResources[withoutBase(req.path)];
     if (!resource) {
       next();
       return;
@@ -336,7 +348,7 @@ export const startMcp = async (app: INestApplication) => {
   });
 
   app.use('/.well-known/oauth-authorization-server', async (req: Request, res: Response, next: () => void) => {
-    const server = authorizationServers[req.path];
+    const server = authorizationServers[withoutBase(req.path)];
     if (!server) {
       next();
       return;
@@ -356,9 +368,10 @@ export const startMcp = async (app: INestApplication) => {
   });
 
   app.use('/.well-known/openid-configuration', async (req: Request, res: Response, next: () => void) => {
-    const server = authorizationServers[req.path];
+    const path = withoutBase(req.path);
+    const server = authorizationServers[path];
     // the root issuer is HubSpot's, which never gets email claims
-    if (!server || !enableOidcEmailClaims || req.path === '/') {
+    if (!server || !enableOidcEmailClaims || path === '/') {
       next();
       return;
     }

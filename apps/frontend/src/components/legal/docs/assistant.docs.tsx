@@ -17,7 +17,6 @@ import {
   McpClient,
   mcpClients,
   mcpConnectorUrls,
-  mcpSignInSupported,
   RemoteMcpClient,
   remoteMcpClients,
 } from '@gitroom/frontend/components/public-api/mcp.clients';
@@ -49,7 +48,6 @@ const Assistant: FC<{ client: RemoteMcpClient | McpClient; server: DocsServer }>
 };
 
 export const AssistantDocs: FC<{ server: DocsServer }> = ({ server }) => {
-  const signIn = mcpSignInSupported(server.backendUrl);
   return (
     <>
       <P>
@@ -95,18 +93,11 @@ export const AssistantDocs: FC<{ server: DocsServer }> = ({ server }) => {
       </P>
       <Block>{`${server.mcpBase}/mcp/${KEY}`}</Block>
       <H3>Signing in instead of using the key</H3>
-      {signIn ? (
-        <P>
-          Assistants that support sign-in (OAuth) can use the address below. They open a QueueUp page where you sign in and
-          choose &quot;Authorize&quot;, and no key is copied. To disconnect one later, open Settings → Connected
-          apps.
-        </P>
-      ) : (
-        <P>
-          There is also an address with sign-in (OAuth) instead of a key. On this server it usually does not work, because
-          the API shares one address with the app and assistants look for the sign-in details in another place. Use the key.
-        </P>
-      )}
+      <P>
+        Assistants that support sign-in (OAuth) can use the address below. They open a QueueUp page where you sign in and
+        choose &quot;Authorize&quot;, and no key is copied. To disconnect one later, open Settings → Connected
+        apps. If an assistant cannot sign in, use the key.
+      </P>
       <Block>{getMcpOauthUrl(server.mcpBase)}</Block>
 
       <H>Way 2: the ready-made connector</H>

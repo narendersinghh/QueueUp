@@ -59,17 +59,6 @@ export type McpAuth = 'oauth' | 'apikey';
 export const getMcpOauthUrl = (mcpBase: string) =>
   `${mcpBase}/mcp-oauth-dynamic`;
 
-// Assistants look for the sign-in details at the root of the backend's domain
-// (/.well-known, see start.mcp.ts). A backend served under a path (/api, the
-// docker image) doesn't answer there, so the API key is the default for it.
-export const mcpSignInSupported = (backendUrl: string) => {
-  try {
-    return new URL(backendUrl).pathname === '/';
-  } catch {
-    return false;
-  }
-};
-
 export const isRemoteMcpClient = (client: string): client is RemoteMcpClient =>
   client in remoteMcpClients;
 

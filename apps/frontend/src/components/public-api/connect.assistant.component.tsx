@@ -20,7 +20,6 @@ import {
   McpAuth,
   mcpClients,
   mcpConnectorUrls,
-  mcpSignInSupported,
 } from '@gitroom/frontend/components/public-api/mcp.clients';
 import { SettingsSection } from '@gitroom/frontend/components/settings/settings.ui';
 
@@ -90,12 +89,9 @@ const Steps: FC<{ steps: ReactNode[] }> = ({ steps }) => (
 const OwnLink: FC<{ apiKey: string }> = ({ apiKey }) => {
   const t = useT();
   const { backendUrl, frontEndUrl, mcpUrl } = useVariables();
-  const signInSupported = mcpSignInSupported(backendUrl);
   const [assistant, setAssistant] = useState<AnyMcpClient>('Claude');
   const [showOthers, setShowOthers] = useState(false);
-  const [auth, setAuth] = useState<McpAuth>(
-    signInSupported ? 'oauth' : 'apikey'
-  );
+  const [auth, setAuth] = useState<McpAuth>('oauth');
 
   const test = t(
     'connect_test_step',
@@ -202,14 +198,6 @@ const OwnLink: FC<{ apiKey: string }> = ({ apiKey }) => {
               { value: 'oauth', label: t('connect_with_sign_in', 'Sign in') },
             ]}
           />
-          {auth === 'oauth' && !signInSupported && (
-            <div className="text-[13px] leading-[18px] text-textItemBlur">
-              {t(
-                'connect_sign_in_unsupported',
-                'Signing in usually does not work on this server, because its API shares one address with the app. If the assistant cannot connect, choose "Use my API key".'
-              )}
-            </div>
-          )}
         </div>
       )}
 

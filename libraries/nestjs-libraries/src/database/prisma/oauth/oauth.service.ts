@@ -314,7 +314,8 @@ export class OAuthService {
       return true;
     }
     try {
-      return !!resource && new URL(resource).pathname.startsWith('/mcp-oauth');
+      // the API can be under a path: /api/mcp-oauth-dynamic
+      return !!resource && new URL(resource).pathname.includes('/mcp-oauth');
     } catch {
       return false;
     }
