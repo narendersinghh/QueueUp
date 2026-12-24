@@ -118,6 +118,10 @@ If the channel is not found, or the platform refused to give the numbers, the re
                   .describe(
                     'How the data points make the period value: sum, average per day, or the latest point'
                   ),
+                unit: z
+                  .string()
+                  .optional()
+                  .describe('What the values are, for example seconds'),
                 previous: z
                   .object({
                     total: z.string(),
@@ -126,7 +130,7 @@ If the channel is not found, or the platform refused to give the numbers, the re
                   })
                   .optional()
                   .describe(
-                    'The same metric over the previous period of the same length, when the platform can load it'
+                    'The same metric over the same number of days right before, from and to are its real first and last day, when the platform can load it'
                   ),
                 average: z
                   .boolean()
@@ -205,6 +209,7 @@ If the channel is not found, or the platform refused to give the numbers, the re
                 ...(p.total !== undefined ? { total: String(p.total) } : {}),
                 ...(p.aggregation ? { aggregation: p.aggregation } : {}),
                 ...(p.ratio ? { ratio: true } : {}),
+                ...(p.unit ? { unit: p.unit } : {}),
                 ...(p.notDaily ? { notDaily: true } : {}),
                 ...(p.previous
                   ? {

@@ -427,7 +427,8 @@ The AI's page is opened by a browser on the server without scripts, without netw
 
 **Creatives → Clients → Edit** has the logo, up to six colours, the font for headings and the font for other text. Every design for that client follows them, together with the brand notes.
 
-- **Google fonts** that are always there: Inter, Inter Tight, DM Sans, Figtree, Montserrat, Outfit, Poppins, Space Grotesk, Anton, Bebas Neue, Oswald, DM Serif Display, Lora, Playfair Display, Caveat, Baloo 2, Mukta and Tiro Devanagari Marathi. The last three also have Hindi and Marathi letters.
+- **Google fonts** that are always there: Inter, Inter Tight, Archivo, DM Sans, Figtree, Montserrat, Outfit, Poppins, Space Grotesk, Anton, Bebas Neue, Oswald, DM Serif Display, Instrument Serif, Lora, Playfair Display, Caveat, Baloo 2, Mukta and Tiro Devanagari Marathi. The last three also have Hindi and Marathi letters.
+- **Over MCP** an admin can save the website, about text, brand notes, colours, fonts and logo of a client with `clientBrandTool`. A connection that a member without the admin role approved gets an error.
 - **Your own fonts:** upload TTF, OTF, WOFF or WOFF2 files (5 MB each, 12 per client), one for each weight. The name and the weight come from the file name, like `Gilroy-Bold.otf`. Only that client's designs use them. Upload only fonts whose license allows it.
 
 ### Canva

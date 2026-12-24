@@ -184,6 +184,49 @@ describe('Analytics a platform refuses', () => {
     expect(await service.checkAnalytics(org, 'channel-1', '30')).toEqual([]);
   });
 
+  it('compares the same number of days, the ones right before', async () => {
+    const day = (back: number) =>
+      dayjs().subtract(back, 'day').format('YYYY-MM-DD');
+    const views = (from: number, to: number, total: number) => ({
+      label: 'Views',
+      aggregation: 'sum',
+      data: Array.from({ length: from - to + 1 }, (_, i) => ({
+        total: String(total),
+        date: day(from - i),
+      })),
+    });
+    // the newest numbers are 3 days old
+    const analytics = vi.fn(
+      async (id: string, token: string, days: number, offset = 0) =>
+        // the platform leaves out the last day of a window
+        offset
+          ? [views(offset + 1 + days, offset + 2, 10)]
+          : [views(9, 3, 20)]
+    );
+    const { service } = setup(analytics, {
+      analyticsPreviousPeriod: true,
+      analyticsDays: () => [7],
+    });
+    const { analytics: loaded } = await service.loadAnalytics(
+      org,
+      'channel-1',
+      '7'
+    );
+    expect(analytics.mock.calls[1].slice(2)).toEqual([8, 8]);
+    expect(loaded[0]).toMatchObject({
+      total: '140',
+      previous: { total: '70', from: day(16), to: day(10) },
+    });
+
+    // on time, but the platform gives a day less: only as many are compared
+    analytics.mockImplementation(async (id, token, days, offset = 0) =>
+      offset ? [views(15, 8, 10)] : [views(7, 2, 20)]
+    );
+    const [metric] = (await service.loadAnalytics(org, 'channel-1', '7'))
+      .analytics;
+    expect(metric.previous).toEqual({ total: '60', from: day(13), to: day(8) });
+  });
+
   it('asks for a reconnect when a permission is missing', async () => {
     const { service } = setup(async () => {
       throw new NotEnoughScopes('A permission is missing');

@@ -1550,8 +1550,15 @@ export class IntegrationService {
                 .analytics(
                   getIntegration.internalId,
                   getIntegration.token,
-                  days,
-                  days
+                  // like the current window, which has today too
+                  days + 1,
+                  // daily values are cut to the exact days below, a day more
+                  // makes sure that none is missing. Totals can't be cut
+                  Math.max(
+                    1,
+                    this.previousOffset(loadAnalytics, days) -
+                      (integrationProvider.analyticsPeriodTotals ? 0 : 1)
+                  )
                 )
                 .catch((): AnalyticsData[] => [])
             : [];
@@ -1641,6 +1648,25 @@ export class IntegrationService {
     };
   }
 
+  private isDaily(metric: AnalyticsData) {
+    return metric.data?.length > 1 && !metric.notDaily;
+  }
+
+  // How far back the period before ends: right before the first day of the
+  // current one, which is earlier when a platform is days late (YouTube)
+  private previousOffset(analytics: AnalyticsData[], days: number) {
+    return (
+      Math.max(
+        0,
+        ...analytics
+          .filter((metric) => this.isDaily(metric))
+          .map((metric) =>
+            dayjs().startOf('day').diff(dayjs(metric.data[0].date), 'day')
+          )
+      ) || days
+    );
+  }
+
   // Each metric's value for the whole period (the sum of its points, their
   // average or the latest one, as the provider says), and the same value one
   // period earlier when it was loaded
@@ -1653,31 +1679,35 @@ export class IntegrationService {
       const total = this.periodTotal(metric);
       const earlier = previous.find((p) => p.label === metric.label);
 
-      // Platforms that report days late (YouTube, LinkedIn followers) return
-      // fewer days for the current period: compare the same number of days
-      // from the start of each period, not a full period with a partial one
-      const comparable =
-        earlier &&
-        metric.data?.length > 1 &&
-        earlier.data?.length > metric.data.length
-          ? { ...earlier, data: earlier.data.slice(0, metric.data.length) }
-          : earlier;
-
-      const before = days ? this.periodTotal(comparable) : undefined;
+      // The same number of days, the ones right before: a platform that
+      // reports days late returns fewer for the current period
+      const daily = earlier && this.isDaily(metric);
+      const first = dayjs(daily ? metric.data[0].date : undefined);
+      const length = daily
+        ? dayjs(metric.data[metric.data.length - 1].date).diff(first, 'day') + 1
+        : days + 1;
+      const to = first.subtract(daily ? 1 : length, 'day').format('YYYY-MM-DD');
+      const from = dayjs(to)
+        .subtract(length - 1, 'day')
+        .format('YYYY-MM-DD');
+      const before = days
+        ? this.periodTotal(
+            daily
+              ? {
+                  ...earlier,
+                  data: earlier.data.filter(
+                    (p) => p.date >= from && p.date <= to
+                  ),
+                }
+              : earlier
+          )
+        : undefined;
 
       return {
         ...metric,
         ...(total !== undefined ? { total } : {}),
         ...(before !== undefined
-          ? {
-              previous: {
-                total: before,
-                from: dayjs()
-                  .subtract(days * 2, 'day')
-                  .format('YYYY-MM-DD'),
-                to: dayjs().subtract(days, 'day').format('YYYY-MM-DD'),
-              },
-            }
+          ? { previous: { total: before, from, to } }
           : {}),
       };
     });

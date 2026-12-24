@@ -2,6 +2,7 @@ import { FC, useCallback, useMemo, useState } from 'react';
 import { Integration } from '@prisma/client';
 import useSWR from 'swr';
 import clsx from 'clsx';
+import dayjs from 'dayjs';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
@@ -9,6 +10,7 @@ import {
   AnalyticsMetric,
   MetricTile,
   formatMetric,
+  formatPeriod,
   isSeries,
   metricTotal,
 } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
@@ -202,6 +204,34 @@ const PaidState: FC<{ platform: string; onLoad: () => void }> = ({
   );
 };
 
+// The days the numbers are really of, and the ones they are compared with
+const Period: FC<{ metric?: AnalyticsMetric; days: number }> = ({
+  metric,
+  days,
+}) => {
+  const t = useT();
+  const today = dayjs().format('YYYY-MM-DD');
+  const { data, previous } = metric || {};
+  const first =
+    data?.[0].date || dayjs().subtract(days, 'day').format('YYYY-MM-DD');
+  const last = data?.[data.length - 1].date || today;
+  const period = formatPeriod(first, last);
+  return (
+    <p className="text-[13px] leading-[19px] text-textItemBlur">
+      <span className="font-[600] text-newTextColor">{period}</span>
+      {!!previous &&
+        ` ${t('analytics_compared_with', 'compared with {{period}}', {
+          period: formatPeriod(previous.from, previous.to),
+        })}`}
+      {dayjs().startOf('day').diff(dayjs(last), 'day') > 1 &&
+        `. ${t(
+          'analytics_late',
+          'The platform has no newer numbers yet.'
+        )}`}
+    </p>
+  );
+};
+
 export const RenderAnalytics: FC<{
   integration: Integration & { identifier?: string; paidAnalytics?: boolean };
   date: number;
@@ -310,6 +340,7 @@ export const RenderAnalytics: FC<{
 
   return (
     <div className="flex flex-col gap-[16px] min-w-0">
+      <Period metric={chartMetric} days={date} />
       <div
         className={clsx(
           'grid gap-[12px] mobile:grid-cols-2',
@@ -377,7 +408,8 @@ export const RenderAnalytics: FC<{
                   >
                     {isSeries(metric) &&
                     metric.aggregation === 'average' &&
-                    !metric.average
+                    !metric.average &&
+                    !metric.unit
                       ? t('analytics_per_day', '{{value}} per day', {
                           value: formatMetric(value, metric),
                         })

@@ -3336,5 +3336,7 @@
   "ai_designs_same": "Made with the same model as the texts. A strong model makes better designs, while a cheaper one is good enough for chat and texts.",
   "ai_designs_other": "Use another model",
   "content_slide_missing": "This graphic was not made",
-  "content_change_failed": "The look could not be changed"
+  "content_change_failed": "The look could not be changed",
+  "analytics_compared_with": "compared with {{period}}",
+  "analytics_late": "The platform has no newer numbers yet."
 }

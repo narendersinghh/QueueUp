@@ -10,6 +10,7 @@ vi.mock('@gitroom/nestjs-libraries/chat/mastra.store', () => ({
 import dayjs from 'dayjs';
 import { RequestContext } from '@mastra/core/di';
 import { setAiConnections } from '@gitroom/nestjs-libraries/openai/ai.connection';
+import { ClientBrandTool } from '@gitroom/nestjs-libraries/chat/tools/client.brand.tool';
 import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
 
 const services = {
@@ -75,6 +76,58 @@ describe('the tools of the assistant', () => {
       expect(all).not.toEqual(expect.arrayContaining([creativeTools[0]]));
       expect(all.filter((p) => creativeTools.includes(p))).toEqual([]);
     }
+  });
+
+  it('saves the brand of a client only for an admin, and only what was sent', async () => {
+    const saved = {
+      logo: { id: 'logo', path: 'logo.png' },
+      colors: ['#000000'],
+      headingFont: 'Lora',
+      textFont: null as string | null,
+      fonts: [] as { family: string }[],
+      defaultFonts: ['Lora', 'Archivo'],
+    };
+    const designs = {
+      getBrand: vi.fn(async () => saved),
+      updateBrand: vi.fn(async () => saved),
+    };
+    const creatives = {
+      agentViewer: vi.fn(async () => 'viewer'),
+      updateClient: vi.fn(async () => ({ name: 'Acme' })),
+    };
+    const tool: any = new ClientBrandTool(
+      creatives as any,
+      designs as any
+    ).run();
+    const save = (memberRole: string | undefined, input: object) => {
+      const requestContext = new RequestContext<any>();
+      requestContext.set(
+        'organization',
+        JSON.stringify({ id: 'org', memberRole })
+      );
+      return tool.execute({ group: 'client', ...input }, { requestContext });
+    };
+    for (const role of ['USER', undefined]) {
+      expect((await save(role, { about: 'x' })).output.errors).toContain(
+        'Only an admin'
+      );
+    }
+    expect(creatives.updateClient).not.toHaveBeenCalled();
+
+    expect((await save('ADMIN', { about: 'Solar' })).output.name).toBe('Acme');
+    expect(designs.updateBrand).not.toHaveBeenCalled();
+    await save('ADMIN', { textFont: 'Archivo' });
+    expect(designs.updateBrand).toHaveBeenCalledWith('viewer', 'client', {
+      logoId: 'logo',
+      colors: ['#000000'],
+      headingFont: 'Lora',
+      textFont: 'Archivo',
+    });
+    // not in the chat of the app, where members without the role are too
+    expect(service.coreToolNames()).not.toContain('clientBrandTool');
+    expect(Object.keys(await service.loadTools(true))).toContain(
+      'clientBrandTool'
+    );
   });
 
   it('starts every request the same, or the AI service charges it in full', async () => {

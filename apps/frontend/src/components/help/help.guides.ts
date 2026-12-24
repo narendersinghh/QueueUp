@@ -665,6 +665,11 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: 'Some networks do not offer every period.',
       },
       {
+        id: 'which-days',
+        title: 'Which days do the numbers cover?',
+        text: 'The dates are above the numbers, with the days they are compared with. Some networks give their numbers late, YouTube by about 3 days. **7 Days** on YouTube is then the last 7 days it has numbers for, compared with the 7 days before.',
+      },
+      {
         id: 'best-posts',
         title: 'Find my best posts',
         text: 'Look at **Top posts**. Click the name of a column to sort the list by it. Click a post to open it.',

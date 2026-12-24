@@ -58,6 +58,9 @@ const clientAndYoutube = () => {
   return { client, youtube, oauth2, youtubeAnalytics };
 };
 
+// how late the numbers of YouTube Analytics can be
+const ANALYTICS_DELAY_DAYS = 7;
+
 @Rules(
   [
     'YouTube must have on video attachment, it cannot be empty.',
@@ -1230,7 +1233,11 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     // dates are inclusive, so an earlier window ends the day before.
     const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
     const endDate = end.format('YYYY-MM-DD');
-    const startDate = end.subtract(date, 'day').format('YYYY-MM-DD');
+    // YouTube's numbers are some days late: the newest window starts earlier
+    // and is cut to its last `date` measured days below
+    const startDate = end
+      .subtract(offset ? date : date + ANALYTICS_DELAY_DAYS, 'day')
+      .format('YYYY-MM-DD');
 
     const data = await this.queryAnalytics(accessToken, {
       startDate,
@@ -1246,12 +1253,16 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     }
 
     const columns = data?.columnHeaders?.map((p) => p.name)!;
-    const mappedData = data?.rows?.map((p) => {
+    const rows = data?.rows?.map((p) => {
       return columns.reduce((acc, curr, index) => {
         acc[curr!] = p[index];
         return acc;
       }, {} as any);
     });
+    const firstDay = dayjs(rows[rows.length - 1].day)
+      .subtract(date - 1, 'day')
+      .format('YYYY-MM-DD');
+    const mappedData = offset ? rows : rows.filter((p) => p.day >= firstDay);
 
     const acc = [] as any[];
     acc.push({
@@ -1275,8 +1286,9 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
     acc.push({
       label: 'Average View Duration',
-      // seconds, `average` would show them as a percentage
+      // `average` would show them as a percentage
       aggregation: 'average',
+      unit: 'seconds',
       data: mappedData?.map((p: any) => ({
         total: p.averageViewDuration,
         date: p.day,

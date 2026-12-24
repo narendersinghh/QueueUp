@@ -108,12 +108,13 @@ export interface AnalyticsData {
   percentageChange: number;
   average?: boolean; // averaged instead of summed, and shown with a %
   ratio?: boolean; // The values are 0-1 ratios, shown as percentages
+  unit?: 'seconds'; // The values are durations, shown as 20 s or 1 min 20 s
   notDaily?: boolean; // The points are not one per day (e.g. a start and an end value): the period total is shown, never charted
   aggregation?: 'sum' | 'average' | 'latest'; // How the daily points make the period value: sum (default), average (daily unique counts like reach) or latest (levels like total followers)
   kind?: AnalyticsKind; // What the metric is, for places that put platforms side by side (the client report). Left out for the others
   breakdowns?: AnalyticsBreakdown[]; // The metric split by a dimension (content type, reaction...), shown inside its card
   total?: string; // The period value, set by the analytics service from data and aggregation
-  previous?: { total: string; from: string; to: string }; // The same metric over the previous period of the same length, when the provider loads it
+  previous?: { total: string; from: string; to: string }; // The same metric over as many days right before, and which ones, when the provider loads it
 }
 
 

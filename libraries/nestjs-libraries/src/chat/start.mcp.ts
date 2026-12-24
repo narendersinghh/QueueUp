@@ -54,13 +54,24 @@ export const startMcp = async (app: INestApplication) => {
   const loadToolsService = app.get(LoadToolsService, { strict: false });
   const mcpRelayService = app.get(McpRelayService, { strict: false });
 
+  // memberRole: who the tools for admins work for. Only admins see the API key
+  const orgOfApiKey = async (key: string) => {
+    const organization = await organizationService.getOrgByApiKey(key);
+    return organization && { ...organization, memberRole: 'ADMIN' };
+  };
+
   const resolveAuth = async (token: string) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return authorization.organization;
+      return {
+        ...authorization.organization,
+        memberRole: authorization.user.organizations.find(
+          (p) => p.organizationId === authorization.organizationId
+        )?.role,
+      };
     }
-    return organizationService.getOrgByApiKey(token);
+    return orgOfApiKey(token);
   };
 
   // psh_ tokens: a self-hosted instance this server relays to (McpRelayService)
@@ -471,7 +482,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await orgOfApiKey(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');
@@ -515,7 +526,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await orgOfApiKey(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');

@@ -1,5 +1,6 @@
 import { FC } from 'react';
 import clsx from 'clsx';
+import dayjs from 'dayjs';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 export interface AnalyticsBreakdownItem {
@@ -14,6 +15,7 @@ export interface AnalyticsMetric {
   percentageChange?: number;
   average?: boolean;
   ratio?: boolean;
+  unit?: 'seconds';
   notDaily?: boolean;
   aggregation?: 'sum' | 'average' | 'latest';
   breakdowns?: AnalyticsBreakdownItem[];
@@ -49,10 +51,14 @@ export const metricTotal = (metric: AnalyticsMetric): number => {
     : sum;
 };
 
+// Dec 15 – Dec 21
+export const formatPeriod = (from: string, to: string) =>
+  `${dayjs(from).format('MMM D')} – ${dayjs(to).format('MMM D')}`;
+
 // 284K in tiles and lists, the exact value in titles and tooltips
 export const formatMetric = (
   value: number,
-  metric: Pick<AnalyticsMetric, 'average' | 'ratio'>,
+  metric: Pick<AnalyticsMetric, 'average' | 'ratio' | 'unit'>,
   compact = true
 ) => {
   // a 0-1 ratio is shown as a percentage
@@ -61,6 +67,16 @@ export const formatMetric = (
   }
   if (metric.average) {
     return `${Number(value || 0).toFixed(2)}%`;
+  }
+
+  // 20 s, 1 min 20 s
+  if (metric.unit === 'seconds') {
+    const seconds = Math.round(Number(value || 0));
+    const minutes = Math.floor(seconds / 60);
+    return [
+      ...(minutes ? [`${minutes} min`] : []),
+      ...(seconds % 60 || !minutes ? [`${seconds % 60} s`] : []),
+    ].join(' ');
   }
 
   // counts have no decimals: an average of 934.9 people is 935. Under 1 it
@@ -81,7 +97,7 @@ const useMetricMeaning = (metric: AnalyticsMetric) => {
   if (metric.aggregation === 'latest') {
     return t('analytics_latest', 'Latest value');
   }
-  if (metric.average) {
+  if (metric.average || metric.unit) {
     return t('analytics_average', 'Average');
   }
   return metric.aggregation === 'average'
@@ -128,7 +144,7 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
         </span>
         <span
           className="truncate"
-          title={`${metric.previous.from} - ${metric.previous.to}`}
+          title={formatPeriod(metric.previous.from, metric.previous.to)}
         >
           {t('analytics_vs_previous', 'vs. {{value}}', {
             value: formatMetric(previous, metric),

@@ -8,7 +8,6 @@ import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
-import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
@@ -441,10 +440,6 @@ export const PlatformAnalytics = () => {
                 <div className="flex flex-col min-w-0">
                   <div className="font-heading text-[16px] leading-[22px] font-[600] truncate">
                     {currentIntegration?.name}
-                  </div>
-                  <div className="text-[13px] text-textItemBlur tabular-nums">
-                    {dayjs().subtract(keys, 'day').format('MMM D')} -{' '}
-                    {dayjs().format('MMM D, YYYY')}
                   </div>
                 </div>
               </div>

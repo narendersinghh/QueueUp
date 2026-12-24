@@ -51,6 +51,7 @@ const { fileTypeFromBuffer } = require('file-type');
 const FONTS: Record<string, string[]> = {
   Inter: ['Inter.ttf'],
   'Inter Tight': ['InterTight.ttf'],
+  Archivo: ['Archivo.ttf', 'Archivo-Italic.ttf'],
   'DM Sans': ['DMSans.ttf'],
   Figtree: ['Figtree.ttf'],
   Montserrat: ['Montserrat.ttf'],
@@ -67,6 +68,10 @@ const FONTS: Record<string, string[]> = {
   'Bebas Neue': ['BebasNeue-Regular.ttf'],
   Oswald: ['Oswald.ttf'],
   'DM Serif Display': ['DMSerifDisplay-Regular.ttf'],
+  'Instrument Serif': [
+    'InstrumentSerif-Regular.ttf',
+    'InstrumentSerif-Italic.ttf',
+  ],
   Lora: ['Lora.ttf'],
   'Playfair Display': ['PlayfairDisplay.ttf', 'PlayfairDisplay-Italic.ttf'],
   Caveat: ['Caveat.ttf'],

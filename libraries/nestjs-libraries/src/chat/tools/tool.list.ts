@@ -34,6 +34,7 @@ import { CreativeRequestTool } from '@gitroom/nestjs-libraries/chat/tools/creati
 import { CreativeListTool } from '@gitroom/nestjs-libraries/chat/tools/creative.list.tool';
 import { CreativeClientsTool } from '@gitroom/nestjs-libraries/chat/tools/creative.clients.tool';
 import { CreativeSubmitTool } from '@gitroom/nestjs-libraries/chat/tools/creative.submit.tool';
+import { ClientBrandTool } from '@gitroom/nestjs-libraries/chat/tools/client.brand.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -66,6 +67,7 @@ export const toolList = [
   CreativeListTool,
   CreativeClientsTool,
   CreativeSubmitTool,
+  ClientBrandTool,
   UploadFromUrlTool,
   MediaListTool,
   MediaStatusTool,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import dayjs from 'dayjs';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -80,6 +81,28 @@ describe('YouTube', () => {
     expect(
       await provider.appUsage({ token: 'token' } as any)
     ).toMatchObject([{ value: 'Turned off', level: 'danger' }]);
+  });
+
+  it('loads full periods although the numbers come days late', async () => {
+    const day = (back: number) =>
+      dayjs().subtract(back, 'day').format('YYYY-MM-DD');
+    api.query.mockImplementation(async ({ startDate, endDate }: any) => ({
+      data: {
+        columnHeaders: [{ name: 'day' }, { name: 'views' }],
+        // nothing newer than 3 days ago
+        rows: Array.from({ length: 40 }, (_, i) => [day(42 - i), 1]).filter(
+          ([date]) => date >= startDate && date <= endDate
+        ),
+      },
+    }));
+    const [views] = await provider.analytics('id', 'token', 7);
+    expect(views.data).toHaveLength(7);
+    expect(views.data[0].date).toBe(day(9));
+    expect(views.data[6].date).toBe(day(3));
+
+    const [before] = await provider.analytics('id', 'token', 7, 9);
+    expect(before.data[before.data.length - 1].date).toBe(day(10));
+    expect(before.data.length).toBeGreaterThanOrEqual(7);
   });
 
   it('tells a missing permission, an ended login and the quota apart', async () => {
