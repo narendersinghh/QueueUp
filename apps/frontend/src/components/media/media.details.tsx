@@ -213,7 +213,11 @@ const FileDetails: FC<{
         t(
           'delete_media_file_for_good',
           'It leaves the library now and is removed from the server after 30 days. Posts and creatives that use it keep it.'
-        )
+        ),
+        t('delete_file', 'Delete file'),
+        t('delete_file_title', 'Delete this file?'),
+        t('keep_file', 'Keep file'),
+        true
       ))
     ) {
       return;
@@ -318,7 +322,7 @@ const FileDetails: FC<{
               );
             }}
           >
-            {t('copy_link', 'Copy Link')}
+            {t('copy_link', 'Copy link')}
           </Button>
           <Button secondary={true} className={smallButton} onClick={download}>
             {t('download', 'Download')}
@@ -369,7 +373,7 @@ const FileDetails: FC<{
               'alt_text_hint',
               'Describe it for people who can’t see it'
             )}
-            className="w-full px-[12px] py-[9px] rounded-[10px] bg-newBgColorInner border border-newBorder text-[14px] leading-[20px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15"
+            className="w-full px-[12px] py-[9px] rounded-[10px] bg-newBgColorInner border border-btnBorder text-[14px] leading-[20px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15"
           />
           {alt !== savedAlt && (
             <Button

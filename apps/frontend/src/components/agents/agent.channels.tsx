@@ -151,7 +151,7 @@ export const ChannelsPopover: FC<{ onClose: () => void }> = ({ onClose }) => {
                 'agent_search_channels',
                 'Search channels or clients'
               )}
-              className="w-full h-[36px] px-[12px] rounded-[10px] bg-newBgColor border border-newBorder text-[13px] placeholder:text-textItemBlur outline-none focus:border-btnPrimary"
+              className="w-full h-[36px] px-[12px] rounded-[10px] bg-newBgColor border border-btnBorder text-[13px] placeholder:text-textItemBlur outline-none focus:border-btnPrimary"
             />
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-[6px] scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">

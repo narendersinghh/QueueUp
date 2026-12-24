@@ -165,6 +165,7 @@ export class CreativesRepository {
       status?: CreativeStatus;
       customer?: string;
       mine?: boolean;
+      unassigned?: boolean;
       search?: string;
       overdue?: boolean;
       sort?: 'dueDate' | 'publishDate';
@@ -182,6 +183,16 @@ export class CreativesRepository {
                 OR: [
                   { createdById: viewer.userId },
                   { assigneeIds: { has: viewer.userId } },
+                  ...(filters.unassigned
+                    ? [
+                        {
+                          status: 'REQUESTED' as CreativeStatus,
+                          assigneeIds: { isEmpty: true },
+                        },
+                        // taking one doesn't assign it
+                        { versions: { some: { createdById: viewer.userId } } },
+                      ]
+                    : []),
                 ],
               },
             ]
@@ -502,6 +513,11 @@ export class CreativesRepository {
         organization: {
           select: {
             name: true,
+            logo: {
+              select: {
+                path: true,
+              },
+            },
           },
         },
         customer: {
@@ -584,6 +600,7 @@ export class CreativesRepository {
             number: true,
             content: true,
             media: true,
+            createdById: true,
           },
         },
         events: {

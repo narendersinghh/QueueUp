@@ -26,7 +26,7 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
 
   const steps = useMemo(
     () => [
-      t('connect_channels', 'Connect Channels'),
+      t('connect_channels', 'Connect channels'),
       t('connect_assistant_step', 'Connect an assistant'),
     ],
     [t]
@@ -144,7 +144,7 @@ const OnboardingStep1: FC<{ onNext: () => void }> = ({ onNext }) => {
     <div className="flex flex-col gap-[24px]">
       <div className="flex gap-[4px] flex-col text-center">
         <div className="font-heading text-[24px] mobile:text-[20px] font-[600]">
-          {t('connect_your_channels', 'Connect Your Channels')}
+          {t('connect_your_channels', 'Connect your channels')}
         </div>
         <div className="text-[14px] text-textItemBlur">
           {t(
@@ -158,7 +158,7 @@ const OnboardingStep1: FC<{ onNext: () => void }> = ({ onNext }) => {
       {sortedIntegrations.length > 0 && (
         <div className="bg-newTableHeader rounded-[8px] p-[16px]">
           <div className="text-[14px] font-medium mb-[12px]">
-            {t('connected_channels', 'Connected Channels')} (
+            {t('connected_channels', 'Connected channels')} (
             {sortedIntegrations.length})
           </div>
           <div className="flex flex-wrap gap-[12px]">
@@ -259,12 +259,12 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
     <div className="flex flex-col gap-[24px] flex-1">
       <div className="flex gap-[4px] flex-col text-center">
         <div className="font-heading text-[24px] mobile:text-[20px] font-[600]">
-          {t('connect_your_ai_assistant', 'Connect Your AI Assistant')}
+          {t('connect_your_ai_assistant', 'Connect your AI assistant')}
         </div>
         <div className="text-[14px] text-textItemBlur">
           {t(
             'connect_assistant_optional',
-            'Optional: you can skip this and do it later in Settings > API & developers'
+            'Optional: you can skip this and do it later in Settings → API & developers'
           )}
         </div>
       </div>

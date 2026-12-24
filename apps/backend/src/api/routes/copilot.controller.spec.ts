@@ -12,6 +12,7 @@ import { Observable, lastValueFrom, toArray } from 'rxjs';
 import {
   assertMethod,
   runnerOf,
+  onlyNewMessages,
 } from '@gitroom/backend/api/routes/copilot.controller';
 
 const read = (events: any) =>
@@ -53,5 +54,13 @@ describe('the chats in the memory of the server', () => {
     ]) {
       expect(ask(method)).toThrow(ForbiddenException);
     }
+  });
+
+  it('only gets what is new, not the whole chat with every message', () => {
+    const chat = ['user', 'assistant', 'tool', 'user', 'assistant', 'tool'].map(
+      (role, id) => ({ id, role })
+    );
+    expect(onlyNewMessages(chat)).toEqual(chat.slice(3));
+    expect(onlyNewMessages(chat.slice(1, 3))).toEqual(chat.slice(1, 3));
   });
 });

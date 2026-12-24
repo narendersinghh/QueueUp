@@ -1,5 +1,5 @@
 import { clickable } from '@gitroom/frontend/components/launches/helpers/clickable';
-import { FC, useCallback, useState } from 'react';
+import { FC, ReactNode, useCallback, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import clsx from 'clsx';
 import { Calendar, TimeInput } from '@mantine/dates';
@@ -8,6 +8,7 @@ import { Button } from '@gitroom/react/form/button';
 import { isUSCitizen } from './isuscitizen.utils';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
+  getTimezone,
   newDayjs,
   toPickerDate,
 } from '@gitroom/frontend/components/layout/set.timezone';
@@ -17,6 +18,47 @@ import {
   ChevronRightIcon,
   DropdownArrowIcon,
 } from '@gitroom/frontend/components/ui/icons';
+
+// the city of a timezone, some browsers still give the former name of it
+const CITIES: Record<string, string> = {
+  Calcutta: 'Kolkata',
+  Saigon: 'Ho Chi Minh City',
+  Katmandu: 'Kathmandu',
+  Rangoon: 'Yangon',
+  Kiev: 'Kyiv',
+};
+
+// which timezone the times are in, like "Time zone: Kolkata (GMT+5:30)"
+export const TimezoneLine: FC<{ date?: dayjs.Dayjs; className?: string }> = ({
+  date,
+  className,
+}) => {
+  const t = useT();
+  const city = getTimezone().split('/').pop()!.replace(/_/g, ' ');
+  const offset = (date || newDayjs()).utcOffset();
+  const minutes = Math.abs(offset) % 60;
+  return (
+    <div className={clsx('text-[12px] leading-[16px] text-textItemBlur', className)}>
+      {t('time_zone_is', 'Time zone: {{city}} ({{offset}})', {
+        city: CITIES[city] || city,
+        offset: `GMT${offset < 0 ? '-' : '+'}${Math.floor(
+          Math.abs(offset) / 60
+        )}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`,
+        interpolation: { escapeValue: false },
+      })}{' '}
+      {/* a new tab: the editor stays open with what was written */}
+      <a
+        href="/settings?tab=global_settings"
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t('change_time_zone', 'Change time zone')}
+        className="underline hover:text-newTextColor"
+      >
+        {t('change', 'Change')}
+      </a>
+    </div>
+  );
+};
 
 // one part of the time in the mobile sheet, typed or stepped with the arrows
 const TimeField: FC<{
@@ -235,6 +277,7 @@ export const DatePickerPanel: FC<{
             )}
           </div>
         </div>
+        <TimezoneLine date={date} className="mt-[16px]" />
       </div>
     );
   }
@@ -242,6 +285,7 @@ export const DatePickerPanel: FC<{
   return (
     <>
       <Calendar
+        initialMonth={month}
         onChange={changeDate('date')}
         value={toPickerDate(date)}
         dayClassName={(day, modifiers) => {
@@ -275,6 +319,7 @@ export const DatePickerPanel: FC<{
         }}
         defaultValue={toPickerDate(date)}
       />
+      <TimezoneLine date={date} className="mt-[8px]" />
     </>
   );
 };
@@ -284,8 +329,10 @@ export const DatePicker: FC<{
   onChange: (day: dayjs.Dayjs) => void;
   // opens a picker somewhere else instead of the popover
   onOpen?: () => void;
+  // over the calendar, like which channels the date is for
+  children?: ReactNode;
 }> = (props) => {
-  const { date, onChange, onOpen } = props;
+  const { date, onChange, onOpen, children } = props;
   const [open, setOpen] = useState(false);
   const t = useT();
 
@@ -295,6 +342,19 @@ export const DatePicker: FC<{
   const ref = useClickOutside<HTMLDivElement>(() => {
     setOpen(false);
   });
+  // Escape closes the picker, and not the editor around it
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        ref.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', esc, true);
+    return () => document.removeEventListener('keydown', esc, true);
+  }, [open]);
   return (
     <div
       className="px-[16px] border border-btnBorder bg-btnSimple rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-btnHover"
@@ -316,6 +376,7 @@ export const DatePicker: FC<{
           onClick={(e) => e.stopPropagation()}
           className="animate-fadeIn absolute bottom-[100%] mb-[12px] start-[50%] -translate-x-[50%] bg-newBgColorInner border border-newBorder text-newTextColor rounded-[12px] shadow-menu z-[300] p-[16px] flex flex-col cursor-default"
         >
+          {children}
           <DatePickerPanel date={date} onChange={onChange} />
           <Button className="mt-[12px]" onClick={changeShow}>
             {t('done', 'Done')}

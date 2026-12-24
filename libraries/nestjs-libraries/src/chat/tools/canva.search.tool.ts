@@ -9,6 +9,7 @@ import { CanvaService } from '@gitroom/nestjs-libraries/database/prisma/canva/ca
 export class CanvaSearchTool implements AgentToolInterface {
   constructor(private _canvaService: CanvaService) {}
   name = 'canvaSearchTool';
+  job = 'canva' as const;
   creative = 'also' as const;
   connection = 'canva';
 

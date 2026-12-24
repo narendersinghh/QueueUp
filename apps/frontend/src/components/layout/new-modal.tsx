@@ -126,8 +126,18 @@ export const useModals = () => {
   } satisfies ModalManagerInterface;
 };
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[contenteditable="true"]',
+  '[tabindex]',
+]
+  // the Tab key skips these
+  .map((selector) => `${selector}:not([tabindex="-1"])`)
+  .join(', ');
 
 // the keyboard starts in the modal, stays in it, and goes back to where it was
 const useModalFocus = () => {

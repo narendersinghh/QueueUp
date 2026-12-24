@@ -264,6 +264,7 @@ export class OAuthRepository {
             organizations: {
               select: {
                 organizationId: true,
+                disabled: true,
                 role: true,
                 teamRoles: true,
               },

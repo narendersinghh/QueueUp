@@ -302,7 +302,7 @@ export const InformationComponent: FC<{
                     )}
                   >
                     {isInternal?.[index]
-                      ? t('internal_edit', 'Internal Edit')
+                      ? t('internal_edit', 'Internal edit')
                       : `${countFor(p.integration.identifier)}/${
                           chars?.[p.integration.id] || 0
                         }`}

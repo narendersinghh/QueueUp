@@ -1,7 +1,7 @@
 'use client';
 
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import React, { FC, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useMemo, useRef, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Input } from '@gitroom/react/form/input';
 import { FieldValues, FormProvider, useForm } from 'react-hook-form';
@@ -29,6 +29,10 @@ import {
 import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
 import { useUpdaterAccess } from '@gitroom/frontend/components/settings/updater.component';
 import { useSetupCheck } from '@gitroom/frontend/components/settings/setup.check.component';
+
+// chosen on purpose, not the same as nothing chosen yet
+const NO_CLIENT = 'none';
+
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -42,7 +46,7 @@ export const useAddProvider = (update?: () => void, invite?: boolean) => {
     modal.openModal({
       title: invite
         ? t('invite_client_pick_platform', 'Invite client to connect')
-        : 'Add Channel',
+        : t('add_channel', 'Add channel'),
       withCloseButton: true,
       children: (
         <AddProviderComponent
@@ -88,7 +92,7 @@ export const AddProviderButton: FC<{
           </svg>
         </div>
         <div className="text-start whitespace-nowrap group-[.sidebar]:hidden">
-          {t('add_channel', 'Add Channel')}
+          {t('add_channel', 'Add channel')}
         </div>
       </button>
       <button
@@ -96,10 +100,10 @@ export const AddProviderButton: FC<{
         data-tooltip-id="tooltip"
         data-tooltip-content={t(
           'invite_link',
-          'Send Invite Link to a customer to add channel'
+          'Send a client a link to add their channel'
         )}
         type="button"
-        aria-label={t('invite_link', 'Send Invite Link to a customer to add channel')}
+        aria-label={t('invite_link', 'Send a client a link to add their channel')}
         className="group-[.sidebar]:hidden h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] text-textItemBlur hover:text-newTextColor bg-btnSimple border border-btnBorder hover:bg-btnHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
       >
         <svg
@@ -326,7 +330,7 @@ const ExtensionNotFound: FC = () => {
             modals.closeCurrent();
           }}
         >
-          {t('install_extension', 'Install Extension')}
+          {t('install_extension', 'Install extension')}
         </Button>
         <Button
           type="button"
@@ -357,7 +361,7 @@ export const useExtensionConnect = () => {
         !chrome?.runtime?.sendMessage
       ) {
         modal.openModal({
-          title: t('extension_not_available_title', 'Extension Not Found'),
+          title: t('extension_not_available_title', 'Extension not found'),
           withCloseButton: true,
           children: <ExtensionNotFound />,
         });
@@ -562,10 +566,19 @@ export const AddProviderComponent: FC<{
   const { data: customers } = useInviteCustomers();
   const [customerId, setCustomerId] = useState(props.customer || '');
   // the calendar's client may have been deleted since
-  const customer =
-    pickCustomer && customers?.some((p) => p.id === customerId)
-      ? customerId
-      : '';
+  const chosenCustomer = pickCustomer
+    ? customers?.find((p) => p.id === customerId)
+    : undefined;
+  const customer = chosenCustomer?.id || '';
+  // without clients there is nothing to choose
+  const needsCustomer =
+    pickCustomer &&
+    !!customers?.length &&
+    !chosenCustomer &&
+    customerId !== NO_CLIENT;
+  const [askCustomer, setAskCustomer] = useState(false);
+  const missingCustomer = askCustomer && needsCustomer;
+  const customerRef = useRef<HTMLSelectElement>(null);
   // Platforms the server has no keys for are hidden, the instance admin sees
   // them greyed out with the settings that are missing
   const { data: updaterAccess } = useUpdaterAccess();
@@ -721,7 +734,7 @@ export const AddProviderComponent: FC<{
         if (isChromeExtension) {
           const confirmed = await new Promise<boolean>((resolve) => {
             modal.openModal({
-              title: t('chrome_extension_notice', 'Browser Extension Notice'),
+              title: t('chrome_extension_notice', 'Browser extension notice'),
               withCloseButton: true,
               onClose: () => resolve(false),
               children: (
@@ -756,7 +769,7 @@ export const AddProviderComponent: FC<{
         }
         if (customFields) {
           modal.openModal({
-            title: t('add_provider_title', 'Add Provider'),
+            title: t('add_channel', 'Add channel'),
             withCloseButton: true,
             ...(isMobile ? { removeLayout: true, fullScreen: true } : {}),
             classNames: {
@@ -797,11 +810,22 @@ export const AddProviderComponent: FC<{
           </label>
           <select
             id="add-channel-customer"
-            value={customer}
+            ref={customerRef}
+            value={customer || (needsCustomer ? '' : NO_CLIENT)}
             onChange={(e) => setCustomerId(e.target.value)}
-            className="bg-newBgColorInner h-[42px] border-btnBorder border rounded-[8px] text-textColor px-[12px] text-[14px] outline-none w-full"
+            aria-invalid={missingCustomer || undefined}
+            aria-describedby="add-channel-customer-hint"
+            className={clsx(
+              'bg-newBgColorInner h-[42px] border rounded-[8px] text-textColor px-[12px] text-[14px] w-full',
+              missingCustomer
+                ? 'border-red-600 dark:border-red-400'
+                : 'border-btnBorder'
+            )}
           >
             <option value="">
+              {t('add_channel_choose_client', 'Choose a client')}
+            </option>
+            <option value={NO_CLIENT}>
               {t('add_channel_no_customer', 'No client')}
             </option>
             {customers.map((p) => (
@@ -810,10 +834,30 @@ export const AddProviderComponent: FC<{
               </option>
             ))}
           </select>
-          <div className="text-[12px] text-textItemBlur">
-            {t(
-              'add_channel_customer_hint',
-              'The new channel is added to this client'
+          <div
+            id="add-channel-customer-hint"
+            className="text-[12px] leading-[16px]"
+          >
+            {missingCustomer ? (
+              <div role="alert" className="text-red-600 dark:text-red-400">
+                {t(
+                  'add_channel_client_missing',
+                  'Choose the client first, or No client.'
+                )}
+              </div>
+            ) : (
+              !!chosenCustomer && (
+                <div className="text-textItemBlur">
+                  {t(
+                    'add_channel_client_hint',
+                    'The new channel is added to {{client}}.',
+                    {
+                      client: chosenCustomer.name,
+                      interpolation: { escapeValue: false },
+                    }
+                  )}
+                </div>
+              )
             )}
           </div>
         </div>
@@ -844,58 +888,110 @@ export const AddProviderComponent: FC<{
                       : ''
                   }. ${t(
                     'open_setup_check',
-                    'Click to open Settings > Setup check'
+                    'Click to open Settings → Setup check'
                   )}`
                 : item.toolTip;
               return (
-                <div
-                  key={item.identifier}
-                  onClick={
-                    notSetUp
-                      ? openSetupCheck
-                      : props.invite
-                      ? () => inviteClient(item.identifier, item.name)
-                      : getSocialLink(
-                          item.identifier,
-                          item.isExternal,
-                          item.isWeb3,
-                          item.isChromeExtension,
-                          item.customFields
-                        )
-                  }
-                  {...(!!tooltip
-                    ? {
-                        'data-tooltip-id': 'tooltip',
-                        'data-tooltip-content': tooltip,
-                      }
-                    : {})}
-                  aria-disabled={notSetUp || undefined}
-                  className={clsx(
-                    isMobile
-                      ? 'flex-row h-[72px] p-[16px]'
-                      : 'flex-col p-[10px] h-[120px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                    'w-full text-[14px] rounded-[8px] text-textColor relative items-center flex gap-[10px] cursor-pointer',
-                    notSetUp
-                      ? 'bg-newTableHeader border border-dashed border-newBorder'
-                      : 'bg-btnSimple border border-btnBorder hover:bg-btnHover'
-                  )}
-                >
+                <div key={item.identifier} className="relative w-full">
+                  <button
+                    type="button"
+                    onClick={
+                      notSetUp
+                        ? openSetupCheck
+                        : needsCustomer
+                        ? () => {
+                            setAskCustomer(true);
+                            customerRef.current?.focus();
+                          }
+                        : props.invite
+                        ? () => inviteClient(item.identifier, item.name)
+                        : getSocialLink(
+                            item.identifier,
+                            item.isExternal,
+                            item.isWeb3,
+                            item.isChromeExtension,
+                            item.customFields
+                          )
+                    }
+                    {...(!!tooltip
+                      ? {
+                          'data-tooltip-id': 'tooltip',
+                          'data-tooltip-content': tooltip,
+                        }
+                      : {})}
+                    className={clsx(
+                      isMobile
+                        ? 'flex-row h-[72px] p-[16px]'
+                        : 'flex-col p-[10px] h-[120px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
+                      'w-full text-[14px] rounded-[8px] text-textColor items-center flex gap-[10px] cursor-pointer',
+                      notSetUp
+                        ? 'bg-newTableHeader border border-dashed border-newBorder'
+                        : 'bg-btnSimple border border-btnBorder hover:bg-btnHover'
+                    )}
+                  >
+                    <div
+                      className={clsx(
+                        notSetUp &&
+                          !isBrandMark(item.identifier) &&
+                          'opacity-50 grayscale'
+                      )}
+                    >
+                      <PlatformIcon
+                        identifier={item.identifier}
+                        size={32}
+                        inactive={notSetUp}
+                        iconClassName={clsx(
+                          'w-[32px] h-[32px]',
+                          item.identifier !== 'google_my_business' &&
+                            'rounded-full'
+                        )}
+                      />
+                    </div>
+                    <div
+                      className={clsx(
+                        isMobile ? '' : 'whitespace-pre-wrap',
+                        'text-center',
+                        notSetUp && 'text-textItemBlur'
+                      )}
+                    >
+                      {item.name}
+                      {notSetUp && (
+                        <span className="block mt-[2px] text-[11px] leading-[14px]">
+                          {t('not_set_up', 'Not set up yet')}
+                        </span>
+                      )}
+                      {!!item.toolTip && !notSetUp && !isMobile && (
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 26 26"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="absolute top-[10px] end-[10px]"
+                        >
+                          <path
+                            d="M13 0C10.4288 0 7.91543 0.762437 5.77759 2.1909C3.63975 3.61935 1.97351 5.64968 0.989572 8.02512C0.0056327 10.4006 -0.251811 13.0144 0.249797 15.5362C0.751405 18.0579 1.98953 20.3743 3.80762 22.1924C5.6257 24.0105 7.94208 25.2486 10.4638 25.7502C12.9856 26.2518 15.5995 25.9944 17.9749 25.0104C20.3503 24.0265 22.3807 22.3603 23.8091 20.2224C25.2376 18.0846 26 15.5712 26 13C25.9964 9.5533 24.6256 6.24882 22.1884 3.81163C19.7512 1.37445 16.4467 0.00363977 13 0ZM13 21C12.7033 21 12.4133 20.912 12.1667 20.7472C11.92 20.5824 11.7277 20.3481 11.6142 20.074C11.5007 19.7999 11.471 19.4983 11.5288 19.2074C11.5867 18.9164 11.7296 18.6491 11.9393 18.4393C12.1491 18.2296 12.4164 18.0867 12.7074 18.0288C12.9983 17.9709 13.2999 18.0007 13.574 18.1142C13.8481 18.2277 14.0824 18.42 14.2472 18.6666C14.412 18.9133 14.5 19.2033 14.5 19.5C14.5 19.8978 14.342 20.2794 14.0607 20.5607C13.7794 20.842 13.3978 21 13 21ZM14 14.91V15C14 15.2652 13.8946 15.5196 13.7071 15.7071C13.5196 15.8946 13.2652 16 13 16C12.7348 16 12.4804 15.8946 12.2929 15.7071C12.1054 15.5196 12 15.2652 12 15V14C12 13.7348 12.1054 13.4804 12.2929 13.2929C12.4804 13.1054 12.7348 13 13 13C14.6538 13 16 11.875 16 10.5C16 9.125 14.6538 8 13 8C11.3463 8 10 9.125 10 10.5V11C10 11.2652 9.89465 11.5196 9.70711 11.7071C9.51958 11.8946 9.26522 12 9.00001 12C8.73479 12 8.48044 11.8946 8.2929 11.7071C8.10536 11.5196 8.00001 11.2652 8.00001 11V10.5C8.00001 8.01875 10.2425 6 13 6C15.7575 6 18 8.01875 18 10.5C18 12.6725 16.28 14.4913 14 14.91Z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      )}
+                    </div>
+                  </button>
                   {!props.invite &&
                     !isMobile &&
                     !onboarding &&
                     item.linkable && (
                       <button
                         type="button"
-                        aria-label={t('invite_client', 'Invite client')}
+                        aria-label={`${t('invite_client', 'Invite client')}: ${
+                          item.name
+                        }`}
                         data-tooltip-id="tooltip"
                         data-tooltip-content={t(
                           'invite_client_tooltip',
                           'Invite client: send a link so your client connects this account themselves'
                         )}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          inviteClient(item.identifier, item.name);
-                        }}
+                        onClick={() => inviteClient(item.identifier, item.name)}
                         className="absolute top-[6px] start-[6px] w-[24px] h-[24px] rounded-[6px] flex items-center justify-center text-textItemBlur hover:text-textColor hover:bg-boxHover"
                       >
                         <svg
@@ -915,53 +1011,6 @@ export const AddProviderComponent: FC<{
                         </svg>
                       </button>
                     )}
-                  <div
-                    className={clsx(
-                      notSetUp &&
-                        !isBrandMark(item.identifier) &&
-                        'opacity-50 grayscale'
-                    )}
-                  >
-                    <PlatformIcon
-                      identifier={item.identifier}
-                      size={32}
-                      inactive={notSetUp}
-                      iconClassName={clsx(
-                        'w-[32px] h-[32px]',
-                        item.identifier !== 'google_my_business' &&
-                          'rounded-full'
-                      )}
-                    />
-                  </div>
-                  <div
-                    className={clsx(
-                      isMobile ? '' : 'whitespace-pre-wrap',
-                      'text-center',
-                      notSetUp && 'text-textItemBlur'
-                    )}
-                  >
-                    {item.name}
-                    {notSetUp && (
-                      <div className="mt-[2px] text-[11px] leading-[14px] font-[600] text-red-600 dark:text-red-400">
-                        {t('not_set_up', 'Not set up')}
-                      </div>
-                    )}
-                    {!!item.toolTip && !notSetUp && !isMobile && (
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 26 26"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="absolute top-[10px] end-[10px]"
-                      >
-                        <path
-                          d="M13 0C10.4288 0 7.91543 0.762437 5.77759 2.1909C3.63975 3.61935 1.97351 5.64968 0.989572 8.02512C0.0056327 10.4006 -0.251811 13.0144 0.249797 15.5362C0.751405 18.0579 1.98953 20.3743 3.80762 22.1924C5.6257 24.0105 7.94208 25.2486 10.4638 25.7502C12.9856 26.2518 15.5995 25.9944 17.9749 25.0104C20.3503 24.0265 22.3807 22.3603 23.8091 20.2224C25.2376 18.0846 26 15.5712 26 13C25.9964 9.5533 24.6256 6.24882 22.1884 3.81163C19.7512 1.37445 16.4467 0.00363977 13 0ZM13 21C12.7033 21 12.4133 20.912 12.1667 20.7472C11.92 20.5824 11.7277 20.3481 11.6142 20.074C11.5007 19.7999 11.471 19.4983 11.5288 19.2074C11.5867 18.9164 11.7296 18.6491 11.9393 18.4393C12.1491 18.2296 12.4164 18.0867 12.7074 18.0288C12.9983 17.9709 13.2999 18.0007 13.574 18.1142C13.8481 18.2277 14.0824 18.42 14.2472 18.6666C14.412 18.9133 14.5 19.2033 14.5 19.5C14.5 19.8978 14.342 20.2794 14.0607 20.5607C13.7794 20.842 13.3978 21 13 21ZM14 14.91V15C14 15.2652 13.8946 15.5196 13.7071 15.7071C13.5196 15.8946 13.2652 16 13 16C12.7348 16 12.4804 15.8946 12.2929 15.7071C12.1054 15.5196 12 15.2652 12 15V14C12 13.7348 12.1054 13.4804 12.2929 13.2929C12.4804 13.1054 12.7348 13 13 13C14.6538 13 16 11.875 16 10.5C16 9.125 14.6538 8 13 8C11.3463 8 10 9.125 10 10.5V11C10 11.2652 9.89465 11.5196 9.70711 11.7071C9.51958 11.8946 9.26522 12 9.00001 12C8.73479 12 8.48044 11.8946 8.2929 11.7071C8.10536 11.5196 8.00001 11.2652 8.00001 11V10.5C8.00001 8.01875 10.2425 6 13 6C15.7575 6 18 8.01875 18 10.5C18 12.6725 16.28 14.4913 14 14.91Z"
-                          fill="currentColor"
-                        />
-                      </svg>
-                    )}
-                  </div>
                 </div>
               );
             })}

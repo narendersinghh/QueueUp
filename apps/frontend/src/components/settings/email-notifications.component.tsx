@@ -114,7 +114,7 @@ const EmailNotificationsComponent = () => {
 
   if (isLoading) {
     return (
-      <SettingsSection title={t('email_notifications', 'Email Notifications')}>
+      <SettingsSection title={t('email_notifications', 'Email notifications')}>
         <div className="py-[16px] flex flex-col gap-[14px]" aria-busy="true">
           {[0, 1, 2].map((p) => (
             <div key={p} className="flex items-center justify-between gap-[24px]">
@@ -134,7 +134,7 @@ const EmailNotificationsComponent = () => {
   // sent with the same setting as the published posts
   if (user?.creativeOnly) {
     return (
-      <SettingsSection title={t('email_notifications', 'Email Notifications')}>
+      <SettingsSection title={t('email_notifications', 'Email notifications')}>
         <SettingsRow
           inline={true}
           label={t('creative_emails', 'Emails about creatives')}
@@ -156,7 +156,7 @@ const EmailNotificationsComponent = () => {
 
   return (
     <SettingsSection
-      title={t('email_notifications', 'Email Notifications')}
+      title={t('email_notifications', 'Email notifications')}
       description={t(
         'email_notifications_description',
         'Choose which emails QueueUp sends you about your posts.'
@@ -164,14 +164,14 @@ const EmailNotificationsComponent = () => {
     >
       <SettingsRow
         inline={true}
-        label={t('success_emails', 'Success Emails')}
+        label={t('success_emails', 'Success emails')}
         description={t(
           'success_emails_creatives_description',
           'When a post is published, and when something happens to a creative'
         )}
       >
         <Slider
-          label={t('success_emails', 'Success Emails')}
+          label={t('success_emails', 'Success emails')}
           value={localSettings.sendSuccessEmails ? 'on' : 'off'}
           onChange={handleSuccessEmailsChange}
           fill={true}
@@ -179,14 +179,14 @@ const EmailNotificationsComponent = () => {
       </SettingsRow>
       <SettingsRow
         inline={true}
-        label={t('failure_emails', 'Failure Emails')}
+        label={t('failure_emails', 'Failure emails')}
         description={t(
           'failure_emails_description',
           'Receive email notifications when posts fail to publish'
         )}
       >
         <Slider
-          label={t('failure_emails', 'Failure Emails')}
+          label={t('failure_emails', 'Failure emails')}
           value={localSettings.sendFailureEmails ? 'on' : 'off'}
           onChange={handleFailureEmailsChange}
           fill={true}
@@ -194,14 +194,14 @@ const EmailNotificationsComponent = () => {
       </SettingsRow>
       <SettingsRow
         inline={true}
-        label={t('streak_emails', 'Streak Reminder Emails')}
+        label={t('streak_emails', 'Streak reminder emails')}
         description={t(
           'streak_emails_description',
           'Receive email reminders when your posting streak is about to end'
         )}
       >
         <Slider
-          label={t('streak_emails', 'Streak Reminder Emails')}
+          label={t('streak_emails', 'Streak reminder emails')}
           value={localSettings.sendStreakEmails ? 'on' : 'off'}
           onChange={handleStreakEmailsChange}
           fill={true}

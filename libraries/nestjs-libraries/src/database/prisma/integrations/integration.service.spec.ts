@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const redis = vi.hoisted(() => ({ get: vi.fn() }));
+const redis = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: redis,
 }));
 
 import dayjs from 'dayjs';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import {
+  BadBody,
+  NotEnoughScopes,
+  RefreshToken,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 // A connect left in the account / page picker (abandoned after the login)
@@ -30,6 +35,7 @@ describe('Cleanup of abandoned connects', () => {
     repository as any,
     {} as any,
     new IntegrationManager(),
+    {} as any,
     {} as any,
     {} as any,
     {} as any,
@@ -113,5 +119,115 @@ describe('Cleanup of abandoned connects', () => {
     expect(
       await service.withoutAbandonedConnects('org', [integration])
     ).toEqual([integration]);
+  });
+});
+
+describe('Analytics a platform refuses', () => {
+  const channel = {
+    id: 'channel-1',
+    name: 'Acme',
+    type: 'social',
+    providerIdentifier: 'youtube',
+    tokenExpiration: dayjs().add(1, 'day').toDate(),
+  };
+  const org = { id: 'org' } as any;
+  const setup = (analytics: any, extra: Record<string, any> = {}) => {
+    const log = { record: vi.fn(async (_: any): Promise<void> => undefined) };
+    const refresh = vi.fn(async () => ({ accessToken: 'new' }));
+    const service = new IntegrationService(
+      {} as any,
+      {} as any,
+      { getSocialIntegration: () => ({ analytics, ...extra }) } as any,
+      {} as any,
+      { refresh } as any,
+      {} as any,
+      {} as any,
+      log as any
+    );
+    vi.spyOn(service, 'getIntegrationById').mockImplementation(
+      async () => ({ ...channel } as any)
+    );
+    return { service, log, refresh };
+  };
+
+  beforeEach(() => {
+    redis.get.mockReset().mockResolvedValue(null);
+    redis.set.mockReset().mockResolvedValue('OK');
+  });
+
+  it('gives the reason, logs it without tokens and does not cache it', async () => {
+    const { service, log } = setup(async () => {
+      throw new BadBody(
+        'youtube',
+        '{"access_token":"secret-1","code":403}',
+        '{}',
+        'The API is turned off, see https://x.test/?access_token=secret-2'
+      );
+    });
+    const { analytics, problem } = await service.loadAnalytics(
+      org,
+      'channel-1',
+      '30'
+    );
+    expect(analytics).toEqual([]);
+    expect(problem?.message).toContain('The API is turned off');
+    expect(redis.set).not.toHaveBeenCalled();
+    const logged = log.record.mock.calls[0][0];
+    expect(logged).toMatchObject({
+      source: 'integration',
+      platform: 'youtube',
+      organizationId: 'org',
+    });
+    expect(JSON.stringify(logged)).not.toContain('secret-');
+    expect(logged.extra.response).toContain('"code":403');
+    // the public API keeps its list
+    expect(await service.checkAnalytics(org, 'channel-1', '30')).toEqual([]);
+  });
+
+  it('asks for a reconnect when a permission is missing', async () => {
+    const { service } = setup(async () => {
+      throw new NotEnoughScopes('A permission is missing');
+    });
+    expect(
+      (await service.loadAnalytics(org, 'channel-1', '30')).problem
+    ).toEqual({ message: 'A permission is missing', reconnect: true });
+  });
+
+  it('refreshes a refused login once, not for ever', async () => {
+    const analytics = vi.fn(async () => {
+      throw new RefreshToken('youtube', '{}', '{}');
+    });
+    const { service, refresh } = setup(analytics);
+    expect(
+      (await service.loadAnalytics(org, 'channel-1', '30')).problem?.reconnect
+    ).toBe(true);
+    expect(analytics).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a programming error out of the page', async () => {
+    const { service, log } = setup(async () => {
+      throw new TypeError('elements is not iterable');
+    });
+    expect(await service.loadAnalytics(org, 'channel-1', '30')).toEqual({
+      analytics: [],
+      problem: {},
+    });
+    expect(log.record.mock.calls[0][0].message).toContain('not iterable');
+  });
+
+  it('shows the last numbers of a platform with few calls a day', async () => {
+    redis.get.mockImplementation(async (key: string) =>
+      key.startsWith('integration-last:') ? '[{"label":"Views"}]' : null
+    );
+    const { service } = setup(
+      async () => {
+        throw new BadBody('linkedin', '{}', '{}', 'Limit reached');
+      },
+      { analyticsCacheSeconds: 60 }
+    );
+    expect(await service.loadAnalytics(org, 'channel-1', '30')).toEqual({
+      analytics: [{ label: 'Views' }],
+    });
   });
 });

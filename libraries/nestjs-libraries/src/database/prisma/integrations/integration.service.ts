@@ -18,6 +18,8 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
+  BadBody,
+  Disconnect,
   NotEnoughScopes,
   RefreshToken,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
@@ -35,6 +37,7 @@ import {
   EncryptionService,
   integrationEncryptedFields,
 } from '@gitroom/nestjs-libraries/services/encryption.service';
+import { ErrorLogService } from '@gitroom/nestjs-libraries/database/prisma/logs/error.log.service';
 
 dayjs.extend(utc);
 
@@ -48,6 +51,19 @@ type SavedProviderPages = {
   saved?: number;
   failed?: string[];
 };
+
+// Why the numbers of a channel or a post could not be loaded
+export type AnalyticsProblem = {
+  message?: string; // in plain words, missing when the reason is unknown
+  reconnect?: boolean; // the channel has to be reconnected
+};
+
+// The error log never keeps a token that is part of a platform's answer
+const withoutTokens = (text?: string) =>
+  (text || '').replace(
+    /((?:token|secret|key)(?:=|"\s*:\s*")|Bearer\s+)[^&\s",}]+/gi,
+    '$1***'
+  );
 
 @Injectable()
 export class IntegrationService {
@@ -63,7 +79,8 @@ export class IntegrationService {
     @Inject(forwardRef(() => RefreshIntegrationService))
     private _refreshIntegrationService: RefreshIntegrationService,
     private _temporalService: TemporalService,
-    private _encryptionService: EncryptionService
+    private _encryptionService: EncryptionService,
+    private _errorLogService: ErrorLogService
   ) {}
 
   async changeActiveCron(orgId: string) {
@@ -1443,9 +1460,20 @@ export class IntegrationService {
   async checkAnalytics(
     org: Organization,
     integration: string,
-    date: string,
-    forceRefresh = false
+    date: string
   ): Promise<AnalyticsData[]> {
+    return (await this.loadAnalytics(org, integration, date)).analytics;
+  }
+
+  // The numbers of a channel, and why there are none when the platform
+  // refused. A refusal is never cached
+  async loadAnalytics(
+    org: Organization,
+    integration: string,
+    date: string,
+    forceRefresh = false,
+    offset = 0 // days to move the window back, for an earlier period
+  ): Promise<{ analytics: AnalyticsData[]; problem?: AnalyticsProblem }> {
     // Days to load, missing or invalid on some public API calls (same default as the app)
     const days = Number(date) > 0 ? Number(date) : 7;
     const getIntegration = await this.getIntegrationById(org.id, integration);
@@ -1455,7 +1483,7 @@ export class IntegrationService {
     }
 
     if (getIntegration.type !== 'social') {
-      return [];
+      return { analytics: [] };
     }
 
     const integrationProvider = this._integrationManager.getSocialIntegration(
@@ -1464,7 +1492,7 @@ export class IntegrationService {
 
     // A deleted channel is neither refreshed nor called
     if (getIntegration.deletedAt) {
-      return [];
+      return { analytics: [] };
     }
 
     if (
@@ -1476,7 +1504,7 @@ export class IntegrationService {
         getIntegration
       );
       if (!data) {
-        return [];
+        return { analytics: [], problem: { reconnect: true } };
       }
 
       const { accessToken } = data;
@@ -1489,15 +1517,16 @@ export class IntegrationService {
         }
       } else {
         await this.disconnectChannel(org.id, getIntegration);
-        return [];
+        return { analytics: [], problem: { reconnect: true } };
       }
     }
 
-    const getIntegrationData = await ioRedis.get(
-      `integration:${org.id}:${integration}:${days}`
-    );
+    const window = `${org.id}:${integration}:${days}${
+      offset ? `:${offset}` : ''
+    }`;
+    const getIntegrationData = await ioRedis.get(`integration:${window}`);
     if (getIntegrationData) {
-      return JSON.parse(getIntegrationData);
+      return { analytics: JSON.parse(getIntegrationData) };
     }
 
     if (integrationProvider.analytics) {
@@ -1505,13 +1534,15 @@ export class IntegrationService {
         const loadAnalytics = await integrationProvider.analytics(
           getIntegration.internalId,
           getIntegration.token,
-          days
+          days,
+          offset
         );
 
         // The same window one period earlier, for the comparison, when the
         // provider can load it, for the ranges the app offers and only when
         // there is something to compare. Otherwise no comparison.
         const previousAnalytics =
+          !offset &&
           integrationProvider.analyticsPreviousPeriod &&
           loadAnalytics?.length &&
           integrationProvider.analyticsDays?.().includes(days)
@@ -1532,7 +1563,7 @@ export class IntegrationService {
         );
 
         await ioRedis.set(
-          `integration:${org.id}:${integration}:${days}`,
+          `integration:${window}`,
           JSON.stringify(analytics),
           'EX',
           !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
@@ -1541,29 +1572,73 @@ export class IntegrationService {
         );
         if (integrationProvider.analyticsCacheSeconds) {
           await ioRedis.set(
-            `integration-last:${org.id}:${integration}:${days}`,
+            `integration-last:${window}`,
             JSON.stringify(analytics),
             'EX',
             86400 * 7
           );
         }
-        return analytics;
+        return { analytics };
       } catch (e) {
-        if (e instanceof RefreshToken) {
-          return this.checkAnalytics(org, integration, date, true);
+        // Retry once with a refreshed token
+        if (e instanceof RefreshToken && !forceRefresh) {
+          return this.loadAnalytics(org, integration, date, true, offset);
         }
+        const problem = this.analyticsProblem(org.id, getIntegration, e);
         // a platform with few calls a day (its limit is reached): the last
         // ones loaded
         if (integrationProvider.analyticsCacheSeconds) {
-          const last = await ioRedis.get(
-            `integration-last:${org.id}:${integration}:${days}`
-          );
-          return last ? JSON.parse(last) : [];
+          const last = await ioRedis.get(`integration-last:${window}`);
+          if (last) {
+            return { analytics: JSON.parse(last) };
+          }
         }
+        return { analytics: [], problem };
       }
     }
 
-    return [];
+    return { analytics: [] };
+  }
+
+  // A failed load of analytics: the reason goes to the error log, and to the
+  // page when the platform (or its provider) worded it
+  analyticsProblem(
+    orgId: string,
+    integration: Integration,
+    err: any
+  ): AnalyticsProblem {
+    const known =
+      err instanceof BadBody ||
+      err instanceof RefreshToken ||
+      err instanceof Disconnect ||
+      err instanceof NotEnoughScopes;
+    const reconnect =
+      err instanceof RefreshToken ||
+      err instanceof Disconnect ||
+      err instanceof NotEnoughScopes;
+    const message =
+      known && err.message !== 'Unknown Error' ? err.message : undefined;
+
+    this._errorLogService
+      .record({
+        source: 'integration',
+        message: `Analytics: ${withoutTokens(
+          err?.message || 'the platform refused without a reason'
+        )}`,
+        platform: integration.providerIdentifier,
+        organizationId: orgId,
+        extra: {
+          integrationId: integration.id,
+          channelName: integration.name,
+          response: withoutTokens(err?.details?.[0]?.json),
+        },
+      })
+      .catch(() => {});
+
+    return {
+      ...(message ? { message } : {}),
+      ...(reconnect ? { reconnect: true } : {}),
+    };
   }
 
   // Each metric's value for the whole period (the sum of its points, their

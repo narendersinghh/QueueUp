@@ -798,6 +798,9 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  // everything but the views comes as one total
+  analyticsPeriodTotals = 90;
+
   analyticsDays() {
     return [7, 30];
   }
@@ -812,7 +815,11 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     // an earlier window ends the day before the current one starts
     const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
     const until = end.endOf('day').unix();
-    const since = end.subtract(date, 'day').unix();
+    // and starts at midnight: the totals below are of exactly this window
+    const since = end
+      .startOf('day')
+      .subtract(offset ? date - 1 : date, 'day')
+      .unix();
 
     const { data, ...all } = await (
       await fetch(
@@ -826,11 +833,12 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
         percentageChange: 5,
         // views comes per day, the others as one total of the period
         aggregation: 'sum',
+        kind: d.name === 'views' ? 'views' : 'engagement',
         data: d.total_value
           ? [{ total: d.total_value.value, date: end.format('YYYY-MM-DD') }]
           : d.values.map((v: any) => ({
               total: v.value,
-              date: dayjs(v.end_time).format('YYYY-MM-DD'),
+              date: this.measuredDay(v.end_time),
             })),
       })) || []
     );

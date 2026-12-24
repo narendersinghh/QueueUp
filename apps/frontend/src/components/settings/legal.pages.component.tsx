@@ -243,7 +243,7 @@ export const LegalPagesSettings: FC = () => {
                     rows={8}
                     maxLength={20000}
                     placeholder={t('legal_use_template', 'Empty: the built-in template is used')}
-                    className="w-full rounded-[10px] bg-newBgColorInner border border-newBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+                    className="w-full rounded-[10px] bg-newBgColorInner border border-btnBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
                   />
                 </label>
               ))}
@@ -260,7 +260,7 @@ export const LegalPagesSettings: FC = () => {
               onChange={set('docsNotes')}
               rows={5}
               maxLength={10000}
-              className="w-full rounded-[10px] bg-newBgColorInner border border-newBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
+              className="w-full rounded-[10px] bg-newBgColorInner border border-btnBorder px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus-visible:border-btnPrimary"
             />
           </label>
 

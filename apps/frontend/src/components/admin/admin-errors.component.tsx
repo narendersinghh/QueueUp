@@ -219,7 +219,7 @@ export const AdminErrorsComponent: FC = () => {
   const card =
     'bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]';
   const fieldClass =
-    'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
+    'h-[40px] bg-newBgColorInner border border-btnBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
   const smallButton =
     'h-[32px] px-[12px] rounded-[8px] text-[13px] font-[500] border border-btnBorder bg-btnSimple hover:bg-btnHover transition-colors whitespace-nowrap';
   const columns =

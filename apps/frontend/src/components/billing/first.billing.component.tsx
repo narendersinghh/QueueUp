@@ -235,7 +235,7 @@ export const FirstBillingComponent = () => {
             </div>
             <div className="flex mb-[24px] mobile:flex-col">
               <div className="flex-1 font-heading text-[16px] font-[600] self-center mobile:self-start mobile:mb-[12px]">
-                {t('billing_choose_plan', 'Choose a Plan')}
+                {t('billing_choose_plan', 'Choose a plan')}
               </div>
               <div className="flex p-[3px] gap-[2px] bg-newBgLineColor rounded-[10px] text-[13px] font-[500] select-none">
                 <div

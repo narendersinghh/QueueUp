@@ -59,7 +59,7 @@ const ShortcutsHelp: FC = () => {
     {
       title: t('calendar', 'Calendar'),
       rows: [
-        { keys: ['C'], label: t('create_new_post', 'Create Post') },
+        { keys: ['C'], label: t('create_new_post', 'Create post') },
         { keys: ['T'], label: t('go_to_today', 'Go to today') },
         {
           keys: ['←', 'K'],

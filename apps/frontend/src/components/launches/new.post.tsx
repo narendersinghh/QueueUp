@@ -13,7 +13,8 @@ import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/m
 export const useNewPost = () => {
   const fetch = useFetch();
   const modal = useModals();
-  const { integrations, reloadCalendarView, sets, signature } = useCalendar();
+  const { integrations, reloadCalendarView, sets, signature, customer } =
+    useCalendar();
   const t = useT();
 
   const createAPost = useCallback(async (integration?: string) => {
@@ -81,6 +82,7 @@ export const useNewPost = () => {
             : {})}
           {...(set?.content ? { set: JSON.parse(set.content) } : {})}
           {...(integration ? { selectedChannels: [integration] } : {})}
+          customer={customer || undefined}
           reopenModal={() => createAPost(integration)}
           mutate={reloadCalendarView}
           integrations={integrations}
@@ -90,7 +92,7 @@ export const useNewPost = () => {
       size: '80%',
       title: ``,
     });
-  }, [integrations, sets, signature, reloadCalendarView]);
+  }, [integrations, sets, signature, reloadCalendarView, customer]);
   return createAPost;
 };
 
@@ -103,7 +105,7 @@ export const NewPost = () => {
       onClick={() => createAPost()}
       {...(!isTouchScreen() && {
         'data-tooltip-id': 'tooltip',
-        'data-tooltip-content': `${t('create_new_post', 'Create Post')} (C)`,
+        'data-tooltip-content': `${t('create_new_post', 'Create post')} (C)`,
       })}
       className="flex-1 h-[40px] px-[14px] group-[.sidebar]:px-0 rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-[filter] hover:brightness-[1.15] focus-visible:ring-[3px] focus-visible:ring-boxFocused shadow-[0_1px_2px_rgba(16,24,40,0.12)]"
     >
@@ -124,7 +126,7 @@ export const NewPost = () => {
         />
       </svg>
       <div className="whitespace-nowrap group-[.sidebar]:hidden">
-        {t('create_new_post', 'Create Post')}
+        {t('create_new_post', 'Create post')}
       </div>
     </button>
   );

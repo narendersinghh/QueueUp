@@ -1,7 +1,9 @@
 'use client';
 
 import React, { FC, useCallback, useEffect, useState } from 'react';
+import useSWR from 'swr';
 import clsx from 'clsx';
+import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
@@ -9,6 +11,11 @@ import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  MediaBox,
+  mediaLibrarySize,
+} from '@gitroom/frontend/components/media/media.component';
+import { AgencyBrand } from '@gitroom/frontend/components/ui/agency.brand';
 import {
   useOpenWorkspace,
   useWorkspaces,
@@ -90,6 +97,108 @@ const WorkspaceName: FC<{ workspace?: Workspace; onSaved: () => void }> = ({
       <Button onClick={save} loading={saving} disabled={!changed}>
         {t('save', 'Save')}
       </Button>
+    </SettingsRow>
+  );
+};
+
+const useWorkspaceLogo = () => {
+  const fetch = useFetch();
+  const load = useCallback(
+    async (
+      path: string
+    ): Promise<{ logo: { id: string; path: string } | null }> => {
+      const response = await fetch(path);
+      if (!response.ok) {
+        throw new Error('Could not load the logo');
+      }
+      return response.json();
+    },
+    []
+  );
+  return useSWR('/user/organizations/current/logo', load, {
+    revalidateOnFocus: false,
+  });
+};
+
+const WorkspaceLogo: FC = () => {
+  const t = useT();
+  const modals = useModals();
+  const toaster = useToaster();
+  const request = useSettingsRequest();
+  const { data, error, mutate } = useWorkspaceLogo();
+  const [saving, setSaving] = useState(false);
+  const logo = data?.logo;
+
+  const save = useCallback(
+    async (mediaId: string | null) => {
+      setSaving(true);
+      const saved = await request(
+        '/user/organizations/current/logo',
+        { method: 'PUT', body: JSON.stringify({ mediaId }) },
+        t('could_not_save', 'It could not be saved, try again')
+      );
+      setSaving(false);
+      if (saved) {
+        toaster.show(t('saved', 'Saved'));
+        mutate({ logo: saved.logo }, { revalidate: false });
+      }
+    },
+    [mutate, t]
+  );
+
+  const choose = useCallback(() => {
+    modals.openModal({
+      title: t('media_library', 'Media library'),
+      closeOnEscape: true,
+      fullScreen: true,
+      size: mediaLibrarySize(),
+      height: mediaLibrarySize(),
+      children: (close: () => void) => (
+        <MediaBox
+          type="image"
+          setMedia={(media) => media[0] && save(media[0].id)}
+          closeModal={close}
+        />
+      ),
+    });
+  }, [modals, save, t]);
+
+  return (
+    <SettingsRow
+      label={t('workspace_logo', 'Logo')}
+      description={t(
+        'workspace_logo_description',
+        'Your clients see it in reports and on the pages you send them. Without a logo they see the workspace name.'
+      )}
+    >
+      {logo && (
+        <AgencyBrand
+          name={t('workspace_logo', 'Logo')}
+          logo={logo.path}
+          className="text-[13px]"
+        />
+      )}
+      <Button
+        className={smallButton}
+        secondary={true}
+        onClick={choose}
+        loading={saving}
+        disabled={!data && !error}
+      >
+        {logo
+          ? t('change', 'Change')
+          : t('choose_a_picture', 'Choose a picture')}
+      </Button>
+      {logo && (
+        <Button
+          className={clsx(smallButton, dangerButton)}
+          secondary={true}
+          onClick={() => save(null)}
+          disabled={saving}
+        >
+          {t('remove', 'Remove')}
+        </Button>
+      )}
     </SettingsRow>
   );
 };
@@ -279,6 +388,7 @@ export const WorkspaceSettings: FC<{ canCreate: boolean }> = ({
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('workspace_and_team', 'Workspace & team')}
+        help={{ guide: 'team' }}
         description={t(
           'workspace_and_team_description',
           'A workspace holds your clients, channels, posts and files. Everyone below can work in it, each with their own role.'
@@ -299,6 +409,7 @@ export const WorkspaceSettings: FC<{ canCreate: boolean }> = ({
           workspace={data?.find((p) => p.id === user?.orgId)}
           onSaved={refresh}
         />
+        <WorkspaceLogo />
       </SettingsSection>
       <TeamsComponent />
       {(data?.length || 0) > 1 && (

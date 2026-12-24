@@ -9,6 +9,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class CreativeTeamTool implements AgentToolInterface {
   constructor(private _creativesService: CreativesService) {}
   name = 'creativeTeamTool';
+  job = 'requests' as const;
   optionalOnSelfHosted = true;
 
   run() {

@@ -34,38 +34,38 @@ export const ManualPosting: FC = () => {
   useCopilotAction({
     name: 'manualPosting',
     description:
-      'This tool should be triggered when the user wants to manually add the generated post',
+      'Opens the post editor with these posts, the user checks and schedules them there. Never changes an existing post',
     parameters: [
       {
         name: 'list',
         type: 'object[]',
         description:
-          'list of posts to schedule to different social media (integration ids)',
+          'one item per channel',
         attributes: [
           {
             name: 'integrationId',
             type: 'string',
-            description: 'The integration id',
+            description: 'id of the channel',
           },
           {
             name: 'date',
             type: 'string',
-            description: 'UTC date of the scheduled post',
+            description: 'UTC, the next day when the user gave none',
           },
           {
             name: 'settings',
             type: 'object',
-            description: 'Settings for the integration [input:settings]',
+            description: 'only when you know its schema',
           },
           {
             name: 'posts',
             type: 'object[]',
-            description: 'list of posts / comments (one under another)',
+            description: 'the post, then its comments',
             attributes: [
               {
                 name: 'content',
                 type: 'string',
-                description: 'the content of the post',
+                description: 'HTML',
               },
               {
                 name: 'attachments',

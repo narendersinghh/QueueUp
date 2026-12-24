@@ -15,7 +15,7 @@ export const SignatureBox: FC<{
 
   const addSignature = useCallback(() => {
     modals.openModal({
-      title: t('add_signature', 'Add Signature'),
+      title: t('add_signature', 'Add signature'),
       withCloseButton: true,
       children: (close) => (
         <SignatureModal appendSignature={appendValue} close={close} />
@@ -26,9 +26,9 @@ export const SignatureBox: FC<{
   return (
     <>
       <div
-        {...clickable(addSignature, t('add_signature', 'Add Signature'))}
+        {...clickable(addSignature, t('add_signature', 'Add signature'))}
         data-tooltip-id="tooltip"
-        data-tooltip-content={t('add_signature', 'Add Signature')}
+        data-tooltip-content={t('add_signature', 'Add signature')}
         className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex justify-center items-center"
       >
         <svg

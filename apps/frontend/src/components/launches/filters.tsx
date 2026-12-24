@@ -14,6 +14,7 @@ import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { BottomSheet } from '@gitroom/frontend/components/ui/bottom.sheet.component';
 import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
 import { useClickOutside } from '@mantine/hooks';
+import { TimezoneLine } from '@gitroom/frontend/components/launches/helpers/date.picker';
 import { useNewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useCalendarCommandListener } from '@gitroom/frontend/components/launches/helpers/use.calendar.command';
 import { isModalOpen } from '@gitroom/frontend/components/layout/new-modal';
@@ -764,6 +765,7 @@ export const Filters = () => {
           ))}
         </div>
       )}
+      <TimezoneLine className="basis-full order-last" />
     </div>
   );
 };

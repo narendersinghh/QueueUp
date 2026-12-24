@@ -9,6 +9,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class PostSettingsTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postSettingsTool';
+  job = 'posts' as const;
 
   run() {
     return createTool({

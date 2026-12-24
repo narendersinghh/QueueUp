@@ -347,12 +347,15 @@ export const EditorWrapper: FC<{
     if (
       await deleteDialog(
         t(
-          'are_you_sure_go_back_to_global_mode',
-          'This action is irreversible. Are you sure you want to go back to global mode?'
+          'use_all_channels_text_question',
+          'The text written for this channel only is lost. This cannot be undone.'
         ),
-        t('yes_go_back_to_global_mode', 'Yes, go back to global mode'),
-        undefined,
-        undefined,
+        t('use_the_same_text', 'Use the same text'),
+        t(
+          'use_all_channels_text_title',
+          'Use the text of all channels again?'
+        ),
+        t('keep_own_text', 'Keep its own text'),
         true
       )
     ) {
@@ -445,7 +448,7 @@ export const EditorWrapper: FC<{
           <div className="flex gap-[6px] items-center mobile:hidden">
             <div className="w-[8px] h-[8px] rounded-full bg-newTableTextFocused" />
             <div className="text-[14px] font-[600]">
-              {t('editing_a_specific_network', 'Editing a Specific Network')}
+              {t('editing_a_specific_network', 'Editing a specific network')}
             </div>
           </div>
           <div className="flex gap-[6px] items-center">
@@ -453,7 +456,7 @@ export const EditorWrapper: FC<{
               <ResetIcon />
             </div>
             <div className="text-[13px] font-[600] mobile:hidden">
-              {t('back_to_global', 'Back to global')}
+              {t('back_to_all_channels', 'Back to all channels')}
             </div>
           </div>
         </div>
@@ -511,8 +514,8 @@ export const EditorWrapper: FC<{
             </div>
             <div className="text-[14px] font-[600] text-white mobile:text-textColor">
               {t(
-                'click_to_exit_global_editing',
-                'Click this button to exit global editing and customize the post for this channel'
+                'channel_uses_all_channels_text',
+                'This channel uses the text of all channels. Edit it to change it for this channel only.'
               )}
             </div>
             <div>
@@ -600,12 +603,12 @@ export const EditorWrapper: FC<{
                   <TrashIcon
                     {...clickable(
                       deletePost(index),
-                      t('delete_post_tooltip', 'Delete Post')
+                      t('delete_post_tooltip', 'Delete post')
                     )}
                     data-tooltip-id="tooltip"
                     data-tooltip-content={t(
                       'delete_post_tooltip',
-                      'Delete Post'
+                      'Delete post'
                     )}
                     className="cursor-pointer text-[#FF3F3F]"
                   />
@@ -1099,10 +1102,10 @@ export const Editor: FC<{
                             data-tooltip-id="tooltip"
                             data-tooltip-content={t(
                               'insert_emoji',
-                              'Insert Emoji'
+                              'Insert emoji'
                             )}
                             className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] border border-btnBorder bg-btnSimple hover:bg-btnHover flex justify-center items-center"
-                            {...clickable(() => setEmojiPickerOpen(!emojiPickerOpen), t('insert_emoji', 'Insert Emoji'))}
+                            {...clickable(() => setEmojiPickerOpen(!emojiPickerOpen), t('insert_emoji', 'Insert emoji'))}
                           >
                             <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />
                           </div>

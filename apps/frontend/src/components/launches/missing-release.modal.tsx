@@ -124,7 +124,7 @@ export const MissingReleaseModal: FC<{
           disabled={!selected || saving}
           loading={saving}
         >
-          {t('connect_post', 'Connect Post')}
+          {t('connect_post', 'Connect post')}
         </Button>
       </div>
     </div>

@@ -46,7 +46,7 @@ export const DiscordChannelSelect: FC<{
   if (!publications.length) {
     return (
       <NothingToSelect
-        label="Select Channel"
+        label="Select channel"
         text={t(
           'discord_no_channels',
           'No Discord channels found. Check that the bot can see the channels of your server, or reconnect this channel.'
@@ -57,7 +57,7 @@ export const DiscordChannelSelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Channel"
+      label="Select channel"
       onChange={onChangeInner}
       value={currentMedia}
     >

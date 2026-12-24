@@ -203,8 +203,8 @@ export const IsGlobal: FC<{ id: string }> = ({ id }) => {
     <div
       data-tooltip-id="tooltip"
       data-tooltip-content={t(
-        'no_longer_global_mode',
-        'No longer in global mode'
+        'has_its_own_text',
+        'Has its own text'
       )}
       className="w-[8px] h-[8px] bg-newTableTextFocused -top-[1px] -end-[3px] absolute rounded-full"
     />

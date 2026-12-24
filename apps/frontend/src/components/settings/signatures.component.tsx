@@ -96,13 +96,14 @@ export const SignaturesComponent: FC<{
       {!appendSignature && (
         <SettingsHeader
           title={t('signatures', 'Signatures')}
+          help={{ guide: 'post-tools', topic: 'signatures' }}
           description={t(
             'signatures_description',
             'A signature is the text that ends your posts, like your website, phone number or slogan. Write it once and use it in every post.'
           )}
         />
       )}
-      {!appendSignature && (
+      {!appendSignature && !!data && !data.length && (
         <SettingsSteps
           steps={[
             t('signatures_step_1', 'Write a signature here.'),
@@ -152,7 +153,7 @@ export const SignaturesComponent: FC<{
                     className={smallButton}
                     onClick={() => appendSignature(p.content)}
                   >
-                    {t('use_signature', 'Use Signature')}
+                    {t('use_signature', 'Use signature')}
                   </Button>
                 )}
                 <Button

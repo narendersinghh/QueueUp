@@ -658,6 +658,9 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
             label,
             percentageChange: 0,
             aggregation: 'sum',
+            kind: metricName.startsWith('BUSINESS_IMPRESSIONS')
+              ? 'views'
+              : 'engagement',
             data: dataPoints,
           });
         }

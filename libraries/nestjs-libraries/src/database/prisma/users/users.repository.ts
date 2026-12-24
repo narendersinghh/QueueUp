@@ -11,6 +11,11 @@ import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/emai
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 
+// lastOnline starts as the moment the account is made: until the person used
+// the app it says nothing
+export const wasOnline = (user: { lastOnline: Date; createdAt: Date }) =>
+  user.lastOnline.getTime() - user.createdAt.getTime() > 1000;
+
 @Injectable()
 export class UsersRepository {
   constructor(
@@ -109,6 +114,20 @@ export class UsersRepository {
       where: {
         id,
         deletedAt: null,
+      },
+    });
+  }
+
+  // seen: the lastOnline that was read. Of requests at the same time only the
+  // first one writes
+  setLastOnline(id: string, seen: Date) {
+    return this._user.model.user.updateMany({
+      where: {
+        id,
+        lastOnline: seen,
+      },
+      data: {
+        lastOnline: new Date(),
       },
     });
   }

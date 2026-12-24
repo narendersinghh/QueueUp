@@ -77,23 +77,23 @@ export function ForgotReturn({ token }: { token: string }) {
             <>
               <div className="flex flex-col gap-[2px] text-newTextColor">
                 <PasswordInput
-                  label="New Password"
+                  label="New password"
                   translationKey="label_new_password"
                   {...form.register('password')}
                   autoComplete="new-password"
-                  aria-label={t('label_new_password', 'New Password')}
+                  aria-label={t('label_new_password', 'New password')}
                   placeholder={t(
                     'at_least_8_characters',
                     'At least 8 characters'
                   )}
                 />
                 <PasswordInput
-                  label="Repeat Password"
+                  label="Repeat password"
                   translationKey="label_repeat_password"
                   {...form.register('repeatPassword')}
                   autoComplete="new-password"
-                  aria-label={t('label_repeat_password', 'Repeat Password')}
-                  placeholder={t('label_repeat_password', 'Repeat Password')}
+                  aria-label={t('label_repeat_password', 'Repeat password')}
+                  placeholder={t('label_repeat_password', 'Repeat password')}
                 />
               </div>
               <div className="text-center mt-[12px]">
@@ -107,7 +107,7 @@ export function ForgotReturn({ token }: { token: string }) {
                 )}
                 <div className="w-full flex">
                   <Button type="submit" className="flex-1 !h-[44px]" loading={loading}>
-                    {t('change_password', 'Change Password')}
+                    {t('change_password', 'Change password')}
                   </Button>
                 </div>
                 <p className="mt-[20px] text-[14px] text-textItemBlur">
@@ -127,7 +127,7 @@ export function ForgotReturn({ token }: { token: string }) {
               </div>
               <p className="mt-[20px] text-[14px] text-textItemBlur">
                 <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
-                  {t('sign_in', 'Sign In')}
+                  {t('sign_in', 'Sign in')}
                 </Link>
               </p>
             </>

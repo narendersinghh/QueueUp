@@ -46,7 +46,7 @@ export const SkoolGroupSelect: FC<{
   if (!groups.length) {
     return (
       <NothingToSelect
-        label="Select Group"
+        label="Select group"
         text={t(
           'skool_no_groups',
           'No Skool groups found. Join a group on Skool first, or reconnect this channel.'
@@ -57,7 +57,7 @@ export const SkoolGroupSelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Group"
+      label="Select group"
       onChange={onChangeInner}
       value={currentGroup}
     >

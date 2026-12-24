@@ -658,6 +658,7 @@ export const AiSettingsComponent: FC = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('ai_assistant', 'AI assistant')}
+        help={{ guide: 'settings', topic: 'ai-service' }}
         description={t(
           'ai_assistant_once',
           'Set up once, for the Agent page and the AI buttons in your posts.'

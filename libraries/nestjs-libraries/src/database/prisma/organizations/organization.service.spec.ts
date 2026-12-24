@@ -49,6 +49,8 @@ const setup = (invite: any = {}, emailProvider = true) => {
     inviteEmailed: vi.fn(),
     getUsersByEmail: vi.fn(async (): Promise<any[]> => []),
     getMemberToView: vi.fn(async (orgId: string, id: string) => ({ orgId, id })),
+    getPicture: vi.fn(async (_orgId: string, _id: string): Promise<any> => null),
+    setLogo: vi.fn(async (id: string, logoId: string | null) => ({ id, logoId })),
   };
   const notifications = {
     sendEmail: vi.fn(),
@@ -349,5 +351,26 @@ describe('viewing the app as a member', () => {
       await service.getMemberToView(as('SUPERADMIN'), { not: '' } as any)
     ).toBeNull();
     expect(repository.getMemberToView).not.toHaveBeenCalled();
+  });
+});
+
+describe('the logo of the workspace', () => {
+  const org = (role: string) => ({ id: 'org', users: [{ role }] } as any);
+
+  it('is a picture of its own media library, set by an admin', async () => {
+    const { service, repository } = setup();
+    await expect(service.setLogo(org('USER'), 'a')).rejects.toThrow('admin');
+    await expect(service.setLogo(org('ADMIN'), 'a')).rejects.toThrow('media');
+    expect(repository.getPicture).toHaveBeenCalledWith('org', 'a');
+
+    repository.getPicture.mockResolvedValueOnce({ id: 'a', path: '/a.mp4' });
+    await expect(service.setLogo(org('ADMIN'), 'a')).rejects.toThrow('picture');
+    expect(repository.setLogo).not.toHaveBeenCalled();
+
+    repository.getPicture.mockResolvedValueOnce({ id: 'a', path: '/a.PNG' });
+    await service.setLogo(org('ADMIN'), 'a');
+    expect(repository.setLogo).toHaveBeenCalledWith('org', 'a');
+    await service.setLogo(org('ADMIN'), null);
+    expect(repository.setLogo).toHaveBeenLastCalledWith('org', null);
   });
 });

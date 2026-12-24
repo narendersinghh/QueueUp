@@ -22,6 +22,7 @@ import EventEmitter from 'events';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { VideoFrame } from '@gitroom/react/helpers/video.frame';
 import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
@@ -226,7 +227,7 @@ export const ShowMediaBoxModal: FC = () => {
   useEffect(() => {
     showModalEmitter.on('show-modal', (cCallback) => {
       modals.openModal({
-        title: t('media_library', 'Media Library'),
+        title: t('media_library', 'Media library'),
         closeOnEscape: true,
         fullScreen: true,
         size: mediaLibrarySize(),
@@ -256,6 +257,7 @@ const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 // jpg, png, mp4... for the badge of a file
 const fileType = (path: string) =>
   path.split(/[?#]/)[0].match(/\.([a-z0-9]{2,4})$/i)?.[1] || 'file';
+const MEDIA_TYPES = ['image', 'video', 'document'] as const;
 export const MediaBox: FC<{
   setMedia: (params: { id: string; path: string }[]) => void;
   standalone?: boolean;
@@ -263,13 +265,49 @@ export const MediaBox: FC<{
   closeModal: () => void;
 }> = ({ type, standalone, setMedia }) => {
   const [page, setPage] = useState(0);
-  const [filters, setFilters] = useState<MediaFilters>({ type });
+  const params = useSearchParams();
+  const [filters, setFilters] = useState<MediaFilters>(() =>
+    standalone
+      ? {
+          customer: params.get('customer') || '',
+          integration: params.get('integration') || '',
+          type: MEDIA_TYPES.find((p) => p === params.get('type')),
+          search: params.get('search') || '',
+        }
+      : { type }
+  );
   const [debouncedSearch] = useDebounce((filters.search || '').trim(), 300);
   const modals = useModals();
   const toaster = useToaster();
   useEffect(() => {
     setPage(0);
   }, [debouncedSearch]);
+  // the library page keeps its filters in the address, to reload or share it
+  useEffect(() => {
+    if (!standalone) {
+      return;
+    }
+    const url = new URL(window.location.href);
+    for (const [name, value] of Object.entries({
+      customer: filters.customer,
+      integration: filters.integration,
+      type: filters.type,
+      search: debouncedSearch,
+    })) {
+      if (value) {
+        url.searchParams.set(name, value);
+      } else {
+        url.searchParams.delete(name);
+      }
+    }
+    window.history.replaceState(window.history.state, '', url.toString());
+  }, [
+    standalone,
+    filters.customer,
+    filters.integration,
+    filters.type,
+    debouncedSearch,
+  ]);
   const { data, error, isLoading } = useMediaLibrary(
     { ...filters, search: debouncedSearch },
     page
@@ -502,7 +540,11 @@ export const MediaBox: FC<{
           t(
             'delete_media_file_for_good',
             'It leaves the library now and is removed from the server after 30 days. Posts and creatives that use it keep it.'
-          )
+          ),
+          t('delete_file', 'Delete file'),
+          t('delete_file_title', 'Delete this file?'),
+          t('keep_file', 'Keep file'),
+          true
         ))
       ) {
         return;
@@ -514,12 +556,27 @@ export const MediaBox: FC<{
   );
 
   const deleteSelected = useCallback(async () => {
+    const one = selected.length === 1;
+    const values = { total: selected.length };
     if (
       !(await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_delete_selected_media',
-          'Are you sure you want to delete the selected media?'
-        )
+        one
+          ? t(
+              'delete_media_file_for_good',
+              'It leaves the library now and is removed from the server after 30 days. Posts and creatives that use it keep it.'
+            )
+          : t(
+              'delete_media_files_for_good',
+              'They leave the library now and are removed from the server after 30 days. Posts and creatives that use them keep them.'
+            ),
+        one
+          ? t('delete_file', 'Delete file')
+          : t('delete_files', 'Delete {{total}} files', values),
+        one
+          ? t('delete_file_title', 'Delete this file?')
+          : t('delete_files_title', 'Delete {{total}} files?', values),
+        one ? t('keep_file', 'Keep file') : t('keep_files', 'Keep files'),
+        true
       ))
     ) {
       return;
@@ -625,7 +682,7 @@ export const MediaBox: FC<{
           <div className="flex items-center gap-[12px] mb-[16px] mobile:flex-wrap">
             <div className="flex-1 min-w-0 font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
               {!data
-                ? t('media_library', 'Media Library')
+                ? t('media_library', 'Media library')
                 : data.total === 1
                 ? t('one_file', '1 file')
                 : t('total_files', '{{total}} files', { total: data.total })}
@@ -668,7 +725,7 @@ export const MediaBox: FC<{
             className="hidden mobile:flex w-full mt-[10px] justify-center items-center gap-[8px] min-h-[40px] rounded-[10px] border border-red-500/30 text-[14px] font-[600] text-red-600 dark:text-red-400 select-none"
           >
             <TrashIcon size={18} />
-            {t('delete_selected', 'Delete Selected')} ({selected.length})
+            {t('delete_selected', 'Delete selected')} ({selected.length})
           </button>
         )}
         <div
@@ -1115,7 +1172,7 @@ export const MultiMediaComponent: FC<{
   );
   const showModal = useCallback(() => {
     modals.openModal({
-      title: t('media_library', 'Media Library'),
+      title: t('media_library', 'Media library'),
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),
@@ -1167,7 +1224,7 @@ export const MultiMediaComponent: FC<{
                       <div
                         onClick={async () => {
                           modals.openModal({
-                            title: t('media_settings', 'Media Settings'),
+                            title: t('media_settings', 'Media settings'),
                             size: '720px',
                             children: (close) => (
                               <MediaComponentInner
@@ -1234,7 +1291,7 @@ export const MultiMediaComponent: FC<{
             {!mediaNotAvailable && (
               <div className="flex py-[10px] mobile:py-0 mobile:shrink-0 b2 items-center gap-[4px]">
                 <div
-                  {...clickable(showModal, t('insert_media', 'Insert Media'))}
+                  {...clickable(showModal, t('insert_media', 'Insert media'))}
                   className="cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex border border-btnBorder bg-btnSimple hover:bg-btnHover px-[8px]"
                 >
                   <div className="flex gap-[8px] items-center">
@@ -1242,7 +1299,7 @@ export const MultiMediaComponent: FC<{
                       <InsertMediaIcon className="mobile:w-[20px] mobile:h-[20px]" />
                     </div>
                     <div className="text-[10px] font-[600] maxMedia:hidden block">
-                      {t('insert_media', 'Insert Media')}
+                      {t('insert_media', 'Insert media')}
                     </div>
                   </div>
                 </div>
@@ -1339,7 +1396,7 @@ export const MediaComponent: FC<{
   }, []);
   const showModal = useCallback(() => {
     modals.openModal({
-      title: t('media_library', 'Media Library'),
+      title: t('media_library', 'Media library'),
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),

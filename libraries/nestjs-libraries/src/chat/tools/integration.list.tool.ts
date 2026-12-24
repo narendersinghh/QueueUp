@@ -48,6 +48,17 @@ export class IntegrationListTool implements AgentToolInterface {
           })
         ),
       }),
+      // the picture is for the page
+      toModelOutput: ({ output }: any) => ({
+        type: 'json',
+        value: output.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          platform: p.platform,
+          ...(p.disabled ? { disabled: true } : {}),
+          ...(p.customer ? { group: p.customer } : {}),
+        })),
+      }),
       execute: async (inputData, context) => {
         checkAuth(inputData, context);
         const organizationId = JSON.parse(

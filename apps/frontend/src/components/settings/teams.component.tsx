@@ -20,6 +20,7 @@ import clsx from 'clsx';
 import { useCreativeClients } from '@gitroom/frontend/components/creatives/use.creatives';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.ui';
+import { useWorkspaces } from '@gitroom/frontend/components/layout/organization.selector';
 import { useViewAs } from '@gitroom/frontend/components/layout/view.as';
 import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
 import {
@@ -72,6 +73,9 @@ interface MemberAccess {
 
 // names and emails are shown as they are, React escapes them
 const plain = { interpolation: { escapeValue: false } };
+
+const missingClass =
+  'text-red-600 dark:text-red-400 text-[12px] leading-[16px]';
 
 // an empty list of clients means all of them, never save that by accident
 const isComplete = (access: MemberAccess) =>
@@ -195,7 +199,9 @@ const AccessOption: FC<{
 const MemberAccessFields: FC<{
   value: MemberAccess;
   onChange: (value: MemberAccess) => void;
-}> = ({ value, onChange }) => {
+  // after the first try to save, what is still missing is an error
+  showMissing: boolean;
+}> = ({ value, onChange, showMissing }) => {
   const t = useT();
   const roles = useTeamRoles();
   const { data } = useCreativeClients();
@@ -252,6 +258,11 @@ const MemberAccessFields: FC<{
             'Someone can be both a graphic designer and a content creator.'
           )}
         </div>
+        {showMissing && !value.role && (
+          <div role="alert" className={missingClass}>
+            {t('choose_role_missing', 'Choose what they can do.')}
+          </div>
+        )}
       </div>
       {creative && !!clients.length && (
         <div className="flex flex-col gap-[8px]">
@@ -293,6 +304,7 @@ const MemberAccessFields: FC<{
                         disableForm={true}
                         checked={checked}
                         onChange={toggle}
+                        aria-label={client.name}
                       />
                       <button
                         type="button"
@@ -307,7 +319,12 @@ const MemberAccessFields: FC<{
                 })}
               </div>
               {!value.customerIds.length && (
-                <div className="text-[12px] text-textItemBlur">
+                <div
+                  role={showMissing ? 'alert' : undefined}
+                  className={
+                    showMissing ? missingClass : 'text-[12px] text-textItemBlur'
+                  }
+                >
                   {t('choose_clients_hint', 'Tick at least one client.')}
                 </div>
               )}
@@ -324,6 +341,7 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const request = useSettingsRequest();
   const [link, setLink] = useState('');
   const [notSent, setNotSent] = useState(false);
+  const [tried, setTried] = useState(false);
   const toast = useToaster();
   const t = useT();
   const resolver = useMemo(() => {
@@ -344,7 +362,7 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
       customerIds: [] as string[],
     },
     resolver,
-    mode: 'onChange',
+    mode: 'onTouched',
   });
   const changeAccess = useCallback((value: MemberAccess) => {
     setAccess(value);
@@ -358,6 +376,9 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   });
   const submit = useCallback(
     async (values: { email: string; sendEmail: boolean }) => {
+      if (!isComplete(access)) {
+        return;
+      }
       const invite = await request(
         '/settings/team',
         {
@@ -386,7 +407,7 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
       setNotSent(values.sendEmail);
       setLink(invite.url);
     },
-    [onSaved]
+    [onSaved, access]
   );
   const copyLink = useCallback(() => {
     copy(link);
@@ -426,7 +447,7 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
           onFocus={(e) => e.target.select()}
         />
         <div className="flex gap-[8px] [&>*]:flex-1">
-          <Button onClick={copyLink}>{t('copy_link', 'Copy Link')}</Button>
+          <Button onClick={copyLink}>{t('copy_link', 'Copy link')}</Button>
           <Button secondary={true} onClick={modals.closeAll}>
             {t('done', 'Done')}
           </Button>
@@ -437,7 +458,13 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
 
   return (
     <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(submit)}>
+      <form
+        noValidate={true}
+        onSubmit={(e) => {
+          setTried(true);
+          return form.handleSubmit(submit)(e);
+        }}
+      >
         <div className="relative flex gap-[12px] flex-col flex-1">
           <div className="flex flex-col">
             <Input
@@ -461,10 +488,20 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
               </div>
             )}
           </div>
-          <MemberAccessFields value={access} onChange={changeAccess} />
+          <MemberAccessFields
+            value={access}
+            onChange={changeAccess}
+            showMissing={tried}
+          />
           <div className="flex items-center gap-[10px] text-[14px]">
             <div>
-              <Checkbox name="sendEmail" />
+              <Checkbox
+                name="sendEmail"
+                aria-label={t(
+                  'send_invitation_via_email',
+                  'Send invitation via email?'
+                )}
+              />
             </div>
             <div>
               {t('send_invitation_via_email', 'Send invitation via email?')}
@@ -473,11 +510,10 @@ export const AddMember: FC<{ onSaved?: () => void }> = ({ onSaved }) => {
           <Button
             type="submit"
             className="mt-[8px]"
-            disabled={!isComplete(access)}
             loading={form.formState.isSubmitting}
           >
             {sendEmail
-              ? t('send_invitation_link', 'Send Invitation Link')
+              ? t('send_invitation_link', 'Send invitation link')
               : t('create_invitation_link', 'Create invitation link')}
           </Button>
         </div>
@@ -495,6 +531,7 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
   const toast = useToaster();
   const t = useT();
   const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
   const [access, setAccess] = useState<MemberAccess>({
     role: member.role,
     teamRoles: member.teamRoles || [],
@@ -503,6 +540,10 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
   });
 
   const save = useCallback(async () => {
+    setTried(true);
+    if (!isComplete(access)) {
+      return;
+    }
     setSaving(true);
     const saved = await request(
       `/settings/team/${member.user.id}`,
@@ -527,8 +568,12 @@ const EditMember: FC<{ member: TeamMember; onSaved: () => void }> = ({
 
   return (
     <div className="flex flex-col gap-[20px]">
-      <MemberAccessFields value={access} onChange={setAccess} />
-      <Button onClick={save} loading={saving} disabled={!isComplete(access)}>
+      <MemberAccessFields
+        value={access}
+        onChange={setAccess}
+        showMissing={tried}
+      />
+      <Button onClick={save} loading={saving}>
         {t('save', 'Save')}
       </Button>
     </div>
@@ -787,6 +832,8 @@ export const TeamsComponent = () => {
     []
   );
   const { data, error, mutate } = useTeam();
+  const { data: workspaces } = useWorkspaces();
+  const workspace = workspaces?.find((p) => p.id === user?.orgId)?.name;
   const {
     data: invites,
     error: invitesError,
@@ -823,7 +870,27 @@ export const TeamsComponent = () => {
     (toRemove: TeamMember) => async () => {
       if (
         !(await deleteDialog(
-          t('are_you_sure_remove_team_member', 'Are you sure you want to remove this team member?')
+          t(
+            'remove_member_result',
+            '{{email}} can no longer open this workspace. You can invite them again.',
+            { email: toRemove.user.email, ...plain }
+          ),
+          t('remove_member_button', 'Remove {{name}}', {
+            name: memberName(toRemove),
+            ...plain,
+          }),
+          workspace
+            ? t(
+                'remove_member_question',
+                'Remove {{name}} from {{workspace}}?',
+                { name: memberName(toRemove), workspace, ...plain }
+              )
+            : t('remove_member_question_short', 'Remove {{name}}?', {
+                name: memberName(toRemove),
+                ...plain,
+              }),
+          t('keep_member', 'Keep'),
+          true
         ))
       ) {
         return;
@@ -838,7 +905,7 @@ export const TeamsComponent = () => {
       }
       refresh();
     },
-    [t, refresh]
+    [t, refresh, workspace]
   );
 
   return (

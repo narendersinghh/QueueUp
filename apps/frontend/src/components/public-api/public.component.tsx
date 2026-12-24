@@ -116,7 +116,7 @@ const Automations: FC = () => {
       <div className="text-[13px] leading-[19px] text-textItemBlur">
         {t(
           'automations_card_body',
-          'In your tool, add a step that sends a web request, and give it your API key. The guide shows every field to fill in, with an example to copy. To be told when a post is published, add a webhook in Settings > Webhooks.'
+          'In your tool, add a step that sends a web request, and give it your API key. The guide shows every field to fill in, with an example to copy. To be told when a post is published, add a webhook in Settings → Webhooks.'
         )}
       </div>
     </SettingsSection>
@@ -206,6 +206,7 @@ export const PublicComponent: FC = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('api_and_developers', 'API & developers')}
+        help={{ guide: 'settings', topic: 'other-tools' }}
         description={t(
           'connect_other_tools_description',
           'Connect QueueUp to other tools, so they can create and schedule posts for you. Most people never need this page: everything you do in QueueUp itself works without it.'

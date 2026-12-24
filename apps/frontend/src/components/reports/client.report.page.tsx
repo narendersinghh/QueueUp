@@ -1,24 +1,33 @@
 'use client';
 
-import React, { FC, useMemo } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
+import useSWR from 'swr';
 import clsx from 'clsx';
+import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { LogoMark } from '@gitroom/frontend/components/new-layout/logo';
+import { AgencyBrand } from '@gitroom/frontend/components/ui/agency.brand';
 import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import {
   fromUtc,
   newDayjs,
 } from '@gitroom/frontend/components/layout/set.timezone';
 import {
+  ChannelResults,
   ClientReport,
   downloadReportCsv,
+  followersMeaning,
   isWebUrl,
+  loadChannelResults,
+  loadReportResults,
   platformName,
   ReportChannel,
+  ReportResults,
   ReportStatus,
+  resultMeaning,
+  resultsNote,
   useClientReport,
 } from '@gitroom/frontend/components/reports/client.report.modal';
 
@@ -69,7 +78,202 @@ const ChannelName: FC<{ channel?: ReportChannel }> = ({ channel }) => {
   );
 };
 
-const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
+// The results load on their own after the report: a slow platform only holds
+// back its own row
+const useReportResults = (report?: ClientReport) => {
+  const fetch = useFetch();
+  const [results, setResults] = useState<ReportResults>({});
+  const load = useCallback(async () => {
+    setResults({});
+    return loadReportResults(fetch, report!, setResults);
+  }, [report]);
+  const { isLoading } = useSWR(
+    report && `report-results-${report.month}-${report.customer?.id || ''}`,
+    load,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      revalidateOnMount: true,
+    }
+  );
+
+  const loadPaid = useCallback(
+    async (channelId: string) => {
+      const loaded = await loadChannelResults(
+        fetch,
+        channelId,
+        report!.month,
+        true
+      );
+      setResults((all) => ({ ...all, [channelId]: loaded }));
+    },
+    [report]
+  );
+
+  return { results, isLoading, loadPaid };
+};
+
+const Result: FC<{ value: string; meaning: string }> = ({ value, meaning }) => (
+  <>
+    <div className="font-[600]">{value}</div>
+    <div className="text-[11px] text-textItemBlur">{meaning}</div>
+  </>
+);
+
+const ResultRow: FC<{
+  channel: ReportChannel;
+  results?: ChannelResults;
+  onLoadPaid: (channelId: string) => Promise<void>;
+}> = ({ channel, results, onLoadPaid }) => {
+  const t = useT();
+  const [loading, setLoading] = useState(false);
+  const number = new Intl.NumberFormat();
+  const { status, reach, engagement, followers } = results || {};
+
+  const loadPaid = useCallback(async () => {
+    setLoading(true);
+    await onLoadPaid(channel.id);
+    setLoading(false);
+  }, [channel.id, onLoadPaid]);
+
+  return (
+    <tr className="border-t border-newBorder">
+      <td className={cell}>
+        <ChannelName channel={channel} />
+      </td>
+      {status === 'ok' ? (
+        <>
+          <td className={numberCell}>
+            {reach ? (
+              <Result
+                value={number.format(reach.total)}
+                meaning={resultMeaning(t, reach)}
+              />
+            ) : (
+              '–'
+            )}
+          </td>
+          <td className={numberCell}>
+            {engagement ? (
+              <Result
+                value={number.format(engagement.total)}
+                meaning={resultMeaning(t, engagement)}
+              />
+            ) : (
+              '–'
+            )}
+          </td>
+          <td className={numberCell}>
+            {followers ? (
+              <Result
+                value={`${
+                  !followers.now && followers.total > 0 ? '+' : ''
+                }${number.format(followers.total)}`}
+                meaning={followersMeaning(t, followers)}
+              />
+            ) : (
+              '–'
+            )}
+          </td>
+        </>
+      ) : (
+        <td className={clsx(cell, 'text-textItemBlur')} colSpan={3}>
+          {!status || loading ? (
+            <div
+              role="status"
+              aria-label={t('loading', 'Loading')}
+              className="h-[10px] w-[60%] my-[5px] rounded-[4px] bg-newBgLineColor animate-pulse"
+            />
+          ) : (
+            <div className="flex items-center flex-wrap gap-x-[12px] gap-y-[6px]">
+              <span className={clsx(status === 'paid' && 'print:hidden')}>
+                {resultsNote(
+                  t,
+                  status,
+                  platformName(channel.providerIdentifier)
+                )}
+              </span>
+              {status === 'paid' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={loadPaid}
+                    className="h-[28px] px-[10px] rounded-[8px] border border-btnBorder bg-btnSimple hover:bg-btnHover text-newTextColor text-[12px] font-[500] transition-colors print:hidden"
+                  >
+                    {t('load_numbers', 'Load numbers')}
+                  </button>
+                  {/* the cost is not for the client who gets the paper */}
+                  <span className="hidden print:inline">
+                    {t(
+                      'client_report_results_not_loaded',
+                      'The numbers were not loaded.'
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </td>
+      )}
+    </tr>
+  );
+};
+
+const Results: FC<{
+  report: ClientReport;
+  results: ReportResults;
+  onLoadPaid: (channelId: string) => Promise<void>;
+}> = ({ report, results, onLoadPaid }) => {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-[10px]">
+      <h2 className="font-heading text-[16px] font-[600]">
+        {t('client_report_results', 'Results')}
+      </h2>
+      <div className="border border-newBorder rounded-[12px] overflow-x-auto print:overflow-visible">
+        <table className="w-full border-collapse">
+          <thead className="bg-newBgColor">
+            <tr>
+              <th className={headCell}>{t('channel', 'Channel')}</th>
+              <th className={clsx(headCell, '!text-end w-[22%]')}>
+                {t('client_report_reach', 'Reach or views')}
+              </th>
+              <th className={clsx(headCell, '!text-end w-[26%]')}>
+                {t('client_report_engagement', 'Engagement')}
+              </th>
+              <th className={clsx(headCell, '!text-end w-[20%]')}>
+                {t('followers', 'Followers')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.channels.map((channel) => (
+              <ResultRow
+                key={channel.id}
+                channel={channel}
+                results={results[channel.id]}
+                onLoadPaid={onLoadPaid}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="text-[12px] text-textItemBlur">
+        {t(
+          'client_report_results_compare',
+          'Every platform counts in its own way, so don’t add up or compare the numbers of different platforms.'
+        )}
+      </div>
+    </section>
+  );
+};
+
+const ReportSheet: FC<{
+  report: ClientReport;
+  results: ReportResults;
+  onLoadPaid: (channelId: string) => Promise<void>;
+}> = ({ report, results, onLoadPaid }) => {
   const t = useT();
   const channels = useMemo(
     () => new Map(report.channels.map((p) => [p.id, p])),
@@ -104,12 +308,12 @@ const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
   return (
     <article className="client-report w-full max-w-[1000px] mx-auto bg-newBgColorInner border border-newBorder rounded-[16px] p-[40px] mobile:p-[20px] flex flex-col gap-[32px] text-[13px] print:max-w-none print:border-0 print:rounded-none print:p-0">
       <header className="flex items-start justify-between gap-[24px] pb-[24px] border-b border-newBorder mobile:flex-col">
-        <div className="flex items-center gap-[10px]" aria-label="QueueUp">
-          <LogoMark size={36} />
-          <span className="font-heading text-[22px] font-[700] leading-none">
-            Queue<span className="text-brand-blue">Up</span>
-          </span>
-        </div>
+        <AgencyBrand
+          name={report.organization}
+          logo={report.logo}
+          className="text-[22px]"
+          imageClassName="max-h-[64px]"
+        />
         <div className="flex flex-col items-end gap-[4px] text-end mobile:items-start mobile:text-start">
           <div className="text-[12px] font-[600] uppercase tracking-[0.06em] text-textItemBlur">
             {t('client_report', 'Client report')}
@@ -203,13 +407,11 @@ const ReportSheet: FC<{ report: ClientReport }> = ({ report }) => {
             </table>
           </div>
         )}
-        <div className="text-[12px] text-textItemBlur">
-          {t(
-            'client_report_metrics',
-            'Metrics: reach, impressions and engagement are loaded live from each platform and are not part of this report. See Analytics in QueueUp.'
-          )}
-        </div>
       </section>
+
+      {!!report.channels.length && (
+        <Results report={report} results={results} onLoadPaid={onLoadPaid} />
+      )}
 
       <section className="flex flex-col gap-[10px]">
         <h2 className="font-heading text-[16px] font-[600]">
@@ -304,6 +506,11 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
   const t = useT();
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : '';
   const { data, error, isLoading, mutate } = useClientReport(validMonth, customer);
+  const {
+    results,
+    isLoading: loadingResults,
+    loadPaid,
+  } = useReportResults(data);
 
   return (
     // a paper document: always the light colours, on screen and printed
@@ -312,22 +519,27 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
       <div className="sticky top-0 z-[10] bg-newBgColor border-b border-newBorder print:hidden">
         <div className="max-w-[1000px] mx-auto px-[16px] h-[60px] flex items-center gap-[8px]">
           <div className="flex-1 text-[13px] text-textItemBlur truncate">
-            {t(
-              'client_report_print_hint',
-              'Print the report or choose "Save as PDF" as the printer.'
-            )}
+            {loadingResults
+              ? t(
+                  'client_report_loading_results',
+                  'Loading the numbers of the channels…'
+                )
+              : t(
+                  'client_report_print_hint',
+                  'Print the report or choose "Save as PDF" as the printer.'
+                )}
           </div>
           <button
             type="button"
-            disabled={!data}
-            onClick={() => data && downloadReportCsv(data)}
+            disabled={!data || loadingResults}
+            onClick={() => data && downloadReportCsv(data, results, t)}
             className="h-[36px] px-[12px] rounded-[10px] border border-btnBorder bg-btnSimple hover:bg-btnHover text-[13px] font-[500] transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             {t('client_report_download_csv', 'Download CSV')}
           </button>
           <button
             type="button"
-            disabled={!data}
+            disabled={!data || loadingResults}
             onClick={() => window.print()}
             className="h-[36px] px-[14px] rounded-[10px] bg-btnPrimary text-white text-[13px] font-[600] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:pointer-events-none"
           >
@@ -348,7 +560,7 @@ export const ClientReportPage: FC<{ month: string; customer?: string }> = ({
         ) : isLoading || !data ? (
           <LoadingComponent />
         ) : (
-          <ReportSheet report={data} />
+          <ReportSheet report={data} results={results} onLoadPaid={loadPaid} />
         )}
       </main>
     </div>

@@ -37,6 +37,12 @@ export class CreativesQueryDto {
   @IsString()
   mine?: string;
 
+  // with mine: also the requests nobody has yet, and the ones the person made
+  // a version of
+  @IsOptional()
+  @IsString()
+  unassigned?: string;
+
   // the due date has passed and it is not approved yet
   @IsOptional()
   @IsString()

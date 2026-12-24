@@ -3,12 +3,17 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
+import {
+  analyticsForAssistant,
+  analyticsProblemText,
+} from '@gitroom/nestjs-libraries/chat/tools/integration.analytics.tool';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 
 @Injectable()
 export class PostAnalyticsTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postAnalyticsTool';
+  job = 'analytics' as const;
   optionalOnSelfHosted = true;
 
   run() {
@@ -28,7 +33,7 @@ Get the analytics of one published post, for example views, likes and comments (
 Find the post first (list your posts) and pass its "id" here - a post created for several channels has a separate id on each channel.
 The metrics differ per platform - each one has a "label" and a list of data points.
 An empty list means the post was not found, was not published yet, the platform has no post analytics, returned nothing for this period, or the channel has to be reconnected.
-If the post is published but QueueUp does not know its id on the platform, the result contains output.errors.
+If the post is published but QueueUp does not know its id on the platform, or the platform refused to give the numbers, the result contains output.errors with the reason.
 `,
       inputSchema: z.object({
         id: z.string().describe('The "id" of the post'),
@@ -109,17 +114,23 @@ If the post is published but QueueUp does not know its id on the platform, the r
           })
           .or(z.object({ errors: z.string() })),
       }),
+      toModelOutput: analyticsForAssistant,
       execute: async (inputData, context) => {
         checkAuth(inputData, context);
         const organizationId = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         ).id;
 
-        const analytics = await this._postsService.checkPostAnalytics(
-          organizationId,
-          inputData.id,
-          inputData.days || 7
-        );
+        const { analytics, problem } =
+          await this._postsService.loadPostAnalytics(
+            organizationId,
+            inputData.id,
+            inputData.days || 7
+          );
+
+        if (problem) {
+          return { output: { errors: analyticsProblemText(problem) } };
+        }
 
         if (!Array.isArray(analytics)) {
           return {

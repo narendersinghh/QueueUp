@@ -128,6 +128,8 @@ export const AnalyticsChart: FC<{
               font: { size: 12 },
               padding: 10,
               maxTicksLimit: 5,
+              // counts have no steps between two whole numbers
+              ...(metric.average || metric.ratio ? {} : { precision: 0 }),
               callback(value) {
                 return formatMetric(Number(value), metric);
               },

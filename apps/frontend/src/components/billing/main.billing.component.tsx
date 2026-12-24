@@ -69,7 +69,7 @@ export const Prorate: FC<{
   }
   return (
     <div className="animate-fadeIn">
-      {t('pay_today', 'Pay Today')} ${Math.max(price, 0).toFixed(2)}
+      {t('pay_today', 'Pay today')} ${Math.max(price, 0).toFixed(2)}
     </div>
   );
 };
@@ -755,7 +755,7 @@ export const MainBillingComponent: FC<{
     }
     if (currentPackage === name) {
       return {
-        label: t('billing_current_plan', 'Current Plan'),
+        label: t('billing_current_plan', 'Current plan'),
         disabled: true,
         variant: 'current',
       };
@@ -805,7 +805,7 @@ export const MainBillingComponent: FC<{
       <div className="flex items-center gap-[16px] mobile:flex-col mobile:items-stretch">
         <div className="flex-1 flex flex-col gap-[4px]">
           <div className="font-heading text-[16px] font-[600]">
-            {t('billing_and_subscription', 'Billing & Subscription')}
+            {t('billing_and_subscription', 'Billing & subscription')}
           </div>
           <div className="text-[13px] text-textItemBlur">
             {t(

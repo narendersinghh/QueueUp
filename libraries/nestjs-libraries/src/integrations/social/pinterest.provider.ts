@@ -650,9 +650,9 @@ export class PinterestProvider
       [
         // a 0-1 ratio per day, averaged over the period
         { label: 'Pin click rate', average: true, ratio: true, data: [] as any[] },
-        { label: 'Impressions', aggregation: 'sum', data: [] as any[] },
+        { label: 'Impressions', aggregation: 'sum', kind: 'views', data: [] as any[] },
         { label: 'Pin Clicks', aggregation: 'sum', data: [] as any[] },
-        { label: 'Engagement', aggregation: 'sum', data: [] as any[] },
+        { label: 'Engagement', aggregation: 'sum', kind: 'engagement', data: [] as any[] },
         { label: 'Saves', aggregation: 'sum', data: [] as any[] },
       ]
     );

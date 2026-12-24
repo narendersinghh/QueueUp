@@ -15,23 +15,23 @@ const getList = (t: (key: string, fallback: string) => string) => [
   },
   {
     value: 2,
-    label: t('two_days', 'Two Days'),
+    label: t('two_days', 'Two days'),
   },
   {
     value: 3,
-    label: t('three_days', 'Three Days'),
+    label: t('three_days', 'Three days'),
   },
   {
     value: 4,
-    label: t('four_days', 'Four Days'),
+    label: t('four_days', 'Four days'),
   },
   {
     value: 5,
-    label: t('five_days', 'Five Days'),
+    label: t('five_days', 'Five days'),
   },
   {
     value: 6,
-    label: t('six_days', 'Six Days'),
+    label: t('six_days', 'Six days'),
   },
   {
     value: 7,
@@ -39,7 +39,7 @@ const getList = (t: (key: string, fallback: string) => string) => [
   },
   {
     value: 14,
-    label: t('two_weeks', 'Two Weeks'),
+    label: t('two_weeks', 'Two weeks'),
   },
   {
     value: 30,
@@ -47,7 +47,7 @@ const getList = (t: (key: string, fallback: string) => string) => [
   },
   {
     value: null,
-    label: t('do_not_repeat', 'Do Not Repeat'),
+    label: t('do_not_repeat', 'Do not repeat'),
   },
 ];
 export const RepeatComponent: FC<{

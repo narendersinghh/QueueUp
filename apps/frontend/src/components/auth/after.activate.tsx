@@ -65,13 +65,13 @@ export const AfterActivate = () => {
             href="/auth/login"
             className="mt-[24px] h-[44px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center justify-center hover:brightness-[1.15] transition-[filter]"
           >
-            {t('sign_in', 'Sign In')}
+            {t('sign_in', 'Sign in')}
           </Link>
           <Link
             href="/auth/activate"
             className="mt-[20px] text-center text-[14px] text-newTableTextFocused font-[500] hover:underline underline-offset-2"
           >
-            {t('resend_activation_email', 'Resend Activation Email')}
+            {t('resend_activation_email', 'Resend activation email')}
           </Link>
         </div>
       )}

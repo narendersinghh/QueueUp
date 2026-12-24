@@ -13,6 +13,11 @@ export class VideoFunctionTool implements AgentToolInterface {
     private _moduleRef: ModuleRef
   ) {}
   name = 'videoFunctionTool';
+  job = 'video' as const;
+
+  available() {
+    return !!this._videoManagerService.getAllVideos().length;
+  }
 
   run() {
     return createTool({

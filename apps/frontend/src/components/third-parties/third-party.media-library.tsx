@@ -172,7 +172,7 @@ const ThirdPartyMediaLibraryBrowser: FC<{
           {importing && (
             <div className="animate-spin h-[16px] w-[16px] border-2 border-white border-t-transparent rounded-full" />
           )}
-          {t('import_selected', 'Import Selected')} ({selected.length})
+          {t('import_selected', 'Import selected')} ({selected.length})
         </button>
       </div>
     </div>
@@ -259,7 +259,7 @@ export const ThirdPartyMediaLibrary: FC<{
     <button
       onClick={() => {
         modals.openModal({
-          title: t('import_from', 'Import From'),
+          title: t('import_from', 'Import from'),
           fullScreen: true,
           size: 'calc(100% - 80px)',
           height: 'calc(100% - 80px)',

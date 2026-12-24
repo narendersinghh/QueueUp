@@ -298,7 +298,7 @@ export const AgentChats: FC = () => {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('agent_search_chats', 'Search chats')}
                 aria-label={t('agent_search_chats', 'Search chats')}
-                className="h-[36px] px-[12px] rounded-[10px] bg-newBgColor border border-newBorder text-[13px] placeholder:text-textItemBlur outline-none focus:border-btnPrimary"
+                className="h-[36px] px-[12px] rounded-[10px] bg-newBgColor border border-btnBorder text-[13px] placeholder:text-textItemBlur outline-none focus:border-btnPrimary"
               />
             )}
           </div>

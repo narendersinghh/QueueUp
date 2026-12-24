@@ -47,10 +47,10 @@ export function Forgot() {
   return (
     <div className="flex flex-1 flex-col">
       <FormProvider {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form noValidate={true} onSubmit={form.handleSubmit(onSubmit)}>
           <div>
             <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor mb-[20px]">
-              {t('forgot_password_1', 'Forgot Password')}
+              {t('forgot_password_1', 'Forgot password')}
             </h1>
           </div>
           {!sentTo ? (
@@ -63,7 +63,7 @@ export function Forgot() {
                   type="email"
                   autoComplete="username"
                   aria-label={t('label_email', 'Email')}
-                  placeholder={t('email_address', 'Email Address')}
+                  placeholder={t('email_address', 'Email address')}
                 />
               </div>
               <div className="text-center mt-[12px]">
@@ -71,7 +71,7 @@ export function Forgot() {
                   <Button type="submit" className="flex-1 !h-[44px]" loading={loading}>
                     {t(
                       'send_password_reset_email',
-                      'Send Password Reset Email'
+                      'Send password reset email'
                     )}
                   </Button>
                 </div>

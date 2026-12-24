@@ -30,8 +30,8 @@ export const LogsComponent: FC<{ initialTab?: LogsTab }> = ({
   }, []);
 
   const tabs: { value: LogsTab; label: string }[] = [
-    { value: 'activity', label: t('logs_activity_log', 'Activity Log') },
-    { value: 'errors', label: t('logs_error_logs', 'Error Logs') },
+    { value: 'activity', label: t('logs_activity_log', 'Activity log') },
+    { value: 'errors', label: t('logs_error_logs', 'Error logs') },
   ];
 
   // arrow keys move between the tabs

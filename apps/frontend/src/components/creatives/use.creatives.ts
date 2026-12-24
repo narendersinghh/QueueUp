@@ -136,6 +136,8 @@ export interface CreativeClient {
 export interface CreativesFilters {
   customer?: string;
   mine?: boolean;
+  // with mine: also the requests nobody has yet
+  unassigned?: boolean;
   search?: string;
   overdue?: boolean;
   sort?: string;
@@ -158,7 +160,7 @@ const useLoadCreatives = () => {
 // one page of one stage of the board, with the counts of every stage
 export const useCreatives = (
   status: CreativeStatus,
-  { customer, mine, search, overdue, sort }: CreativesFilters,
+  { customer, mine, unassigned, search, overdue, sort }: CreativesFilters,
   page = 0
 ) => {
   const load = useLoadCreatives();
@@ -167,6 +169,7 @@ export const useCreatives = (
     page: String(page),
     ...(customer ? { customer } : {}),
     ...(mine ? { mine: '1' } : {}),
+    ...(mine && unassigned ? { unassigned: '1' } : {}),
     ...(search ? { search } : {}),
     ...(overdue ? { overdue: '1' } : {}),
     ...(sort ? { sort } : {}),
@@ -283,6 +286,8 @@ export interface ClientCreative {
     x: number | null;
     y: number | null;
   }[];
+  // what the client asked for on the version before this one
+  previousNotes?: { id: string; message: string | null }[];
 }
 
 export const useClientPage = (token: string) => {
@@ -290,6 +295,7 @@ export const useClientPage = (token: string) => {
   return useSWR<{
     active: boolean;
     organizationName: string;
+    organizationLogo: string | null;
     clientName: string | null;
     creatives: ClientCreative[];
   }>(`/public/creatives-review/${token}`, load, {

@@ -18,7 +18,7 @@ export default async function LoginRequiredPage() {
         href="/auth/login"
         className="mt-[24px] h-[44px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center justify-center hover:brightness-[1.15] transition-[filter]"
       >
-        {t('sign_in', 'Sign In')}
+        {t('sign_in', 'Sign in')}
       </Link>
     </div>
   );

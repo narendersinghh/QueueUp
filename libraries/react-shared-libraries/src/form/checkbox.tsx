@@ -1,8 +1,8 @@
 'use client';
 
-import { FC, forwardRef, useCallback, useState } from 'react';
+import { forwardRef } from 'react';
 import clsx from 'clsx';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext } from 'react-hook-form';
 export const Checkbox = forwardRef<
   null,
   {
@@ -11,6 +11,8 @@ export const Checkbox = forwardRef<
     name?: string;
     className?: string;
     label?: string;
+    // what it is called when the text next to it is not its label
+    'aria-label'?: string;
     onChange?: (event: {
       target: {
         name?: string;
@@ -26,7 +28,8 @@ export const Checkbox = forwardRef<
   const watch = disableForm ? false : form.watch(props.name!);
   const val = watch || checked;
 
-  const changeStatus = useCallback(() => {
+  // always the onChange of this render, an older one would undo other changes
+  const changeStatus = () => {
     props?.onChange?.({
       target: {
         name: props.name!,
@@ -42,15 +45,24 @@ export const Checkbox = forwardRef<
         },
       });
     }
-  }, [val]);
+  };
   return (
     <div className="flex items-center gap-[10px]">
       <div
         ref={ref}
         {...disableForm ? {} : form.register(props.name!)}
         onClick={changeStatus}
+        onKeyDown={(e) => {
+          if (e.key === ' ') {
+            // the page would scroll
+            e.preventDefault();
+            changeStatus();
+          }
+        }}
         role="checkbox"
+        tabIndex={0}
         aria-checked={!!val}
+        aria-label={props['aria-label'] || label}
         className={clsx(
           'cursor-pointer rounded-[6px] select-none w-[20px] h-[20px] shrink-0 justify-center items-center flex border transition-colors duration-150',
           val

@@ -119,7 +119,7 @@ const CreativeMenu: FC<{ creative: CreativeDetail; onClose: () => void }> = ({
       run: () => forms.newVersion(creative, () => {}),
     },
     {
-      label: t('copy_link', 'Copy Link'),
+      label: t('copy_link', 'Copy link'),
       icon: 'link',
       run: () => {
         copy(`${window.location.origin}/creatives?creative=${creative.id}`);
@@ -177,7 +177,11 @@ const CreativeMenu: FC<{ creative: CreativeDetail; onClose: () => void }> = ({
             t(
               'delete_creative_confirm',
               'This deletes the creative with its versions and notes.'
-            )
+            ),
+            t('delete_creative', 'Delete creative'),
+            t('delete_creative_title', 'Delete this creative?'),
+            t('keep_it', 'Keep it'),
+            true
           ))
         ) {
           return;
@@ -317,15 +321,36 @@ const NextStep: FC<{
     </Button>
   );
 
+  // the client sees it at once, so a version no manager has seen is asked about
+  const mayGoToClient = async () =>
+    manager ||
+    creative.status !== 'IN_REVIEW' ||
+    (await deleteDialog(
+      t('send_unchecked_hint', 'The client sees it at once.'),
+      t('send_to_client', 'Send to client'),
+      t(
+        'send_unchecked_title',
+        'Send to {{client}} before your manager has checked it?',
+        {
+          client: creative.client?.name,
+          interpolation: { escapeValue: false },
+        }
+      ),
+      t('wait_for_review', 'Wait for review')
+    ));
+
   // shows managers the link again when it was sent before
-  const clientButton = (secondary = true) =>
+  const clientButton = () =>
     !!creative.client &&
     creative.canSendToClient &&
     (manager || !creative.waitingForClient) && (
       <Button
-        secondary={secondary || creative.waitingForClient}
+        secondary={true}
         loading={sending}
         onClick={async () => {
+          if (!(await mayGoToClient())) {
+            return;
+          }
           setSending(true);
           await sendToClient(creative);
           setSending(false);
@@ -413,7 +438,7 @@ const NextStep: FC<{
           buttons: (
             <>
               {upload(true)}
-              {clientButton(false)}
+              {clientButton()}
             </>
           ),
           ...(creative.waitingForClient ? waitingForClient : {}),
@@ -513,7 +538,7 @@ const NextStep: FC<{
         'mobile:flex-col mobile:items-stretch mobile:gap-[10px] mobile:px-[16px] mobile:py-[12px]',
         // on phones the buttons stay at hand at the bottom
         !!step.buttons &&
-          'mobile:order-last mobile:sticky mobile:bottom-[10px] mobile:z-[10] mobile:shadow-[0_8px_28px_rgba(5,7,15,0.22)]'
+          'mobile:order-last mobile:sticky mobile:bottom-[calc(70px+env(safe-area-inset-bottom))] mobile:z-[10] mobile:shadow-[0_8px_28px_rgba(5,7,15,0.22)]'
       )}
     >
       <div className="flex-1 min-w-0">
@@ -902,6 +927,7 @@ export const CreativePage: FC<{
       children: (
         <NoteBox
           autoFocus={true}
+          draftKey={`changes-${creative.id}`}
           placeholder={t(
             'what_should_change_placeholder',
             'Be specific, e.g. "Use the blue logo and make the date bigger"'
@@ -955,6 +981,7 @@ export const CreativePage: FC<{
     <NoteBox
       key={`${draft.mediaIndex}-${draft.x}-${draft.y}`}
       autoFocus={true}
+      draftKey={`pin-${creative.id}`}
       placeholder={
         canAsk
           ? t('what_should_change_here', 'What should change here?')

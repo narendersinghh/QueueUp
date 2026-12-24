@@ -20,6 +20,7 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
+import { isWebUrl } from '@gitroom/frontend/components/reports/client.report.modal';
 import {
   ERROR_SOURCES,
   ErrorBulkAction,
@@ -61,12 +62,19 @@ const sourceDot: Record<string, string> = {
   database: 'bg-newChart4',
 };
 
+// The client and the channel of a failed post, older rows do not have them
+const errorChannel = ({ extra }: ErrorItem) =>
+  [extra?.clientName, extra?.channelName]
+    .filter((p) => typeof p === 'string' && p)
+    .join(' · ');
+
 // The same "Key: value" blocks as the .txt export
 const errorAsText = (item: ErrorItem) => {
   const lines = [
     `Message: ${item.message}`,
     `Level: ${item.level}`,
     `Source: ${item.source}${item.platform ? ` (${item.platform})` : ''}`,
+    errorChannel(item) && `Channel: ${errorChannel(item)}`,
     `Status: ${item.resolved ? 'resolved' : 'open'}`,
     `Count: ${item.count}`,
     `First seen: ${item.firstSeen}`,
@@ -724,6 +732,18 @@ const Checkbox: FC<{
   );
 };
 
+// The same error of several channels is one row, with the last one it happened to
+const useErrorChannelText = (item: ErrorItem) => {
+  const t = useT();
+  const channel = errorChannel(item);
+  return channel && item.count > 1
+    ? t('logs_last_channel', 'Last time: {{channel}}', {
+        channel,
+        interpolation: { escapeValue: false },
+      })
+    : channel;
+};
+
 const ErrorRow: FC<{
   item: ErrorItem;
   showOrg: boolean;
@@ -736,6 +756,7 @@ const ErrorRow: FC<{
 }> = ({ item, showOrg, checked, onCheck, open, onToggle, onAction, busy }) => {
   const t = useT();
   const firstLine = item.message.split('\n')[0];
+  const channel = useErrorChannelText(item);
   const who = [
     item.user?.name || item.user?.email,
     showOrg ? item.organization?.name : undefined,
@@ -829,6 +850,11 @@ const ErrorRow: FC<{
             >
               {firstLine}
             </div>
+            {!!channel && (
+              <div className="text-[13px] text-textItemBlur break-words">
+                {channel}
+              </div>
+            )}
           </div>
           <div className="w-[140px] mobile:w-auto shrink-0 flex flex-col items-end mobile:flex-row mobile:items-center mobile:gap-[8px] gap-[2px] text-[12px] text-textItemBlur">
             <span className="text-newTextColor">
@@ -947,6 +973,9 @@ const CopyButton: FC<{ text: string; label: string }> = ({ text, label }) => {
 
 const ErrorDetails: FC<{ item: ErrorItem }> = ({ item }) => {
   const t = useT();
+  const channel = useErrorChannelText(item);
+  // the address of an error of the app is where it happened, not a post
+  const isPost = !!item.extra?.postId && isWebUrl(item.url);
   const extra = useMemo(
     () =>
       item.extra && Object.keys(item.extra).length
@@ -977,7 +1006,25 @@ const ErrorDetails: FC<{ item: ErrorItem }> = ({ item }) => {
             label: t('logs_occurrences_label', 'Occurrences'),
             value: String(item.count),
           },
-          { label: t('logs_url', 'URL'), value: item.url, mono: true },
+          { label: t('channel_label', 'Channel'), value: channel },
+          isPost
+            ? {
+                label: t('post', 'Post'),
+                value: (
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={clsx(
+                      ghostButton,
+                      '!inline-flex h-[30px] px-[10px] text-[12px]'
+                    )}
+                  >
+                    {t('open_the_post', 'Open the post')}
+                  </a>
+                ),
+              }
+            : { label: t('logs_url', 'URL'), value: item.url, mono: true },
           {
             label: t('logs_request', 'Request'),
             value:

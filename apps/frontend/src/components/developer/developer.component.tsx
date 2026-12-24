@@ -84,7 +84,7 @@ export const DeveloperComponent: FC = () => {
 
   const openMedia = useCallback(() => {
     modals.openModal({
-      title: t('media_library', 'Media Library'),
+      title: t('media_library', 'Media library'),
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),
@@ -221,7 +221,7 @@ export const DeveloperComponent: FC = () => {
           {t('oauth_app_description', 'What it does (optional)')}
         </span>
         <textarea
-          className="w-full bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor outline-none min-h-[80px] focus-visible:border-btnPrimary"
+          className="w-full bg-newBgColorInner border border-btnBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor outline-none min-h-[80px] focus-visible:border-btnPrimary"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={500}
@@ -321,7 +321,7 @@ export const DeveloperComponent: FC = () => {
             <CopyButton text={app.clientId} />
           </SettingsRow>
           <SettingsRow
-            label={t('client_secret', 'Client Secret')}
+            label={t('client_secret', 'Client secret')}
             description={
               plaintextSecret ? (
                 <>

@@ -37,7 +37,19 @@ export const CreativeUploader: FC<{
   imagesOnly?: boolean;
   // a new file takes the place of the old one
   single?: boolean;
-}> = ({ value, onChange, onUploading, imagesOnly, single }) => {
+  // the id of the message that says what is wrong
+  errorId?: string;
+  // where a file comes from, on its tile
+  labelOf?: (media: CreativeMedia) => string | undefined;
+}> = ({
+  value,
+  onChange,
+  onUploading,
+  imagesOnly,
+  single,
+  errorId,
+  labelOf,
+}) => {
   const t = useT();
   const [uploading, setUploading] = useState<UploadingFile[]>([]);
   // the uploader keeps its first callbacks
@@ -167,7 +179,11 @@ export const CreativeUploader: FC<{
       {...getRootProps()}
       className={clsx(
         'rounded-[12px] border-[1.5px] border-dashed transition-colors whitespace-normal',
-        isDragActive ? 'border-btnPrimary bg-boxFocused' : 'border-newSep',
+        isDragActive
+          ? 'border-btnPrimary bg-boxFocused'
+          : errorId
+          ? 'border-red-600 dark:border-red-400'
+          : 'border-newSep',
         hasFiles && 'p-[12px]'
       )}
     >
@@ -185,6 +201,8 @@ export const CreativeUploader: FC<{
         <button
           type="button"
           onClick={open}
+          aria-invalid={!!errorId}
+          aria-describedby={errorId}
           className="w-full flex flex-col items-center justify-center gap-[4px] py-[28px] px-[16px] rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
         >
           <span className="w-[40px] h-[40px] rounded-[11px] bg-boxFocused text-textItemFocused flex items-center justify-center mb-[6px]">
@@ -247,8 +265,13 @@ export const CreativeUploader: FC<{
                 <MediaThumb media={media} />
                 {isVideo(media) && <PlayBadge size={30} />}
                 {value.length > 1 && (
-                  <span className="absolute bottom-[6px] start-[6px] min-w-[20px] h-[20px] px-[5px] rounded-[6px] bg-black/60 text-white text-[11px] font-[600] flex items-center justify-center">
+                  <span className="absolute top-[6px] start-[6px] min-w-[20px] h-[20px] px-[5px] rounded-[6px] bg-black/60 text-white text-[12px] font-[600] flex items-center justify-center">
                     {index + 1}
+                  </span>
+                )}
+                {!!labelOf?.(media) && (
+                  <span className="absolute bottom-0 inset-x-0 px-[4px] py-[3px] bg-black/70 text-white text-[12px] leading-[15px] font-[500] text-center">
+                    {labelOf(media)}
                   </span>
                 )}
                 <button
@@ -270,7 +293,7 @@ export const CreativeUploader: FC<{
                 'flex flex-col justify-end gap-[6px] p-[8px]'
               )}
             >
-              <div className="text-[11px] leading-[14px] text-textItemBlur line-clamp-2 [overflow-wrap:anywhere]">
+              <div className="text-[12px] leading-[15px] text-textItemBlur line-clamp-2 [overflow-wrap:anywhere]">
                 {file.name}
               </div>
               <div
@@ -295,6 +318,8 @@ export const CreativeUploader: FC<{
           <button
             type="button"
             onClick={open}
+            aria-invalid={!!errorId}
+            aria-describedby={errorId}
             className="w-[104px] h-[104px] mobile:w-[88px] mobile:h-[88px] rounded-[10px] border border-btnBorder bg-btnSimple text-textItemBlur hover:text-newTextColor hover:bg-btnHover flex flex-col items-center justify-center gap-[4px] text-[12px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           >
             <CreativeIcon name="plus" />

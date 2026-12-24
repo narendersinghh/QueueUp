@@ -29,7 +29,7 @@ export const MenuItem: FC<{
         {icon}
       </span>
       {/* one line: a long label ends with … rather than widening the rail */}
-      <span className="w-full truncate text-center text-[10.5px] leading-[1.15]">
+      <span className="w-full truncate text-center text-[11.5px] leading-[1.2]">
         {label}
       </span>
     </>

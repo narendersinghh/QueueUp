@@ -230,14 +230,14 @@ const TikTokSettings: FC<{
         <div className="flex gap-[40px]">
           <Checkbox
             variant="hollow"
-            label={t('label_duet', 'Allow Duet')}
+            label={t('label_duet', 'Allow duet')}
             disabled={isUploadMode}
             {...register('duet', {
               value: false,
             })}
           />
           <Checkbox
-            label={t('label_stitch', 'Allow Stitch')}
+            label={t('label_stitch', 'Allow stitch')}
             variant="hollow"
             disabled={isUploadMode}
             {...register('stitch', {
@@ -256,7 +256,7 @@ const TikTokSettings: FC<{
         <hr className="my-[15px] mb-[25px] border-tableBorder" />
         <div className="flex flex-col gap-[20px]">
           <Checkbox
-            label={t('label_comments', 'Allow Comments')}
+            label={t('label_comments', 'Allow comments')}
             variant="hollow"
             disabled={isUploadMode}
             {...register('comment', {
@@ -265,7 +265,7 @@ const TikTokSettings: FC<{
           />
           <Checkbox
             variant="hollow"
-            label={t('label_disclose_video_content', 'Disclose Video Content')}
+            label={t('label_disclose_video_content', 'Disclose video content')}
             disabled={isUploadMode}
             {...register('disclose', {
               value: false,

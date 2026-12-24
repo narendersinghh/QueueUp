@@ -51,11 +51,19 @@ export const Input: FC<
       customUpdate();
     }
   }, [watch]);
+  const inputId = rest.id || id;
+  const errorId = `${inputId}-error`;
+  const describedBy = [
+    rest['aria-describedby'],
+    !!err && !removeError && errorId,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <div className="flex flex-col gap-[6px]">
+    <div className={clsx('flex flex-col gap-[6px]', !removeError && 'mb-[8px]')}>
       {!!label && (
         <label
-          htmlFor={rest.id || id}
+          htmlFor={inputId}
           className="text-[13px] leading-[18px] font-[500] text-newTextColor"
         >
           <TranslatedLabel
@@ -67,7 +75,8 @@ export const Input: FC<
       )}
       <div
         className={clsx(
-          'bg-newBgColorInner h-[40px] border-newBorder border rounded-[10px] text-newTextColor flex items-center justify-center transition-[border-color,box-shadow] duration-150 hover:border-newSep focus-within:!border-btnPrimary focus-within:ring-[3px] focus-within:ring-brand-blue/15 dark:focus-within:ring-brand-blue/30',
+          'bg-newBgColorInner h-[40px] border-btnBorder border rounded-[10px] text-newTextColor flex items-center justify-center transition-[border-color,box-shadow] duration-150 hover:border-textItemBlur focus-within:!border-btnPrimary focus-within:ring-[3px] focus-within:ring-brand-blue/15 dark:focus-within:ring-brand-blue/30',
+          err && '!border-red-600 dark:!border-red-400',
           className
         )}
       >
@@ -84,10 +93,18 @@ export const Input: FC<
           )}
           {...(disableForm ? {} : form.register(props.name))}
           {...rest}
+          aria-invalid={err ? true : rest['aria-invalid']}
+          aria-describedby={describedBy || undefined}
         />
       </div>
       {!removeError && (
-        <div className="text-red-600 dark:text-red-400 text-[12px] leading-[16px]">{err || <>&nbsp;</>}</div>
+        <div
+          id={errorId}
+          role="alert"
+          className="text-red-600 dark:text-red-400 text-[12px] leading-[16px]"
+        >
+          {err || <>&nbsp;</>}
+        </div>
       )}
     </div>
   );

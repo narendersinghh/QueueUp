@@ -9,6 +9,7 @@ import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { TextWithLinks } from '@gitroom/frontend/components/ui/text.with.links';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import {
   SettingsBadge,
@@ -189,7 +190,7 @@ const UsageRow: FC<{ provider: SetupCheckUsage; name: string }> = ({
           </div>
           {!!line.note && (
             <div className="text-[12px] leading-[17px] text-textItemBlur">
-              {line.note}
+              <TextWithLinks text={line.note} />
             </div>
           )}
           {!!line.caveat && (
@@ -455,6 +456,7 @@ export const SetupCheckSettings: FC = () => {
     <div className="flex flex-col gap-[24px]">
       <SettingsHeader
         title={t('setup_check', 'Setup check')}
+        help={{ guide: 'settings', topic: 'setup-and-updates' }}
         description={t(
           'setup_check_description',
           'Which platforms this server has the keys for, and the callback URL each one needs. Only the names of the settings are shown, never their values.'

@@ -2,13 +2,57 @@ import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.in
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
-import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import {
+  AnalyticsProblem,
+  IntegrationService,
+} from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+
+// The page draws every day of a metric, the assistant only talks about it: a
+// long list becomes its highlights
+export const analyticsForAssistant = ({ output }: any) => ({
+  type: 'json',
+  value: !output.analytics
+    ? output
+    : {
+        analytics: output.analytics.map(({ data, ...metric }: any) => {
+          if (data.length <= 7) {
+            return { ...metric, data };
+          }
+          const sorted = [...data].sort(
+            (a: any, b: any) => Number(a.total) - Number(b.total)
+          );
+          return {
+            ...metric,
+            days: data.length,
+            first: data[0],
+            last: data[data.length - 1],
+            lowest: sorted[0],
+            highest: sorted[sorted.length - 1],
+          };
+        }),
+      },
+});
+
+// Why there are no numbers, for the assistant to pass on
+export const analyticsProblemText = (problem: AnalyticsProblem) =>
+  [
+    problem.message ||
+      (problem.reconnect ? '' : 'The platform did not give the numbers.'),
+    problem.reconnect ? 'The channel has to be reconnected.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
 @Injectable()
 export class IntegrationAnalyticsTool implements AgentToolInterface {
-  constructor(private _integrationService: IntegrationService) {}
+  constructor(
+    private _integrationService: IntegrationService,
+    private _integrationManager: IntegrationManager
+  ) {}
   name = 'integrationAnalyticsTool';
+  job = 'analytics' as const;
   optionalOnSelfHosted = true;
 
   run() {
@@ -28,8 +72,9 @@ Get the analytics of one channel (integration) for the last days, for example fo
 Pass the channel "id" from the integrationList tool.
 The metrics differ per platform - each one has a "label" and a list of data points.
 The data is loaded from the platform and kept for up to an hour, so calling again within the hour returns the same numbers.
+Some platforms (X) charge for every read: the result then contains output.errors that says so. Ask the user first, and only after a yes call again with paidConfirmed true.
 An empty list means the platform has no analytics, returned nothing for this period, or the channel has to be reconnected.
-If the channel is not found, the result contains output.errors.
+If the channel is not found, or the platform refused to give the numbers, the result contains output.errors with the reason.
 `,
       inputSchema: z.object({
         id: z.string().describe('The "id" of the channel (integration)'),
@@ -39,6 +84,12 @@ If the channel is not found, the result contains output.errors.
           .min(1)
           .optional()
           .describe('How many days back to load, for example 7, 30 or 90. Defaults to 7'),
+        paidConfirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            'The user agreed to load the numbers of a platform that charges for reading them'
+          ),
       }),
       outputSchema: z.object({
         output: z
@@ -110,6 +161,7 @@ If the channel is not found, the result contains output.errors.
           })
           .or(z.object({ errors: z.string() })),
       }),
+      toModelOutput: analyticsForAssistant,
       execute: async (inputData, context) => {
         checkAuth(inputData, context);
         const org = JSON.parse(
@@ -117,11 +169,33 @@ If the channel is not found, the result contains output.errors.
         );
 
         try {
-          const analytics = await this._integrationService.checkAnalytics(
-            org,
-            inputData.id,
-            String(inputData.days || 7)
+          const channel = await this._integrationService.getIntegrationById(
+            org.id,
+            inputData.id
           );
+          const provider =
+            channel &&
+            this._integrationManager.getSocialIntegration(
+              channel.providerIdentifier
+            );
+          if (provider?.paidAnalytics && !inputData.paidConfirmed) {
+            return {
+              output: {
+                errors: `${provider.name} charges for reading these numbers. Ask the user if they want to load them, then call again with paidConfirmed true.`,
+              },
+            };
+          }
+
+          const { analytics, problem } =
+            await this._integrationService.loadAnalytics(
+              org,
+              inputData.id,
+              String(inputData.days || 7)
+            );
+
+          if (problem) {
+            return { output: { errors: analyticsProblemText(problem) } };
+          }
 
           return {
             output: {

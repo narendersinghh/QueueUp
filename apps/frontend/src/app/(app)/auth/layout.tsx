@@ -47,7 +47,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             </a>
           </div>
         </div>
-        <div className="relative hidden lg:flex flex-1 min-w-0 m-[12px] ms-0 rounded-[20px] bg-[#0f1330] text-white overflow-hidden">
+        <div className="relative hidden lg:flex flex-1 min-w-0 m-[12px] ms-0 rounded-[20px] bg-[#0a0a0f] bg-[radial-gradient(ellipse_720px_520px_at_0_0,rgb(16_30_197/0.42),rgb(16_30_197/0.23)_30%,rgb(16_30_197/0.07)_62%,rgb(16_30_197/0))] text-white overflow-hidden">
           <div className="relative flex flex-col justify-center gap-[40px] w-full max-w-[620px] mx-auto px-[56px] py-[48px]">
             <div>
               <h2 className="font-heading text-[40px] leading-[1.08] font-[700]">

@@ -53,10 +53,34 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
 
   const openEditor = useCallback(
     (when: 'schedule' | 'now') => async () => {
+      // without a connected channel of the client, its filter would be empty
+      const customer = integrations?.some(
+        (p: any) => p.customer?.id === creative.client?.id && !p.disabled
+      )
+        ? creative.client?.id
+        : undefined;
       const channels = creative.channels.filter((channel) =>
-        integrations?.some((p: any) => p.id === channel.id && !p.disabled)
+        integrations?.some(
+          (p: any) =>
+            p.id === channel.id &&
+            !p.disabled &&
+            // one that went to another client would be selected unseen
+            (!customer || p.customer?.id === customer)
+        )
       );
-      if (channels.length < creative.channels.length) {
+      if (integrations?.length && creative.client && !customer) {
+        toaster.show(
+          t(
+            'creative_client_no_channels',
+            '{{client}} has no connected channel, so the channels of all clients are shown',
+            {
+              client: creative.client.name,
+              interpolation: { escapeValue: false },
+            }
+          ),
+          'warning'
+        );
+      } else if (channels.length < creative.channels.length) {
         toaster.show(
           t(
             'creative_channel_not_connected',
@@ -103,6 +127,7 @@ export const ScheduleCreative: FC<{ creative: CreativeDetail }> = ({
             allIntegrations={integrations.map((p: any) => ({ ...p }))}
             integrations={integrations}
             selectedChannels={channels.map((p) => p.id)}
+            customer={customer}
             onlyValues={[
               {
                 content: (creative.content || '')

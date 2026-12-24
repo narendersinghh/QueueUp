@@ -100,7 +100,7 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
           </div>
           <div className="w-full space-y-[12px]">
             <Input
-              label={t('agent_name', 'Agent Name')}
+              label={t('agent_name', 'Agent name')}
               value={agentName}
               name="agentName"
               disableForm={true}
@@ -116,7 +116,7 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
               placeholder="Social media scheduler"
             />
             <Button className="w-full" onClick={register}>
-              {t('register_agent', 'Register Agent')}
+              {t('register_agent', 'Register agent')}
             </Button>
           </div>
         </>
@@ -165,7 +165,7 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
         <div className="w-full text-center">
           <div className="text-red-500 mb-[16px]">{error}</div>
           <Button onClick={() => setStep('init')}>
-            {t('try_again', 'Try Again')}
+            {t('try_again', 'Try again')}
           </Button>
         </div>
       )}

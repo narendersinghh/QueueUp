@@ -42,6 +42,36 @@ body [class*='focus-within:'] > input:focus-visible {
   color-scheme: dark;
 }
 
+/* The navigation is near black with one soft light of brand blue in its top left
+   corner. The strip, the top bar and the bar above them draw the same light:
+   --light-x and --light-y are where the corner is, seen from each of them */
+.dark .nav-dark,
+.mix .nav-dark {
+  background-color: #0a0a0f;
+}
+.dark .nav-light,
+.mix .nav-light {
+  background-image: radial-gradient(
+    ellipse var(--light-size, 640px 420px) at var(--light-x, 0) var(--light-y, 0),
+    rgb(16 30 197 / 0.42),
+    rgb(16 30 197 / 0.23) 30%,
+    rgb(16 30 197 / 0.07) 62%,
+    rgb(16 30 197 / 0)
+  );
+  background-repeat: no-repeat;
+}
+@media (max-width: 1025px) {
+  .nav-light {
+    --light-size: 320px 240px;
+  }
+}
+@media (prefers-contrast: more) {
+  .dark .nav-light,
+  .mix .nav-light {
+    background-image: none;
+  }
+}
+
 body {
   font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;

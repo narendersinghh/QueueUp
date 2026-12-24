@@ -565,7 +565,7 @@ const MadeMedia: FC<{ media: AgentMedia; title: string }> = ({
             onClick={() => openEditor({ image: [media] })}
             className={clsx(smallButton, 'flex-1')}
           >
-            {t('create_new_post', 'Create Post')}
+            {t('create_new_post', 'Create post')}
           </button>
         )}
         <button

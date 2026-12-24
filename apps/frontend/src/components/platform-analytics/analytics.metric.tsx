@@ -63,12 +63,30 @@ export const formatMetric = (
     return `${Number(value || 0).toFixed(2)}%`;
   }
 
-  return new Intl.NumberFormat(
-    undefined,
-    compact
-      ? { notation: 'compact', maximumFractionDigits: 1 }
-      : { maximumFractionDigits: 2 }
-  ).format(value || 0);
+  // counts have no decimals: an average of 934.9 people is 935. Under 1 it
+  // keeps one, 0.3 a day is not 0
+  const count = Number(value || 0);
+  return new Intl.NumberFormat(undefined, {
+    ...(compact ? { notation: 'compact' } : {}),
+    maximumFractionDigits: 1,
+  }).format(Math.abs(count) < 1 ? count : Math.round(count));
+};
+
+// What the value of a metric with a point per day is, when it is not the total
+const useMetricMeaning = (metric: AnalyticsMetric) => {
+  const t = useT();
+  if (!isSeries(metric)) {
+    return '';
+  }
+  if (metric.aggregation === 'latest') {
+    return t('analytics_latest', 'Latest value');
+  }
+  if (metric.average) {
+    return t('analytics_average', 'Average');
+  }
+  return metric.aggregation === 'average'
+    ? t('analytics_average_per_day', 'Average per day')
+    : '';
 };
 
 // The line under a tile's value: the change against the previous period
@@ -78,6 +96,7 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
   value,
 }) => {
   const t = useT();
+  const meaning = useMetricMeaning(metric);
   const previous = metric.previous ? Number(metric.previous.total) : 0;
 
   if (metric.previous && previous) {
@@ -120,14 +139,8 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
   }
 
   if (isSeries(metric)) {
-    if (metric.aggregation === 'latest') {
-      return <>{t('analytics_latest', 'Latest value')}</>;
-    }
-    if (metric.average) {
-      return <>{t('analytics_average', 'Average')}</>;
-    }
-    if (metric.aggregation === 'average') {
-      return <>{t('analytics_average_per_day', 'Average per day')}</>;
+    if (meaning) {
+      return <>{meaning}</>;
     }
     return (
       <>
@@ -161,6 +174,7 @@ export const MetricTile: FC<{
   className?: string;
 }> = ({ metric, selected, onClick, className: extraClassName }) => {
   const value = metricTotal(metric);
+  const meaning = useMetricMeaning(metric);
   const className = clsx(
     extraClassName,
     'relative flex flex-col gap-[8px] p-[16px] min-w-0 text-start bg-newBgColorInner border rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors',
@@ -187,6 +201,10 @@ export const MetricTile: FC<{
       <div className="flex items-center gap-[6px] min-h-[20px] text-[12px] text-textItemBlur min-w-0">
         <TileContext metric={metric} value={value} />
       </div>
+      {/* the comparison takes the line that tells what the value is */}
+      {!!meaning && !!Number(metric.previous?.total) && (
+        <div className="text-[12px] text-textItemBlur truncate">{meaning}</div>
+      )}
     </>
   );
 

@@ -1,5 +1,6 @@
 import { FC, ReactNode } from 'react';
 import clsx from 'clsx';
+import { HELP_GUIDES } from '@gitroom/frontend/components/help/help.guides';
 import { CopyCode } from '@gitroom/frontend/components/public-api/copy.code.component';
 
 export type DocsPageKey =
@@ -17,7 +18,7 @@ export const DOCS_PAGES: {
 }[] = [
   {
     key: 'start',
-    title: 'Start here',
+    title: 'Connect other tools',
     description: 'What QueueUp can connect to, and which way you need.',
   },
   {
@@ -46,6 +47,13 @@ export const DOCS_PAGES: {
     description: 'For developers who build a product for other QueueUp users.',
   },
 ];
+
+// How to use the app: the same texts as the help panel
+export const GUIDE_PAGES = HELP_GUIDES.map(({ key, title, summary }) => ({
+  key,
+  title,
+  description: summary,
+}));
 
 // The addresses of this server, filled in on every documentation page
 export interface DocsServer {

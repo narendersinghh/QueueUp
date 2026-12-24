@@ -125,7 +125,7 @@ export const TimeTable: FC<{
       <div className="bg-newBgColorInner rounded-[12px] p-[20px] border border-newTableBorder">
         <div className="text-[15px] font-semibold mb-[16px] flex items-center gap-[8px]">
           <DelayIcon size={18} className="text-[#101EC5]" />
-          {t('add_time_slot', 'Add Time Slot')}
+          {t('add_time_slot', 'Add time slot')}
         </div>
 
         <div className="flex gap-[12px] items-end">
@@ -175,7 +175,7 @@ export const TimeTable: FC<{
       {/* Time Slots List */}
       <div className="mt-[20px]">
         <div className="text-[14px] text-newTextColor/60 mb-[12px]">
-          {t('scheduled_times', 'Scheduled Times')} ({times.length})
+          {t('posting_times', 'Posting times')} ({times.length})
         </div>
 
         {times.length === 0 ? (
@@ -217,7 +217,7 @@ export const TimeTable: FC<{
       {/* Save Button */}
       <div className="mt-[24px]">
         <Button type="button" className="w-full rounded-[8px]" onClick={save}>
-          {t('save_changes', 'Save Changes')}
+          {t('save_changes', 'Save changes')}
         </Button>
       </div>
     </div>

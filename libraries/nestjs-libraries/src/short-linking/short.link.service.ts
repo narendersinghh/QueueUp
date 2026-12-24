@@ -32,6 +32,11 @@ const getProvider = (): ShortLinking => {
 export class ShortLinkService {
   static provider = getProvider();
 
+  // false: no short link service has its keys on this server
+  isAvailable() {
+    return ShortLinkService.provider.shortLinkDomain !== 'empty';
+  }
+
   askShortLinkedin(messages: string[]): boolean {
     if (ShortLinkService.provider.shortLinkDomain === 'empty') {
       return false;

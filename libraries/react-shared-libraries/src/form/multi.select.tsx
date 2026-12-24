@@ -66,7 +66,7 @@ export const MultiSelect: FC<{
       </div>
       <div
         className={clsx(
-          'bg-newBgColorInner border border-newBorder rounded-[10px] max-h-[160px] overflow-auto p-[12px] flex flex-col gap-[8px]',
+          'bg-newBgColorInner border border-btnBorder rounded-[10px] max-h-[160px] overflow-auto p-[12px] flex flex-col gap-[8px]',
           className
         )}
       >

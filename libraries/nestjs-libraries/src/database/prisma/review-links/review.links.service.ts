@@ -186,6 +186,7 @@ export class ReviewLinksService {
       return {
         status,
         organizationName: link.organization.name,
+        organizationLogo: link.organization.logo?.path || null,
         customerName: null as string | null,
         from: null as Date | null,
         to: null as Date | null,
@@ -197,6 +198,7 @@ export class ReviewLinksService {
     const header = {
       status,
       organizationName: link.organization.name,
+      organizationLogo: link.organization.logo?.path || null,
       customerName: link.customer?.name || null,
       from: link.from,
       to: link.to,

@@ -37,6 +37,7 @@ export const canvaMedia = ({
 export class CanvaMediaTool implements AgentToolInterface {
   constructor(private _canvaService: CanvaService) {}
   name = 'canvaMediaTool';
+  job = 'canva' as const;
   creative = 'also' as const;
   connection = 'canva';
 

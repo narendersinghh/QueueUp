@@ -85,7 +85,7 @@ export const Canonical: FC<
       <input
         {...(disableForm ? {} : form.register(props.name))}
         className={clsx(
-          'bg-newBgColorInner h-[40px] px-[12px] outline-none border-newBorder border rounded-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur transition-[border-color,box-shadow] duration-150 hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30',
+          'bg-newBgColorInner h-[40px] px-[12px] outline-none border-btnBorder border rounded-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur transition-[border-color,box-shadow] duration-150 hover:border-textItemBlur focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30',
           className
         )}
         {...rest}

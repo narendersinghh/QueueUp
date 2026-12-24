@@ -53,7 +53,7 @@ const WrapcastProvider: FC = () => {
           </div>
         ))}
       </div>
-      <Button onClick={addField}>{t('add_channel', 'Add Channel')}</Button>
+      <Button onClick={addField}>{t('add_channel', 'Add channel')}</Button>
     </>
   );
 };

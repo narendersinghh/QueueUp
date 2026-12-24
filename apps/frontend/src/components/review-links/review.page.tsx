@@ -18,6 +18,7 @@ import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.conten
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
+import { AgencyBrand } from '@gitroom/frontend/components/ui/agency.brand';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import {
   isBrandMark,
@@ -68,6 +69,7 @@ interface ReviewPost {
 interface ReviewData {
   status: 'active' | 'expired' | 'revoked';
   organizationName: string;
+  organizationLogo: string | null;
   customerName: string | null;
   // empty once the link is off
   from: string | null;
@@ -156,10 +158,18 @@ export const ChangesIcon: FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
-export const Header: FC<{ children?: ReactNode; className?: string }> = ({
-  children,
-  className = 'max-w-[880px]',
-}) => {
+interface Agency {
+  name: string;
+  logo: string | null;
+}
+
+// With the brand of the agency, null = there is none to show (the link does
+// not exist), left out = still loading
+export const Header: FC<{
+  children?: ReactNode;
+  className?: string;
+  agency?: Agency | null;
+}> = ({ children, className = 'max-w-[880px]', agency }) => {
   const t = useT();
   return (
     <header className="sticky top-0 z-[30] bg-newBgColorInner border-b border-newBorder">
@@ -169,13 +179,22 @@ export const Header: FC<{ children?: ReactNode; className?: string }> = ({
           className
         )}
       >
-        <div className="flex items-center gap-[10px] shrink-0">
-          <SafeImage src={'/queueup.svg'} width={32} height={32} alt="Logo" />
-          <span className="font-heading text-[19px] font-[700] mobile:hidden">
-            Queue
-            <span className="text-brand-blue dark:text-brand-yellow">Up</span>
-          </span>
-        </div>
+        {agency && (
+          <AgencyBrand
+            name={agency.name}
+            logo={agency.logo}
+            className="text-[17px] mobile:text-[15px]"
+          />
+        )}
+        {agency === null && (
+          <div className="flex items-center gap-[10px] shrink-0">
+            <SafeImage src={'/queueup.svg'} width={32} height={32} alt="Logo" />
+            <span className="font-heading text-[19px] font-[700] mobile:hidden">
+              Queue
+              <span className="text-brand-blue dark:text-brand-yellow">Up</span>
+            </span>
+          </div>
+        )}
         <span className="h-[24px] px-[10px] rounded-full bg-newBgLineColor text-[12px] font-[600] text-textItemBlur flex items-center whitespace-nowrap">
           {t('review', 'Review')}
         </span>
@@ -191,9 +210,10 @@ export const StatusScreen: FC<{
   title: string;
   description: string;
   children?: ReactNode;
-}> = ({ icon, title, description, children }) => (
+  agency?: Agency;
+}> = ({ icon, title, description, children, agency }) => (
   <div className="min-h-screen flex flex-col">
-    <Header />
+    <Header agency={agency || null} />
     <div className="flex-1 flex items-center justify-center p-[24px] mobile:p-[16px]">
       <div className="w-full max-w-[420px] bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[32px] mobile:p-[20px] flex flex-col items-center text-center gap-[8px]">
         <div className="w-[40px] h-[40px] rounded-[10px] bg-newBgLineColor text-textItemBlur flex items-center justify-center mb-[4px]">
@@ -568,7 +588,7 @@ const PostCard: FC<{
                 )}
               >
                 <ChangesIcon size={16} />
-                {t('review_request_changes', 'Request changes')}
+                {t('ask_for_changes', 'Ask for changes')}
               </button>
               <button
                 type="button"
@@ -615,7 +635,7 @@ const PostCard: FC<{
                 'review_comment_placeholder',
                 'e.g. Use the other photo and mention the offer ends Sunday'
               )}
-              className="w-full min-h-[84px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+              className="w-full min-h-[84px] rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] py-[10px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
             />
             <div className="flex items-center gap-[8px] flex-wrap">
               <span className="flex-1 text-[12px] text-textItemBlur tabular-nums">
@@ -756,9 +776,12 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
     interpolation: { escapeValue: false },
   };
 
+  const agency = { name: data.organizationName, logo: data.organizationLogo };
+
   if (data.status !== 'active') {
     return (
       <StatusScreen
+        agency={agency}
         icon={data.status === 'revoked' ? <LockIcon /> : <ClockIcon />}
         title={
           data.status === 'revoked'
@@ -776,7 +799,7 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header>
+      <Header agency={agency}>
         <span className="text-[13px] text-textItemBlur whitespace-nowrap mobile:hidden">
           {t('review_link_expires', 'Link expires {{date}}', {
             date: formatShortDate(data.expiresAt),
@@ -788,9 +811,6 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
       <main className="mx-auto w-full max-w-[880px] p-[24px] mobile:p-[16px] flex flex-col gap-[24px] mobile:gap-[16px]">
         <section className="flex flex-col gap-[16px]">
           <div className="flex flex-col gap-[4px]">
-            <div className="text-[13px] font-[600] text-textItemBlur">
-              {data.organizationName}
-            </div>
             <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] leading-[1.25]">
               {data.customerName
                 ? t('review_title_client', 'Posts for {{client}}', {
@@ -827,7 +847,7 @@ export const ReviewPage: FC<{ token: string }> = ({ token }) => {
                   'review_name_placeholder',
                   'So the team knows who reviewed'
                 )}
-                className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+                className="h-[40px] rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
               />
             </div>
             <div className="flex items-center gap-[8px] flex-wrap text-[13px]">

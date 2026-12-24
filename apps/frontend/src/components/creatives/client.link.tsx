@@ -33,7 +33,7 @@ const ShareLink: FC<{ token: string }> = ({ token }) => {
           value={url}
           aria-label={t('client_approval_link', 'Approval link')}
           onFocus={(e) => e.currentTarget.select()}
-          className="flex-1 min-w-0 mobile:flex-none h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] outline-none focus:border-btnPrimary"
+          className="flex-1 min-w-0 mobile:flex-none h-[40px] rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] text-[14px] outline-none focus:border-btnPrimary"
         />
         <Button
           onClick={() => {
@@ -43,7 +43,7 @@ const ShareLink: FC<{ token: string }> = ({ token }) => {
             );
           }}
         >
-          {t('copy_link', 'Copy Link')}
+          {t('copy_link', 'Copy link')}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-[8px]">

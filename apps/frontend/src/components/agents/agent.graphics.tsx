@@ -19,7 +19,7 @@ export const graphicsLine = (graphics: Graphics) =>
     : graphics === 'picture'
     ? 'The user wants AI pictures: use generateImageTool, not designImageTool\n'
     : graphics === 'canva'
-    ? 'The user wants graphics made in Canva: use the Canva tools\n'
+    ? 'The user wants graphics made in Canva: open the job canva\n'
     : '';
 
 export const useGraphics = () => {

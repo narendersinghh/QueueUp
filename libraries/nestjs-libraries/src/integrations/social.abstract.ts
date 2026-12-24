@@ -13,10 +13,14 @@ import {
   getSsrfSafeDispatcher,
 } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import sharp from 'sharp';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { createReadStream, readFileSync, statSync } from 'fs';
 import { resolve, sep } from 'path';
 import { Readable } from 'stream';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+
+dayjs.extend(utc);
 
 // Media reads answer headers in well under a second and the chunk sizes the
 // providers ask for finish in under two, with the slowest healthy read we
@@ -315,6 +319,14 @@ export abstract class SocialAbstract {
         values: parts.map((p) => ({ label: p.label, total: String(p.total) })),
       },
     ];
+  }
+
+  // The day a daily value of Meta measures. Its end_time is the moment that
+  // day ended (midnight of the platform's timezone, e.g.
+  // 2026-12-24T08:00:00+0000 for 23 December in California), so half a day
+  // earlier is inside the right day, whatever the timezone.
+  protected measuredDay(endTime: string) {
+    return dayjs(endTime).utc().subtract(12, 'hour').format('YYYY-MM-DD');
   }
 
   protected assetBoolean(value: boolean | string) {

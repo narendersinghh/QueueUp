@@ -25,7 +25,7 @@ const HashnodeSettings: FC = () => {
       <Input label="Subtitle" {...form.register('subtitle')} />
       <Canonical
         date={date}
-        label="Canonical Link"
+        label="Canonical link"
         {...form.register('canonical')}
       />
       <MediaComponent

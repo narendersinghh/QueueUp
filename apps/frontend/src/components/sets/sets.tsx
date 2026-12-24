@@ -204,24 +204,27 @@ export const Sets: FC = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('sets', 'Post templates')}
+        help={{ guide: 'post-tools', topic: 'post-templates' }}
         description={t(
           'post_templates_description',
           'Ready-made posts with their channels, text, media and tags, to start new posts from.'
         )}
       />
-      <SettingsSteps
-        steps={[
-          t(
-            'post_templates_step_1',
-            'Make a template: choose the channels and write what always stays the same.'
-          ),
-          t(
-            'post_templates_step_2',
-            'Create a post in the calendar and pick the template.'
-          ),
-          t('post_templates_step_3', 'Change what is new and schedule it.'),
-        ]}
-      />
+      {!!data && !data.length && (
+        <SettingsSteps
+          steps={[
+            t(
+              'post_templates_step_1',
+              'Make a template: choose the channels and write what always stays the same.'
+            ),
+            t(
+              'post_templates_step_2',
+              'Create a post in the calendar and pick the template.'
+            ),
+            t('post_templates_step_3', 'Change what is new and schedule it.'),
+          ]}
+        />
+      )}
       <SettingsSection
         title={t('your_templates', 'Your templates')}
         description={t('sets_count', '{{count}} saved', {

@@ -13,6 +13,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class IntegrationValidationTool implements AgentToolInterface {
   constructor(private _integrationManager: IntegrationManager) {}
   name = 'integrationSchema';
+  job = 'schedule' as const;
 
   run() {
     return createTool({

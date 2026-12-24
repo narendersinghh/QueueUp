@@ -21,6 +21,11 @@ export class GenerateVideoTool implements AgentToolInterface {
     private _videoManager: VideoManager
   ) {}
   name = 'generateVideoTool';
+  job = 'video' as const;
+
+  available() {
+    return !!this._videoManager.getAllVideos().length;
+  }
 
   run() {
     return createTool({

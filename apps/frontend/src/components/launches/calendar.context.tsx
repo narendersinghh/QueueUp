@@ -135,6 +135,9 @@ export interface Integrations {
   editor: 'none' | 'normal' | 'markdown' | 'html';
   stripLinks?: boolean;
   connectionCheckCost?: string;
+  paidAnalytics?: boolean;
+  testPostVideo?: boolean;
+  testPostNote?: string;
   outOfCredits?: boolean;
   display: string;
   identifier: string;

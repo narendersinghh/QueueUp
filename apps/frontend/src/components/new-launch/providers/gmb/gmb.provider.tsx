@@ -69,7 +69,7 @@ const GmbSettings: FC = () => {
   return (
     <div className="flex flex-col gap-[10px]">
       <Select
-        label="Post Type"
+        label="Post type"
         {...register('topicType', {
           value: 'STANDARD',
         })}
@@ -82,7 +82,7 @@ const GmbSettings: FC = () => {
       </Select>
 
       <Select
-        label="Call to Action"
+        label="Call to action"
         {...register('callToActionType', {
           value: 'NONE',
         })}
@@ -98,7 +98,7 @@ const GmbSettings: FC = () => {
         callToActionType !== 'NONE' &&
         callToActionType !== 'CALL' && (
           <Input
-            label="Call to Action URL"
+            label="Call to action URL"
             placeholder="https://example.com"
             {...register('callToActionUrl')}
           />
@@ -108,26 +108,26 @@ const GmbSettings: FC = () => {
         <div className="flex flex-col gap-[10px] mt-[10px] p-[15px] border border-input rounded-[8px]">
           <div className="text-[14px] font-medium mb-[5px]">Event Details</div>
           <Input
-            label="Event Title"
+            label="Event title"
             placeholder="Event name"
             {...register('eventTitle')}
           />
           <div className="grid grid-cols-2 gap-[10px]">
             <Input
-              label="Start Date"
+              label="Start date"
               type="date"
               {...register('eventStartDate')}
             />
-            <Input label="End Date" type="date" {...register('eventEndDate')} />
+            <Input label="End date" type="date" {...register('eventEndDate')} />
           </div>
           <div className="grid grid-cols-2 gap-[10px]">
             <Input
-              label="Start Time (optional)"
+              label="Start time (optional)"
               type="time"
               {...register('eventStartTime')}
             />
             <Input
-              label="End Time (optional)"
+              label="End time (optional)"
               type="time"
               {...register('eventEndTime')}
             />
@@ -139,17 +139,17 @@ const GmbSettings: FC = () => {
         <div className="flex flex-col gap-[10px] mt-[10px] p-[15px] border border-input rounded-[8px]">
           <div className="text-[14px] font-medium mb-[5px]">Offer Details</div>
           <Input
-            label="Coupon Code (optional)"
+            label="Coupon code (optional)"
             placeholder="SAVE20"
             {...register('offerCouponCode')}
           />
           <Input
-            label="Redeem Online URL (optional)"
+            label="Redeem online URL (optional)"
             placeholder="https://example.com/redeem"
             {...register('offerRedeemUrl')}
           />
           <Input
-            label="Terms & Conditions (optional)"
+            label="Terms & conditions (optional)"
             placeholder="Valid until..."
             {...register('offerTerms')}
           />

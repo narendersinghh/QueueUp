@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAI } from '@ai-sdk/openai';
 import { MastraModelConfig, ModelRouterLanguageModel } from '@mastra/core/llm';
 import { ChatOpenAI } from '@langchain/openai';
@@ -80,6 +81,10 @@ export const aiClient = ({ key, baseUrl } = required()) =>
 // for the Agent page and the copilot
 export const aiLanguageModel = (): MastraModelConfig => {
   const { provider, key, baseUrl, model } = required();
+  if (provider === 'anthropic') {
+    // its shared chat API can't remember the start of a chat, its own can
+    return createAnthropic({ apiKey: key, baseURL: baseUrl })(model);
+  }
   return isNativeOpenAi()
     ? createOpenAI({ apiKey: key, baseURL: baseUrl })(model)
     : // keeps what some models want back after a tool call (the thought
@@ -89,6 +94,11 @@ export const aiLanguageModel = (): MastraModelConfig => {
         url: baseUrl,
         apiKey: key || 'none',
       });
+};
+
+export const aiProviderOptions = (): Record<string, any> => {
+  const { provider, model } = required();
+  return getAiProvider(provider)?.cacheOptions?.(model) || {};
 };
 
 // gpt-6 models only call tools through the Responses API

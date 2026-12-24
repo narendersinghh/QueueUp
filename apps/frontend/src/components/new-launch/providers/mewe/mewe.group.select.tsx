@@ -50,7 +50,7 @@ export const MeweGroupSelect: FC<{
   if (!groups.length) {
     return (
       <NothingToSelect
-        label="Select Group"
+        label="Select group"
         text={t(
           'mewe_no_groups',
           'No MeWe groups found. Join a group on MeWe first, or post to your timeline.'
@@ -62,7 +62,7 @@ export const MeweGroupSelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Group"
+      label="Select group"
       onChange={onChangeInner}
       value={currentGroup}
     >

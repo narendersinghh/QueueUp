@@ -94,7 +94,7 @@ const MediaPost: FC<{
       loading={opening}
       onClick={open}
     >
-      {t('create_new_post', 'Create Post')}
+      {t('create_new_post', 'Create post')}
     </Button>
   );
 };

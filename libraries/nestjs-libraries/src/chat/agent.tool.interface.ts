@@ -2,8 +2,21 @@ import type { ToolAction } from '@mastra/core/tools';
 
 export type ToolReturn = ToolAction<any, any, any, any, any, any>;
 
+// What the in-app agent only sometimes does
+export type AgentJob =
+  | 'schedule'
+  | 'posts'
+  | 'analytics'
+  | 'channels'
+  | 'requests'
+  | 'canva'
+  | 'video';
+
 export interface AgentToolInterface {
   name: string;
+  // the in-app agent gets the tool when it starts this job, and not with every
+  // message: every tool it has costs tokens. Without it, it always has it
+  job?: AgentJob;
   // needs an MCP host (e.g. renders a ui:// widget), so the in-app agent doesn't get it
   mcpOnly?: boolean;
   // graphic designers and content creators have it too, or only they have it.

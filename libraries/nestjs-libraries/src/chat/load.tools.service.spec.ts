@@ -7,7 +7,9 @@ vi.mock('@gitroom/nestjs-libraries/chat/mastra.store', () => ({
   pStore: undefined,
 }));
 
+import dayjs from 'dayjs';
 import { RequestContext } from '@mastra/core/di';
+import { setAiConnections } from '@gitroom/nestjs-libraries/openai/ai.connection';
 import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
 
 const services = {
@@ -35,6 +37,7 @@ describe('the tools of the assistant', () => {
       'designImageTool',
       'designStatusTool',
       'generateImageTool',
+      'openJobs',
     ]);
     expect(await agent.getInstructions({ requestContext })).toContain(
       'can not publish'
@@ -50,9 +53,6 @@ describe('the tools of the assistant', () => {
       requestContext.set('connections', ['canva']);
       expect(Object.keys(await agent.listTools({ requestContext }))).toEqual(
         expect.arrayContaining(canva)
-      );
-      expect(await agent.getInstructions({ requestContext })).toContain(
-        'connected Canva'
       );
     }
     for (const names of [
@@ -75,5 +75,136 @@ describe('the tools of the assistant', () => {
       expect(all).not.toEqual(expect.arrayContaining([creativeTools[0]]));
       expect(all.filter((p) => creativeTools.includes(p))).toEqual([]);
     }
+  });
+
+  it('starts every request the same, or the AI service charges it in full', async () => {
+    const agent = await service.agent();
+    const now = vi.spyOn(Date, 'now');
+    for (const viewer of [undefined, { creativeOnly: true }]) {
+      const requestContext = new RequestContext<any>();
+      requestContext.set('creativeViewer', viewer);
+      const at = async (time: string) => {
+        now.mockReturnValue(dayjs(time).valueOf());
+        return agent.getInstructions({ requestContext });
+      };
+      expect(await at('2026-12-24T10:00:01Z')).toBe(
+        await at('2026-12-24T10:07:42Z')
+      );
+    }
+    now.mockRestore();
+    // nothing is added to it for a memory that nobody uses
+    expect(Object.keys(await agent.listTools())).not.toContain(
+      'updateWorkingMemory'
+    );
+  });
+
+  it('only has the tools for content until it opens a job', async () => {
+    const agent: any = await service.agent();
+    const tools = await agent.listTools();
+    const [{ processInputStep }] = await agent.listConfiguredInputProcessors();
+    const active = (...calls: [string, object?][]) =>
+      processInputStep({
+        tools: { ...tools, manualPosting: {} },
+        messages: [
+          {
+            content: {
+              parts: calls.map(([toolName, args]) => ({
+                type: 'tool-invocation',
+                toolInvocation: { toolName, args },
+              })),
+            },
+          },
+        ],
+      }).activeTools.sort();
+    const content = [
+      'designImageTool',
+      'designStatusTool',
+      'generateImageTool',
+      'integrationList',
+      'manualPosting',
+      'mediaListTool',
+      'openJobs',
+    ];
+    // a new tool costs tokens with every message, it needs a job
+    expect(active()).toEqual(content);
+    expect(active(['openJobs', { jobs: ['schedule'] }])).toEqual(
+      expect.arrayContaining([
+        ...content,
+        'integrationSchedulePostTool',
+        'integrationSchema',
+      ])
+    );
+    // still there after a tool of the job was used
+    expect(active(['postsListTool'])).toContain('deletePostTool');
+    expect(active(['postsListTool'])).not.toContain('postAnalyticsTool');
+  });
+
+  it('knows the client and the channels', async () => {
+    const agent = await service.agent();
+    const requestContext = new RequestContext<any>();
+    requestContext.set('brief', 'Client: Acme');
+    expect(await agent.getInstructions({ requestContext })).toContain(
+      'Client: Acme'
+    );
+    expect(await agent.getInstructions()).toContain('No channels are chosen');
+  });
+
+  it('gives the assistant less than the page', async () => {
+    const tools: any = await (await service.agent()).listTools();
+    const post = {
+      id: 'post',
+      publishDate: '2026-12-24T10:00:00',
+      state: 'QUEUE',
+      error: null,
+      note: null,
+      content: `<p>${'long '.repeat(100)}</p>`,
+      settings: { a: 1 },
+      integrationId: 'channel',
+      integrationName: 'Acme',
+      platform: 'x',
+      integrationPicture: 'https://picture',
+    };
+    const list = (length: number) =>
+      tools.postsListTool.toModelOutput({
+        output: { posts: Array.from({ length }, () => post), total: length },
+      }).value.posts[0];
+    expect(list(1)).toMatchObject({ id: 'post', settings: { a: 1 } });
+    expect(list(20)).not.toHaveProperty('settings');
+    expect(list(20).text.length).toBeLessThan(170);
+    expect(JSON.stringify(list(1))).not.toContain('https://picture');
+
+    const data = Array.from({ length: 30 }, (_, i) => ({
+      total: String(i === 9 ? 500 : i),
+      date: `day ${i}`,
+    }));
+    const [metric] = tools.integrationAnalyticsTool.toModelOutput({
+      output: { analytics: [{ label: 'Views', total: '900', data }] },
+    }).value.analytics;
+    expect(metric).toMatchObject({
+      label: 'Views',
+      total: '900',
+      days: 30,
+      highest: { total: '500', date: 'day 9' },
+    });
+    expect(metric).not.toHaveProperty('data');
+  });
+
+  it('asks Claude to remember the start of a chat', async () => {
+    const agent = await service.agent();
+    const options = async (provider: string, model: string) => {
+      setAiConnections({
+        text: { provider, model, key: 'k', baseUrl: 'http://ai' },
+      });
+      return (await agent.getDefaultOptions()).providerOptions;
+    };
+    expect(await options('anthropic', 'claude')).toMatchObject({
+      anthropic: { cacheControl: { type: 'ephemeral' } },
+    });
+    expect(await options('openrouter', 'anthropic/claude')).toMatchObject({
+      openrouter: { cache_control: { type: 'ephemeral' } },
+    });
+    expect(await options('openrouter', 'openai/gpt')).toEqual({});
+    expect(await options('openai', 'gpt')).toEqual({});
+    setAiConnections({});
   });
 });

@@ -1,5 +1,6 @@
 import {
   AnalyticsData,
+  AnalyticsKind,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -468,6 +469,15 @@ export class LinkedinPageProvider
       }
     );
 
+    const kinds: Record<string, AnalyticsKind> = {
+      'Page Views': 'views',
+      Clicks: 'engagement',
+      Shares: 'engagement',
+      Comments: 'engagement',
+      'Organic Followers': 'newFollowers',
+      'Paid Followers': 'newFollowers',
+    };
+
     return Object.keys(analytics).map((key) => ({
       label: key,
       data: analytics[
@@ -479,6 +489,7 @@ export class LinkedinPageProvider
       ...(key === 'Engagement'
         ? { average: true, ratio: true }
         : { aggregation: 'sum' as const }),
+      ...(kinds[key] ? { kind: kinds[key] } : {}),
     }));
   }
 

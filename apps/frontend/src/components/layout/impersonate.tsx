@@ -95,7 +95,7 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
           'Are you sure you want to cancel this coupon? The user will pay the full price from the next billing cycle.'
         ),
         t('yes_cancel_coupon', 'Yes, cancel coupon'),
-        t('cancel_coupon_title', 'Cancel Coupon?'),
+        t('cancel_coupon_title', 'Cancel coupon?'),
         t('no_go_back', 'No, go back'),
         true
       ))
@@ -261,7 +261,7 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
               </div>
             ))}
             <div>
-              {t('apply_coupon_next_payment', 'Next Payment:')}{' '}
+              {t('apply_coupon_next_payment', 'Next payment:')}{' '}
               {info.nextPayment !== null ? `$${info.nextPayment}` : '-'}
             </div>
           </div>
@@ -354,7 +354,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
   const handleApplyCoupon = useCallback(() => {
     close();
     openModal({
-      title: t('apply_coupon', 'Apply Coupon'),
+      title: t('apply_coupon', 'Apply coupon'),
       maxSize: 600,
       children: (closeCoupon) => <ApplyCouponModal close={closeCoupon} />,
     });
@@ -369,7 +369,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
           `Are you sure you want to refund ${selected.size} charge(s)? This cannot be undone.`
         ),
         t('yes_refund', 'Yes, refund'),
-        t('confirm_refund', 'Confirm Refund'),
+        t('confirm_refund', 'Confirm refund'),
         t('no_cancel', 'No, cancel'),
         true
       ))
@@ -405,7 +405,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
           'This will immediately cancel the subscription. The user will be downgraded to the FREE plan. This cannot be undone.'
         ),
         t('yes_cancel_subscription', 'Yes, cancel subscription'),
-        t('cancel_subscription_title', 'Cancel Subscription?'),
+        t('cancel_subscription_title', 'Cancel subscription?'),
         t('no_go_back', 'No, go back'),
         true
       ))
@@ -516,7 +516,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-[8px] hover:bg-boxHover transition-colors"
-                        title={charge.invoice_pdf ? t('download_invoice', 'Download Invoice') : t('view_receipt', 'View Receipt')}
+                        title={charge.invoice_pdf ? t('download_invoice', 'Download invoice') : t('view_receipt', 'View receipt')}
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -546,14 +546,14 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
         <Button
           onClick={handleApplyCoupon}
         >
-          {t('apply_coupon', 'Apply Coupon')}
+          {t('apply_coupon', 'Apply coupon')}
         </Button>
         <Button
           onClick={handleRefund}
           loading={refunding}
           disabled={!selected.size}
         >
-          {t('refund_selected', 'Refund Selected')}
+          {t('refund_selected', 'Refund selected')}
           {selected.size > 0 && ` (${selected.size})`}
         </Button>
         <Button
@@ -561,7 +561,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
           loading={cancelling}
           className="!bg-red-600 !shadow-none"
         >
-          {t('cancel_subscription', 'Cancel Subscription')}
+          {t('cancel_subscription', 'Cancel subscription')}
         </Button>
       </div>
     </div>
@@ -574,7 +574,7 @@ const ManageBilling = () => {
 
   const handleClick = useCallback(() => {
     openModal({
-      title: t('manage_billing', 'Manage Billing'),
+      title: t('manage_billing', 'Manage billing'),
       children: (close) => <ChargesModal close={close} />,
     });
   }, []);
@@ -585,7 +585,7 @@ const ManageBilling = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('manage_billing', 'Manage Billing')}
+      {t('manage_billing', 'Manage billing')}
     </button>
   );
 };
@@ -689,7 +689,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           {t('announcement_description', 'Description')}
         </label>
         <textarea
-          className="bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor min-h-[120px] outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+          className="bg-newBgColorInner border border-btnBorder rounded-[10px] px-[12px] py-[10px] text-[14px] text-newTextColor min-h-[120px] outline-none resize-y focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t(
@@ -722,7 +722,7 @@ const AddAnnouncementModal: FC<{ close: () => void }> = ({ close }) => {
           loading={saving}
           disabled={!title.trim() || !description.trim()}
         >
-          {t('create_announcement', 'Create Announcement')}
+          {t('create_announcement', 'Create announcement')}
         </Button>
       </div>
     </div>
@@ -735,7 +735,7 @@ const AddAnnouncement = () => {
 
   const handleClick = useCallback(() => {
     openModal({
-      title: t('add_announcement', 'Add Announcement'),
+      title: t('add_announcement', 'Add announcement'),
       children: (close) => <AddAnnouncementModal close={close} />,
     });
   }, []);
@@ -746,7 +746,7 @@ const AddAnnouncement = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('add_announcement', 'Add Announcement')}
+      {t('add_announcement', 'Add announcement')}
     </button>
   );
 };
@@ -803,12 +803,12 @@ const AddTeamMemberModal: FC<{ close: () => void }> = ({ close }) => {
             name="email"
           />
           <Select label="Role" name="role">
-            <option value="">{t('select_role', 'Select Role')}</option>
+            <option value="">{t('select_role', 'Select role')}</option>
             <option value="USER">{t('user', 'User')}</option>
             <option value="ADMIN">{t('admin', 'Admin')}</option>
           </Select>
           <Button type="submit" loading={saving}>
-            {t('add_team_member', 'Add Team Member')}
+            {t('add_team_member', 'Add team member')}
           </Button>
         </div>
       </form>
@@ -822,7 +822,7 @@ const AddTeamMember = () => {
 
   const handleClick = useCallback(() => {
     openModal({
-      title: t('add_team_member', 'Add Team Member'),
+      title: t('add_team_member', 'Add team member'),
       children: (close) => <AddTeamMemberModal close={close} />,
     });
   }, []);
@@ -833,7 +833,7 @@ const AddTeamMember = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('add_team_member', 'Add Team Member')}
+      {t('add_team_member', 'Add team member')}
     </button>
   );
 };
@@ -1025,7 +1025,7 @@ const GrantCreditsModal: FC = () => {
         loading={saving}
         disabled={columns.every((p) => !toCount(p.value))}
       >
-        {t('add_credits', 'Add Credits')}
+        {t('add_credits', 'Add credits')}
       </Button>
     </div>
   );
@@ -1039,7 +1039,7 @@ const GrantCredits = () => {
     openModal({
       title: (
         <div className="flex items-center gap-[8px]">
-          {t('ai_credits', 'AI Credits')}
+          {t('ai_credits', 'AI credits')}
           <div
             data-tooltip-id="tooltip"
             data-tooltip-content={t(
@@ -1075,7 +1075,7 @@ const GrantCredits = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('ai_credits', 'AI Credits')}
+      {t('ai_credits', 'AI credits')}
     </button>
   );
 };
@@ -1091,7 +1091,7 @@ const ViewErrors = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('view_errors', 'View Errors')}
+      {t('view_errors', 'View errors')}
     </button>
   );
 };
@@ -1107,7 +1107,7 @@ const ViewStats = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('view_stats', 'View Stats')}
+      {t('view_stats', 'View stats')}
     </button>
   );
 };
@@ -1118,7 +1118,7 @@ const ImportDebugPost = () => {
 
   const handleClick = useCallback(() => {
     openModal({
-      title: t('import_debug_post', 'Import Debug Post'),
+      title: t('import_debug_post', 'Import debug post'),
       maxSize: 800,
       children: (close) => <ImportDebugPostModal close={close} />,
     });
@@ -1130,7 +1130,7 @@ const ImportDebugPost = () => {
       className={adminAction}
       onClick={handleClick}
     >
-      {t('import_debug_post', 'Import Debug Post')}
+      {t('import_debug_post', 'Import debug post')}
     </button>
   );
 };
@@ -1212,7 +1212,7 @@ const SwitchUser = () => {
           `This will replace the current account's login with ${selected.email}. All data and the subscription stay with the account — only the login changes, and the new login gains its full access. Switch back to revert.`
         ),
         t('yes_switch', 'Yes, switch'),
-        t('switch_user_title', 'Switch User?'),
+        t('switch_user_title', 'Switch user?'),
         t('no_cancel', 'No, cancel')
       ))
     ) {
@@ -1265,7 +1265,7 @@ const SwitchUser = () => {
         disabled={!selected}
         className="whitespace-nowrap"
       >
-        {t('switch_user', 'Switch User')}
+        {t('switch_user', 'Switch user')}
       </Button>
       {!!mapData?.length && !selected && (
         <>
@@ -1357,7 +1357,7 @@ export const Impersonate = () => {
   }, [data]);
   return (
     <div>
-      <div className="mix-dark bg-newBgColorInner text-newTextColor border-b border-newBorder min-h-[52px] px-[16px] py-[8px] mobile:px-[12px] flex justify-center items-center text-[13px]">
+      <div className="mix-dark nav-dark nav-light bg-newBgColorInner text-newTextColor border-b border-newBorder min-h-[52px] px-[16px] py-[8px] mobile:px-[12px] flex justify-center items-center text-[13px]">
         <div
           className={`relative flex flex-col ${
             user?.impersonate ? 'w-full' : 'w-full max-w-[960px]'
@@ -1367,7 +1367,7 @@ export const Impersonate = () => {
             {user?.impersonate ? (
               <div className="text-center flex justify-center items-center gap-[10px] mobile:flex-wrap">
                 <div className="whitespace-nowrap font-[600]">
-                  {t('currently_impersonating', 'Currently Impersonating')}
+                  {t('currently_impersonating', 'Currently impersonating')}
                 </div>
                 <div>
                   <button

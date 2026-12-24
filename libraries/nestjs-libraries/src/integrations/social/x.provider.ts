@@ -108,6 +108,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   // a user read costs $0.01, once a day per account
   connectionCheckCost = 'X charges about $0.01 for a check';
+  // reading posts is billed per post
+  paidAnalytics = true;
   prepaidCredits = true;
   optionalEnv = [
     {
@@ -1844,6 +1846,9 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     ];
   };
 
+  // the numbers of the posts of a window
+  analyticsPeriodTotals = 100;
+
   analyticsDays() {
     return process.env.DISABLE_X_ANALYTICS ? [] : [7, 30, 90];
   }
@@ -1862,8 +1867,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     // analyticsPreviousPeriod stays off: X bills every request, so loading
     // the previous period would double the cost of each analytics view
     const end = dayjs().subtract(offset, 'day');
-    const until = offset ? end : end.endOf('day');
-    const since = end.subtract(date > 100 ? 100 : date, 'day');
+    const until = offset ? end.startOf('day') : end.endOf('day');
+    const since = end.startOf('day').subtract(date > 100 ? 100 : date, 'day');
 
     const client = await this.getClient(accessToken);
 
@@ -1916,6 +1921,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         percentageChange: 5,
         // a start and an end value, the window's total: not a daily series
         notDaily: true,
+        kind: key === 'impression_count' ? 'views' : 'engagement',
         data: [
           {
             total: String(0),

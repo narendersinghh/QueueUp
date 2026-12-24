@@ -1,31 +1,31 @@
 :root {
   .dark,
   .mix .mix-dark {
-    --new-back-drop: #0b0d14;
-    --new-settings: #1d2130;
-    --new-border: #262b3a;
-    --new-bgColor: #12141c;
-    --new-bgColorInner: #181b25;
-    --new-sep: #343a4d;
-    --new-bgLineColor: #1e2230;
+    --new-back-drop: #050508;
+    --new-settings: #1a1a24;
+    --new-border: #24242f;
+    --new-bgColor: #0a0a0f;
+    --new-bgColorInner: #12121a;
+    --new-sep: #32323f;
+    --new-bgLineColor: #1a1a24;
     --new-textItemFocused: #ffffff;
-    --new-textItemBlur: #8b91a5;
-    --new-boxFocused: #262d66;
-    --new-textColor: 230 232 240;
-    --new-blockSeparator: #262b3a;
-    --new-btn-simple: #2b3148;
-    --new-btn-border: #434b68;
-    --new-btn-hover: #363d58;
-    --new-btn-text: #e6e8f0;
-    --new-btn-primary: #101ec5;
-    --new-ai-btn: #101ec5;
-    --new-box-hover: #20242f;
-    --new-table-border: #262b3a;
-    --new-table-header: #1c2030;
-    --new-table-text: #9097aa;
-    --new-table-text-focused: #a9b0ff;
-    --new-small-strips: #161923;
-    --new-big-strips: #151822;
+    --new-textItemBlur: #a6a6b4;
+    --new-boxFocused: #1b2350;
+    --new-textColor: 237 237 242;
+    --new-blockSeparator: #24242f;
+    --new-btn-simple: #24242f;
+    --new-btn-border: #454554;
+    --new-btn-hover: #30303d;
+    --new-btn-text: #ededf2;
+    --new-btn-primary: #2f4bea;
+    --new-ai-btn: #2f4bea;
+    --new-box-hover: #1c1c26;
+    --new-table-border: #24242f;
+    --new-table-header: #171720;
+    --new-table-text: #a6a6b4;
+    --new-table-text-focused: #9fbdff;
+    --new-small-strips: #101017;
+    --new-big-strips: #0e0e14;
     /* categorical chart slots, in this order (validated on --new-table-header) */
     --new-chart-1: #338ced;
     --new-chart-2: #e76624;
@@ -33,11 +33,11 @@
     --new-chart-4: #d28e05;
     --new-chart-5: #e24d8b;
     --new-chart-6: #0aac23;
-    --new-col-color: #1e2230;
-    --new-menu-dots: #6f7589;
+    --new-col-color: #1a1a24;
+    --new-menu-dots: #7e7e8d;
     --new-menu-hover: #fff;
-    --menu-shadow: 0 12px 32px 0 rgba(5, 7, 15, 0.45);
-    --popup-color: rgba(8, 10, 20, 0.6);
+    --menu-shadow: 0 12px 32px 0 rgba(0, 0, 0, 0.6);
+    --popup-color: rgba(3, 3, 6, 0.65);
     --border-preview: transparent;
     --preview-box-shadow: none;
     --linkedin-border: #2e3438;
@@ -114,7 +114,7 @@
     --youtube-svg-border: #1A1A1A;
   }
   /* Mix: the content is a soft grey, not glaring white; the navigation,
-     top bar and other .mix-dark surfaces are a muted navy, not black */
+     top bar and other .mix-dark surfaces have the near black of the dark theme */
   .mix {
     --new-settings: #e8eaef;
     --new-sep: #d3d7e0;
@@ -134,32 +134,15 @@
     --new-col-color: #e6e9ef;
     --new-big-strips: #eff1f5;
   }
-  .mix .mix-dark {
-    --new-border: #252a40;
-    --new-bgColor: #131628;
-    --new-bgColorInner: #171b2e;
-    --new-bgLineColor: #1d2136;
-    --new-sep: #343a55;
-    --new-textItemBlur: #9298b2;
-    --new-boxFocused: #283070;
-    --new-textColor: 226 229 240;
-    --new-blockSeparator: #272c44;
-    --new-btn-simple: #2a3050;
-    --new-btn-border: #424a6e;
-    --new-btn-hover: #353c62;
-    --new-box-hover: #1f2439;
-    --new-table-border: #272c44;
-    --new-table-header: #1c2035;
-  }
 }
 
 :root {
   .dark,
   .mix .mix-dark {
-    --color-primary: #12141c;
-    --color-secondary: #161923;
+    --color-primary: #0a0a0f;
+    --color-secondary: #101017;
     --color-text: #ffffff;
-    --color-third: #181b25;
+    --color-third: #12121a;
     --color-forth: #101ec5;
     --color-fifth: var(--new-bgLineColor);
     --color-sixth: var(--new-table-header);
@@ -223,7 +206,7 @@
     --color-custom53: #7c7d86;
     --color-custom54: #afb8c1;
     --color-custom55: #1b263b;
-    --color-modalCustom: #0b0d14;
+    --color-modalCustom: #0a0a0f;
   }
   .light {
     --color-primary: #f4f5f8;

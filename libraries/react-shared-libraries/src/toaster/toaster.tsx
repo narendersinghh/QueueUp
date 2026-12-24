@@ -1,29 +1,50 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import EventEmitter from 'events';
 import clsx from 'clsx';
 const toaster = new EventEmitter();
+
+// a button in the message, like Undo
+export interface ToasterAction {
+  label: string;
+  onClick: () => void;
+}
+// long enough to read the message and reach its button
+const ACTION_TIME = 10000;
+
 export const Toaster = () => {
   const [showToaster, setShowToaster] = useState(false);
   const [toasterText, setToasterText] = useState('');
   const [toasterType, setToasterType] = useState<'success' | 'warning' | ''>(
     ''
   );
+  const [action, setAction] = useState<ToasterAction | undefined>();
+  const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hideIn = useCallback((time: number) => {
+    clearTimeout(timeout.current);
+    timeout.current = setTimeout(() => {
+      setShowToaster(false);
+    }, time);
+  }, []);
   useEffect(() => {
     toaster.on(
       'show',
-      (params: { text: string; type?: 'success' | 'warning' }) => {
-        const { text, type } = params;
+      (params: {
+        text: string;
+        type?: 'success' | 'warning';
+        action?: ToasterAction;
+      }) => {
+        const { text, type, action } = params;
+        setAction(action);
         setToasterText(text);
         setToasterType(type || 'success');
         setShowToaster(true);
-        setTimeout(() => {
-          setShowToaster(false);
-        }, 4200);
+        hideIn(action ? ACTION_TIME : 4200);
       }
     );
     return () => {
+      clearTimeout(timeout.current);
       toaster.removeAllListeners();
     };
   }, []);
@@ -32,8 +53,21 @@ export const Toaster = () => {
   }
   return (
     <div
+      // it waits while someone is on its button
+      {...(action
+        ? {
+            role: 'status',
+            onMouseEnter: () => clearTimeout(timeout.current),
+            onMouseLeave: () => hideIn(ACTION_TIME),
+            onFocus: () => clearTimeout(timeout.current),
+            onBlur: () => hideIn(ACTION_TIME),
+          }
+        : {})}
       className={clsx(
-        'animate-fadeDown rounded-[8px] gap-[18px] flex items-center overflow-hidden bg-btnSimple border border-btnBorder p-[16px] min-w-[319px] fixed start-[50%] text-newTextColor z-[900] top-[32px] -translate-x-[50%] h-[56px]',
+        'animate-fadeDown rounded-[8px] gap-[18px] flex items-center overflow-hidden bg-btnSimple border border-btnBorder p-[16px] min-w-[319px] fixed start-[50%] text-newTextColor z-[900] top-[32px] -translate-x-[50%]',
+        action
+          ? 'min-h-[56px] w-max max-w-[min(640px,calc(100vw-24px))]'
+          : 'h-[56px]',
         toasterType === 'success' ? 'shadow-greenToast' : 'shadow-yellowToast'
       )}
     >
@@ -67,6 +101,19 @@ export const Toaster = () => {
         )}
       </div>
       <div className="flex-1 text-textColor">{toasterText}</div>
+      {action && (
+        <button
+          type="button"
+          onClick={() => {
+            clearTimeout(timeout.current);
+            setShowToaster(false);
+            action.onClick();
+          }}
+          className="relative z-[1] shrink-0 h-[32px] mobile:h-[44px] px-[12px] rounded-[8px] border border-btnBorder bg-newBgColorInner text-newTextColor text-[13px] font-[600] hover:bg-btnHover transition-colors"
+        >
+          {action.label}
+        </button>
+      )}
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="60"
@@ -113,11 +160,19 @@ export const Toaster = () => {
 };
 export const useToaster = () => {
   return {
-    show: useCallback((text: string, type?: 'success' | 'warning') => {
-      toaster.emit('show', {
-        text,
-        type,
-      });
-    }, []),
+    show: useCallback(
+      (
+        text: string,
+        type?: 'success' | 'warning',
+        action?: ToasterAction
+      ) => {
+        toaster.emit('show', {
+          text,
+          type,
+          action,
+        });
+      },
+      []
+    ),
   };
 };

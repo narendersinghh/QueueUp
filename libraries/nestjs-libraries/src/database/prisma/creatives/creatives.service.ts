@@ -233,6 +233,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
         status: query.status,
         customer: query.customer,
         mine: query.mine === '1' || query.mine === 'true',
+        unassigned: query.unassigned === '1',
         search: query.search,
         overdue: query.overdue === '1',
         sort: query.sort,
@@ -1372,6 +1373,17 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       notes: creative.events.filter(
         (p) => p.version === version.number && p.type === 'CHANGES_REQUESTED'
       ),
+      // what the client asked for on the version before this one. The events are
+      // only the answers of this client, never a note of the team
+      previousNotes:
+        waiting && changes && last.version < version.number
+          ? creative.events
+              .filter(
+                (p) =>
+                  p.version === last.version && p.type === 'CHANGES_REQUESTED'
+              )
+              .map(({ id, message }) => ({ id, message }))
+          : [],
     };
   }
 
@@ -1383,6 +1395,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
       return {
         active,
         organizationName: link.organization.name,
+        organizationLogo: link.organization.logo?.path || null,
         clientName: null as string | null,
         creatives: [] as NonNullable<
           ReturnType<CreativesService['clientView']>
@@ -1397,6 +1410,7 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     return {
       active,
       organizationName: link.organization.name,
+      organizationLogo: link.organization.logo?.path || null,
       clientName: link.customer.name,
       creatives: creatives
         .map((p) => this.clientView(p))
@@ -1505,7 +1519,11 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     } "${creative.title}" (${link.customer.name})${
       changes ? `: ${changes.message}` : ''
     }`;
-    const makers = [creative.createdById, ...creative.assigneeIds];
+    const makers = [
+      creative.createdById,
+      ...creative.assigneeIds,
+      ...creative.versions.map((p) => p.createdById),
+    ];
     this.notifyMembers(
       link.organizationId,
       { id, client: { id: link.customerId } },
@@ -1592,6 +1610,8 @@ export class CreativesService implements OnModuleInit, OnModuleDestroy {
     const team = [
       creative.createdBy.id,
       ...creative.assignees.map((p) => p.id),
+      // someone who took a request that was open to everyone
+      ...creative.versions.map((p) => p.createdBy.id),
     ];
 
     await this.notifyMembers(

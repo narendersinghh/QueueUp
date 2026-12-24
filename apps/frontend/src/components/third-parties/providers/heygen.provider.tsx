@@ -174,7 +174,7 @@ const HeygenProviderComponent = () => {
           onSubmit={form.handleSubmit(submit)}
           className="w-full flex flex-col"
         >
-          <Select label="Aspect Ratio" {...form.register('aspect_ratio')}>
+          <Select label="Aspect ratio" {...form.register('aspect_ratio')}>
             <option value="">--SELECT--</option>
             {aspectRatio.map((p) => (
               <option key={p.key} value={p.key}>
@@ -183,7 +183,7 @@ const HeygenProviderComponent = () => {
             ))}
           </Select>
 
-          <Select label="Generate Captions" {...form.register('captions')}>
+          <Select label="Generate captions" {...form.register('captions')}>
             <option value="">--SELECT--</option>
             {generateCaptions.map((p) => (
               <option key={p.key} value={p.key}>

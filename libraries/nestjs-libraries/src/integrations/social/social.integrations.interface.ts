@@ -42,6 +42,8 @@ export interface IAuthenticator {
     offset?: number // Days to move the window back: offset = date loads the previous period
   ): Promise<AnalyticsData[]>;
   analyticsPreviousPeriod?: boolean; // analytics() honors `offset`, so the previous period is loaded for comparison
+  paidAnalytics?: boolean; // The platform bills every read of its numbers: they are only loaded when someone asks for them
+  analyticsPeriodTotals?: number; // analytics() gives some metrics as one total of the whole window instead of per day. The value is the longest window in days one call takes
   analyticsDays?(): number[]; // Date ranges (in days) analytics() supports, empty hides the channel analytics
   postAnalytics?(
     integrationId: string,
@@ -88,6 +90,18 @@ export interface AnalyticsBreakdown {
   values: Array<{ label: string; total: string }>;
 }
 
+// reach: people who saw it, views: times it was seen, engagement: reactions,
+// comments, shares, clicks (metrics of this kind are added up, so never give it
+// to a metric that is part of another one), newFollowers / lostFollowers: the
+// change per day, followers: how many there are now
+export type AnalyticsKind =
+  | 'reach'
+  | 'views'
+  | 'engagement'
+  | 'newFollowers'
+  | 'lostFollowers'
+  | 'followers';
+
 export interface AnalyticsData {
   label: string;
   data: Array<{ total: string; date: string }>;
@@ -96,6 +110,7 @@ export interface AnalyticsData {
   ratio?: boolean; // The values are 0-1 ratios, shown as percentages
   notDaily?: boolean; // The points are not one per day (e.g. a start and an end value): the period total is shown, never charted
   aggregation?: 'sum' | 'average' | 'latest'; // How the daily points make the period value: sum (default), average (daily unique counts like reach) or latest (levels like total followers)
+  kind?: AnalyticsKind; // What the metric is, for places that put platforms side by side (the client report). Left out for the others
   breakdowns?: AnalyticsBreakdown[]; // The metric split by a dimension (content type, reaction...), shown inside its card
   total?: string; // The period value, set by the analytics service from data and aggregation
   previous?: { total: string; from: string; to: string }; // The same metric over the previous period of the same length, when the provider loads it
@@ -302,6 +317,12 @@ export interface SocialProvider
   // The post settings a plain "Send test post" uses, the defaults the editor
   // would fill in (e.g. a post type). Without it the test post has none
   testPostSettings?: Record<string, unknown>;
+  // Every post needs a video: the test post uploads the app's short sample
+  // video (test-post.mp4) instead of a picked image
+  testPostVideo?: boolean;
+  // What "Send test post" does or costs on this platform, shown before it is
+  // sent
+  testPostNote?: string;
   // Steps outside QueueUp the keys alone don't cover (an approval by the
   // platform, a second redirect URL). Setup check shows the platform as
   // needing extra setup instead of ready

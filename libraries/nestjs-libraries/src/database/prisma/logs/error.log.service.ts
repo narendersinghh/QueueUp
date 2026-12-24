@@ -270,6 +270,14 @@ export class ErrorLogService implements OnModuleInit, OnModuleDestroy {
           { message: { contains: filters.q, mode: 'insensitive' } },
           { url: { contains: filters.q, mode: 'insensitive' } },
           { platform: { contains: filters.q, mode: 'insensitive' } },
+          // the client and the channel of a failed post
+          ...['clientName', 'channelName'].map((key) => ({
+            extra: {
+              path: [key],
+              string_contains: filters.q,
+              mode: 'insensitive' as const,
+            },
+          })),
           { fingerprint: filters.q },
         ],
       });

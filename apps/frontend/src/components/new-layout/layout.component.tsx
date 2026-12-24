@@ -54,7 +54,10 @@ import { ViewAsBar } from '@gitroom/frontend/components/layout/view.as';
 import { Impersonate } from '@gitroom/frontend/components/layout/impersonate';
 import { AnnouncementBanner } from '@gitroom/frontend/components/layout/announcement.banner';
 import { Title } from '@gitroom/frontend/components/layout/title';
-import { TopMenu } from '@gitroom/frontend/components/layout/top.menu';
+import {
+  BottomMenu,
+  TopMenu,
+} from '@gitroom/frontend/components/layout/top.menu';
 import { ChromeExtensionComponent } from '@gitroom/frontend/components/layout/chrome.extension.component';
 import NotificationComponent from '@gitroom/frontend/components/notifications/notification.component';
 import { OrganizationSelector } from '@gitroom/frontend/components/layout/organization.selector';
@@ -72,6 +75,10 @@ const FirstBillingComponent = dynamic(
 import { TrialTracker } from '@gitroom/frontend/components/layout/gtm.component';
 import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
+import {
+  HelpButton,
+  ShowHelp,
+} from '@gitroom/frontend/components/help/help.component';
 import { CommandPalette } from '@gitroom/frontend/components/layout/command.palette';
 
 // the empty frame of the app while the account loads, so nothing jumps, or what
@@ -86,13 +93,13 @@ const LayoutFrame: FC<{ failed: boolean; retry: () => void }> = ({
       className={clsx('flex min-h-screen min-w-0 text-newTextColor', brandFonts)}
       aria-busy={!failed}
     >
-      <div className="mix-dark w-[84px] shrink-0 bg-newBgColorInner border-e border-newBorder mobile:hidden">
+      <div className="mix-dark nav-dark nav-light w-[84px] shrink-0 bg-newBgColorInner border-e border-newBorder mobile:hidden">
         <div className="h-[72px] flex items-center justify-center">
           <Logo collapsed={true} />
         </div>
       </div>
       <div className="flex-1 min-w-0 flex flex-col bg-newBgColor">
-        <div className="mix-dark h-[64px] shrink-0 bg-newBgColorInner border-b border-newBorder" />
+        <div className="mix-dark nav-dark nav-light [--light-x:-84px] mobile:[--light-x:0px] h-[64px] shrink-0 bg-newBgColorInner border-b border-newBorder" />
         {failed && (
           <div className="flex-1 flex items-center justify-center p-[16px]">
             <div
@@ -193,6 +200,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
           <ShowLinkedinCompany />
           <MediaSettingsLayout />
           <ShowPostSelector />
+          <ShowHelp />
           <PreConditionComponent />
           <NewSubscription />
           {!creativeOnly && <ContinueProvider />}
@@ -220,7 +228,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                 <aside
                   id="left-menu"
                   className={clsx(
-                    'mix-dark text-newTextColor bg-newBgColorInner border-e border-newBorder shrink-0 z-[24] mobile:fixed mobile:top-0 mobile:h-screen mobile:z-[491] mobile:w-[96px] mobile:overflow-y-auto',
+                    'mix-dark nav-dark text-newTextColor bg-newBgColorInner border-e border-newBorder shrink-0 z-[24] mobile:fixed mobile:top-0 mobile:h-screen mobile:z-[491] mobile:end-0 mobile:border-e-0 mobile:border-s mobile:w-[96px] mobile:overflow-y-auto',
                     'w-[84px]',
                     !menuOpen && 'mobile:hidden'
                   )}
@@ -228,10 +236,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                 >
                   <div
                     className={clsx(
-                      'sticky top-0 flex flex-col mobile:h-full',
+                      'nav-light sticky top-0 flex flex-col mobile:h-full',
                       // the bar of the admins, or of another view, is above it
                       user?.admin || user?.viewedBy
-                        ? 'h-[calc(100vh-52px)]'
+                        ? 'h-[calc(100vh-52px)] [--light-y:-52px]'
                         : 'h-screen'
                     )}
                   >
@@ -250,29 +258,12 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                   {!creativeOnly && <AnnouncementBanner />}
                   {/* relative: the notifications popup spans this bar on phones.
                       z-[23]: its menus open over the calendar, whose sticky headers go up to z-[21] */}
-                  <header className="mix-dark text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center blurMe">
-                    <button
-                      className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
-                      onClick={() => setMenuOpen(true)}
-                      aria-label={t('open_menu', 'Open menu')}
-                      aria-expanded={menuOpen}
-                      aria-controls="left-menu"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <path
-                          d="M3 6H21M3 12H21M3 18H21"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </button>
+                  <header
+                    className={clsx(
+                      'mix-dark nav-dark nav-light [--light-x:-84px] mobile:[--light-x:0px] text-newTextColor sticky top-0 z-[23] relative flex shrink-0 bg-newBgColorInner border-b border-newBorder h-[64px] px-[24px] mobile:px-[16px] gap-[12px] items-center blurMe',
+                      (user?.admin || user?.viewedBy) && '[--light-y:-52px]'
+                    )}
+                  >
                     <div className="font-heading text-[19px] mobile:text-[17px] font-[650] flex flex-1 min-w-0 truncate">
                       <Title />
                     </div>
@@ -284,6 +275,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         </>
                       )}
                       <OrganizationSelector />
+                      <HelpButton />
                       <div className="w-[36px] h-[36px] rounded-[10px] flex items-center justify-center hover:bg-boxHover hover:text-newTextColor transition-colors">
                         <ModeComponent />
                       </div>
@@ -301,9 +293,13 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                   <main className="flex flex-1 min-w-0 min-h-0 gap-[1px] bg-newBgLineColor mobile:flex-col">
                     {!elsewhere && children}
                     {/* phone: bottom breathing room in the page colour, not the divider colour */}
-                    <div className="hidden mobile:block h-[72px] shrink-0 bg-newBgColor" />
+                    <div className="hidden mobile:block h-[calc(76px+env(safe-area-inset-bottom))] shrink-0 bg-newBgColor" />
                   </main>
                 </div>
+                <BottomMenu
+                  open={menuOpen}
+                  openMenu={() => setMenuOpen(true)}
+                />
               </>
             )}
           </div>

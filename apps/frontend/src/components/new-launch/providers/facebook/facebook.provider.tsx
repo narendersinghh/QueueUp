@@ -54,13 +54,13 @@ export const FacebookSettings = () => {
     <>
       <div className="pt-[20px]">
         <Select
-          label="Post Type"
+          label="Post type"
           {...register('post_type', {
             value: 'post',
           })}
         >
           <option value="">
-            {t('select_post_type', 'Select Post Type...')}
+            {t('select_post_type', 'Select post type...')}
           </option>
           {postType.map((item) => (
             <option key={item.value} value={item.value}>

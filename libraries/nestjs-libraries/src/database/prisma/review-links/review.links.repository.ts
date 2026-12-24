@@ -130,6 +130,11 @@ export class ReviewLinksRepository {
         organization: {
           select: {
             name: true,
+            logo: {
+              select: {
+                path: true,
+              },
+            },
           },
         },
         customer: {

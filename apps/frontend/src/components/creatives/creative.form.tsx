@@ -1,6 +1,14 @@
 'use client';
 
-import React, { FC, ReactNode, useCallback, useMemo, useState } from 'react';
+import React, {
+  FC,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Button } from '@gitroom/react/form/button';
@@ -47,15 +55,53 @@ import {
 export const NO_CLIENT = 'none';
 
 export const textArea =
-  'px-[12px] py-[10px] bg-newBgColorInner focus-visible:!outline-none border border-newBorder rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30';
+  'px-[12px] py-[10px] bg-newBgColorInner focus-visible:!outline-none border border-btnBorder rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30';
+
+const errorBorder = '!border-red-600 dark:!border-red-400';
+
+// what a control with an error needs, `name` is the one of its Field
+const invalid = (name: string, error?: string) => ({
+  'aria-invalid': !!error,
+  'aria-describedby': error ? `${name}-error` : undefined,
+});
+
+// What is still wrong shows after the first try to send it, and goes away the
+// moment it is right. `check` puts the cursor on the first one
+const useFormErrors = <T extends string>(
+  errors: Partial<Record<T, string | false>>
+) => {
+  const form = useRef<HTMLDivElement>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (tries) {
+      form.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+    }
+  }, [tries]);
+  return {
+    form,
+    errors: (tries ? errors : {}) as Partial<Record<T, string>>,
+    check: () => {
+      if (!Object.values(errors).some(Boolean)) {
+        return true;
+      }
+      setTries((current) => current + 1);
+      return false;
+    },
+  };
+};
 
 export const Field: FC<{
   label: string;
   hint?: ReactNode;
   action?: ReactNode;
   optional?: boolean;
+  // with an error, the name connects it to its control
+  name?: string;
+  error?: string;
   children: ReactNode;
-}> = ({ label, hint, action, optional, children }) => {
+}> = ({ label, hint, action, optional, name, error, children }) => {
   const t = useT();
   return (
     <div className="flex flex-col gap-[6px] min-w-0">
@@ -69,6 +115,14 @@ export const Field: FC<{
         {!!action && <span className="ms-auto">{action}</span>}
       </div>
       {children}
+      {!!error && (
+        <div
+          id={`${name}-error`}
+          className="text-[12px] leading-[16px] text-red-600 dark:text-red-400"
+        >
+          {error}
+        </div>
+      )}
       {!!hint && <div className="text-[12px] text-textItemBlur">{hint}</div>}
     </div>
   );
@@ -100,12 +154,15 @@ const ChannelPicker: FC<{
   channels: CreativeChannel[];
   value: string[];
   onChange: (ids: string[]) => void;
-}> = ({ channels, value, onChange }) => {
+  error?: string;
+}> = ({ channels, value, onChange, error }) => {
   const t = useT();
   const all = channels.every((channel) => value.includes(channel.id));
   return (
     <Field
       label={t('creative_channels', 'Where will it be posted?')}
+      name="channels"
+      error={error}
       action={
         channels.length > 1 && (
           <button
@@ -128,6 +185,7 @@ const ChannelPicker: FC<{
                 type="button"
                 role="checkbox"
                 aria-checked={selected}
+                {...invalid('channels', error)}
                 onClick={() =>
                   onChange(
                     selected
@@ -139,7 +197,8 @@ const ChannelPicker: FC<{
                   'h-[44px] ps-[8px] pe-[12px] max-w-full rounded-[10px] border flex items-center gap-[10px] text-[13px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
                   selected
                     ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
-                    : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
+                    : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover',
+                  error && errorBorder
                 )}
               >
                 <ChannelAvatar channel={channel} size={26} />
@@ -192,6 +251,13 @@ const useClientChannels = (initialClient?: string, initialIds?: string[]) => {
     options,
     client,
     channels,
+    errors: {
+      client: !client && t('choose_a_client', 'Choose a client'),
+      channels:
+        channels.length > 1 &&
+        !channelIds.length &&
+        t('choose_at_least_one_channel', 'Choose at least one channel'),
+    },
     channelIds:
       // a single channel is always the one
       channels.length === 1 ? [channels[0].id] : channelIds,
@@ -206,11 +272,12 @@ const useClientChannels = (initialClient?: string, initialIds?: string[]) => {
 
 const ClientField: FC<{
   clients: ReturnType<typeof useClientChannels>;
-}> = ({ clients }) => {
+  errors: { client?: string; channels?: string };
+}> = ({ clients, errors }) => {
   const t = useT();
   return (
     <>
-      <Field label={t('client', 'Client')}>
+      <Field label={t('client', 'Client')} name="client" error={errors.client}>
         <Select
           name="client"
           label=""
@@ -219,6 +286,8 @@ const ClientField: FC<{
           aria-label={t('client', 'Client')}
           value={clients.client}
           disabled={clients.loading}
+          className={errors.client && errorBorder}
+          {...invalid('client', errors.client)}
           onChange={(e: any) => clients.setClient(e.target.value)}
         >
           {!clients.client && (
@@ -240,6 +309,7 @@ const ClientField: FC<{
           channels={clients.channels}
           value={clients.channelIds}
           onChange={clients.setChannelIds}
+          error={errors.channels}
         />
       )}
     </>
@@ -301,16 +371,16 @@ export const SubmitCreative: FC<{
   const [loading, setLoading] = useState(false);
   useUnsavedChanges([title, content, note, publishDate, media]);
 
+  const { form, errors, check } = useFormErrors({
+    ...clients.errors,
+    files:
+      !media.length &&
+      !content.trim() &&
+      t('add_file_or_write_caption', 'Add a file or write a caption'),
+  });
+
   const submit = useCallback(async () => {
-    const missing = !clients.client
-      ? t('choose_a_client_first', 'Choose a client first')
-      : clients.channels.length && !clients.channelIds.length
-      ? t('choose_a_channel_first', 'Choose where it will be posted')
-      : !media.length && !content.trim()
-      ? t('add_file_or_caption', 'Add an image, a video, a PDF or a caption')
-      : '';
-    if (missing) {
-      toaster.show(missing, 'warning');
+    if (!check()) {
       return;
     }
     setLoading(true);
@@ -344,6 +414,7 @@ export const SubmitCreative: FC<{
     note,
     publishDate,
     media,
+    check,
     save,
     toaster,
     close,
@@ -352,10 +423,12 @@ export const SubmitCreative: FC<{
   ]);
 
   return (
-    <div className="flex flex-col gap-[18px] whitespace-normal">
-      <ClientField clients={clients} />
+    <div ref={form} className="flex flex-col gap-[18px] whitespace-normal">
+      <ClientField clients={clients} errors={errors} />
       <Field
         label={t('files_to_post', 'Images, video or PDF')}
+        name="files"
+        error={errors.files}
         action={
           <DesignLink
             client={clients.customerId}
@@ -367,6 +440,7 @@ export const SubmitCreative: FC<{
           value={media}
           onChange={setMedia}
           onUploading={setUploading}
+          errorId={errors.files && 'files-error'}
         />
       </Field>
       <CaptionField
@@ -556,17 +630,24 @@ export const RequestCreative: FC<{
   );
   const [loading, setLoading] = useState(false);
   useUnsavedChanges([title, brief, assignees, dueDate, publishDate]);
+  const titleLabel = creative
+    ? t('name', 'Name')
+    : t('what_do_you_need', 'What do you need?');
+
+  const { form, errors, check } = useFormErrors({
+    ...clients.errors,
+    title:
+      !title.trim() &&
+      (creative
+        ? t('creative_name_needed', 'Give it a name')
+        : t(
+            'write_what_you_need',
+            'Write what you need, for example: Adoption camp post'
+          )),
+  });
 
   const submit = useCallback(async () => {
-    const missing = !clients.client
-      ? t('choose_a_client_first', 'Choose a client first')
-      : !title.trim()
-      ? t('creative_name_needed', 'Give it a name')
-      : clients.channels.length && !clients.channelIds.length
-      ? t('choose_a_channel_first', 'Choose where it will be posted')
-      : '';
-    if (missing) {
-      toaster.show(missing, 'warning');
+    if (!check()) {
       return;
     }
     const due = dueDate
@@ -618,6 +699,7 @@ export const RequestCreative: FC<{
     assigneeIds,
     creative,
     user,
+    check,
     save,
     toaster,
     close,
@@ -626,29 +708,27 @@ export const RequestCreative: FC<{
   ]);
 
   return (
-    <div className="flex flex-col gap-[18px] whitespace-normal">
+    <div ref={form} className="flex flex-col gap-[18px] whitespace-normal">
       {user?.creativeOnly ? (
         <ChannelPicker
           channels={clients.channels}
           value={clients.channelIds}
           onChange={clients.setChannelIds}
+          error={errors.channels}
         />
       ) : (
-        <ClientField clients={clients} />
+        <ClientField clients={clients} errors={errors} />
       )}
-      <Field
-        label={
-          creative
-            ? t('name', 'Name')
-            : t('what_do_you_need', 'What do you need?')
-        }
-      >
+      <Field label={titleLabel} name="title" error={errors.title}>
         <Input
           name="title"
           label=""
           disableForm={true}
           removeError={true}
           maxLength={150}
+          aria-label={titleLabel}
+          className={errors.title && errorBorder}
+          {...invalid('title', errors.title)}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t(
@@ -719,6 +799,8 @@ export const RequestCreative: FC<{
   );
 };
 
+const choiceButton = '!h-[36px] mobile:!h-[44px] !px-[14px] !text-[13px]';
+
 const mediaIds = (media: CreativeMedia[]) => media.map((p) => p.id).join();
 
 export const NewVersion: FC<{
@@ -750,23 +832,55 @@ export const NewVersion: FC<{
   const [loading, setLoading] = useState(false);
   useUnsavedChanges([content, media, note, fixed]);
 
+  // what happens with the old files next to a new one: both would go out
+  const [oldFiles, setOldFiles] = useState<'replaced' | 'kept'>();
+  const old = started.media;
+  const isOld = (file: CreativeMedia) => old.some((p) => p.id === file.id);
+  const askAboutOld =
+    !oldFiles &&
+    !!old.length &&
+    media.some((p) => !isOld(p)) &&
+    old.every((p) => media.some((file) => file.id === p.id));
+  const replaceOld = () => {
+    setOldFiles('replaced');
+    setMedia((list) => list.filter((p) => !isOld(p)));
+  };
+  const keepOld = () => {
+    setOldFiles('kept');
+    setMedia((list) => [...old, ...list.filter((p) => !isOld(p))]);
+  };
+  // a single file is nearly always the one that is replaced
+  useEffect(() => {
+    if (askAboutOld && old.length === 1) {
+      replaceOld();
+    } else if (oldFiles === 'replaced' && !media.length) {
+      // the new one was taken out again
+      setOldFiles(undefined);
+      setMedia(old);
+    }
+  }, [askAboutOld, oldFiles, media]);
+
+  const newContent = content !== started.content;
+  const newMedia = mediaIds(media) !== mediaIds(started.media);
+  const { form, errors, check } = useFormErrors({
+    files:
+      !media.length && !content.trim()
+        ? t('add_file_or_write_caption', 'Add a file or write a caption')
+        : !newContent &&
+          !newMedia &&
+          t(
+            'version_change_something',
+            'Nothing is new yet. Change a file or the caption'
+          ),
+    oldFiles:
+      askAboutOld &&
+      t('choose_replace_or_keep', 'Choose what happens with the old files'),
+  });
+
   // a manager who fixes a typo doesn't have to review it again
   const submit = useCallback(
     async (approve?: boolean) => {
-      if (!media.length && !content.trim()) {
-        toaster.show(
-          t('add_file_or_caption', 'Add an image, a video, a PDF or a caption'),
-          'warning'
-        );
-        return;
-      }
-      const newContent = content !== started.content;
-      const newMedia = mediaIds(media) !== mediaIds(started.media);
-      if (!newContent && !newMedia) {
-        toaster.show(
-          t('version_nothing_changed', 'Nothing changed yet'),
-          'warning'
-        );
+      if (!check()) {
         return;
       }
       setLoading(true);
@@ -811,11 +925,25 @@ export const NewVersion: FC<{
       close();
       onSaved();
     },
-    [creative, content, media, note, fixed, save, toaster, close, onSaved, t]
+    [
+      creative,
+      content,
+      media,
+      newContent,
+      newMedia,
+      note,
+      fixed,
+      check,
+      save,
+      toaster,
+      close,
+      onSaved,
+      t,
+    ]
   );
 
   return (
-    <div className="flex flex-col gap-[18px] whitespace-normal">
+    <div ref={form} className="flex flex-col gap-[18px] whitespace-normal">
       {!!notes.length && (
         <div className="rounded-[12px] bg-amber-500/10 border border-amber-500/30 p-[14px] flex flex-col gap-[10px]">
           <div className="text-[13px] font-[600] text-newTextColor">
@@ -851,19 +979,84 @@ export const NewVersion: FC<{
           />
         }
         label={t('files_to_post', 'Images, video or PDF')}
-        hint={
-          !!creative.media.length &&
-          t(
-            'replace_old_files_hint',
-            'Remove the old files that are replaced by new ones.'
-          )
-        }
+        name="files"
+        error={errors.files}
       >
         <CreativeUploader
           value={media}
           onChange={setMedia}
           onUploading={setUploading}
+          errorId={errors.files && 'files-error'}
+          labelOf={(file) =>
+            isOld(file)
+              ? t('from_version', 'From version {{number}}', {
+                  number: creative.version,
+                })
+              : undefined
+          }
         />
+        {askAboutOld && old.length > 1 && (
+          <div
+            role="group"
+            aria-label={t(
+              'new_file_replaces_old_ones',
+              'Does the new file replace the old ones?'
+            )}
+            className="rounded-[12px] bg-boxFocused px-[14px] py-[12px] flex flex-col gap-[10px]"
+          >
+            <div className="text-[13px] font-[600] text-newTextColor">
+              {t(
+                'new_file_replaces_old_ones',
+                'Does the new file replace the old ones?'
+              )}
+            </div>
+            <div className="flex flex-wrap gap-[8px]">
+              <Button
+                secondary={true}
+                className={choiceButton}
+                onClick={replaceOld}
+                {...invalid('old-files', errors.oldFiles)}
+              >
+                {t('replace_the_old_files', 'Replace the old files')}
+              </Button>
+              <Button
+                secondary={true}
+                className={choiceButton}
+                onClick={keepOld}
+                {...invalid('old-files', errors.oldFiles)}
+              >
+                {t('keep_all_files', 'Keep all')}
+              </Button>
+            </div>
+            {!!errors.oldFiles && (
+              <div
+                id="old-files-error"
+                className="text-[12px] leading-[16px] text-red-600 dark:text-red-400"
+              >
+                {errors.oldFiles}
+              </div>
+            )}
+          </div>
+        )}
+        {oldFiles === 'replaced' && (
+          <div
+            role="status"
+            className="text-[13px] leading-[19px] text-newTextColor"
+          >
+            {old.length === 1
+              ? t('old_file_replaced', 'The old file is replaced.')
+              : t('old_files_replaced', 'The old files are replaced.')}{' '}
+            <button
+              type="button"
+              onClick={keepOld}
+              className="font-[600] text-textItemFocused hover:underline mobile:min-h-[44px]"
+            >
+              {old.length === 1
+                ? t('keep_both_files', 'Keep both')
+                : t('keep_all_files', 'Keep all')}
+            </button>
+          </div>
+        )}
       </Field>
       <CaptionField
         value={content}

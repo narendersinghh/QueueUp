@@ -15,6 +15,9 @@ import {
 import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
 import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
+import { Button } from '@gitroom/react/form/button';
+import { platformName } from '@gitroom/frontend/components/reports/client.report.modal';
+import { TextWithLinks } from '@gitroom/frontend/components/ui/text.with.links';
 import { TopPosts } from '@gitroom/frontend/components/platform-analytics/analytics.top.posts';
 
 // Headline numbers on top (fewer on phones), the rest in the "More metrics" list
@@ -113,8 +116,94 @@ const EmptyState: FC<{ onRefresh: () => void; loggedOut: boolean }> = ({
   );
 };
 
+// Why there are no numbers, as the backend words it
+export interface AnalyticsProblem {
+  message?: string;
+  reconnect?: boolean;
+}
+
+export const useProblemText = (problem?: AnalyticsProblem) => {
+  const t = useT();
+  if (!problem) {
+    return '';
+  }
+  return (
+    problem.message ||
+    (problem.reconnect
+      ? t(
+          'analytics_problem_reconnect',
+          'The login of this channel does not work any more. Reconnect the channel to see its numbers.'
+        )
+      : t(
+          'analytics_problem_unknown',
+          'The platform did not give the numbers. Try again later. The details are in the error log.'
+        ))
+  );
+};
+
+const ProblemState: FC<{
+  problem: AnalyticsProblem;
+  onReconnect: () => void;
+  onRetry: () => void;
+}> = ({ problem, onReconnect, onRetry }) => {
+  const t = useT();
+  const text = useProblemText(problem);
+
+  return (
+    <div
+      role="alert"
+      className={clsx(
+        analyticsCard,
+        'flex flex-col items-center justify-center text-center gap-[8px] py-[56px] px-[24px]'
+      )}
+    >
+      <div className="font-heading text-[16px] font-[600]">
+        {t('could_not_load_analytics', 'Could not load the numbers')}
+      </div>
+      <p className="text-[14px] text-textItemBlur max-w-[520px]">
+        <TextWithLinks text={text} />
+      </p>
+      <button
+        type="button"
+        onClick={problem.reconnect ? onReconnect : onRetry}
+        className="mt-[12px] inline-flex items-center h-[40px] px-[16px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15] transition-[filter]"
+      >
+        {problem.reconnect
+          ? t('reconnect_channel', 'Reconnect channel')
+          : t('try_again', 'Try again')}
+      </button>
+    </div>
+  );
+};
+
+// Shown instead of loading the numbers of a platform that bills every read
+const PaidState: FC<{ platform: string; onLoad: () => void }> = ({
+  platform,
+  onLoad,
+}) => {
+  const t = useT();
+
+  return (
+    <div
+      className={clsx(
+        analyticsCard,
+        'flex flex-col items-center justify-center text-center gap-[16px] py-[56px] px-[24px]'
+      )}
+    >
+      <p className="text-[14px] text-textItemBlur max-w-[420px]">
+        {t(
+          'analytics_paid_note',
+          '{{platform}} charges for reading these numbers.',
+          { platform, interpolation: { escapeValue: false } }
+        )}
+      </p>
+      <Button onClick={onLoad}>{t('load_numbers', 'Load numbers')}</Button>
+    </div>
+  );
+};
+
 export const RenderAnalytics: FC<{
-  integration: Integration;
+  integration: Integration & { identifier?: string; paidAnalytics?: boolean };
   date: number;
 }> = (props) => {
   const { integration, date } = props;
@@ -129,9 +218,16 @@ export const RenderAnalytics: FC<{
     return response.json();
   }, [integration, date]);
 
+  // a platform that bills every read is only asked on a click, and again for
+  // another channel or period
+  const key = `/analytics-${integration?.id}-${date}`;
+  const [asked, setAsked] = useState<string>();
+  const waiting =
+    !!integration.paidAnalytics && !integration.refreshNeeded && asked !== key;
+
   // the platform refuses every call for a channel whose login ended
   const { data, error, isLoading, mutate } = useSWR(
-    integration.refreshNeeded ? null : `/analytics-${integration?.id}-${date}`,
+    integration.refreshNeeded || waiting ? null : key,
     load,
     {
       refreshInterval: 0,
@@ -169,6 +265,15 @@ export const RenderAnalytics: FC<{
     ordered.find((metric) => metric.label === selected && isSeries(metric)) ||
     ordered.find((metric) => isSeries(metric));
 
+  if (waiting) {
+    return (
+      <PaidState
+        platform={platformName(integration.identifier || '')}
+        onLoad={() => setAsked(key)}
+      />
+    );
+  }
+
   if (isLoading) {
     return <Skeleton />;
   }
@@ -181,6 +286,16 @@ export const RenderAnalytics: FC<{
           onRetry={() => mutate()}
         />
       </div>
+    );
+  }
+
+  if (data?.problem) {
+    return (
+      <ProblemState
+        problem={data.problem}
+        onReconnect={() => reconnect(integration as any)}
+        onRetry={() => mutate()}
+      />
     );
   }
 
@@ -260,7 +375,13 @@ export const RenderAnalytics: FC<{
                     className="tabular-nums font-[500]"
                     title={formatMetric(value, metric, false)}
                   >
-                    {formatMetric(value, metric)}
+                    {isSeries(metric) &&
+                    metric.aggregation === 'average' &&
+                    !metric.average
+                      ? t('analytics_per_day', '{{value}} per day', {
+                          value: formatMetric(value, metric),
+                        })
+                      : formatMetric(value, metric)}
                   </span>
                 </>
               );

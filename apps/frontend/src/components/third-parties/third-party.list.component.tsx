@@ -85,7 +85,7 @@ export const ApiModal: FC<{
           </div>
           <div>
             <Button loading={loading} type="submit">
-              {t('add_integration', 'Add Integration')}
+              {t('add_integration', 'Add integration')}
             </Button>
           </div>
         </form>

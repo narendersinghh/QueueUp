@@ -24,7 +24,7 @@ const DevtoSettings: FC = () => {
       <Input label="Title" {...form.register('title')} />
       <Canonical
         date={date}
-        label="Canonical Link"
+        label="Canonical link"
         {...form.register('canonical')}
       />
       <MediaComponent

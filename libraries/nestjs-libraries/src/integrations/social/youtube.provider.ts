@@ -1,5 +1,6 @@
 import {
   AnalyticsData,
+  AppUsage,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
@@ -68,6 +69,16 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
   identifier = 'youtube';
   name = 'YouTube';
   requiredEnv = ['YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET'];
+  // Every post needs a video: the test uploads a private one, so nobody sees it
+  testPostVideo = true;
+  testPostSettings = {
+    title: 'QueueUp test video',
+    type: 'private',
+    selfDeclaredMadeForKids: 'no',
+    notify_subscribers: false,
+  };
+  testPostNote =
+    'YouTube only takes videos, so a 3 second private video is uploaded. Subscribers are not notified. It counts as 1 of the about 100 uploads a day that all channels of this server share.';
   // Google doesn't report the quota left through the API
   dailyPostQuota = {
     limit: 100,
@@ -119,12 +130,100 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  // Setup check: whether the project's YouTube Analytics API is on. Only a
+  // channel's login can ask
+  usageNeedsLogin() {
+    return true;
+  }
+
+  async appUsage(login?: Integration): Promise<AppUsage[]> {
+    if (!login) {
+      return [];
+    }
+
+    const label = 'YouTube Analytics API';
+    try {
+      const today = dayjs().format('YYYY-MM-DD');
+      await this.queryAnalytics(login.token, {
+        startDate: today,
+        endDate: today,
+        metrics: 'views',
+      });
+      return [{ label, value: 'On', level: 'ok' }];
+    } catch (err: any) {
+      const off = this.apiTurnedOff(err?.details?.[0]?.json || '');
+      return [
+        {
+          label,
+          value: off ? 'Turned off' : 'Not checked',
+          ...(off ? { level: 'danger' as const } : {}),
+          note: err?.message,
+        },
+      ];
+    }
+  }
+
+  // Google refuses every call to an API that is not enabled in the Cloud
+  // project of the server's keys
+  private apiTurnedOff(body: string): string | undefined {
+    if (
+      !body.includes('accessNotConfigured') &&
+      !body.includes('SERVICE_DISABLED')
+    ) {
+      return undefined;
+    }
+
+    const [name, service] = body.includes('youtubeanalytics')
+      ? ['YouTube Analytics API', 'youtubeanalytics.googleapis.com']
+      : ['YouTube Data API v3', 'youtube.googleapis.com'];
+    const project = body.match(/project(?:=|s\/|\s)(\d+)/)?.[1];
+
+    return `The ${name} is turned off in the Google Cloud project of this server. Turn it on at https://console.cloud.google.com/apis/library/${service}${
+      project ? `?project=${project}` : ''
+    } and try again after a few minutes.`;
+  }
+
+  // An error of the Google client, worded and typed like the ones of
+  // this.fetch
+  private googleError(err: any) {
+    const status = err?.response?.status;
+    const data = err?.response?.data;
+    const body = JSON.stringify(data || {});
+    const handleError = this.handleErrors(body);
+
+    if (status === 401 || handleError?.type === 'refresh-token') {
+      return new RefreshToken(this.identifier, body, '{}', handleError?.value);
+    }
+
+    if (
+      body.includes('insufficientPermissions') ||
+      body.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+    ) {
+      return new NotEnoughScopes(handleError?.value);
+    }
+
+    return new BadBody(
+      this.identifier,
+      body,
+      '{}',
+      handleError?.value ||
+        data?.error?.message ||
+        err?.message ||
+        'Unknown Error'
+    );
+  }
+
   override handleErrors(body: string):
     | {
         type: 'refresh-token' | 'bad-body';
         value: string;
       }
     | undefined {
+    const turnedOff = this.apiTurnedOff(body);
+    if (turnedOff) {
+      return { type: 'bad-body', value: turnedOff };
+    }
+
     if (body.includes('invalidTags')) {
       return {
         type: 'bad-body',
@@ -239,6 +338,14 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       };
     }
 
+    if (body.includes('quotaExceeded') || body.includes('dailyLimitExceeded')) {
+      return {
+        type: 'bad-body',
+        value:
+          'The daily YouTube limit of this server is used up. It resets at midnight Pacific time, please try again after that.',
+      };
+    }
+
     if (body.includes('rateLimitExceeded')) {
       return {
         type: 'bad-body',
@@ -276,6 +383,17 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         type: 'bad-body',
         value:
           'Your video was uploaded to YouTube successfully, but we could not set the thumbnail: custom thumbnails require a phone-verified YouTube channel. Verify your channel at youtube.com/verify, and set this video\'s thumbnail manually in YouTube Studio.',
+      };
+    }
+
+    if (
+      body.includes('insufficientPermissions') ||
+      body.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+    ) {
+      return {
+        type: 'bad-body',
+        value:
+          'A YouTube permission is missing. Reconnect the channel and allow every permission Google asks for.',
       };
     }
 
@@ -687,11 +805,17 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     const path = firstPost?.media?.[0]?.path!;
     const videoSize = await this.youtubeMediaSize(path);
 
+    // on unless it was turned off: posts from before the setting have none
+    const notifySubscribers =
+      settings.notify_subscribers === undefined ||
+      settings.notify_subscribers === null ||
+      this.assetBoolean(settings.notify_subscribers);
+
     // Start a resumable upload session: nothing exists on the channel until
     // the final byte is received, so nothing here is irreversible yet - the
     // bytes themselves are streamed by finalizePost, outside this activity.
     const session = await this.fetch(
-      'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=id,snippet,status&notifySubscribers=true',
+      `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=id,snippet,status&notifySubscribers=${notifySubscribers}`,
       {
         method: 'POST',
         headers: {
@@ -1050,6 +1174,48 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  // The youtube scope covers deleting the channel's videos. Google answers 204
+  // without a body
+  async deletePost(
+    id: string,
+    accessToken: string,
+    postId: string
+  ): Promise<boolean> {
+    const { client, youtube } = clientAndYoutube();
+    client.setCredentials({ access_token: accessToken });
+
+    try {
+      const { status } = await youtube(client).videos.delete({ id: postId });
+      return status === 204 || status === 200;
+    } catch (err) {
+      throw this.googleError(err);
+    }
+  }
+
+  private async queryAnalytics(
+    accessToken: string,
+    query: {
+      startDate: string;
+      endDate: string;
+      metrics: string;
+      dimensions?: string;
+      sort?: string;
+    }
+  ) {
+    const { client, youtubeAnalytics } = clientAndYoutube();
+    client.setCredentials({ access_token: accessToken });
+
+    try {
+      const { data } = await youtubeAnalytics(client).reports.query({
+        ids: 'channel==MINE',
+        ...query,
+      });
+      return data;
+    } catch (err) {
+      throw this.googleError(err);
+    }
+  }
+
   analyticsDays() {
     return [7, 30, 90];
   }
@@ -1060,94 +1226,103 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     date: number,
     offset = 0
   ): Promise<AnalyticsData[]> {
-    try {
-      // offset moves the window back, its length stays `date` days. Both
-      // dates are inclusive, so an earlier window ends the day before.
-      const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
-      const endDate = end.format('YYYY-MM-DD');
-      const startDate = end.subtract(date, 'day').format('YYYY-MM-DD');
+    // offset moves the window back, its length stays `date` days. Both
+    // dates are inclusive, so an earlier window ends the day before.
+    const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
+    const endDate = end.format('YYYY-MM-DD');
+    const startDate = end.subtract(date, 'day').format('YYYY-MM-DD');
 
-      const { client, youtubeAnalytics } = clientAndYoutube();
-      client.setCredentials({ access_token: accessToken });
+    const data = await this.queryAnalytics(accessToken, {
+      startDate,
+      endDate,
+      metrics:
+        'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,subscribersLost',
+      dimensions: 'day',
+      sort: 'day',
+    });
 
-      const youtubeClient = youtubeAnalytics(client);
-      const { data } = await youtubeClient.reports.query({
-        ids: 'channel==MINE',
-        startDate,
-        endDate,
-        metrics:
-          'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,subscribersLost',
-        dimensions: 'day',
-        sort: 'day',
-      });
-
-      const columns = data?.columnHeaders?.map((p) => p.name)!;
-      const mappedData = data?.rows?.map((p) => {
-        return columns.reduce((acc, curr, index) => {
-          acc[curr!] = p[index];
-          return acc;
-        }, {} as any);
-      });
-
-      const acc = [] as any[];
-      acc.push({
-        label: 'Estimated Minutes Watched',
-        aggregation: 'sum',
-        data: mappedData?.map((p: any) => ({
-          total: p.estimatedMinutesWatched,
-          date: p.day,
-        })),
-      });
-
-      acc.push({
-        label: 'Average View Duration',
-        average: true,
-        data: mappedData?.map((p: any) => ({
-          total: p.averageViewDuration,
-          date: p.day,
-        })),
-      });
-
-      acc.push({
-        label: 'Average View Percentage',
-        average: true,
-        data: mappedData?.map((p: any) => ({
-          total: p.averageViewPercentage,
-          date: p.day,
-        })),
-      });
-
-      acc.push({
-        label: 'Subscribers Gained',
-        aggregation: 'sum',
-        data: mappedData?.map((p: any) => ({
-          total: p.subscribersGained,
-          date: p.day,
-        })),
-      });
-
-      acc.push({
-        label: 'Subscribers Lost',
-        aggregation: 'sum',
-        data: mappedData?.map((p: any) => ({
-          total: p.subscribersLost,
-          date: p.day,
-        })),
-      });
-
-      acc.push({
-        label: 'Likes',
-        aggregation: 'sum',
-        data: mappedData?.map((p: any) => ({
-          total: p.likes,
-          date: p.day,
-        })),
-      });
-
-      return acc;
-    } catch (err) {
+    if (!data?.rows?.length) {
       return [];
     }
+
+    const columns = data?.columnHeaders?.map((p) => p.name)!;
+    const mappedData = data?.rows?.map((p) => {
+      return columns.reduce((acc, curr, index) => {
+        acc[curr!] = p[index];
+        return acc;
+      }, {} as any);
+    });
+
+    const acc = [] as any[];
+    acc.push({
+      label: 'Views',
+      aggregation: 'sum',
+      kind: 'views',
+      data: mappedData?.map((p: any) => ({
+        total: p.views,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Estimated Minutes Watched',
+      aggregation: 'sum',
+      data: mappedData?.map((p: any) => ({
+        total: p.estimatedMinutesWatched,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Average View Duration',
+      // seconds, `average` would show them as a percentage
+      aggregation: 'average',
+      data: mappedData?.map((p: any) => ({
+        total: p.averageViewDuration,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Average View Percentage',
+      average: true,
+      data: mappedData?.map((p: any) => ({
+        total: p.averageViewPercentage,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Subscribers Gained',
+      aggregation: 'sum',
+      kind: 'newFollowers',
+      data: mappedData?.map((p: any) => ({
+        total: p.subscribersGained,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Subscribers Lost',
+      aggregation: 'sum',
+      kind: 'lostFollowers',
+      data: mappedData?.map((p: any) => ({
+        total: p.subscribersLost,
+        date: p.day,
+      })),
+    });
+
+    acc.push({
+      label: 'Likes',
+      aggregation: 'sum',
+      kind: 'engagement',
+      data: mappedData?.map((p: any) => ({
+        total: p.likes,
+        date: p.day,
+      })),
+    });
+
+    return acc;
   }
 
   async postAnalytics(
@@ -1212,19 +1387,8 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       return result;
     } catch (err: any) {
-      // Expired or revoked token, checkPostAnalytics refreshes it and retries once
-      if (err?.response?.status === 401) {
-        throw new RefreshToken(
-          this.identifier,
-          JSON.stringify(err.response.data || {}),
-          '{}'
-        );
-      }
-      console.error(
-        'Error fetching YouTube post analytics:',
-        err?.message || err
-      );
-      return [];
+      // an expired token is refreshed and tried once more by checkPostAnalytics
+      throw this.googleError(err);
     }
   }
 }

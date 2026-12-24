@@ -146,7 +146,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
         <div className="flex flex-col gap-[12px]">
           <div className="flex flex-col gap-[8px] p-[12px] rounded-[8px] bg-input border border-tableBorder">
             <div className="text-[13px] font-[600] text-textColor">
-              {t('debug_info', 'Debug Info')}
+              {t('debug_info', 'Debug info')}
             </div>
             <div className="text-[12px] text-textColor/70 flex flex-col gap-[4px] min-w-0 break-all">
               <div>
@@ -174,7 +174,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
               {parsed._debug.errors?.length > 0 && (
                 <div className="mt-[4px]">
                   <span className="font-[500]">
-                    {t('error_details', 'Error Details')}:
+                    {t('error_details', 'Error details')}:
                   </span>
                   <div className="mt-[4px] max-h-[100px] overflow-y-auto bg-newBgColor p-[8px] rounded-[4px] text-[11px] font-mono break-all whitespace-pre-wrap">
                     {parsed._debug.errors.map((err, i) => (
@@ -187,7 +187,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
               )}
               <div>
                 <span className="font-[500]">
-                  {t('original_date', 'Original Date')}:
+                  {t('original_date', 'Original date')}:
                 </span>{' '}
                 {new Date(parsed._debug.originalPublishDate).toLocaleString()}
               </div>
@@ -196,7 +196,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
 
           <div className="flex flex-col gap-[8px]">
             <div className="text-[13px] font-[600] text-textColor">
-              {t('select_local_integration', 'Select Local Integration')}
+              {t('select_local_integration', 'Select local integration')}
               <span className="text-[12px] font-[400] text-textColor/60 ml-[8px]">
                 ({parsed._debug.providerIdentifier})
               </span>

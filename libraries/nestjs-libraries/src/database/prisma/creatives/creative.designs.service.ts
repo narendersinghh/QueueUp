@@ -9,7 +9,8 @@ import { execFile } from 'child_process';
 import dayjs from 'dayjs';
 import { existsSync } from 'fs';
 import { chown, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
-import { uniq } from 'lodash';
+import { uniq, uniqBy } from 'lodash';
+import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { tmpdir } from 'os';
 import { extname, join, resolve, sep } from 'path';
 import sharp from 'sharp';
@@ -96,6 +97,9 @@ const MAX_WORKING = 3;
 const KEEP_DAYS = 30;
 const MAX_HTML = 300 * 1024;
 const NOBODY = 65534;
+// what the assistant reads about a client, and for how many of them
+const MAX_BRIEF_TEXT = 2000;
+const MAX_BRIEF_CLIENTS = 3;
 const NO_BROWSER =
   'This server has no browser to make designs with. Update QueueUp, or set CHROMIUM_PATH';
 // A browser prints no background of the page itself in a frame: then it is on
@@ -193,6 +197,67 @@ export class CreativeDesignsService {
 
   // Making one takes up to a few minutes, longer than a request can stay open:
   // it goes on after the answer and the caller asks how it is going
+  // All that the assistant has to know: the business and the brand of the
+  // client, and the channels it writes for. It comes with every message, so it
+  // is short, and never different for the same channels.
+  async getBrief(viewer: CreativeViewer, channelIds: string[]) {
+    const channels = channelIds.length
+      ? (
+          await this._designsRepository.getChannels(viewer.orgId, channelIds)
+        ).map(({ customer, ...channel }) => ({
+          ...channel,
+          customer: customer?.deletedAt ? null : customer,
+        }))
+      : [];
+    const clients = uniqBy(
+      channels.flatMap((p) => p.customer || []),
+      'id'
+    );
+    const line = (label: string, value?: string | null) =>
+      value?.trim()
+        ? [`${label}: ${value.trim().slice(0, MAX_BRIEF_TEXT)}`]
+        : [];
+    const channelLines = (customerId?: string) =>
+      channels
+        .filter((p) => p.customer?.id === customerId)
+        .map((p) => {
+          const settings = JSON.parse(p.additionalSettings || '[]');
+          const platform = socialIntegrationList.find(
+            (s) => s.identifier === p.providerIdentifier
+          );
+          return `- ${p.customName || p.name} (${
+            p.providerIdentifier
+          }, id ${p.id}): up to ${platform?.maxLength(settings)} characters`;
+        });
+
+    return [
+      ...clients.flatMap((p) => [
+        `Client: ${p.name} (id ${p.id})`,
+        // with many clients at once, the user first says who it is for
+        ...(clients.length > MAX_BRIEF_CLIENTS
+          ? []
+          : [
+              ...line('Business', p.about),
+              ...line('Website', p.website),
+              ...line('Brand guidelines', p.brandNotes),
+              ...line('Colours', p.brandColors.join(', ')),
+              ...line(
+                'Fonts',
+                uniq([p.headingFont, p.textFont].filter(Boolean)).join(', ')
+              ),
+            ]),
+        'Channels:',
+        ...channelLines(p.id),
+      ]),
+      ...(channelLines().length
+        ? ['Channels without a client:', ...channelLines()]
+        : []),
+      ...(clients.length > MAX_BRIEF_CLIENTS
+        ? ['These are many clients: ask which one it is for.']
+        : []),
+    ].join('\n');
+  }
+
   async createDesign(
     viewer: CreativeViewer,
     org: Organization,

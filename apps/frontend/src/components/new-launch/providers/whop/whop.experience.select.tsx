@@ -57,7 +57,7 @@ export const WhopExperienceSelect: FC<{
   if (!experiences.length) {
     return (
       <NothingToSelect
-        label="Select Forum"
+        label="Select forum"
         text={t(
           'whop_no_forums',
           'This company has no forum. Add one on Whop first.'
@@ -68,7 +68,7 @@ export const WhopExperienceSelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Forum"
+      label="Select forum"
       onChange={onChangeInner}
       value={currentExperience}
     >

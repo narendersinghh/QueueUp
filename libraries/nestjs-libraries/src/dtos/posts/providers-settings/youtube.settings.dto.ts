@@ -101,4 +101,12 @@ export class YoutubeSettingsDto {
       'Discloses that the video has realistic altered or AI generated content (YouTube shows its altered or synthetic content label). YouTube asks for it only when the content looks realistic, not for animation or clearly unrealistic content.',
   })
   made_with_ai?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Tells the subscribers of the channel about the new video. YouTube only does it for public videos. Defaults to true, set false to publish quietly.',
+  })
+  notify_subscribers?: boolean;
 }

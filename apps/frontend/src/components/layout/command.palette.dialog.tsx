@@ -16,6 +16,7 @@ import { useVisibleMenuItems } from '@gitroom/frontend/components/layout/top.men
 import { useSettingsGroups } from '@gitroom/frontend/components/layout/settings.component';
 import { usePostToolsGroups } from '@gitroom/frontend/components/post-tools/post.tools.component';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
 import { useThemeMode } from '@gitroom/frontend/components/layout/mode.component';
 import { THEME_MODES } from '@gitroom/frontend/components/layout/theme.mode';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
@@ -67,12 +68,19 @@ const matchScore = (text: string, query: string) => {
   return 1;
 };
 
+// for texts that are not on screen: letters spread over a long list of words
+// would match nearly everything
+const wordScore = (text: string, query: string) => {
+  const score = matchScore(text, query);
+  return score > 1 ? score : 0;
+};
+
 const itemScore = (item: PaletteItem, query: string) => {
   let total = 0;
   for (const word of query.split(/\s+/).filter(Boolean)) {
     const score = Math.max(
       matchScore(item.label, word) * 2,
-      matchScore(`${item.keywords || ''} ${item.hint || ''}`, word)
+      wordScore(`${item.keywords || ''} ${item.hint || ''}`, word)
     );
     if (!score) return 0;
     total += score;
@@ -95,6 +103,24 @@ const icon = (path: ReactNode) => (
     {path}
   </svg>
 );
+
+// what people call the things of each settings tab, only searched
+const SETTINGS_WORDS: Record<string, string> = {
+  global_settings:
+    'time zone timezone date format clock picture photo email password sign in profile notifications',
+  appearance: 'theme dark light colour color mode',
+  teams:
+    'invite designer content creator manager role member people user rename workspace permission access client',
+  storage: 'delete files clean space disk retention days logs errors activity',
+  ai: 'openai chatgpt claude gemini key model images text',
+  integrations: 'canva heygen video design connect',
+  agents: 'api key mcp chatgpt claude zapier n8n make token developer',
+  webhooks: 'url notify zapier n8n make automation',
+  apps: 'access permission revoke disconnect chatgpt claude',
+  setup_check: 'keys network platform not set up missing env',
+  legal: 'privacy policy terms imprint contact',
+  updates: 'version upgrade update new',
+};
 
 // long groups (clients, channels) show their first ones until searching
 const GROUP_LIMIT = 6;
@@ -125,6 +151,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     };
   }, []);
 
+  const reconnect = useReconnectChannel();
   const sendCommand = useCalendarCommand();
   const calendar = useCallback(
     <K extends keyof CalendarCommands>(name: K, payload: CalendarCommands[K]) =>
@@ -141,6 +168,9 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     const channels = ((integrations || []) as any[]).filter(
       (p) => !p.disabled && !p.inBetweenSteps && !p.refreshNeeded
     );
+    const disconnected = ((integrations || []) as any[]).filter(
+      (p) => !p.disabled && !p.inBetweenSteps && p.refreshNeeded
+    );
 
     const themeLabels = {
       mix: t('theme_mix', 'Mix'),
@@ -154,7 +184,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             {
               id: 'create-post',
               group: actionsGroup,
-              label: t('create_new_post', 'Create Post'),
+              label: t('create_new_post', 'Create post'),
               keywords: 'new schedule write',
               shortcut: 'C',
               icon: icon(<path d="M12 5v14M5 12h14" />),
@@ -168,7 +198,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             {
               id: 'add-channel',
               group: actionsGroup,
-              label: t('add_channel', 'Add Channel'),
+              label: t('add_channel', 'Add channel'),
               keywords: 'connect account integration social',
               icon: icon(
                 <path d="M9.5 14.5 14.5 9.5M10.5 6.5l1.3-1.3a4 4 0 0 1 5.7 5.7l-1.3 1.3M13.5 17.5l-1.3 1.3a4 4 0 0 1-5.7-5.7l1.3-1.3" />
@@ -268,7 +298,9 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             id: `settings-${item.tab}`,
             group: actionsGroup,
             label: `${page}: ${item.label}`,
-            keywords: `${sectionGroup.name} ${item.description} preferences settings`,
+            keywords: `${sectionGroup.name} ${item.description} ${
+              SETTINGS_WORDS[item.tab] || ''
+            } preferences settings`,
             searchOnly: true,
             icon: <SettingsIcon name={item.icon} />,
             run: () => router.push(`${path}?tab=${item.tab}`),
@@ -355,18 +387,22 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
       });
     }
 
-    for (const channel of channels) {
+    // the ones that need something come first
+    for (const channel of [...disconnected, ...channels]) {
       const platform =
         channel.identifier.charAt(0).toUpperCase() +
         channel.identifier.slice(1);
+      const lost = !!channel.refreshNeeded;
       list.push({
         id: `channel-${channel.id}`,
         group: channelsGroup,
         limited: true,
         label: channel.name,
-        keywords: `${channel.identifier} ${channel.customer?.name || ''}`,
+        keywords: `${channel.identifier} ${channel.customer?.name || ''} ${
+          lost ? 'disconnected reconnect login' : ''
+        }`,
         hint: [
-          t('create_new_post', 'Create Post'),
+          !lost && t('create_new_post', 'Create post'),
           platform,
           channel.customer?.name,
         ]
@@ -382,8 +418,19 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
             height={22}
           />
         ),
-        end: <PlatformIcon identifier={channel.identifier} size={16} />,
-        run: calendar('create-post', { integration: channel.id }),
+        end: (
+          <>
+            {lost && (
+              <span className="shrink-0 text-[12px] font-[500] text-red-600 dark:text-red-400">
+                {t('channel_disconnected_reconnect', 'Disconnected · Reconnect')}
+              </span>
+            )}
+            <PlatformIcon identifier={channel.identifier} size={16} />
+          </>
+        ),
+        run: lost
+          ? () => reconnect(channel)
+          : calendar('create-post', { integration: channel.id }),
       });
     }
 
@@ -393,6 +440,7 @@ export const CommandPaletteDialog: FC<{ onClose: () => void }> = ({
     user?.creativeOnly,
     integrations,
     calendar,
+    reconnect,
     openShortcuts,
     mode,
     setMode,

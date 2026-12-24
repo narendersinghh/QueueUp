@@ -186,7 +186,7 @@ export class McpRelayService {
     }
 
     throw new HttpException(
-      `Could not find a QueueUp MCP server at ${url.origin}. Paste the MCP URL from Settings > API & developers (Agents, Developers or Public API on older versions) of your instance, and make sure it runs QueueUp v2.19.0 or newer`,
+      `Could not find a QueueUp MCP server at ${url.origin}. Paste the MCP URL from Settings → API & developers (Agents, Developers or Public API on older versions) of your instance, and make sure it runs QueueUp v2.19.0 or newer`,
       HttpStatus.BAD_REQUEST
     );
   }

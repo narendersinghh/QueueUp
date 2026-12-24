@@ -9,6 +9,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class GroupListTool implements AgentToolInterface {
   constructor(private _integrationService: IntegrationService) {}
   name = 'groupList';
+  job = 'requests' as const;
 
   run() {
     return createTool({

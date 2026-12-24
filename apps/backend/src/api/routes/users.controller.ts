@@ -39,6 +39,7 @@ import {
 } from '@gitroom/nestjs-libraries/dtos/users/change.email.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { OrganizationNameDto } from '@gitroom/nestjs-libraries/dtos/organizations/organization.name.dto';
+import { OrganizationLogoDto } from '@gitroom/nestjs-libraries/dtos/organizations/organization.logo.dto';
 import { InstanceSettingsService } from '@gitroom/nestjs-libraries/database/prisma/instance-settings/instance.settings.service';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { RealIP } from 'nestjs-real-ip';
@@ -455,6 +456,20 @@ export class UsersController {
     @Body() body: OrganizationNameDto
   ) {
     return this._orgService.renameOrganization(organization, body.name);
+  }
+
+  @Get('/organizations/current/logo')
+  async getOrgLogo(@GetOrgFromRequest() organization: Organization) {
+    return this._orgService.getLogo(organization.id);
+  }
+
+  @Put('/organizations/current/logo')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async setOrgLogo(
+    @GetOrgFromRequest() organization: Organization,
+    @Body() body: OrganizationLogoDto
+  ) {
+    return this._orgService.setLogo(organization, body.mediaId || null);
   }
 
   @Delete('/organizations/:id')

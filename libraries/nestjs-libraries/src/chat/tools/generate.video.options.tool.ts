@@ -12,6 +12,11 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class GenerateVideoOptionsTool implements AgentToolInterface {
   constructor(private _videoManagerService: VideoManager) {}
   name = 'generateVideoOptions';
+  job = 'video' as const;
+
+  available() {
+    return !!this._videoManagerService.getAllVideos().length;
+  }
 
   run() {
     return createTool({

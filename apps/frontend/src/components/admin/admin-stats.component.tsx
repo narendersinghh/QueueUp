@@ -94,7 +94,7 @@ const card =
   'bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)]';
 
 const fieldClass =
-  'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:[color-scheme:dark]';
+  'h-[40px] bg-newBgColorInner border border-btnBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:[color-scheme:dark]';
 
 const SummaryCard: FC<{ label: string; value: number }> = ({
   label,

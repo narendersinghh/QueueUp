@@ -1,6 +1,13 @@
 'use client';
 
-import React, { FC, ReactNode, useCallback, useState } from 'react';
+import React, {
+  FC,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Button } from '@gitroom/react/form/button';
@@ -19,6 +26,12 @@ import {
 
 const SHOWN = 10;
 
+// what was typed and not sent, until the page is left
+const drafts = new Map<string, string>();
+
+// 44px on phones, for a thumb
+const noteButton = 'mobile:!h-[44px] mobile:!px-[14px]';
+
 // A message with the buttons that send it. `stamp` gives the time the video in
 // view is at, to point at a moment of it
 export const NoteBox: FC<{
@@ -31,10 +44,25 @@ export const NoteBox: FC<{
   autoFocus?: boolean;
   onCancel?: () => void;
   stamp?: () => string | undefined;
-}> = ({ placeholder, actions, autoFocus, onCancel, stamp }) => {
+  // keeps the text when the box is closed, for the next time it opens
+  draftKey?: string;
+}> = ({ placeholder, actions, autoFocus, onCancel, stamp, draftKey }) => {
   const t = useT();
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(
+    () => (draftKey && drafts.get(draftKey)) || ''
+  );
   const [sending, setSending] = useState('');
+
+  // goes on at the end of a kept text
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    input.current?.setSelectionRange(message.length, message.length);
+  }, []);
+  useEffect(() => {
+    if (draftKey) {
+      drafts.set(draftKey, message);
+    }
+  }, [draftKey, message]);
 
   const send = useCallback(
     (action: (typeof actions)[number]) => async () => {
@@ -45,16 +73,21 @@ export const NoteBox: FC<{
       const sent = await action.onSend(message.trim());
       setSending('');
       if (sent) {
+        // the box can be gone already
+        if (draftKey) {
+          drafts.delete(draftKey);
+        }
         setMessage('');
       }
     },
-    [message, sending]
+    [message, sending, draftKey]
   );
   const main = actions[actions.length - 1];
 
   return (
     <div className="rounded-[12px] border border-newBorder bg-newBgColorInner focus-within:border-btnPrimary dark:focus-within:border-newTableTextFocused">
       <textarea
+        ref={input}
         aria-label={placeholder}
         autoFocus={autoFocus}
         value={message}
@@ -73,7 +106,7 @@ export const NoteBox: FC<{
         rows={2}
         className="w-full block bg-transparent focus-visible:!outline-none resize-none px-[12px] pt-[10px] pb-[4px] text-[14px] leading-[20px] text-newTextColor placeholder:text-textItemBlur [field-sizing:content] min-h-[54px] max-h-[200px]"
       />
-      <div className="flex flex-wrap items-center justify-end gap-[6px] px-[8px] pb-[8px]">
+      <div className="flex flex-wrap items-center justify-end gap-[6px] mobile:gap-[12px] px-[8px] pb-[8px]">
         {!!stamp && (
           <button
             type="button"
@@ -85,7 +118,7 @@ export const NoteBox: FC<{
                 );
               }
             }}
-            className="me-auto h-[30px] px-[8px] rounded-[8px] flex items-center gap-[5px] text-[12px] font-[500] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
+            className="me-auto h-[30px] mobile:h-[44px] px-[8px] rounded-[8px] flex items-center gap-[5px] text-[12px] font-[500] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
           >
             <CreativeIcon name="clock" size={14} />
             {t('add_video_time', 'Add video time')}
@@ -95,7 +128,7 @@ export const NoteBox: FC<{
           <button
             type="button"
             onClick={onCancel}
-            className="h-[30px] px-[10px] rounded-[8px] text-[13px] font-[500] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
+            className="h-[30px] mobile:h-[44px] px-[10px] mobile:px-[14px] rounded-[8px] text-[13px] font-[500] text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
           >
             {t('cancel', 'Cancel')}
           </button>
@@ -104,7 +137,7 @@ export const NoteBox: FC<{
           <Button
             key={action.label}
             secondary={action.secondary}
-            className={smallButton}
+            className={clsx(smallButton, noteButton)}
             disabled={!message.trim()}
             loading={sending === action.label}
             onClick={send(action)}
@@ -129,7 +162,7 @@ const PinNumber: FC<{
       onClick={onClick}
       title={t('show_on_the_image', 'Show on the image')}
       className={clsx(
-        'inline-flex align-middle items-center justify-center w-[20px] h-[20px] me-[6px] rounded-full text-white text-[11px] font-[700] hover:brightness-[1.2]',
+        'inline-flex align-middle items-center justify-center w-[20px] h-[20px] me-[6px] rounded-full text-white text-[12px] font-[700] hover:brightness-[1.2]',
         resolved ? 'bg-emerald-600' : 'bg-btnPrimary'
       )}
     >
@@ -356,6 +389,7 @@ export const CreativeTimeline: FC<{
         );
       })}
       <NoteBox
+        draftKey={`comment-${creative.id}`}
         placeholder={t('write_a_comment', 'Write a comment')}
         stamp={stamp}
         actions={[

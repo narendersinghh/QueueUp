@@ -50,7 +50,7 @@ export const Textarea: FC<
       <textarea
         {...(disableForm ? {} : form.register(props.name))}
         className={clsx(
-          'bg-newBgColorInner min-h-[150px] px-[12px] py-[10px] outline-none border-newBorder border rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur transition-[border-color,box-shadow] duration-150 hover:border-newSep focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30',
+          'bg-newBgColorInner min-h-[150px] px-[12px] py-[10px] outline-none border-btnBorder border rounded-[10px] text-[14px] leading-[21px] text-newTextColor placeholder:text-textItemBlur transition-[border-color,box-shadow] duration-150 hover:border-textItemBlur focus:!border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15 dark:focus:ring-brand-blue/30',
           className
         )}
         {...rest}

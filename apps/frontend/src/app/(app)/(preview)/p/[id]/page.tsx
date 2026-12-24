@@ -92,7 +92,7 @@ export default async function Auth(
                   <path d="M16 3v4M8 3v4M3 10h18" />
                 </svg>
                 <span className="mobile:hidden">
-                  {t('publication_date', 'Publication Date:')}
+                  {t('publication_date', 'Publication date:')}
                 </span>
                 <span className="text-newTextColor font-[500] truncate">
                   <RenderPreviewDateClient date={post[0].publishDate} />

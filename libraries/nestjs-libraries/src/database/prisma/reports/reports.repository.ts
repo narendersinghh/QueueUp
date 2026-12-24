@@ -13,8 +13,24 @@ export class ReportsRepository {
   constructor(
     private _post: PrismaRepository<'post'>,
     private _integration: PrismaRepository<'integration'>,
-    private _customer: PrismaRepository<'customer'>
+    private _customer: PrismaRepository<'customer'>,
+    private _organization: PrismaRepository<'organization'>
   ) {}
+
+  getLogo(orgId: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id: orgId,
+      },
+      select: {
+        logo: {
+          select: {
+            path: true,
+          },
+        },
+      },
+    });
+  }
 
   getCustomer(orgId: string, customerId: string) {
     return this._customer.model.customer.findFirst({

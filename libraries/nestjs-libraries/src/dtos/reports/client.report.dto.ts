@@ -1,4 +1,5 @@
 import {
+  IsIn,
   IsOptional,
   IsString,
   IsTimeZone,
@@ -23,4 +24,17 @@ export class ClientReportQueryDto {
   @IsOptional()
   @IsTimeZone()
   timezone?: string;
+}
+
+export class ChannelResultsQueryDto {
+  // the month of the report, YYYY-MM
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, {
+    message: 'month must be formatted as YYYY-MM',
+  })
+  month: string;
+
+  // the platform charges for reading the numbers and someone asked for them
+  @IsOptional()
+  @IsIn(['true'])
+  paid?: string;
 }

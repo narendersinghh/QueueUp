@@ -16,14 +16,12 @@ const Preview: FC<{ mode: ThemeMode }> = ({ mode }) => {
   const rail =
     mode === 'light'
       ? 'bg-[#ffffff] border-[#e3e6ed]'
-      : mode === 'mix'
-      ? 'bg-[#171b2e] border-[#252a40]'
-      : 'bg-[#181b25] border-[#262b3a]';
+      : 'bg-[#0a0a0f] border-[#24242f]';
   const page =
-    mode === 'dark' ? 'bg-[#12141c]' : mode === 'mix' ? 'bg-[#e9ebf0]' : 'bg-[#f4f5f8]';
+    mode === 'dark' ? 'bg-[#0a0a0f]' : mode === 'mix' ? 'bg-[#e9ebf0]' : 'bg-[#f4f5f8]';
   const card =
-    mode === 'dark' ? 'bg-[#181b25]' : mode === 'mix' ? 'bg-[#f7f8fa]' : 'bg-[#ffffff]';
-  const line = mode === 'light' ? 'bg-[#e3e6ed]' : 'bg-[#343a4d]';
+    mode === 'dark' ? 'bg-[#12121a]' : mode === 'mix' ? 'bg-[#f7f8fa]' : 'bg-[#ffffff]';
+  const line = mode === 'light' ? 'bg-[#e3e6ed]' : 'bg-[#32323f]';
   const accent = mode === 'light' ? 'bg-[#101ec5]' : 'bg-[#f5d708]';
   return (
     <div className={clsx('flex gap-[6px] p-[6px] h-[96px] rounded-[10px]', page)} aria-hidden="true">
@@ -56,6 +54,7 @@ export const AppearanceSettings = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('appearance', 'Appearance')}
+        help={{ guide: 'settings' }}
         description={t('appearance_description', 'Choose how QueueUp looks on this device.')}
       />
       <SettingsSection title={t('theme', 'Theme')} bodyClassName="py-[20px]">

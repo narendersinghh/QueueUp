@@ -11,10 +11,38 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export interface Workspace {
   id: string;
   name: string;
-  users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
+  users: {
+    role: 'SUPERADMIN' | 'ADMIN' | 'USER';
+    teamRoles?: ('DESIGNER' | 'CONTENT_CREATOR')[];
+  }[];
   // only for its admins
   channels?: number;
 }
+
+// the same words as on the team page
+const useRoleName = () => {
+  const t = useT();
+  return useCallback(
+    ({ role, teamRoles }: Workspace['users'][number]) => {
+      if (role === 'SUPERADMIN') {
+        return t('super_admin', 'Super Admin');
+      }
+      if (role === 'ADMIN') {
+        return t('admin', 'Admin');
+      }
+      return teamRoles?.length
+        ? teamRoles
+            .map((p) =>
+              p === 'DESIGNER'
+                ? t('graphic_designer', 'Graphic designer')
+                : t('content_creator', 'Content creator')
+            )
+            .join(', ')
+        : t('social_media_manager', 'Social media manager');
+    },
+    [t]
+  );
+};
 
 export const useWorkspaces = () => {
   const fetch = useFetch();
@@ -49,6 +77,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
 }) => {
   const user = useUser();
   const t = useT();
+  const roleName = useRoleName();
   const { isLoading, data } = useWorkspaces();
   const openWorkspace = useOpenWorkspace();
   const current = useMemo(() => {
@@ -65,7 +94,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
       <div className="hover:text-newTextColor">
         <div className="group text-[12px] relative">
           {asOpenSelect && (
-            <div className="bg-btnPrimary !flex !relative max-w-[500px] mx-auto py-[12px] px-[12px]">Select Organization</div>
+            <div className="bg-btnPrimary !flex !relative max-w-[500px] mx-auto py-[12px] px-[12px]">{t('choose_workspace', 'Choose a workspace')}</div>
           )}
           {!asOpenSelect && (
             <button
@@ -100,13 +129,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
               )}
             >
               {withoutCurrent?.map(
-                (org: {
-                  name: string;
-                  id: string;
-                  users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
-  // only for its admins
-  channels?: number;
-                }) => (
+                (org) => (
                   <button
                     type="button"
                     key={org?.id}
@@ -117,13 +140,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                     {!!org?.users?.[0]?.role && (
                       <span className="text-textItemBlur">
                         {' '}
-                        (
-                        {org?.users?.[0]?.role === 'SUPERADMIN'
-                          ? 'Super-Admin'
-                          : org?.users?.[0]?.role === 'ADMIN'
-                          ? 'Admin'
-                          : 'User'}
-                        )
+                        ({roleName(org.users[0])})
                       </span>
                     )}
                   </button>

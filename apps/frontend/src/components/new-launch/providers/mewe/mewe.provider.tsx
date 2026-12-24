@@ -18,7 +18,7 @@ const MeweComponent: FC = () => {
   return (
     <div>
       <Select
-        label="Post To"
+        label="Post to"
         {...form.register('postType')}
       >
         <option value="timeline">My Timeline</option>

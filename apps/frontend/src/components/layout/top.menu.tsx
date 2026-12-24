@@ -1,6 +1,9 @@
 'use client';
 
 import { FC, ReactNode } from 'react';
+import clsx from 'clsx';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -266,5 +269,74 @@ export const TopMenu: FC = () => {
         ))}
       </div>
     </>
+  );
+};
+
+// the main pages at the bottom of the screen on phones, the others are in More
+export const BottomMenu: FC<{ open: boolean; openMenu: () => void }> = ({
+  open,
+  openMenu,
+}) => {
+  const t = useT();
+  const currentPath = usePathname();
+  const { firstMenu, secondMenu } = useVisibleMenuItems();
+  const all = [...firstMenu, ...secondMenu];
+  const main = all.length > 5 ? all.slice(0, 4) : all;
+  const inMore =
+    main.length < all.length &&
+    !main.some((item) => currentPath.indexOf(item.path) === 0);
+  const className = (active: boolean) =>
+    clsx(
+      'relative flex-1 min-w-0 h-[60px] flex flex-col items-center justify-center gap-[4px] font-[500] transition-colors',
+      active ? 'text-newTextColor' : 'text-textItemBlur'
+    );
+  const inner = (label: string, icon: ReactNode, active: boolean) => (
+    <>
+      {active && (
+        <span className="absolute top-0 h-[3px] w-[32px] rounded-b-[3px] bg-brand-yellow" />
+      )}
+      <span className="w-[20px] h-[20px] flex items-center justify-center [&>svg]:max-w-[20px] [&>svg]:max-h-[20px]">
+        {icon}
+      </span>
+      <span className="w-full truncate text-center text-[12px] leading-[1.2]">
+        {label}
+      </span>
+    </>
+  );
+
+  return (
+    <nav
+      aria-label={t('main_pages', 'Main pages')}
+      className="mix-dark nav-dark hidden mobile:flex fixed inset-x-0 bottom-0 z-[22] pb-[env(safe-area-inset-bottom)] bg-newBgColorInner border-t border-newBorder blurMe"
+    >
+      {main.map((item) => {
+        const active = currentPath.indexOf(item.path) === 0;
+        return (
+          <Link
+            key={item.path}
+            href={item.path}
+            aria-current={active ? 'page' : undefined}
+            className={className(active)}
+          >
+            {inner(item.name, item.icon, active)}
+          </Link>
+        );
+      })}
+      {main.length < all.length && (
+        <button
+          type="button"
+          onClick={openMenu}
+          aria-expanded={open}
+          aria-controls="left-menu"
+          className={className(inMore)}
+        >
+          {inner(
+            t('more_pages', 'More'),
+            menuIcon(<path d="M4 7h16M4 12h16M4 17h16" />),
+            inMore
+          )}
+        </button>
+      )}
+    </nav>
   );
 };

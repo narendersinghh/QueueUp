@@ -131,7 +131,7 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
           onClick={deleteAccount}
         >
           <TrashIcon size={16} />
-          <div>{t('delete_account', 'Delete Account')}</div>
+          <div>{t('delete_account', 'Delete account')}</div>
         </div>
       </>
     );
@@ -155,7 +155,7 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
         >
           <span className="flex items-center gap-[6px]">
             <TrashIcon size={16} />
-            {t('delete_account', 'Delete Account')}
+            {t('delete_account', 'Delete account')}
           </span>
         </Button>
       </SettingsRow>

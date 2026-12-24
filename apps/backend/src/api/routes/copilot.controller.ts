@@ -23,6 +23,7 @@ import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.req
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { CanvaService } from '@gitroom/nestjs-libraries/database/prisma/canva/canva.service';
+import { CreativeDesignsService } from '@gitroom/nestjs-libraries/database/prisma/creatives/creative.designs.service';
 import { MastraAgent } from '@ag-ui/mastra';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { RenameThreadDto } from '@gitroom/nestjs-libraries/dtos/copilot/rename.thread.dto';
@@ -58,6 +59,8 @@ export type ChannelsContext = {
   organization: string;
   ui: string;
   userId: string;
+  // the client and the channels the content is for
+  brief: string;
   // the accounts of this user that the assistant can work in
   connections: string[];
   // only set for a graphic designer or content creator
@@ -72,17 +75,31 @@ const chatsOf = (viewer: CreativeViewer) =>
     ? [viewer.orgId, viewer.userId, viewer.viewedBy].filter(Boolean).join(':')
     : viewer.orgId;
 
+// The page sends the whole chat with every message. The assistant has it saved
+// already, but would add what it does not recognize, such as the results of its
+// tools, again every time. Only the last message and its answer are new.
+export const onlyNewMessages = <T extends { role: string }>(messages: T[]) =>
+  messages.slice(Math.max(messages.map((p) => p.role).lastIndexOf('user'), 0));
+
 // The runtime keeps the running and latest chats of everyone in one place,
 // without an owner. Each owner gets a part of their own, so nobody can read or
 // stop the chat of someone else with its id.
 const { runner } = new CopilotRuntime().instance;
-export const runnerOf = (owner: string): typeof runner => {
+export const runnerOf = (owner: string, remembers = false): typeof runner => {
   const own = <T extends { threadId: string }>(request: T): T => ({
     ...request,
     threadId: `${owner}|${request.threadId}`,
   });
   return {
-    run: (request) => runner.run(own(request)),
+    run: (request) => {
+      if (remembers) {
+        // here, the runtime works with a copy of the agent
+        request.agent.use((input, next) =>
+          next.run({ ...input, messages: onlyNewMessages(input.messages) })
+        );
+      }
+      return runner.run(own(request));
+    },
     connect: (request) => runner.connect(own(request)),
     isRunning: (request) => runner.isRunning(own(request)),
     stop: (request) => runner.stop(own(request)),
@@ -113,7 +130,8 @@ export class CopilotController {
   constructor(
     private _subscriptionService: SubscriptionService,
     private _mastraService: MastraService,
-    private _canvaService: CanvaService
+    private _canvaService: CanvaService,
+    private _designsService: CreativeDesignsService
   ) {}
   @Post('/chat')
   chatAgent(
@@ -163,11 +181,18 @@ export class CopilotController {
     }
     const mastra = await this._mastraService.mastra();
     const requestContext = new RequestContext<ChannelsContext>();
+    const integrations = viewer.creativeOnly
+      ? []
+      : req?.body?.body?.forwardedProps?.integrations || [];
+    requestContext.set('integrations', integrations);
     requestContext.set(
-      'integrations',
-      viewer.creativeOnly
-        ? []
-        : req?.body?.body?.forwardedProps?.integrations || []
+      'brief',
+      await this._designsService.getBrief(
+        viewer,
+        integrations.flatMap((p: { id?: string }) =>
+          typeof p?.id === 'string' ? [p.id] : []
+        )
+      )
     );
     if (viewer.creativeOnly) {
       requestContext.set('creativeViewer', viewer);
@@ -193,7 +218,7 @@ export class CopilotController {
 
     const runtime = new CopilotRuntime({
       agents,
-      runner: runnerOf(chatsOf(viewer)),
+      runner: runnerOf(chatsOf(viewer), true),
     });
 
     const copilotRuntimeHandler = copilotRuntimeNodeHttpEndpoint({

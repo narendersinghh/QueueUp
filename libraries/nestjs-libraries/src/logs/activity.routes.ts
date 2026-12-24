@@ -448,6 +448,15 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     summary: (ctx) => `Renamed the workspace to "${ctx.result?.name}"`,
     entityType: 'organization',
   },
+  'PUT /user/organizations/current/logo': {
+    category: 'team',
+    action: 'Changed logo',
+    summary: (ctx) =>
+      ctx.result?.logo
+        ? 'Changed the logo of the workspace'
+        : 'Removed the logo of the workspace',
+    entityType: 'organization',
+  },
   'DELETE /user/organizations/:id': {
     category: 'team',
     action: 'Deleted workspace',

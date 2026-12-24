@@ -42,7 +42,7 @@ export const SelectTemplates: FC<{
   return (
     <Select
       name={name}
-      label="Select Template"
+      label="Select template"
       onChange={onChangeInner}
       value={currentMedia}
     >

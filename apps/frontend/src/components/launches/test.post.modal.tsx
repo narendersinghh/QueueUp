@@ -28,8 +28,11 @@ export const TestPostModal: FC<{
   id: string;
   name: string;
   canDeletePost: boolean;
+  // the platform only takes videos, a sample one is sent
+  video?: boolean;
+  note?: string;
   close: () => void;
-}> = ({ id, name, canDeletePost, close }) => {
+}> = ({ id, name, canDeletePost, video, note, close }) => {
   const t = useT();
   const fetch = useFetch();
   const modals = useModals();
@@ -40,7 +43,7 @@ export const TestPostModal: FC<{
 
   const pickImage = useCallback(() => {
     modals.openModal({
-      title: t('media_library', 'Media Library'),
+      title: t('media_library', 'Media library'),
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),
@@ -89,7 +92,7 @@ export const TestPostModal: FC<{
   }, [id, media, t]);
 
   return (
-    <div className="flex flex-col gap-[16px]">
+    <div className="flex flex-col gap-[16px] max-w-[552px]">
       <div className="text-[14px] leading-[21px] text-textItemBlur">
         {t(
           'test_post_description',
@@ -107,33 +110,41 @@ export const TestPostModal: FC<{
             )}
       </div>
 
-      <div className="flex flex-col gap-[8px]">
-        <div className="text-[14px] font-[600]">
-          {t('test_post_image', 'Image (optional)')}
+      {!!note && (
+        <div className="text-[14px] leading-[21px] text-textItemBlur">
+          {note}
         </div>
-        {media ? (
-          <div className="flex items-center gap-[12px]">
-            <img
-              src={mediaDirectory.set(media.path)}
-              alt=""
-              className="w-[64px] h-[64px] rounded-[8px] object-cover border border-newBorder"
-            />
-            <Button
-              secondary={true}
-              disabled={loading}
-              onClick={() => setMedia(undefined)}
-            >
-              {t('remove', 'Remove')}
-            </Button>
+      )}
+
+      {!video && (
+        <div className="flex flex-col gap-[8px]">
+          <div className="text-[14px] font-[600]">
+            {t('test_post_image', 'Image (optional)')}
           </div>
-        ) : (
-          <div>
-            <Button secondary={true} disabled={loading} onClick={pickImage}>
-              {t('test_post_add_image', 'Add an image')}
-            </Button>
-          </div>
-        )}
-      </div>
+          {media ? (
+            <div className="flex items-center gap-[12px]">
+              <img
+                src={mediaDirectory.set(media.path)}
+                alt=""
+                className="w-[64px] h-[64px] rounded-[8px] object-cover border border-newBorder"
+              />
+              <Button
+                secondary={true}
+                disabled={loading}
+                onClick={() => setMedia(undefined)}
+              >
+                {t('remove', 'Remove')}
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Button secondary={true} disabled={loading} onClick={pickImage}>
+                {t('test_post_add_image', 'Add an image')}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {!!result &&
         (result.published ? (

@@ -794,13 +794,15 @@ export class OAuthService {
     );
 
     // an app has the whole organization, so it stops working when the person
-    // who approved it becomes a designer or content creator
+    // who approved it leaves it or becomes a designer or content creator
     return authorization?.user.organizations.some(
       (p) =>
-        p.organizationId === authorization.organizationId && isCreativeOnly(p)
+        p.organizationId === authorization.organizationId &&
+        !p.disabled &&
+        !isCreativeOnly(p)
     )
-      ? null
-      : authorization;
+      ? authorization
+      : null;
   }
 
   async getUserInfo(authorization?: string) {

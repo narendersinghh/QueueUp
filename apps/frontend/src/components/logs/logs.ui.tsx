@@ -8,7 +8,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 // Shared bits of the two log tabs
 
 export const inputClass =
-  'h-[40px] bg-newBgColorInner border border-newBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
+  'h-[40px] bg-newBgColorInner border border-btnBorder rounded-[10px] px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none transition-shadow focus:border-btnPrimary focus:ring-[3px] focus:ring-brand-blue/15';
 
 export const focusRing =
   'outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary focus-visible:ring-offset-1 focus-visible:ring-offset-newBgColorInner';

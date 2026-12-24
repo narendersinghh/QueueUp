@@ -127,7 +127,7 @@ export const Agent: FC<{ children: ReactNode }> = ({ children }) => {
     <AgentContext.Provider value={value}>
       <AgentChats />
       {/* phones: the full height of the screen, over the space under the page */}
-      <div className="bg-newBgColor relative flex flex-1 min-w-0 mobile:flex-none mobile:h-[calc(100dvh-65px)] mobile:-mb-[72px] mobile:z-[1]">
+      <div className="bg-newBgColor relative flex flex-1 min-w-0 mobile:flex-none mobile:h-[calc(100dvh-125px-env(safe-area-inset-bottom))] mobile:-mb-[calc(76px+env(safe-area-inset-bottom))] mobile:z-[1]">
         {children}
       </div>
     </AgentContext.Provider>

@@ -7,6 +7,7 @@ const setup = (user: any, withPassword: any = null) => {
     getUserByEmail: vi.fn(async () => withPassword),
     updatePassword: vi.fn(async () => ({ id: 'u' })),
     setFirstPassword: vi.fn(async () => ({ id: 'u' })),
+    setLastOnline: vi.fn(async (_id: string, _seen: Date) => ({ count: 1 })),
   };
   const service = Object.create(UsersService.prototype) as UsersService;
   Object.assign(service, { _usersRepository: repository });
@@ -39,5 +40,36 @@ describe('resetting a password', () => {
   it('refuses an account that is gone', async () => {
     const { service } = setup(null);
     expect(await service.resetPassword('u', 'new')).toBe(false);
+  });
+});
+
+describe('when someone was last active', () => {
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60 * 1000);
+  const old = minutesAgo(100000);
+
+  it('is saved at most once in 15 minutes', () => {
+    const { service, repository } = setup(null);
+    service.markOnline({ id: 'u', createdAt: old, lastOnline: minutesAgo(5) });
+    expect(repository.setLastOnline).not.toHaveBeenCalled();
+    const seen = minutesAgo(16);
+    service.markOnline({ id: 'u', createdAt: old, lastOnline: seen });
+    expect(repository.setLastOnline).toHaveBeenCalledWith('u', seen);
+  });
+
+  it('is saved on the first use of a new account', () => {
+    const { service, repository } = setup(null);
+    const now = minutesAgo(1);
+    service.markOnline({ id: 'u', createdAt: now, lastOnline: now });
+    expect(repository.setLastOnline).toHaveBeenCalledTimes(1);
+  });
+
+  it('never fails the request', async () => {
+    const { service, repository } = setup(null);
+    repository.setLastOnline.mockRejectedValueOnce(new Error('database'));
+    expect(() =>
+      service.markOnline({ id: 'u', createdAt: old, lastOnline: old })
+    ).not.toThrow();
+    await new Promise((res) => setTimeout(res));
   });
 });

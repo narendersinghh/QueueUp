@@ -49,7 +49,7 @@ export const BotPicture: FC<{
   }, []);
   return (
     <div className="rounded-[4px] border border-customColor6 bg-sixth px-[16px] pb-[16px] relative w-full">
-      <TopTitle title={t('change_bot_picture_title', 'Change Bot Picture')} />
+      <TopTitle title={t('change_bot_picture_title', 'Change bot picture')} />
       <button
         className="outline-none absolute end-[20px] top-[20px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
         type="button"

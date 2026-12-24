@@ -205,6 +205,30 @@ export class OrganizationService {
     return this._organizationRepository.renameOrganization(org.id, name);
   }
 
+  async getLogo(orgId: string) {
+    return {
+      logo: (await this._organizationRepository.getLogo(orgId))?.logo || null,
+    };
+  }
+
+  // The logo the clients see in reports and on the pages they open
+  async setLogo(org: Organization, mediaId: string | null) {
+    this.assertAdmin(org, 'Only an admin can change the logo');
+    if (mediaId) {
+      const picture = await this._organizationRepository.getPicture(
+        org.id,
+        mediaId
+      );
+      if (!picture) {
+        throw new HttpException('This picture is not in your media', 400);
+      }
+      if (!/\.(png|jpe?g|webp|gif|avif)$/i.test(picture.path)) {
+        throw new HttpException('Choose a picture for the logo', 400);
+      }
+    }
+    return this._organizationRepository.setLogo(org.id, mediaId);
+  }
+
   // The workspaces of someone. The admins also see how many channels it has,
   // it can only be deleted without any
   async getWorkspaces(userId: string) {

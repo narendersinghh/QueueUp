@@ -24,6 +24,7 @@ export const GlobalSettings = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('my_account', 'My account')}
+        help={{ guide: 'settings' }}
         description={t(
           'my_account_description',
           'Your name and picture, how you sign in, how dates and times are shown and which emails you get. This is only about you, not about your team.'

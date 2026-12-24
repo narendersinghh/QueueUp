@@ -13,6 +13,7 @@ export class IntegrationConnectTool implements AgentToolInterface {
     private _integrationManager: IntegrationManager
   ) {}
   name = 'integrationConnectTool';
+  job = 'channels' as const;
   optionalOnSelfHosted = true;
 
   run() {

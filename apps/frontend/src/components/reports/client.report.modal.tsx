@@ -45,8 +45,28 @@ export interface ReportPost {
   excerpt: string;
 }
 
+export interface ReportNumber {
+  total: number;
+  labels: string[];
+  perDay?: boolean;
+  now?: boolean;
+  from?: string;
+  to?: string;
+}
+
+export interface ChannelResults {
+  status: 'ok' | 'none' | 'unsupported' | 'disconnected' | 'paid' | 'failed';
+  reach?: ReportNumber;
+  engagement?: ReportNumber;
+  followers?: ReportNumber;
+}
+
+// by the id of the channel, one that is not in it is still loading
+export type ReportResults = Record<string, ChannelResults>;
+
 export interface ClientReport {
   organization: string;
+  logo: string | null;
   customer: { id: string; name: string } | null;
   month: string;
   timezone: string;
@@ -91,6 +111,113 @@ export const useClientReport = (month: string, customer?: string) => {
   });
 };
 
+type Fetch = ReturnType<typeof useFetch>;
+
+export const loadChannelResults = async (
+  fetch: Fetch,
+  channelId: string,
+  month: string,
+  paid = false
+): Promise<ChannelResults> => {
+  try {
+    const response = await fetch(
+      `/reports/client/results/${channelId}?${new URLSearchParams({
+        month,
+        ...(paid ? { paid: 'true' } : {}),
+      }).toString()}`
+    );
+    return response.ok ? await response.json() : { status: 'failed' };
+  } catch (err) {
+    return { status: 'failed' };
+  }
+};
+
+// the platforms answer in seconds: a few channels at a time
+const CHANNELS_AT_ONCE = 4;
+
+export const loadReportResults = async (
+  fetch: Fetch,
+  report: ClientReport,
+  onChange?: (results: ReportResults) => void
+) => {
+  const waiting = [...report.channels];
+  let results: ReportResults = {};
+  await Promise.all(
+    Array.from({ length: CHANNELS_AT_ONCE }, async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        const loaded = await loadChannelResults(fetch, next.id, report.month);
+        results = { ...results, [next.id]: loaded };
+        onChange?.(results);
+      }
+    })
+  );
+  return results;
+};
+
+type Translate = ReturnType<typeof useT>;
+
+const shortDay = (day: string) => newDayjs(`${day}T00:00:00`).format('MMM D');
+
+// What a number of the results is: the metrics it is made of, and the days
+// when it is not the whole month
+export const resultMeaning = (
+  t: Translate,
+  number: ReportNumber,
+  withLabels = true
+) =>
+  [
+    withLabels ? number.labels.join(' + ') : '',
+    number.perDay ? t('analytics_average_per_day', 'Average per day') : '',
+    number.from && number.to
+      ? t('client_report_only_days', 'only {{from}} to {{to}}', {
+          from: shortDay(number.from),
+          to: shortDay(number.to),
+        })
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+export const followersMeaning = (t: Translate, number: ReportNumber) =>
+  [
+    number.now
+      ? t('client_report_followers_today', 'In total, today')
+      : t('client_report_followers_new', 'New in this month'),
+    resultMeaning(t, number, false),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+export const resultsNote = (
+  t: Translate,
+  status: ChannelResults['status'],
+  platform: string
+) =>
+  ({
+    ok: '',
+    none: t(
+      'client_report_results_none',
+      'The platform has no numbers for this month.'
+    ),
+    unsupported: t(
+      'client_report_results_unsupported',
+      'There are no numbers for this platform.'
+    ),
+    disconnected: t(
+      'client_report_results_disconnected',
+      'This channel is disconnected, so its numbers could not be loaded.'
+    ),
+    paid: t(
+      'analytics_paid_note',
+      '{{platform}} charges for reading these numbers.',
+      { platform, interpolation: { escapeValue: false } }
+    ),
+    failed: t(
+      'client_report_results_failed',
+      'The numbers could not be loaded.'
+    ),
+  }[status]);
+
 export const reportFileName = (report: ClientReport, extension: string) =>
   [
     'queueup-report',
@@ -103,7 +230,11 @@ export const reportFileName = (report: ClientReport, extension: string) =>
     .filter((p) => p)
     .join('-') + `.${extension}`;
 
-export const downloadReportCsv = (report: ClientReport) => {
+export const downloadReportCsv = (
+  report: ClientReport,
+  results: ReportResults,
+  t: Translate
+) => {
   const channels = new Map(report.channels.map((p) => [p.id, p]));
   downloadCsv(reportFileName(report, 'csv'), [
     [
@@ -130,11 +261,43 @@ export const downloadReportCsv = (report: ClientReport) => {
         isWebUrl(post.releaseURL) ? post.releaseURL : '',
       ];
     }),
+    // the results of each channel, a second table under the posts
+    [],
+    [
+      'channel',
+      'platform',
+      'client',
+      'reach',
+      'reach_note',
+      'engagement',
+      'engagement_note',
+      'followers',
+      'followers_note',
+      'note',
+    ],
+    ...report.channels.map((channel) => {
+      const platform = platformName(channel.providerIdentifier);
+      const { status, reach, engagement, followers }: ChannelResults = results[
+        channel.id
+      ] || { status: 'failed' };
+      return [
+        textCell(channel.name),
+        platform,
+        textCell(channel.customer?.name || ''),
+        reach ? String(reach.total) : '',
+        reach ? resultMeaning(t, reach) : '',
+        engagement ? String(engagement.total) : '',
+        engagement ? resultMeaning(t, engagement) : '',
+        followers ? String(followers.total) : '',
+        followers ? followersMeaning(t, followers) : '',
+        resultsNote(t, status, platform),
+      ];
+    }),
   ]);
 };
 
 const fieldClassName =
-  'h-[40px] w-full rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused';
+  'h-[40px] w-full rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused';
 
 const ALL_CLIENTS = '';
 
@@ -172,14 +335,14 @@ export const ClientReportModal: FC<{
         return;
       }
       const report: ClientReport = await response.json();
-      if (!report.posts.length) {
+      if (!report.posts.length && !report.channels.length) {
         toaster.show(
           t('client_report_no_posts', 'There are no posts in this month'),
           'warning'
         );
         return;
       }
-      downloadReportCsv(report);
+      downloadReportCsv(report, await loadReportResults(fetch, report), t);
     } catch (err) {
       toaster.show(
         t('client_report_failed', 'Could not create the report'),
@@ -205,8 +368,8 @@ export const ClientReportModal: FC<{
     <div className="flex flex-col gap-[24px] text-newTextColor">
       <div className="text-[13px] text-textItemBlur">
         {t(
-          'client_report_description',
-          'A summary of a month for your client: every post with its date, channel, status and link, and the totals of each channel. Download it as a CSV file or open a page to print or save as PDF.'
+          'client_report_about',
+          'A summary of a month for your client: every post with its date, channel, status and link, and the reach, engagement and followers of each channel. Download it as a CSV file or open a page to print or save as PDF.'
         )}
       </div>
 
@@ -263,8 +426,8 @@ export const ClientReportModal: FC<{
         </div>
         <div className="text-[12px] text-textItemBlur">
           {t(
-            'client_report_metrics_note',
-            'Reach and engagement are not in the report: they are loaded live from each platform, see Analytics.'
+            'client_report_results_note',
+            'Reach, engagement and followers come from each platform when the report is made. With many channels this can take a minute.'
           )}
         </div>
         <div className="flex gap-[8px] mobile:flex-col">
@@ -272,11 +435,11 @@ export const ClientReportModal: FC<{
             secondary
             onClick={download}
             loading={downloading}
-            className="flex-1"
+            className="flex-1 mobile:flex-none"
           >
             {t('client_report_download_csv', 'Download CSV')}
           </Button>
-          <Button onClick={openPrintable} className="flex-1">
+          <Button onClick={openPrintable} className="flex-1 mobile:flex-none">
             {t('client_report_open', 'Open printable report')}
           </Button>
         </div>
@@ -311,21 +474,24 @@ export const ReportIcon: FC<{ size?: number }> = ({ size = 18 }) => (
 
 // opens the report of the calendar, with the client of the calendar filter
 // selected
-export const useClientReportModal = () => {
+export const useClientReportModal = (
+  // outside of the calendar the page passes its own channels
+  channels?: { customer?: { id: string; name: string } | null }[]
+) => {
   const modals = useModals();
   const t = useT();
   const calendar = useCalendar();
   const customers = useMemo(
     () =>
       uniqBy(
-        calendar.integrations
+        (channels || calendar.integrations)
           .map((p) => p.customer)
           .filter(
             (c): c is { id: string; name: string } => !!c?.id && !!c?.name
           ),
         (c) => c.id
       ).sort((a, b) => a.name.localeCompare(b.name)),
-    [calendar.integrations]
+    [channels, calendar.integrations]
   );
   return useCallback(
     (customerId?: string) => {

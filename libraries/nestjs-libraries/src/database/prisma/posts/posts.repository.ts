@@ -16,7 +16,7 @@ import weekOfYear from 'dayjs/plugin/weekOfYear';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
-import { capitalize } from 'lodash';
+import { capitalize, upperFirst } from 'lodash';
 import { CreateTagDto } from '@gitroom/nestjs-libraries/dtos/posts/create.tag.dto';
 import {
   EncryptionService,
@@ -27,6 +27,9 @@ dayjs.extend(isoWeek);
 dayjs.extend(weekOfYear);
 dayjs.extend(isSameOrAfter);
 dayjs.extend(utc);
+
+// saved for a post that failed without telling why
+const NO_REASON = 'No reason given';
 
 @Injectable()
 export class PostsRepository {
@@ -162,44 +165,63 @@ export class PostsRepository {
     });
   }
 
-  // Post.error persists the raw serialized workflow failure; only curated
-  // provider messages are surfaced to the calendar and the public API —
-  // bad_body failures whose message came from a provider handleErrors
-  // mapping or a hand-written provider throw (unmapped API responses carry
-  // the 'Unknown Error' placeholder instead). Internal debug strings (e.g.
-  // 'Refresh channel needed') and unmapped failures come out as null, except
-  // the two unconfirmed-post strings, which get the notification's text.
-  private curatedError(
+  // Post.error persists the raw serialized workflow failure. The calendar, the
+  // public API and the MCP tools get a reason in plain words: the message of a
+  // bad_body failure comes from a provider (handleErrors or a hand-written
+  // throw, unmapped API responses carry the 'Unknown Error' placeholder), any
+  // other stored text is internal and is worded here, never passed on.
+  curatedError(
     error?: string | null,
     integration?: { providerIdentifier: string; name: string }
-  ): string | null {
-    if (!error) {
-      return null;
-    }
+  ): string {
+    const platform = integration?.providerIdentifier
+      ? capitalize(integration.providerIdentifier)
+      : 'the platform';
+    const account = integration?.name ? `${integration.name} account` : 'account';
     // the post may be live, but the platform never gave a final status
-    if (
-      error === 'Could not confirm the post status' ||
-      error === 'Could not publish after several attempts'
-    ) {
-      return `Your post was sent to ${capitalize(
-        integration?.providerIdentifier
-      )}, but we couldn't confirm it was published. Please check your ${
-        integration?.name
-      } account before posting again to avoid duplicates.`;
+    const unconfirmed = `Your post was sent to ${platform}, but we couldn't confirm it was published. Please check your ${account} before posting again to avoid duplicates.`;
+    const loginEnded = `The login of this channel ended, so the post did not go out on ${platform}. Reconnect the channel, then try again.`;
+    const unknown = `The post failed on ${platform} and no reason was given. Check your ${account} before posting again to avoid duplicates.`;
+
+    switch (error) {
+      case 'Could not confirm the post status':
+      case 'Could not publish after several attempts':
+        return unconfirmed;
+      case 'Refresh channel needed':
+        return loginEnded;
+      case 'Channel disabled':
+        return `This channel is turned off, so the post did not go out on ${platform}. Turn the channel on, then try again.`;
+      case 'No Post':
+        return 'The post could not be found when it was time to publish it.';
+      case 'Already posted':
+        return `The post was not scheduled any more when it was time to publish it. Check your ${account} before posting again to avoid duplicates.`;
     }
+
     try {
-      const parsed = JSON.parse(error);
+      const parsed = JSON.parse(error || '');
+      const cause = parsed?.failure?.cause;
       const [type, message] = parsed?.cause?.failure?.message
         ? [parsed?.cause?.type, parsed?.cause?.failure?.message]
         : [
-            parsed?.failure?.cause?.applicationFailureInfo?.type,
-            parsed?.failure?.cause?.message,
+            cause?.applicationFailureInfo?.type || parsed?.cause?.type,
+            cause?.message,
           ];
-      return type === 'bad_body' && message && message !== 'Unknown Error'
-        ? message
-        : null;
+      if (type === 'bad_body') {
+        return message && message !== 'Unknown Error'
+          ? message
+          : `${upperFirst(
+              platform
+            )} refused the post without a reason. Check the text and the media, then try again.`;
+      }
+      if (type === 'refresh_token' || type === 'disconnect') {
+        return loginEnded;
+      }
+      if (cause?.timeoutFailureInfo || parsed?.cause?.timeoutType) {
+        return unconfirmed;
+      }
+      return unknown;
     } catch (err) {
-      return null;
+      return unknown;
     }
   }
 
@@ -422,6 +444,7 @@ export class PostsRepository {
       releaseURL: true,
       releaseId: true,
       state: true,
+      error: true,
       intervalInDays: true,
       group: true,
       image: true,
@@ -496,7 +519,15 @@ export class PostsRepository {
           (a.publishDate.getTime() - b.publishDate.getTime()) *
           (pastOnly ? -1 : 1)
       )
-      .slice(skip - from, skip - from + limit);
+      .slice(skip - from, skip - from + limit)
+      .map((post) => ({
+        ...post,
+        // the stored error stays on the row after a retry succeeds
+        error:
+          post.state === 'ERROR'
+            ? this.curatedError(post.error, post.integration)
+            : null,
+      }));
     const total = totalSingle + repeating.length;
 
     return {
@@ -568,6 +599,18 @@ export class PostsRepository {
         deletedAt: null,
         integration: {
           deletedAt: null,
+        },
+      },
+      // for the reason of a failed post
+      include: {
+        integration: {
+          select: {
+            id: true,
+            name: true,
+            picture: true,
+            providerIdentifier: true,
+            profile: true,
+          },
         },
       },
       orderBy: {
@@ -662,30 +705,41 @@ export class PostsRepository {
   }
 
   async changeState(id: string, state: State, err?: any, body?: any) {
+    // a failed post always keeps a reason, an error of the workflow itself
+    // arrives here as an empty object
+    const text =
+      typeof err === 'string' ? err : err ? JSON.stringify(err) : '';
+    const reason =
+      state === 'ERROR' && (!text || text === '{}') ? NO_REASON : text;
+
     const update = await this._post.model.post.update({
       where: {
         id,
       },
       data: {
         state,
-        ...(err
-          ? { error: typeof err === 'string' ? err : JSON.stringify(err) }
-          : {}),
+        ...(reason ? { error: reason } : {}),
       },
       include: {
         integration: {
           select: {
             providerIdentifier: true,
+            name: true,
+            customer: {
+              select: {
+                name: true,
+              },
+            },
           },
         },
       },
     });
 
-    if (state === 'ERROR' && err && body) {
+    if (state === 'ERROR' && body) {
       try {
         await this._errors.model.errors.create({
           data: {
-            message: typeof err === 'string' ? err : JSON.stringify(err),
+            message: reason,
             organizationId: update.organizationId,
             platform: update.integration.providerIdentifier,
             postId: update.id,

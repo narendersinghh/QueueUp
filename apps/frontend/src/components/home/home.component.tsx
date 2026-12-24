@@ -3,7 +3,7 @@
 import { FC, ReactNode, useCallback, useMemo } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
-import { orderBy } from 'lodash';
+import { orderBy, uniq } from 'lodash';
 import dayjs from 'dayjs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -27,7 +27,10 @@ import { useCalendarCommand } from '@gitroom/frontend/components/launches/helper
 import { clientColor } from '@gitroom/frontend/components/launches/select.customer';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
-import { ListSkeleton, LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
+import {
+  ListSkeleton,
+  LoadFailed,
+} from '@gitroom/frontend/components/logs/logs.ui';
 
 interface HomePost {
   id: string;
@@ -46,6 +49,7 @@ interface HomePost {
 
 const DAYS = 7;
 const SHOWN = 6;
+const BROKEN_SHOWN = 3;
 
 // The posts that still go out in the next 7 days, a repeating post on each of
 // its days
@@ -244,7 +248,7 @@ const FirstSteps: FC<{ addChannel: () => void }> = ({ addChannel }) => {
                   onClick={addChannel}
                   className="mt-[10px] self-start h-[40px] px-[18px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] hover:brightness-[1.15]"
                 >
-                  {t('add_channel', 'Add Channel')}
+                  {t('add_channel', 'Add channel')}
                 </button>
               )}
             </span>
@@ -392,17 +396,15 @@ const PostRow: FC<{ post: HomePost; channels: Integrations[] }> = ({
   );
 };
 
+// Something that needs a person, with the button that fixes it
 const Attention: FC<{
   tone: 'red' | 'yellow' | 'blue';
   title: string;
   description: string;
+  action: string;
   onClick: () => void;
-}> = ({ tone, title, description, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="w-full flex items-center gap-[12px] px-[18px] py-[12px] border-t border-newTableBorder text-start hover:bg-boxHover transition-colors"
-  >
+}> = ({ tone, title, description, action, onClick }) => (
+  <div className="flex items-center gap-[12px] px-[18px] py-[12px] mobile:px-[14px] border-t border-newTableBorder">
     <span
       className={clsx(
         'w-[10px] h-[10px] shrink-0 rounded-full',
@@ -415,14 +417,17 @@ const Attention: FC<{
     />
     <span className="flex-1 min-w-0 flex flex-col gap-[1px]">
       <span className="text-[14px] font-[600] text-newTextColor">{title}</span>
-      <span className="text-[12px] text-textItemBlur truncate">
-        {description}
-      </span>
+      <span className="text-[13px] text-textItemBlur">{description}</span>
     </span>
-    <span className="text-textItemBlur rtl:rotate-180">
-      {icon(<path d="m9 6 6 6-6 6" />, 16)}
-    </span>
-  </button>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${action}: ${title}`}
+      className="h-[36px] mobile:h-[44px] px-[14px] shrink-0 rounded-[10px] border border-btnBorder bg-btnSimple text-btnText text-[13px] font-[600] whitespace-nowrap hover:bg-boxHover transition-colors"
+    >
+      {action}
+    </button>
+  </div>
 );
 
 export const HomeComponent: FC = () => {
@@ -455,6 +460,15 @@ export const HomeComponent: FC = () => {
   );
   const posts = scheduled || [];
   const failedLately = failed || [];
+  // the clients the failed posts were for
+  const failedFor = uniq(
+    failedLately
+      .map(
+        (post) =>
+          channels.find((p) => p.id === post.integration?.id)?.customer?.name
+      )
+      .filter(Boolean)
+  );
   const attention =
     failedLately.length + broken.length + (creatives?.approved || 0) > 0;
   // nothing is said to be good before it is known
@@ -477,6 +491,100 @@ export const HomeComponent: FC = () => {
           <FirstSteps addChannel={addChannel} />
         ) : (
           <>
+            {attention ? (
+              <Panel title={t('needs_attention', 'Needs your attention')}>
+                {!!failedLately.length && (
+                  <Attention
+                    tone="red"
+                    title={
+                      failedLately.length === 1
+                        ? t('one_post_failed', '1 post was not published')
+                        : t(
+                            'count_posts_failed',
+                            '{{count}} posts were not published',
+                            { count: failedLately.length }
+                          )
+                    }
+                    description={
+                      failedFor.join(', ') ||
+                      t('see_why', 'See why and try again')
+                    }
+                    action={t('see_why_short', 'See why')}
+                    onClick={() =>
+                      command('status', { state: 'failed', list: true })
+                    }
+                  />
+                )}
+                {broken.slice(0, BROKEN_SHOWN).map((channel) => (
+                  <Attention
+                    key={channel.id}
+                    tone="yellow"
+                    title={[channel.customer?.name, channel.name]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    description={t(
+                      'reconnect_hint',
+                      'Its login ended, posts can’t go out'
+                    )}
+                    action={t('reconnect', 'Reconnect')}
+                    onClick={() => reconnect(channel)}
+                  />
+                ))}
+                {broken.length > BROKEN_SHOWN && (
+                  <Attention
+                    tone="yellow"
+                    title={t(
+                      'count_more_to_reconnect',
+                      '{{count}} more channels need a new login',
+                      { count: broken.length - BROKEN_SHOWN }
+                    )}
+                    description={t(
+                      'more_to_reconnect_hint',
+                      'They are marked in the calendar'
+                    )}
+                    action={t('open_calendar', 'Open calendar')}
+                    onClick={() => router.push('/launches')}
+                  />
+                )}
+                {!!creatives?.approved && (
+                  <Attention
+                    tone="blue"
+                    title={
+                      creatives.approved === 1
+                        ? t('one_creative_ready', '1 creative is approved')
+                        : t(
+                            'count_creatives_ready',
+                            '{{count}} creatives are approved',
+                            { count: creatives.approved }
+                          )
+                    }
+                    description={t('ready_to_schedule', 'Ready to schedule')}
+                    action={t('schedule', 'Schedule')}
+                    onClick={() => router.push('/creatives')}
+                  />
+                )}
+              </Panel>
+            ) : checked ? (
+              <div className="flex items-center gap-[10px] text-[14px] text-textItemBlur">
+                <span className="w-[24px] h-[24px] shrink-0 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  {icon(<path d="m5 12.5 4.5 4.5L19 7.5" />, 14)}
+                </span>
+                {t('all_good', 'All good. Nothing needs you right now.')}
+              </div>
+            ) : failedError || creativesError ? (
+              <LoadFailed
+                title={t(
+                  'could_not_load_attention',
+                  'Could not check if something needs you'
+                )}
+                onRetry={() => {
+                  reloadFailed();
+                  reloadCreatives();
+                }}
+              />
+            ) : (
+              <div className="h-[24px] w-[260px] rounded-[8px] bg-newBgLineColor animate-pulse" />
+            )}
             <div className="grid grid-cols-4 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[12px]">
               <Action
                 primary={true}
@@ -525,128 +633,53 @@ export const HomeComponent: FC = () => {
                 onClick={() => command('report', {})}
               />
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_340px] tablet:grid-cols-1 gap-[16px] items-start">
-              <Panel
-                title={t('coming_up', 'Coming up')}
-                action={
-                  <Link href="/launches" className={link}>
-                    {t('open_calendar', 'Open calendar')}
-                  </Link>
-                }
-              >
-                {!scheduled && scheduledError ? (
-                  <LoadFailed
-                    title={t(
-                      'could_not_load_posts',
-                      'Could not load the posts'
-                    )}
-                    onRetry={() => reloadScheduled()}
-                  />
-                ) : !scheduled ? (
-                  <ListSkeleton rows={4} />
-                ) : (
-                  <>
-                    <WeekStrip posts={posts} />
-                    {posts.slice(0, SHOWN).map((post) => (
-                      <PostRow
-                        key={`${post.id}-${post.publishDate}`}
-                        post={post}
-                        channels={channels}
-                      />
-                    ))}
-                    {!posts.length && (
-                      <div className="border-t border-newTableBorder px-[18px] py-[28px] text-center text-[13px] text-textItemBlur">
-                        {t(
-                          'nothing_in_7_days',
-                          'Nothing goes out in the next 7 days. Create a post and it shows up here.'
-                        )}
-                      </div>
-                    )}
-                    {posts.length > SHOWN && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          command('status', { state: 'scheduled', list: true })
-                        }
-                        className="w-full h-[44px] border-t border-newTableBorder text-[13px] font-[600] text-textItemFocused hover:bg-boxHover"
-                      >
-                        {t('see_all_scheduled', 'See all scheduled posts')}
-                      </button>
-                    )}
-                  </>
-                )}
-              </Panel>
-              <Panel title={t('needs_attention', 'Needs your attention')}>
-                {!!failedLately.length && (
-                  <Attention
-                    tone="red"
-                    title={
-                      failedLately.length === 1
-                        ? t('one_post_failed', '1 post was not published')
-                        : `${failedLately.length} ${t(
-                            'posts_failed',
-                            'posts were not published'
-                          )}`
-                    }
-                    description={t('see_why', 'See why and try again')}
-                    onClick={() =>
-                      command('status', { state: 'failed', list: true })
-                    }
-                  />
-                )}
-                {broken.map((channel) => (
-                  <Attention
-                    key={channel.id}
-                    tone="yellow"
-                    title={`${t('reconnect', 'Reconnect')} ${channel.name}`}
-                    description={t(
-                      'reconnect_hint',
-                      'Its login ended, posts can’t go out'
-                    )}
-                    onClick={() => reconnect(channel)}
-                  />
-                ))}
-                {!!creatives?.approved && (
-                  <Attention
-                    tone="blue"
-                    title={
-                      creatives.approved === 1
-                        ? t('one_creative_ready', '1 creative is approved')
-                        : `${creatives.approved} ${t(
-                            'creatives_ready',
-                            'creatives are approved'
-                          )}`
-                    }
-                    description={t('ready_to_schedule', 'Ready to schedule')}
-                    onClick={() => router.push('/creatives')}
-                  />
-                )}
-                {!attention &&
-                  !checked &&
-                  (failedError || creativesError ? (
-                    <LoadFailed
-                      title={t(
-                        'could_not_load_attention',
-                        'Could not check if something needs you'
-                      )}
-                      onRetry={() => {
-                        reloadFailed();
-                        reloadCreatives();
-                      }}
+            <Panel
+              title={t('coming_up', 'Coming up')}
+              action={
+                <Link href="/launches" className={link}>
+                  {t('open_calendar', 'Open calendar')}
+                </Link>
+              }
+            >
+              {!scheduled && scheduledError ? (
+                <LoadFailed
+                  title={t('could_not_load_posts', 'Could not load the posts')}
+                  onRetry={() => reloadScheduled()}
+                />
+              ) : !scheduled ? (
+                <ListSkeleton rows={4} />
+              ) : (
+                <>
+                  <WeekStrip posts={posts} />
+                  {posts.slice(0, SHOWN).map((post) => (
+                    <PostRow
+                      key={`${post.id}-${post.publishDate}`}
+                      post={post}
+                      channels={channels}
                     />
-                  ) : (
-                    <ListSkeleton rows={1} />
                   ))}
-                {!attention && checked && (
-                  <div className="border-t border-newTableBorder px-[18px] py-[24px] flex items-center gap-[12px] text-[13px] text-textItemBlur">
-                    <span className="w-[28px] h-[28px] shrink-0 rounded-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
-                      {icon(<path d="m5 12.5 4.5 4.5L19 7.5" />, 16)}
-                    </span>
-                    {t('all_good', 'All good. Nothing needs you right now.')}
-                  </div>
-                )}
-              </Panel>
-            </div>
+                  {!posts.length && (
+                    <div className="border-t border-newTableBorder px-[18px] py-[28px] text-center text-[13px] text-textItemBlur">
+                      {t(
+                        'nothing_in_7_days',
+                        'Nothing goes out in the next 7 days. Create a post and it shows up here.'
+                      )}
+                    </div>
+                  )}
+                  {posts.length > SHOWN && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        command('status', { state: 'scheduled', list: true })
+                      }
+                      className="w-full h-[44px] border-t border-newTableBorder text-[13px] font-[600] text-textItemFocused hover:bg-boxHover"
+                    >
+                      {t('see_all_scheduled', 'See all scheduled posts')}
+                    </button>
+                  )}
+                </>
+              )}
+            </Panel>
           </>
         )}
       </div>

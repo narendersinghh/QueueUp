@@ -46,7 +46,7 @@ export const SelectList: FC<{
   if (!orgs.length) {
     return (
       <NothingToSelect
-        label="Select List"
+        label="Select list"
         text={t(
           'listmonk_no_lists',
           'No lists found. Create a list in Listmonk first.'
@@ -57,7 +57,7 @@ export const SelectList: FC<{
   return (
     <Select
       name={name}
-      label="Select List"
+      label="Select list"
       onChange={onChangeInner}
       value={currentMedia}
     >

@@ -23,7 +23,10 @@ import { GetPostsListDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.
 import { groupBy, shuffle, uniqBy } from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { CreateGeneratedPostsDto } from '@gitroom/nestjs-libraries/dtos/generator/create.generated.posts.dto';
-import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import {
+  AnalyticsProblem,
+  IntegrationService,
+} from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import utc from 'dayjs/plugin/utc';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
@@ -355,16 +358,28 @@ export class PostsService {
   async checkPostAnalytics(
     orgId: string,
     postId: string,
+    date: number
+  ): Promise<AnalyticsData[] | { missing: true }> {
+    return (await this.loadPostAnalytics(orgId, postId, date)).analytics;
+  }
+
+  // The numbers of a post, and why there are none when the platform refused
+  async loadPostAnalytics(
+    orgId: string,
+    postId: string,
     date: number,
     forceRefresh = false
-  ): Promise<AnalyticsData[] | { missing: true }> {
+  ): Promise<{
+    analytics: AnalyticsData[] | { missing: true };
+    problem?: AnalyticsProblem;
+  }> {
     const post = await this._postRepository.getPostById(postId, orgId);
     if (!post || !post.releaseId) {
-      return [];
+      return { analytics: [] };
     }
 
     if (post.releaseId === 'missing') {
-      return { missing: true };
+      return { analytics: { missing: true } };
     }
 
     const integrationProvider = this._integrationManager.getSocialIntegration(
@@ -372,14 +387,14 @@ export class PostsService {
     );
 
     if (!integrationProvider.postAnalytics) {
-      return [];
+      return { analytics: [] };
     }
 
     const getIntegration = post.integration!;
 
     // A deleted channel is neither refreshed nor called
     if (getIntegration.deletedAt) {
-      return [];
+      return { analytics: [] };
     }
 
     if (
@@ -391,7 +406,7 @@ export class PostsService {
         getIntegration
       );
       if (!data) {
-        return [];
+        return { analytics: [], problem: { reconnect: true } };
       }
 
       const { accessToken } = data;
@@ -404,7 +419,7 @@ export class PostsService {
         }
       } else {
         await this._integrationService.disconnectChannel(orgId, getIntegration);
-        return [];
+        return { analytics: [], problem: { reconnect: true } };
       }
     }
 
@@ -412,7 +427,7 @@ export class PostsService {
       `integration:${orgId}:${post.id}:${date}`
     );
     if (getIntegrationData) {
-      return JSON.parse(getIntegrationData);
+      return { analytics: JSON.parse(getIntegrationData) };
     }
 
     try {
@@ -435,16 +450,21 @@ export class PostsService {
           ? 1
           : integrationProvider.analyticsCacheSeconds || 3600
       );
-      return loadAnalytics;
+      return { analytics: loadAnalytics };
     } catch (e) {
       // Retry once with a refreshed token
       if (e instanceof RefreshToken && !forceRefresh) {
-        return this.checkPostAnalytics(orgId, postId, date, true);
+        return this.loadPostAnalytics(orgId, postId, date, true);
       }
-      console.log(e);
+      return {
+        analytics: [],
+        problem: this._integrationService.analyticsProblem(
+          orgId,
+          getIntegration,
+          e
+        ),
+      };
     }
-
-    return [];
   }
 
   // "Send test post" of a channel: publishes a short post right away through
@@ -593,7 +613,11 @@ export class PostsService {
     body: TestPostDto
   ): Promise<TestPostResult> {
     let media: MediaContent[] = [];
-    if (body.media?.id) {
+    if (provider.testPostVideo) {
+      media = [
+        { type: 'video', path: `${process.env.FRONTEND_URL}/test-post.mp4` },
+      ];
+    } else if (body.media?.id) {
       const stored = await this._mediaService.getMediaById(body.media.id);
       if (
         !stored ||
@@ -1510,11 +1534,28 @@ export class PostsService {
       (batchPosts) => batchPosts[0].integrationId
     );
 
+    // the editor shows why a channel failed: only the curated reason, never
+    // the stored one
+    const withReason = async (groupPosts: PostWithConditionals[]) => {
+      const loaded = await this.groupForEditor(groupPosts);
+      return {
+        ...loaded,
+        posts: loaded.posts.map((post) => ({
+          ...post,
+          error:
+            post.state === 'ERROR'
+              ? this._postRepository.curatedError(
+                  post.error,
+                  groupPosts[0].integration || undefined
+                )
+              : null,
+        })),
+      };
+    };
+
     return {
-      ...(await this.groupForEditor(posts)),
-      siblings: await Promise.all(
-        siblings.map((batchPosts) => this.groupForEditor(batchPosts))
-      ),
+      ...(await withReason(posts)),
+      siblings: await Promise.all(siblings.map(withReason)),
     };
   }
 
@@ -2232,11 +2273,11 @@ export class PostsService {
     );
 
     // a post that failed to publish also goes to the developer's error log
-    if (state === 'ERROR' && err) {
+    if (state === 'ERROR') {
       this._errorLogService
         .record({
           source: 'integration',
-          message: typeof err === 'string' ? err : JSON.stringify(err),
+          message: update.error || 'No reason given',
           platform: update.integration?.providerIdentifier,
           organizationId: update.organizationId,
           url: `${process.env.FRONTEND_URL}/p/${update.id}?share=true`,
@@ -2244,6 +2285,13 @@ export class PostsService {
             postId: update.id,
             group: update.group,
             integrationId: update.integrationId,
+            // whose post it was, shown in the error log
+            ...(update.integration?.name
+              ? { channelName: update.integration.name }
+              : {}),
+            ...(update.integration?.customer?.name
+              ? { clientName: update.integration.customer.name }
+              : {}),
           },
         })
         .catch(() => {});

@@ -6,6 +6,7 @@ import {
   SubscriptionTier,
 } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
+import { wasOnline } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -19,7 +20,8 @@ export class OrganizationRepository {
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>,
     private _customer: PrismaRepository<'customer'>,
-    private _teamInvite: PrismaRepository<'teamInvite'>
+    private _teamInvite: PrismaRepository<'teamInvite'>,
+    private _media: PrismaRepository<'media'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -732,6 +734,57 @@ export class OrganizationRepository {
     });
   }
 
+  getLogo(orgId: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id: orgId,
+      },
+      select: {
+        logo: {
+          select: {
+            id: true,
+            path: true,
+          },
+        },
+      },
+    });
+  }
+
+  setLogo(orgId: string, logoId: string | null) {
+    return this._organization.model.organization.update({
+      where: {
+        id: orgId,
+      },
+      data: {
+        logoId,
+      },
+      select: {
+        id: true,
+        logo: {
+          select: {
+            id: true,
+            path: true,
+          },
+        },
+      },
+    });
+  }
+
+  // a picture of the media library of the workspace
+  getPicture(orgId: string, id: string) {
+    return this._media.model.media.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        path: true,
+      },
+    });
+  }
+
   countChannels(orgIds: string[]) {
     return this._organization.model.organization.findMany({
       where: {
@@ -863,7 +916,7 @@ export class OrganizationRepository {
   }
 
   async getTeam(orgId: string) {
-    return this._organization.model.organization.findUnique({
+    const team = await this._organization.model.organization.findUnique({
       where: {
         id: orgId,
       },
@@ -883,6 +936,7 @@ export class OrganizationRepository {
                 id: true,
                 name: true,
                 activated: true,
+                createdAt: true,
                 lastOnline: true,
                 sendSuccessEmails: true,
                 sendFailureEmails: true,
@@ -893,6 +947,21 @@ export class OrganizationRepository {
         },
       },
     });
+
+    return (
+      team && {
+        ...team,
+        users: team.users.map(({ user: { createdAt, ...user }, ...member }) => ({
+          ...member,
+          user: {
+            ...user,
+            lastOnline: wasOnline({ createdAt, lastOnline: user.lastOnline })
+              ? user.lastOnline
+              : null,
+          },
+        })),
+      }
+    );
   }
 
   getAllUsersOrgs(orgId: string) {

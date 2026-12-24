@@ -108,7 +108,7 @@ export const LifetimeDeal = () => {
     <div className="flex gap-[16px] mobile:flex-col">
       <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px] flex flex-col gap-[20px] flex-1">
         <div className="text-[16px] font-heading font-[600] text-newTextColor">
-          {t('current_package', 'Current Package:')}{' '}
+          {t('current_package', 'Current package:')}{' '}
           {user?.totalChannels > 8 ? 'EXTRA' : user?.tier?.current}
         </div>
 
@@ -137,7 +137,7 @@ export const LifetimeDeal = () => {
 
       <div className="bg-newBgColorInner border border-newBorder rounded-[12px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-[24px] mobile:p-[16px] flex flex-col gap-[20px] flex-1">
         <div className="text-[16px] font-heading font-[600] text-newTextColor">
-          {t('next_package', 'Next Package:')}{' '}
+          {t('next_package', 'Next package:')}{' '}
           {user?.tier?.current === 'PRO'
             ? 'EXTRA'
             : !user?.tier?.current

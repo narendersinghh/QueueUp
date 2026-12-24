@@ -46,7 +46,7 @@ export const SlackChannelSelect: FC<{
   if (!publications.length) {
     return (
       <NothingToSelect
-        label="Select Channel"
+        label="Select channel"
         text={t(
           'slack_no_channels',
           'No Slack channels found. Reconnect this channel and allow access to your workspace.'
@@ -57,7 +57,7 @@ export const SlackChannelSelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Channel"
+      label="Select channel"
       onChange={onChangeInner}
       value={currentMedia}
     >

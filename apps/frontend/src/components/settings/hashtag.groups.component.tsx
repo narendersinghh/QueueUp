@@ -111,8 +111,8 @@ export const HashtagGroupsComponent: FC<{
     (group?: HashtagGroup, hashtags?: string[]) => () => {
       modal.openModal({
         title: group
-          ? t('edit_hashtag_group', 'Edit Hashtag Group')
-          : t('add_hashtag_group', 'Add Hashtag Group'),
+          ? t('edit_hashtag_group', 'Edit hashtag group')
+          : t('add_hashtag_group', 'Add hashtag group'),
         withCloseButton: true,
         children: (
           <AddOrEditHashtagGroup
@@ -170,13 +170,14 @@ export const HashtagGroupsComponent: FC<{
       {!appendHashtags && (
         <SettingsHeader
           title={t('hashtag_groups', 'Hashtag groups')}
+          help={{ guide: 'post-tools', topic: 'hashtag-groups' }}
           description={t(
             'hashtag_groups_explained',
             'A hashtag group is a list of hashtags with a name, like "Summer sale". Save it once, for all your clients or for one of them, and you never have to type or look up those hashtags again.'
           )}
         />
       )}
-      {!appendHashtags && (
+      {!appendHashtags && !!data && !data.length && (
         <SettingsSteps
           steps={[
             t(

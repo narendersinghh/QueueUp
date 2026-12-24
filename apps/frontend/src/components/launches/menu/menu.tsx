@@ -175,8 +175,16 @@ export const Menu: FC<{
   const disableChannel = useCallback(async () => {
     if (
       !(await deleteDialog(
-        t('are_you_sure_disable_channel', 'Are you sure you want to disable this channel?'),
-        t('disable_channel_title', 'Disable Channel')
+        t(
+          'disable_channel_result',
+          'Posts planned for this channel do not go out while it is disabled. They show as failed at their time. You can enable the channel again.'
+        ),
+        t('disable_channel', 'Disable channel'),
+        t('disable_channel_question', 'Disable {{channel}}?', {
+          channel: findIntegration?.name,
+          interpolation: { escapeValue: false },
+        }),
+        t('keep_channel', 'Keep it on')
       ))
     ) {
       return;
@@ -194,15 +202,15 @@ export const Menu: FC<{
     if (!disabled) {
       return;
     }
-    toast.show(t('channel_disabled', 'Channel Disabled'), 'success');
+    toast.show(t('channel_disabled', 'Channel disabled'), 'success');
     setShow(false);
     onChange(false);
-  }, [t]);
+  }, [t, findIntegration]);
   const deleteChannel = useCallback(async () => {
     if (
       !(await deleteDialog(
         t('are_you_sure_delete_channel', 'Are you sure you want to delete this channel?'),
-        t('delete_channel_title', 'Delete Channel'),
+        t('delete_channel_title', 'Delete channel'),
         undefined,
         undefined,
         true
@@ -250,7 +258,7 @@ export const Menu: FC<{
         // Silently ignore
       }
     }
-    toast.show(t('channel_deleted', 'Channel Deleted'), 'success');
+    toast.show(t('channel_deleted', 'Channel deleted'), 'success');
     setShow(false);
     onChange(true);
   }, [t, extensionId, id]);
@@ -269,7 +277,7 @@ export const Menu: FC<{
     if (!enabled) {
       return;
     }
-    toast.show(t('channel_enabled', 'Channel Enabled'), 'success');
+    toast.show(t('channel_enabled', 'Channel enabled'), 'success');
     setShow(false);
     onChange(false);
   }, [t]);
@@ -334,14 +342,14 @@ export const Menu: FC<{
       (integration) => integration.id === id
     );
     modal.openModal({
-      title: t('additional_settings', 'Additional Settings'),
+      title: t('additional_settings', 'Additional settings'),
       children: (
         <SettingsModal
           // @ts-ignore
           integration={findIntegration}
           onClose={() => {
             mutate();
-            toast.show(t('settings_updated', 'Settings Updated'), 'success');
+            toast.show(t('settings_updated', 'Settings updated'), 'success');
           }}
         />
       ),
@@ -386,7 +394,7 @@ export const Menu: FC<{
           close={close}
           onSave={() => {
             mutate();
-            toast.show(t('channel_renamed', 'Channel Renamed'), 'success');
+            toast.show(t('channel_renamed', 'Channel renamed'), 'success');
           }}
         />
       ),
@@ -437,6 +445,8 @@ export const Menu: FC<{
           id={id}
           name={findIntegration?.name || ''}
           canDeletePost={!!findIntegration?.canDeletePost}
+          video={!!findIntegration?.testPostVideo}
+          note={findIntegration?.testPostNote}
           close={close}
         />
       ),
@@ -717,7 +727,7 @@ export const Menu: FC<{
                 />
               </svg>
             </div>
-            <div className="text-[14px]">{t('copy_id', 'Copy Channel ID')}</div>
+            <div className="text-[14px]">{t('copy_id', 'Copy channel ID')}</div>
           </div>
           {canDisable &&
             findIntegration?.refreshNeeded &&
@@ -765,7 +775,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('update_credentials', 'Update Credentials')}
+                {t('update_credentials', 'Update credentials')}
               </div>
             </div>
           )}
@@ -789,7 +799,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('additional_settings', 'Additional Settings')}
+                {t('additional_settings', 'Additional settings')}
               </div>
             </div>
           )}
@@ -813,7 +823,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('change_bot', 'Change Bot')}{' '}
+                {t('change_bot', 'Change bot')}{' '}
                 {[
                   canChangeProfilePicture && t('picture', 'Picture'),
                   canChangeNickName && t('label_nickname', 'Nickname'),
@@ -933,7 +943,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('enable_channel', 'Enable Channel')}
+                {t('enable_channel', 'Enable channel')}
               </div>
             </div>
           )}
@@ -958,7 +968,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('disable_channel', 'Disable Channel')}
+                {t('disable_channel', 'Disable channel')}
               </div>
             </div>
           )}

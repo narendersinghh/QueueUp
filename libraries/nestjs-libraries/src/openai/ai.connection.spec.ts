@@ -5,6 +5,7 @@ import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { z } from 'zod';
 import {
   aiLanguageModel,
+  aiProviderOptions,
   aiStructuredModel,
   setAiConnections,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
@@ -265,5 +266,48 @@ describe('an AI service that is not OpenAI', () => {
     expect(await service.listModels(connection(), false)).toEqual({
       models: ['agent', 'writer-2'],
     });
+  });
+
+  it('talks to Claude in its own API, which remembers the start of a chat', async () => {
+    answers = [
+      {
+        body: {
+          id: '1',
+          type: 'message',
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Hello' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      },
+    ];
+    setAiConnections({
+      text: { ...connection(), provider: 'anthropic', model: 'claude-x' },
+    });
+    await (aiLanguageModel() as any).doGenerate({
+      prompt: [
+        { role: 'system', content: 'Rules' },
+        { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'reasoning',
+              text: 'hm',
+              providerOptions: { anthropic: { signature: 's' } },
+            },
+            { type: 'text', text: 'Hello' },
+          ],
+        },
+        { role: 'user', content: [{ type: 'text', text: 'Again' }] },
+      ],
+      providerOptions: aiProviderOptions(),
+    });
+    expect(requests[0].url).toBe('/v1/messages');
+    expect(requests[0].body).toMatchObject({
+      model: 'claude-x',
+      cache_control: { type: 'ephemeral' },
+    });
+    expect(JSON.stringify(requests[0].body)).not.toContain('thinking');
   });
 });

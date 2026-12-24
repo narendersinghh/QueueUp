@@ -3,7 +3,7 @@ import { IsDefined, IsEmail, IsString } from 'class-validator';
 export class ResendActivationDto {
   @IsString()
   @IsDefined()
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   email: string;
 }
 

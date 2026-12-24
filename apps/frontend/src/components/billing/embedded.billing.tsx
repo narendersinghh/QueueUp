@@ -222,7 +222,7 @@ const PriceBreakdown: FC = () => {
   return (
     <div className="mt-[40px]">
       <h4 className="mb-[16px] text-[24px] font-[700]">
-        {t('billing_order_summary', 'Order Summary')}
+        {t('billing_order_summary', 'Order summary')}
       </h4>
       <div className="rounded-[12px] border border-newColColor p-[20px] flex flex-col gap-[12px]">
         {/* Plan */}
@@ -552,7 +552,7 @@ export const CouponInput: FC<{ autoApplyCoupon?: string }> = ({
     <div className="mt-[40px]">
       <div className="flex items-center gap-[12px] mb-[12px]">
         <h4 className="text-[18px] font-[600] text-textColor">
-          {t('billing_discount_coupon', 'Discount Coupon')}
+          {t('billing_discount_coupon', 'Discount coupon')}
         </h4>
         <button
           type="button"
@@ -643,7 +643,7 @@ const SubmitBar: FC<{ loading: boolean }> = ({ loading }) => {
                   'billing_pay_0_start_trial',
                   'Pay $0 Today - Start your free trial!'
                 )
-              : t('billing_pay_now', 'Pay Now')}
+              : t('billing_pay_now', 'Pay now')}
           </Button>
         </div>
       </div>

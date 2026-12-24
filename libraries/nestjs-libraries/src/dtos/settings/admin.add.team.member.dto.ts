@@ -11,7 +11,7 @@ import { TeamRole } from '@prisma/client';
 
 export class AdminAddTeamMemberDto {
   @IsDefined()
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   email: string;
 
   @IsString()

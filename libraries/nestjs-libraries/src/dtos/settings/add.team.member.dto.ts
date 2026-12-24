@@ -14,7 +14,7 @@ import { TeamRole } from '@prisma/client';
 export class AddTeamMemberDto {
   // without it anyone with the link can join, once
   @IsDefined()
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   @ValidateIf((o) => o.sendEmail || !!o.email)
   email: string;
 

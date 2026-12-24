@@ -1,7 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
-import { FC, useCallback, useMemo, useState } from 'react';
+import { FC, useCallback, useId, useMemo, useState } from 'react';
 import { groupBy, orderBy, uniqBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
@@ -10,11 +10,12 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import { LoadFailed } from '@gitroom/frontend/components/logs/logs.ui';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
+import { useClientReportModal } from '@gitroom/frontend/components/reports/client.report.modal';
 import {
   ChannelBrandMark,
   ChannelPicture,
@@ -41,6 +42,13 @@ const useAnalyticsProviders = (enabled: boolean) => {
     revalidateIfStale: false,
     fallbackData: [],
   });
+};
+
+// the same channel and period after a reload, and in a link to a colleague
+const keepInAddress = (name: string, value: string) => {
+  const url = new URL(window.location.href);
+  url.searchParams.set(name, value);
+  window.history.replaceState(window.history.state, '', url.toString());
 };
 
 // A channel of the list
@@ -130,12 +138,57 @@ const AnalyticsFolder: FC<{
   );
 };
 
+// The channels that are missing in the list, and why
+const HiddenChannels: FC<{ channels: any[] }> = ({ channels }) => {
+  const t = useT();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-[6px] text-[12px] leading-[17px] text-textItemBlur group-[.sidebar]:hidden">
+      <div>
+        {channels.length === 1
+          ? t(
+              'analytics_one_hidden_channel',
+              '1 channel is not shown: its platform shares no numbers with QueueUp.'
+            )
+          : t(
+              'analytics_hidden_channels',
+              '{{total}} channels are not shown: their platforms share no numbers with QueueUp.',
+              { total: channels.length }
+            )}
+      </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className={quietLink}
+      >
+        {open
+          ? t('analytics_hide_names', 'Hide the names')
+          : t('analytics_show_names', 'Show the names')}
+      </button>
+      <ul id={id} hidden={!open} className="self-stretch">
+        {channels.map((p) => (
+          <li key={p.id} className="truncate" title={p.name}>
+            {[p.customer?.name, p.name].filter(Boolean).join(' · ')}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const quietLink =
+  'min-h-[24px] text-start text-[13px] font-[500] text-newTableTextFocused hover:underline underline-offset-2 rounded-[4px]';
+
 export const PlatformAnalytics = () => {
   const t = useT();
   const router = useRouter();
 
-  const [current, setCurrent] = useState<string>();
-  const [key, setKey] = useState(7);
+  const search = useSearchParams();
+  const [current, setCurrent] = useState(search.get('channel') || undefined);
+  const [key, setKey] = useState(Number(search.get('days')) || 7);
   const [refresh, setRefresh] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const collapsed = collapseMenu === '1';
@@ -147,6 +200,11 @@ export const PlatformAnalytics = () => {
       ['desc', 'asc', 'asc']
     );
   }, [channels]);
+  const hiddenChannels = useMemo(
+    () => (channels || []).filter((f: any) => !f.analyticsDays?.length),
+    [channels]
+  );
+  const openReport = useClientReportModal(channels);
   const { data: analyticsProviders } = useAnalyticsProviders(
     !isLoading && !error && !sortedIntegrations.length
   );
@@ -198,6 +256,11 @@ export const PlatformAnalytics = () => {
       setRefresh(false);
     }, 10);
     setCurrent(integration.id);
+    keepInAddress('channel', integration.id);
+  }, []);
+  const selectDays = useCallback((days: number) => {
+    setKey(days);
+    keepInAddress('days', String(days));
   }, []);
   const options = useMemo(() => {
     if (!currentIntegration) {
@@ -225,6 +288,17 @@ export const PlatformAnalytics = () => {
     }
     return options[0]?.key;
   }, [key, currentIntegration]);
+
+  // the numbers of the platforms are not all: what was posted is in the report
+  const reportLink = (
+    <button
+      type="button"
+      className={quietLink}
+      onClick={() => openReport(currentIntegration?.customer?.id || '')}
+    >
+      {t('analytics_client_report', 'Posts of last month: client report')}
+    </button>
+  );
 
   if (isLoading) {
     return (
@@ -274,8 +348,8 @@ export const PlatformAnalytics = () => {
                   'The platforms of your channels don’t share their numbers with QueueUp'
                 )
               : t(
-                  'you_have_to_add_social_media_channels',
-                  'You have to add Social Media channels'
+                  'analytics_add_channel_first',
+                  'Add a channel first. Its numbers show here.'
                 )}
           </div>
           {!!analyticsProviders.length && (
@@ -296,6 +370,7 @@ export const PlatformAnalytics = () => {
               'Go to the calendar to add channels'
             )}
           </Button>
+          {!!(channels || []).length && reportLink}
         </div>
       </div>
     );
@@ -322,7 +397,7 @@ export const PlatformAnalytics = () => {
               onChange={setChannelSearch}
             />
           )}
-          <div className="gap-[16px] flex flex-col select-none flex-1 mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+          <div className="gap-[16px] flex flex-col select-none mobile:flex-row mobile:gap-[6px] mobile:overflow-x-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
             {!!channelSearch && !menuClients.length && <NoChannelsMatch />}
             {menuClients.map((client) => (
               <AnalyticsFolder
@@ -336,6 +411,9 @@ export const PlatformAnalytics = () => {
               />
             ))}
           </div>
+          {!!hiddenChannels.length && (
+            <HiddenChannels channels={hiddenChannels} />
+          )}
         </div>
       </div>
       <div className="bg-newBgColor flex-1 min-w-0 flex flex-col p-[24px] mobile:p-[16px] gap-[24px] overflow-y-auto">
@@ -381,7 +459,7 @@ export const PlatformAnalytics = () => {
                     role="radio"
                     aria-checked={keys === option.key}
                     key={option.key}
-                    onClick={() => setKey(option.key)}
+                    onClick={() => selectDays(option.key)}
                     className={clsx(
                       'h-[30px] px-[12px] min-w-[72px] rounded-[8px] text-[13px] font-[500] transition-colors mobile:flex-1 mobile:min-w-0',
                       keys === option.key
@@ -394,6 +472,7 @@ export const PlatformAnalytics = () => {
                 ))}
               </div>
             </div>
+            <div className="-mt-[8px]">{reportLink}</div>
             <div className="flex-1">
               {!!keys && !!currentIntegration && !refresh && (
                 <RenderAnalytics integration={currentIntegration} date={keys} />

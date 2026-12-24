@@ -20,6 +20,11 @@ import {
   useClientPage,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import { ShowCreativePreview } from '@gitroom/frontend/components/creatives/previews/show.all.previews';
+import {
+  fromUtc,
+  getTimezone,
+} from '@gitroom/frontend/components/layout/set.timezone';
+import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import {
   ModalManager,
@@ -60,6 +65,19 @@ const StatusChip: FC<{ creative: ClientCreative }> = ({ creative }) => {
         : t('review_changes_requested', 'Changes requested')}
     </span>
   );
+};
+
+// "Wed 30 Dec, 10:00 (Central European Time)", in the time of this device
+const plannedFor = (date: string) => {
+  const zone = new Intl.DateTimeFormat(undefined, {
+    timeZone: getTimezone(),
+    timeZoneName: 'longGeneric',
+  })
+    .formatToParts(new Date(date))
+    .find((p) => p.type === 'timeZoneName')?.value;
+  return `${fromUtc(date).format(
+    isUSCitizen() ? 'ddd, MMM D, h:mm A' : 'ddd D MMM, HH:mm'
+  )}${zone ? ` (${zone})` : ''}`;
 };
 
 type SendAnswer = (
@@ -136,6 +154,7 @@ const LargeView: FC<{
             <NoteBox
               key={`${draft.mediaIndex}-${draft.x}-${draft.y}`}
               autoFocus={true}
+              draftKey={`pin-${id}`}
               placeholder={t(
                 'what_should_change_here',
                 'What should change here?'
@@ -179,6 +198,26 @@ const LargeView: FC<{
   );
 };
 
+const AskedChanges: FC<{
+  title: string;
+  notes: { id: string; message: string | null }[];
+  className: string;
+}> = ({ title, notes, className }) => (
+  <div
+    className={clsx('flex flex-col gap-[6px] px-[12px] py-[10px]', className)}
+  >
+    <h3 className="text-[13px] font-[600]">{title}</h3>
+    {notes.map((note) => (
+      <p
+        key={note.id}
+        className="text-[13px] leading-[19px] whitespace-pre-wrap [overflow-wrap:anywhere]"
+      >
+        {note.message}
+      </p>
+    ))}
+  </div>
+);
+
 const CreativeCard: FC<{
   token: string;
   creative: ClientCreative;
@@ -196,6 +235,7 @@ const CreativeCard: FC<{
   const [asking, setAsking] = useState(false);
   const [approving, setApproving] = useState(false);
   const channel = creative.channels[tab] || creative.channels[0];
+  const previous = creative.previousNotes || [];
 
   useEffect(() => {
     setAsking(false);
@@ -286,7 +326,7 @@ const CreativeCard: FC<{
               ? t('step_scheduled', 'On the calendar')
               : creative.publishDate
               ? t('client_planned_for', 'Planned for {{date}}', {
-                  date: formatShortDate(creative.publishDate),
+                  date: plannedFor(creative.publishDate),
                   interpolation: { escapeValue: false },
                 })
               : creative.answeredAt
@@ -337,26 +377,29 @@ const CreativeCard: FC<{
               onOpen={openLarge}
             />
           </div>
+          {!!previous.length && (
+            <AskedChanges
+              title={t(
+                'client_new_version_you_asked',
+                'New version. You asked to change:'
+              )}
+              notes={previous}
+              className="border-t border-newBorder"
+            />
+          )}
           {!!creative.notes.length && (
-            <div className="flex flex-col gap-[6px] bg-amber-500/10 px-[12px] py-[10px]">
-              <h3 className="text-[13px] font-[600]">
-                {t('client_you_asked', 'What you asked to change')}
-              </h3>
-              {creative.notes.map((note) => (
-                <p
-                  key={note.id}
-                  className="text-[13px] leading-[19px] whitespace-pre-wrap [overflow-wrap:anywhere]"
-                >
-                  {note.message}
-                </p>
-              ))}
-            </div>
+            <AskedChanges
+              title={t('client_you_asked', 'What you asked to change')}
+              notes={creative.notes}
+              className="bg-amber-500/10"
+            />
           )}
           {creative.canAsk && (
             <div className="border-t border-newBorder p-[12px]">
               {asking ? (
                 <NoteBox
                   autoFocus={true}
+                  draftKey={`changes-${creative.id}`}
                   placeholder={t(
                     'review_what_to_change',
                     'What should we change?'
@@ -371,7 +414,7 @@ const CreativeCard: FC<{
                   ]}
                 />
               ) : (
-                <div className="flex gap-[8px] [&>*]:flex-1 [&>*]:!px-[8px]">
+                <div className="flex gap-[8px] mobile:gap-[12px] [&>*]:flex-1 [&>*]:!px-[8px] mobile:[&>*]:h-[44px]">
                   <Button secondary={true} onClick={() => setAsking(true)}>
                     {creative.notes.length
                       ? t('client_add_change', 'Add another change')
@@ -468,9 +511,12 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
     interpolation: { escapeValue: false },
   };
 
+  const agency = { name: data.organizationName, logo: data.organizationLogo };
+
   if (!data.active) {
     return (
       <StatusScreen
+        agency={agency}
         icon={<LockIcon />}
         title={t('review_revoked', 'This review link was turned off')}
         description={t(
@@ -503,13 +549,13 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
   return (
     <ModalManager>
       <div className="min-h-screen flex flex-col">
-        <Header className="max-w-[1120px] mobile:min-h-[52px]" />
+        <Header
+          agency={agency}
+          className="max-w-[1120px] mobile:min-h-[52px]"
+        />
         <main className="mx-auto w-full max-w-[1120px] p-[24px] mobile:p-[12px] flex flex-col gap-[20px] mobile:gap-[14px]">
           <section className="flex items-end gap-[24px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]">
             <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
-              <div className="text-[13px] font-[600] text-textItemBlur">
-                {data.organizationName}
-              </div>
               <h1 className="font-heading text-[19px] mobile:text-[17px] font-[650] leading-[1.25] [overflow-wrap:anywhere]">
                 {t('client_page_title', 'Creatives for {{client}}', {
                   client: data.clientName,
@@ -540,7 +586,7 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
                     'review_name_placeholder',
                     'So the team knows who reviewed'
                   )}
-                  className="h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
+                  className="h-[40px] rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor placeholder:text-textItemBlur outline-none focus:border-btnPrimary focus:ring-[3px] focus:ring-boxFocused"
                 />
               </div>
             )}
@@ -574,7 +620,7 @@ export const ClientPage: FC<{ token: string }> = ({ token }) => {
                 {!!section.count && (
                   <h2 className="font-heading text-[16px] font-[600] flex items-center gap-[10px]">
                     {section.title}
-                    <span className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-newBgLineColor text-[11px] font-[600] tabular-nums text-textItemBlur flex items-center justify-center">
+                    <span className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-newBgLineColor text-[12px] font-[600] tabular-nums text-textItemBlur flex items-center justify-center">
                       {section.count}
                     </span>
                   </h2>

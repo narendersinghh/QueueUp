@@ -20,6 +20,7 @@ export class CanvaCreateTool implements AgentToolInterface {
     private _creativesService: CreativesService
   ) {}
   name = 'canvaCreateTool';
+  job = 'canva' as const;
   creative = 'also' as const;
   connection = 'canva';
 

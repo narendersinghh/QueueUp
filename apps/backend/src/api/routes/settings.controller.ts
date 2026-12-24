@@ -17,6 +17,7 @@ import { AddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/add.te
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
 import { UpdateTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/update.team.member.dto';
 import { ShortlinkPreferenceDto } from '@gitroom/nestjs-libraries/dtos/settings/shortlink-preference.dto';
+import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
@@ -24,7 +25,8 @@ import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/p
 @Controller('/settings')
 export class SettingsController {
   constructor(
-    private _organizationService: OrganizationService
+    private _organizationService: OrganizationService,
+    private _shortLinkService: ShortLinkService
   ) {}
 
   @Get('/team')
@@ -126,7 +128,10 @@ export class SettingsController {
 
   @Get('/shortlink')
   async getShortlinkPreference(@GetOrgFromRequest() org: Organization) {
-    return this._organizationService.getShortlinkPreference(org.id);
+    return {
+      ...(await this._organizationService.getShortlinkPreference(org.id)),
+      available: this._shortLinkService.isAvailable(),
+    };
   }
 
   @Post('/shortlink')

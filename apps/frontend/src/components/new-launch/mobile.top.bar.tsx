@@ -17,7 +17,7 @@ export interface MobileTopBarAction {
 
 const actionColors = {
   primary: 'bg-btnPrimary text-white',
-  secondary: 'bg-[#101EC5] text-white',
+  secondary: 'border border-btnBorder bg-btnSimple text-btnText',
   tertiary: 'border border-btnBorder bg-btnSimple text-btnText',
 };
 
@@ -28,8 +28,10 @@ export const MobileTopBar: FC<{
   actions: MobileTopBarAction[];
   disabled: boolean;
   loading: boolean;
+  // what the menu of several actions is for
+  menuLabel: string;
   children: ReactNode;
-}> = ({ onBack, actions, disabled, loading, children }) => {
+}> = ({ onBack, actions, disabled, loading, menuLabel, children }) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
@@ -37,19 +39,21 @@ export const MobileTopBar: FC<{
 
   return (
     <div className="hidden mobile:flex sticky top-0 z-[450] h-[60px] items-center gap-[8px] px-[16px] bg-newBgColorInner select-none">
-      <div
+      <button
+        type="button"
         onClick={onBack}
-        className="w-[24px] h-[24px] flex justify-center items-center cursor-pointer text-[#A3A3A3]"
+        aria-label={t('close', 'Close')}
+        className="w-[44px] h-[44px] -ms-[12px] -me-[6px] flex justify-center items-center text-textItemBlur"
       >
         <ChevronLeftIcon strokeWidth={1.5} className="rtl:rotate-180" />
-      </div>
+      </button>
       <div className="flex-1 min-w-0 flex">{children}</div>
       <div ref={ref} className="relative">
         <button
           disabled={disabled}
           onClick={() => (single ? actions[0].onClick() : setOpen(!open))}
           className={clsx(
-            'relative min-w-[92px] h-[34px] rounded-[6px] flex justify-center items-center gap-[8px] text-[13px] font-[600] bg-btnPrimary text-white disabled:bg-newBgLineColor disabled:text-textItemBlur disabled:cursor-not-allowed',
+            'relative min-w-[92px] h-[40px] rounded-[10px] flex justify-center items-center gap-[8px] text-[13px] font-[600] bg-btnPrimary text-white disabled:bg-newBgLineColor disabled:text-textItemBlur disabled:cursor-not-allowed',
             single ? 'px-[16px]' : 'ps-[24px] pe-[12px]'
           )}
         >
@@ -59,7 +63,7 @@ export const MobileTopBar: FC<{
             </div>
           )}
           <div className={clsx(loading && 'invisible')}>
-            {single ? actions[0].label : t('post', 'Post')}
+            {single ? actions[0].label : menuLabel}
           </div>
           {!single && (
             <DropdownArrowIcon
@@ -70,7 +74,7 @@ export const MobileTopBar: FC<{
           )}
         </button>
         {open && (
-          <div className="absolute end-0 top-[100%] mt-[8px] w-[228px] p-[12px] flex flex-col gap-[12px] bg-newBgColorInner menu-shadow z-[300]">
+          <div className="absolute end-0 top-[100%] mt-[8px] w-[268px] p-[12px] flex flex-col gap-[12px] bg-newBgColorInner menu-shadow z-[300]">
             {actions.map((action, index) => (
               <button
                 key={index}
@@ -79,7 +83,7 @@ export const MobileTopBar: FC<{
                   action.onClick();
                 }}
                 className={clsx(
-                  'h-[34px] rounded-[6px] text-[13px] font-[600]',
+                  'h-[44px] rounded-[10px] text-[14px] font-[600]',
                   actionColors[action.variant]
                 )}
               >

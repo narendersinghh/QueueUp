@@ -130,7 +130,7 @@ export const SelectCustomer: FC<{
     <div className={clsx('relative select-none', open && 'z-[500]')} ref={ref}>
       <div
         data-tooltip-id="tooltip"
-        data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}
+        data-tooltip-content={t('select_customer_tooltip', 'Select client')}
         {...clickable(openClose)}
         aria-expanded={open}
         className={clsx(
@@ -147,7 +147,7 @@ export const SelectCustomer: FC<{
         </div>
         <div className="text-[13px] font-[500] max-w-[160px] truncate">
           {selected?.customer?.name ||
-            (allowAll ? t('all_clients', 'All clients') : t('select_customer_tooltip', 'Select Customer'))}
+            (allowAll ? t('all_clients', 'All clients') : t('select_customer_tooltip', 'Select client'))}
         </div>
         <div className="text-textItemBlur flex items-center">
           <DropdownArrowIcon rotated={open} />

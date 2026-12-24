@@ -10,7 +10,7 @@ import {
 export class AcceptInviteDto {
   // only when the invitation is not for one address
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   email?: string;
 
   // not for someone who has an account already

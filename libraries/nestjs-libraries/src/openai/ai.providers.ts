@@ -19,6 +19,9 @@ export interface AiProvider {
   modelsHeaders?: (key: string) => Record<string, string>;
   // an address that answers only to a right key, when the models are public
   keyPath?: string;
+  // what asks the service to remember the start of a chat, so that it is not
+  // paid in full with every message. The others do it by themselves
+  cacheOptions?: (model: string) => Record<string, any>;
   image?: {
     // the best first: the next one is tried when a model was retired
     models: string[];
@@ -61,6 +64,10 @@ export const AI_PROVIDERS: AiProvider[] = [
     billingUrl: 'https://openrouter.ai/settings/credits',
     model: 'openai/gpt-6.2-sol',
     keyPath: '/key',
+    cacheOptions: (model) =>
+      model.startsWith('anthropic/')
+        ? { openrouter: { cache_control: { type: 'ephemeral' } } }
+        : {},
     image: {
       models: ['google/gemini-nano-banana-3', 'openai/gpt-image-2.6-flare'],
       modelsPath: '/images/models',
@@ -82,6 +89,14 @@ export const AI_PROVIDERS: AiProvider[] = [
     modelsHeaders: (key) => ({
       'x-api-key': key,
       'anthropic-version': '2023-06-01',
+    }),
+    cacheOptions: () => ({
+      anthropic: {
+        cacheControl: { type: 'ephemeral' },
+        // its thoughts are only accepted back in exactly the same chat, and
+        // only the last messages of a chat are sent
+        sendReasoning: false,
+      },
     }),
   },
   {

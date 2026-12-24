@@ -1211,7 +1211,12 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     // Throw so checkAnalytics doesn't cache the empty result for an hour.
     if (error) {
       console.warn('Facebook page insights returned an error:', { id, error });
-      throw new Error(error.message);
+      throw new BadBody(
+        this.identifier,
+        JSON.stringify(error),
+        '{}',
+        error.message
+      );
     }
 
     // page_media_view returns paid/organic breakdowns as an object; sum them to
@@ -1240,9 +1245,17 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         // daily unique viewers double count when days are added
         aggregation:
           d.name === 'page_total_media_view_unique' ? 'average' : 'sum',
+        kind:
+          d.name === 'page_total_media_view_unique'
+            ? 'reach'
+            : d.name === 'page_post_engagements'
+            ? 'engagement'
+            : d.name === 'page_daily_follows'
+            ? 'newFollowers'
+            : 'views',
         data: d?.values?.map((v: any) => ({
           total: sumValue(v.value),
-          date: dayjs(v.end_time).format('YYYY-MM-DD'),
+          date: this.measuredDay(v.end_time),
         })),
       })) || []
     );

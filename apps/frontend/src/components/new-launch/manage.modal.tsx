@@ -13,7 +13,16 @@ import React, {
 import { AddEditModalProps } from '@gitroom/frontend/components/new-launch/add.edit.modal';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { PicksSocialsComponent } from '@gitroom/frontend/components/new-launch/picks.socials.component';
+import {
+  ChooseClient,
+  ClientDot,
+  isUsable,
+  NO_CLIENT,
+  PicksSocialsComponent,
+} from '@gitroom/frontend/components/new-launch/picks.socials.component';
+import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
+import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
 import { EditorWrapper } from '@gitroom/frontend/components/new-launch/editor';
 import { SelectCurrent } from '@gitroom/frontend/components/new-launch/select.current';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
@@ -42,8 +51,7 @@ import {
   useAskBeforeClose,
   useModals,
 } from '@gitroom/frontend/components/layout/new-modal';
-import { capitalize, sortBy, uniqBy } from 'lodash';
-import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
+import { capitalize, sortBy, uniq, uniqBy } from 'lodash';
 import { CopilotPopup } from '@copilotkit/react-ui';
 import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dummy.code.component';
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
@@ -52,8 +60,8 @@ import {
   ChevronDownIcon,
   CloseIcon,
   TrashIcon,
+  DropdownArrowIcon,
   DropdownArrowSmallIcon,
-  PlusIcon,
   EyeIcon,
   TagIcon,
   RepeatIcon,
@@ -71,6 +79,7 @@ import {
 import { useHasScroll } from '@gitroom/frontend/components/ui/is.scroll.hook';
 import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
+import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import { Button } from '@gitroom/react/form/button';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import { useClickOutside } from '@mantine/hooks';
@@ -111,6 +120,10 @@ const editorValues = () => {
     repeater,
   ]);
 };
+
+// a date and time as people say them, like "Fri 25 Dec, 10:00"
+const whenFormat = () =>
+  isUSCitizen() ? 'ddd D MMM, h:mm A' : 'ddd D MMM, HH:mm';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
@@ -217,19 +230,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   // the other channels of an existing post show and move only their own date
   const channelDate = channelDates[current];
   const pickerDate = channelDate || date;
-  const setPickerDate = useCallback(
-    (newDate: dayjs.Dayjs) => {
-      if (channelDate) {
-        return setChannelDate(current, newDate);
-      }
-
-      setDate(newDate);
-    },
-    [channelDate, current]
-  );
 
   // the date sheet applies its changes only on save
   const [dateDraft, setDateDraft] = useState(date);
+  const [moveAllDraft, setMoveAllDraft] = useState(true);
 
   // the channels the post already has, each with its own post, in the order
   // of the channels at the top of the editor
@@ -247,6 +251,41 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const waiting = (p: (typeof existingPosts)[number]) =>
     p.posts?.[0]?.state === 'QUEUE' &&
     dayjs().isBefore(dayjs.utc(p.posts[0].publishDate));
+  // the channels a new time can still apply to
+  const movable = existingPosts.filter(
+    (p) =>
+      !!p.integration &&
+      p.posts?.[0]?.state !== 'PUBLISHED' &&
+      (p.posts?.[0]?.state !== 'QUEUE' || waiting(p))
+  );
+  const canMoveAll = movable.length > 1 && movable.includes(channel);
+  // they move together, unless they were given different times before
+  const [moveAll, setMoveAll] = useState(
+    () => uniqBy(movable, (p) => String(p.posts[0].publishDate)).length <= 1
+  );
+  const setDateOf = (p: (typeof existingPosts)[number], day: dayjs.Dayjs) =>
+    channelDates[p.integration]
+      ? setChannelDate(p.integration, day)
+      : setDate(day);
+  const setPickerDate = (newDate: dayjs.Dayjs, all = moveAll) => {
+    if (!canMoveAll) {
+      if (channelDate) {
+        setChannelDate(current, newDate);
+        return;
+      }
+      setDate(newDate);
+      return;
+    }
+    setMoveAll(all);
+    for (const p of movable) {
+      if (all || p === channel) {
+        setDateOf(p, newDate);
+      } else if (moveAll) {
+        // it moved along before: back to the time it had
+        setDateOf(p, fromUtc(p.posts[0].publishDate));
+      }
+    }
+  };
   // a channel of the post as the channels dialogs list it
   const channelRow = (p: (typeof existingPosts)[number]) => {
     const integration = integrations.find((i) => i.id === p.integration);
@@ -306,25 +345,107 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   }, [current]);
 
   // the client is picked first: only its channels are offered, and channels
-  // of other clients are unselected ('' = all clients)
-  const [customer, setCustomer] = useState('');
+  // of other clients are unselected. Going across clients is chosen on purpose
+  const clients = useMemo(
+    () =>
+      uniq(
+        integrations
+          .filter(isUsable)
+          .map((p) => p.customer?.id)
+          .filter((id): id is string => !!id)
+      ),
+    [integrations]
+  );
+  // a template has its channels from every client, like the posts made from it
+  const asksClient =
+    !existingData.integration && !dummy && !addEditSets && clients.length > 1;
+  const [{ customer, several }, setClient] = useState(() => {
+    // the channels it opens with are only selected after this first render
+    const preselected = [
+      ...(props.selectedChannels || []),
+      ...(props.set?.posts || []).map((p: any) => p.integration?.id),
+    ];
+    const chosen = uniq(
+      integrations
+        .filter((p) => preselected.includes(p.id))
+        .map((p) => p.customer?.id || NO_CLIENT)
+    );
+    if (chosen.length) {
+      return {
+        customer: chosen.length === 1 ? chosen[0] : '',
+        several: chosen.length > 1,
+      };
+    }
+    return {
+      customer: clients.find((id) => id === props.customer) || '',
+      several: false,
+    };
+  });
+  const clientMissing = asksClient && !customer && !several;
   const changeCustomer = useCallback(
     (value: string) => {
-      setCustomer(value);
-      if (!value) {
+      setClient({ customer: value, several: false });
+      const { selectedIntegrations, setCurrent } = useLaunchStore.getState();
+      const kept = selectedIntegrations.filter(
+        (p) => (p.integration?.customer?.id || NO_CLIENT) === value
+      );
+      if (kept.length === selectedIntegrations.length) {
         return;
       }
+      setCurrent('global');
       setSelectedIntegrations(
-        selectedIntegrations
-          .filter((p) => p.integration?.customer?.id === value)
-          .map((p) => ({
-            settings: p.settings,
-            selectedIntegrations: p.integration,
-          }))
+        kept.map((p) => ({
+          settings: p.settings,
+          selectedIntegrations: p.integration,
+        }))
       );
     },
-    [selectedIntegrations]
+    [setSelectedIntegrations]
   );
+  const customerName =
+    customer === NO_CLIENT
+      ? t('no_client', 'No client')
+      : integrations.find((p) => p.customer?.id === customer)?.customer?.name;
+
+  const channelsCount = (count: number) =>
+    count === 1
+      ? t('channel_one', '1 channel')
+      : t('channels_count', '{{count}} channels', { count });
+  // whose channels the post goes to, next to the button that sends it
+  const chosenClients = uniqBy(
+    selectedIntegrations
+      .map((p) => p.integration.customer)
+      .filter((p) => !!p?.id),
+    (p) => p!.id
+  ).map((p) => p!.name || '');
+  const withoutClient = selectedIntegrations.filter(
+    (p) => !p.integration.customer?.id
+  ).length;
+  const forWhom =
+    !selectedIntegrations.length || (!clients.length && !chosenClients.length)
+      ? ''
+      : chosenClients.length > 1
+      ? t('for_several_clients', 'For {{count}} clients: {{clients}}', {
+          count: chosenClients.length,
+          clients: [
+            ...chosenClients,
+            ...(withoutClient ? [t('no_client', 'No client')] : []),
+          ].join(', '),
+          interpolation: { escapeValue: false },
+        })
+      : chosenClients.length && withoutClient
+      ? t(
+          'for_client_and_no_client',
+          'For {{client}} and channels without a client',
+          { client: chosenClients[0], interpolation: { escapeValue: false } }
+        )
+      : chosenClients.length
+      ? t('for_client_channels', 'For {{client}} · {{channels}}', {
+          client: chosenClients[0],
+          channels: channelsCount(selectedIntegrations.length),
+          interpolation: { escapeValue: false },
+        })
+      : channelsCount(selectedIntegrations.length);
 
   const unsaved = useCallback(
     () =>
@@ -336,31 +457,150 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   // Escape
   useAskBeforeClose(unsaved);
 
-  const askClose = useCallback(async () => {
+  // a post that never went out can be kept as a draft
+  const canBeDraft =
+    !addEditSets &&
+    !locked &&
+    (!existingData.integration || channel.posts?.[0]?.state === 'DRAFT');
+  const askClose = async () => {
     if (!activateExitButton || dummy) {
       return;
     }
 
-    if (
-      !unsaved() ||
-      (await deleteDialog(
-        t(
-          'close_editor_question',
-          'Changes you did not save will be lost.'
-        ),
-        t('close_without_saving', 'Close without saving'),
-        t('close_editor_title', 'Close the post?'),
-        t('keep_editing', 'Keep editing'),
-        true
-      ))
-    ) {
-      if (customClose) {
-        customClose();
+    if (unsaved()) {
+      const answer = await new Promise<'stay' | 'leave' | 'draft'>(
+        (resolve) => {
+          const choose = (value: 'stay' | 'leave' | 'draft') => () => {
+            modal.closeById('close-editor');
+            resolve(value);
+          };
+          modal.openModal({
+            id: 'close-editor',
+            title: t('close_editor_title', 'Close the post?'),
+            onClose: () => resolve('stay'),
+            children: (
+              <div className="flex flex-col">
+                <div className="max-w-[520px] text-[14px] leading-[21px] text-textItemBlur">
+                  {t(
+                    'close_editor_question',
+                    'Changes you did not save will be lost.'
+                  )}
+                  {canBeDraft && !selectedIntegrations.length && (
+                    <>
+                      {' '}
+                      {t(
+                        'choose_channel_to_keep_draft',
+                        'Choose a channel to keep it as a draft.'
+                      )}
+                    </>
+                  )}
+                </div>
+                <div className="flex justify-end gap-[8px] mt-[24px] mobile:flex-col-reverse">
+                  <Button
+                    secondary={true}
+                    className="!text-red-600 dark:!text-red-400"
+                    onClick={choose('leave')}
+                  >
+                    {t('close_without_saving', 'Close without saving')}
+                  </Button>
+                  <Button
+                    secondary={canBeDraft && !!selectedIntegrations.length}
+                    onClick={choose('stay')}
+                  >
+                    {t('keep_editing', 'Keep editing')}
+                  </Button>
+                  {canBeDraft && !!selectedIntegrations.length && (
+                    <Button onClick={choose('draft')}>
+                      {t('save_as_draft', 'Save as draft')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ),
+          });
+        }
+      );
+      if (answer === 'draft') {
+        await schedule('draft')();
         return;
       }
-      modal.closeAll();
+      if (answer === 'stay') {
+        return;
+      }
     }
-  }, [activateExitButton, dummy, unsaved, customClose, t]);
+
+    if (customClose) {
+      customClose();
+      return;
+    }
+    modal.closeAll();
+  };
+
+  // Escape asks the same as the close button, after it closed what is open in
+  // the editor. On the dialog, so what is opened over it gets its own keys
+  const root = useRef<HTMLDivElement>(null);
+  const onEscape = useRef<(e: KeyboardEvent) => void>(() => {});
+  onEscape.current = (e) => {
+    const target = e.target as HTMLInputElement;
+    if (
+      e.key !== 'Escape' ||
+      e.isComposing ||
+      e.defaultPrevented ||
+      // a filled field is left first, see the modal
+      (/^(INPUT|TEXTAREA)$/.test(target?.tagName) && !!target.value)
+    ) {
+      return;
+    }
+    if (mobileSheet || showPostNow) {
+      e.stopPropagation();
+      setMobileSheet(null);
+      setShowPostNow(false);
+      return;
+    }
+    if (activateExitButton && !dummy && unsaved()) {
+      e.stopPropagation();
+      askClose();
+    }
+  };
+  useEffect(() => {
+    const dialog = root.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog) {
+      return;
+    }
+    const listener = (e: KeyboardEvent) => onEscape.current(e);
+    dialog.addEventListener('keydown', listener);
+    return () => dialog.removeEventListener('keydown', listener);
+  }, []);
+
+  // signing in again leaves the page
+  const reconnect = useReconnectChannel();
+  const reconnectChannel = async (integration: Integrations) => {
+    if (
+      unsaved() &&
+      !(await deleteDialog(
+        t(
+          'reconnect_leaves_editor',
+          'You leave this page to sign in again. Changes you did not save will be lost.'
+        ),
+        t('reconnect', 'Reconnect'),
+        t('reconnect_channel_title', 'Reconnect {{name}} now?', {
+          name: integration.name,
+          interpolation: { escapeValue: false },
+        }),
+        t('keep_editing', 'Keep editing')
+      ))
+    ) {
+      return;
+    }
+    reconnect(integration);
+  };
+  // chosen channels that lost their login, a post can't go out on them
+  const disconnected = selectedIntegrations
+    .map((p) => integrations.find((i) => i.id === p.integration.id)!)
+    .filter((p) => p?.refreshNeeded);
+  const failedPosts = existingPosts.filter(
+    (p) => p.posts?.[0]?.state === 'ERROR'
+  );
 
   const deletePost = useCallback(async () => {
     const deleteGroup = (group: string) =>
@@ -385,7 +625,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       const groups = await new Promise<string[]>((resolve) => {
         modal.openModal({
           id: 'delete-post-channels',
-          title: t('delete_post', 'Delete Post'),
+          title: t('delete_post', 'Delete post'),
           onClose: () => resolve([]),
           children: (
             <ChannelsChecklist
@@ -412,7 +652,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               needsChannel={true}
               confirmLabel={(ids) =>
                 !ids.length
-                  ? t('delete_post', 'Delete Post')
+                  ? t('delete_post', 'Delete post')
                   : ids.length === 1
                   ? t('delete_from_one_channel', 'Delete from 1 channel')
                   : t(
@@ -452,8 +692,16 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     if (
       !(await deleteDialog(
         t(
-          'are_you_sure_you_want_to_delete_post',
-          'Are you sure you want to delete this post?'
+          'delete_one_post_question',
+          'The post on {{channel}} from {{date}} will be deleted.',
+          {
+            channel: integrations.find((p) => p.id === existingData.integration)
+              ?.name,
+            date: fromUtc(existingData.posts?.[0]?.publishDate).format(
+              whenFormat()
+            ),
+            interpolation: { escapeValue: false },
+          }
         ) +
           (existingData.posts?.[0]?.state === 'PUBLISHED'
             ? ` ${t(
@@ -461,9 +709,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 'It is removed from QueueUp only and stays live where it was published.'
               )}`
             : ''),
-        t('yes_delete_it', 'Yes, delete it!'),
-        undefined,
-        undefined,
+        t('delete_post', 'Delete post'),
+        t('delete_this_post_title', 'Delete this post?'),
+        t('keep_post', 'Keep post'),
         true
       ))
     ) {
@@ -588,9 +836,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               id: 'change-post-channels',
               title:
                 type === 'draft'
-                  ? t('save_as_draft', 'Save as Draft')
+                  ? t('save_as_draft', 'Save as draft')
                   : type === 'now'
-                  ? t('post_now', 'Post Now')
+                  ? t('post_now', 'Post now')
                   : scheduling
                   ? t('schedule', 'Schedule')
                   : t('update', 'Update'),
@@ -649,13 +897,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       );
                     }
                     if (type === 'draft') {
-                      return t('save_as_draft', 'Save as Draft');
+                      return t('save_as_draft', 'Save as draft');
                     }
                     // channels whose date already passed are posted now
                     const now = type === 'now' || moving.every(passed);
                     if (type === 'now' || scheduling) {
                       return now
-                        ? t('post_now', 'Post Now')
+                        ? t('post_now', 'Post now')
                         : t('schedule', 'Schedule');
                     }
                     return now
@@ -765,7 +1013,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       }}
                     >
                       {waits
-                        ? t('post_now', 'Post Now')
+                        ? t('post_now', 'Post now')
                         : t('republish_the_post', 'Republish the post')}
                     </Button>
                   </div>
@@ -790,6 +1038,22 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         }
       }
 
+      // the channels the post goes to, with their clients
+      const goesTo = t(
+        'goes_out_right_away_on',
+        'It goes out right away on {{channels}}.',
+        {
+          channels: selectedIntegrations
+            .map(({ integration }) =>
+              integration.customer?.name
+                ? `${integration.name} (${integration.customer.name})`
+                : integration.name
+            )
+            .join(', '),
+          interpolation: { escapeValue: false },
+        }
+      );
+
       // a draft, a failed or a new post whose date already passed goes out
       // right away
       if (
@@ -798,14 +1062,42 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         !existingData.siblings?.length &&
         !republishing.length &&
         dayjs().isAfter(date.utc()) &&
+        !(existingData?.posts?.[0]?.state === 'ERROR'
+          ? await deleteDialog(
+              goesTo,
+              t('try_again_now', 'Try again now'),
+              t('try_again_now_title', 'Try again now?'),
+              t('go_back', 'Go back')
+            )
+          : await deleteDialog(
+              t(
+                'post_date_passed_post_now_warning',
+                'The date of this post already passed, so it will be posted now.'
+              ),
+              t('post_now', 'Post now'),
+              t('date_passed_title', 'Post it now?'),
+              t('change_the_date', 'Change the date')
+            ))
+      ) {
+        return;
+      }
+
+      // it can't be taken back, so it asks once. A post with other channels, or
+      // one that went out already, asked its own question above
+      if (
+        type === 'now' &&
+        !dummy &&
+        !existingData.siblings?.length &&
+        !republishing.length &&
         !(await deleteDialog(
-          t(
-            'post_date_passed_post_now_warning',
-            'The date of this post already passed, so it will be posted now.'
-          ),
-          t('post_now', 'Post Now'),
-          t('date_passed_title', 'Post it now?'),
-          t('change_the_date', 'Change the date')
+          goesTo,
+          t('post_now', 'Post now'),
+          selectedIntegrations.length === 1
+            ? t('post_now_one_title', 'Post now to 1 channel?')
+            : t('post_now_count_title', 'Post now to {{count}} channels?', {
+                count: selectedIntegrations.length,
+              }),
+          t('go_back', 'Go back')
         ))
       ) {
         return;
@@ -1007,12 +1299,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             // ASK: Show the dialog
             shortLink = await deleteDialog(
               t(
-                'shortlink_urls_question',
-                'Do you want to shortlink the URLs? it will let you get statistics over clicks'
+                'shorten_links_hint',
+                'Short links show you how many people click them.'
               ),
-              t('yes_shortlink_it', 'Yes, shortlink it!'),
-              undefined,
-              t('no_original_urls', 'No, original URLs')
+              t('shorten_links', 'Shorten links'),
+              t('shorten_links_title', 'Shorten the links?'),
+              t('keep_links', 'Keep links')
             );
           }
         }
@@ -1093,12 +1385,55 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         }
 
         if (!addEditSets) {
+          // which channels of the post have another time now
+          const moved = existingPosts.filter(
+            (p) =>
+              p.posts?.[0]?.publishDate &&
+              !(channelDates[p.integration] || date).isSame(
+                fromUtc(p.posts[0].publishDate),
+                'minute'
+              )
+          );
+          const movedTo = uniq(
+            moved.map((p) =>
+              (channelDates[p.integration] || date).format(whenFormat())
+            )
+          );
+          const movedMessage = !moved.length
+            ? ''
+            : moved.length === 1
+            ? t('one_channel_moved', '{{channel}} moved to {{date}}', {
+                channel: integrations.find((p) => p.id === moved[0].integration)
+                  ?.name,
+                date: movedTo[0],
+                interpolation: { escapeValue: false },
+              })
+            : movedTo.length === 1
+            ? t(
+                'count_channels_moved',
+                '{{count}} channels moved to {{date}}',
+                { count: moved.length, date: movedTo[0] }
+              )
+            : t(
+                'count_channels_moved_times',
+                '{{count}} channels have a new time',
+                { count: moved.length }
+              );
           mutate();
           props.onSaved?.(savedPost, type);
           toaster.show(
-            !existingData.integration
-              ? t('added_successfully', 'Added successfully')
-              : t('updated_successfully', 'Updated successfully')
+            type === 'draft'
+              ? t('draft_saved', 'Draft saved')
+              : type === 'now'
+              ? t(
+                  'posting_now',
+                  'Posting now. The calendar shows when it is out.'
+                )
+              : !existingData.integration
+              ? t('scheduled_for_date', 'Scheduled for {{date}}', {
+                  date: date.format(whenFormat()),
+                })
+              : movedMessage || t('changes_saved', 'Changes saved')
           );
         }
         if (customClose) {
@@ -1143,13 +1478,35 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [save, t]
   );
 
+  // the button says what happens: when the post goes out, or that it's changed
+  const isNewSchedule =
+    !existingData?.integration || existingData?.posts?.[0]?.state === 'DRAFT';
+  const failed = channel.posts?.[0]?.state === 'ERROR';
+  const failedPassed = failed && !!passed(channel);
+  // trying again on a channel without a login fails again, the changes can
+  // still be saved
+  const canRetry = !disconnected.some((p) => p.id === channel.integration);
+  const mainAction = schedule(
+    failedPassed && !canRetry ? 'update' : 'schedule'
+  );
+  const canPostNow = !dummy && !disconnected.length;
+  const cannotSave = selectedIntegrations.length === 0 || loading || locked;
+  const showArrow = canPostNow && !cannotSave;
   const scheduleLabel = dummy
     ? t('create_output', 'Create output')
-    : !existingData?.integration
-    ? t('add_to_calendar', 'Add to calendar')
-    : existingData?.posts?.[0]?.state === 'DRAFT'
-    ? t('schedule', 'Schedule')
-    : t('update', 'Update');
+    : failedPassed && canRetry
+    ? t('try_again_now', 'Try again now')
+    : isNewSchedule || (failed && !failedPassed)
+    ? t('schedule_for_date', 'Schedule for {{date}}', {
+        date: pickerDate.format(whenFormat()),
+      })
+    : t('save_changes', 'Save changes');
+  const postNowLabel =
+    selectedIntegrations.length === 1
+      ? t('post_now_one', 'Post now to 1 channel')
+      : t('post_now_count', 'Post now to {{count}} channels', {
+          count: selectedIntegrations.length,
+        });
 
   const mobileActions: MobileTopBarAction[] = addEditSets
     ? [
@@ -1163,19 +1520,19 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         {
           label: scheduleLabel,
           variant: 'primary',
-          onClick: schedule('schedule'),
+          onClick: mainAction,
         },
-        ...(!dummy
+        ...(canPostNow
           ? [
               {
-                label: t('post_now', 'Post Now'),
+                label: postNowLabel,
                 variant: 'secondary' as const,
                 onClick: schedule('now'),
               },
             ]
           : []),
         {
-          label: t('save_as_draft', 'Save as Draft'),
+          label: t('save_as_draft', 'Save as draft'),
           variant: 'tertiary',
           onClick: schedule('draft'),
         },
@@ -1222,8 +1579,158 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     </div>
   );
 
+  // the client, then its channels: at the top of the editor, or in the sheet
+  // of phones
+  const chooseChannels = (list?: boolean) =>
+    clientMissing ? (
+      <ChooseClient
+        integrations={integrations}
+        onChange={changeCustomer}
+        onSeveral={() => setClient({ customer: '', several: true })}
+      />
+    ) : (
+      <div className="flex flex-col gap-[12px]">
+        {asksClient && (
+          <div className="flex items-center gap-[10px] min-h-[24px] text-[14px] font-[600]">
+            {!several && (
+              <ClientDot id={customer === NO_CLIENT ? undefined : customer} />
+            )}
+            <span className="min-w-0 truncate">
+              {several ? t('several_clients', 'Several clients') : customerName}
+            </span>
+            <button
+              type="button"
+              onClick={() => setClient({ customer: '', several: false })}
+              className="shrink-0 min-h-[24px] mobile:min-h-[44px] text-[13px] font-[500] text-textItemBlur underline hover:text-newTextColor"
+            >
+              {several
+                ? t('choose_one_client', 'Choose one client')
+                : t('change_client', 'Change client')}
+            </button>
+          </div>
+        )}
+        <PicksSocialsComponent
+          toolTip={!list}
+          list={list}
+          customer={asksClient ? customer : ''}
+          grouped={
+            asksClient
+              ? several
+              : !existingData.integration && clients.length > 1
+          }
+          onReconnect={reconnectChannel}
+        />
+      </div>
+    );
+
+  // which channels of the post the picked time is for
+  const dateFor = (value: boolean, onChange: (all: boolean) => void) =>
+    canMoveAll && (
+      <div
+        role="radiogroup"
+        aria-label={t('change_the_time_of', 'Change the time of')}
+        className="flex flex-col gap-[6px] mb-[12px] pb-[12px] border-b border-newBorder text-[13px]"
+      >
+        <div className="font-[600]">
+          {t('change_the_time_of', 'Change the time of')}
+        </div>
+        {[true, false].map((all) => (
+          <label
+            key={String(all)}
+            className="flex items-center gap-[8px] min-h-[24px] mobile:min-h-[44px] cursor-pointer"
+          >
+            <input
+              type="radio"
+              name="move-channels"
+              className="accent-btnPrimary"
+              checked={value === all}
+              onChange={() => onChange(all)}
+            />
+            <span className="max-w-[240px] truncate">
+              {all
+                ? t('all_count_channels', 'All {{count}} channels', {
+                    count: movable.length,
+                  })
+                : t('only_channel', 'Only {{channel}}', {
+                    channel: integrations.find(
+                      (p) => p.id === channel.integration
+                    )?.name,
+                    interpolation: { escapeValue: false },
+                  })}
+            </span>
+          </label>
+        ))}
+      </div>
+    );
+
+  // what keeps the post from going out, until it is solved
+  const problems = (!!failedPosts.length || !!disconnected.length) && (
+    <div className="flex flex-col gap-[8px]">
+      {failedPosts.map((p) => {
+        const integration = integrations.find((i) => i.id === p.integration);
+        const post = p.posts[0];
+        const values = {
+          channel: integration?.name,
+          client: integration?.customer?.name,
+          date: fromUtc(post.publishDate).format(whenFormat()),
+          interpolation: { escapeValue: false },
+        };
+        return (
+          <div
+            key={p.integration}
+            role="status"
+            className="px-[14px] py-[10px] rounded-[10px] border border-red-500/40 bg-red-500/10 text-[13px] leading-[18px] text-newTextColor break-words"
+          >
+            <span className="font-[600] text-red-600 dark:text-red-400">
+              {integration?.customer?.name
+                ? t(
+                    'not_published_on_client',
+                    'Not published on {{channel}} ({{client}}), {{date}}.',
+                    values
+                  )
+                : t(
+                    'not_published_on',
+                    'Not published on {{channel}}, {{date}}.',
+                    values
+                  )}
+            </span>{' '}
+            {post.error ||
+              (!integration?.refreshNeeded &&
+                t(
+                  'network_gave_no_reason',
+                  'The network did not say why. Check the post, then try again.'
+                ))}
+          </div>
+        );
+      })}
+      {disconnected.map((p) => (
+        <div
+          key={p.id}
+          role="status"
+          className="px-[14px] py-[8px] rounded-[10px] border border-amber-500/40 bg-amber-500/10 text-[13px] leading-[18px] text-newTextColor flex flex-wrap items-center gap-[10px]"
+        >
+          <span className="flex-1 min-w-[200px]">
+            {t(
+              'channel_is_disconnected',
+              "{{name}} is disconnected. This post can't go out until you reconnect it.",
+              { name: p.name, interpolation: { escapeValue: false } }
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => reconnectChannel(p)}
+            className="shrink-0 h-[32px] mobile:h-[44px] px-[12px] rounded-[8px] border border-btnBorder bg-btnSimple text-btnText text-[13px] font-[600] hover:bg-btnHover transition-colors"
+          >
+            {t('reconnect', 'Reconnect')}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div
+      ref={root}
       onPointerDownCapture={keepUntouched}
       onKeyDownCapture={keepUntouched}
       onDragEnterCapture={keepUntouched}
@@ -1235,6 +1742,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           actions={mobileActions}
           disabled={selectedIntegrations.length === 0 || loading || locked}
           loading={loading}
+          menuLabel={
+            !existingData.integration || isNewSchedule
+              ? t('schedule', 'Schedule')
+              : t('save', 'Save')
+          }
         >
           {/* a template has no date or repeat, each post made from it does */}
           {!addEditSets && (
@@ -1243,6 +1755,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               date={pickerDate}
               onOpen={() => {
                 setDateDraft(pickerDate);
+                setMoveAllDraft(moveAll);
                 setMobileSheet('date');
               }}
             />
@@ -1259,8 +1772,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               {addEditSets
                 ? t('post_template', 'Post template')
                 : existingData?.group
-                ? t('edit_post_title', 'Edit Post')
-                : t('create_post_title', 'Create Post')}
+                ? t('edit_post_title', 'Edit post')
+                : t('create_post_title', 'Create post')}
               <CreationMethodBadge
                 creationMethod={existingData?.posts?.[0]?.creationMethod}
                 size="sm"
@@ -1278,6 +1791,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   id="social-content"
                   className="gap-[32px] mobile:gap-[16px] flex flex-col pe-[8px] pt-[20px] ps-[20px] mobile:px-[16px] mobile:pt-[12px] mobile:static mobile:flex-1 absolute top-0 left-0 w-full h-full mobile:h-auto overflow-x-hidden overflow-y-scroll mobile:overflow-y-visible scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner"
                 >
+                  {problems}
                   <div
                     className={clsx(
                       'flex w-full',
@@ -1285,26 +1799,18 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     )}
                   >
                     {/* an existing post keeps its channels */}
-                    {!dummy && !existingData.integration && (
-                      <div className="mobile:hidden empty:hidden pe-[12px] me-[12px] border-e border-newBorder self-start">
-                        <SelectCustomer
-                          onChange={changeCustomer}
-                          integrations={integrations}
-                          customer={customer}
-                          allowAll={true}
-                        />
-                      </div>
-                    )}
-                    <div className="flex flex-1 flex-col gap-[8px]">
+                    <div className="flex flex-1 min-w-0 flex-col gap-[8px]">
                       {!existingData.integration && (
                         <div className="mobile:hidden text-[13px] font-[600] text-textItemBlur">
-                          {t('where_to_post', 'Where should it be posted?')}
+                          {clientMissing
+                            ? t(
+                                'which_client_question',
+                                'Which client is this for?'
+                              )
+                            : t('where_to_post', 'Where should it be posted?')}
                         </div>
                       )}
-                      <PicksSocialsComponent
-                        toolTip={true}
-                        customer={customer}
-                      />
+                      {chooseChannels()}
                     </div>
                     {!!existingData.integration && (
                       <>
@@ -1322,8 +1828,46 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     )}
                   </div>
                   <div className="flex flex-1 gap-[6px] mobile:gap-[16px] flex-col">
+                    {!existingData.integration && (
+                      <div className="hidden mobile:flex items-center gap-[4px]">
+                        <button
+                          type="button"
+                          onClick={() => setMobileSheet('channels')}
+                          disabled={locked}
+                          className="flex-1 min-w-0 h-[44px] px-[14px] rounded-[10px] border border-btnBorder bg-btnSimple text-btnText flex items-center gap-[8px] text-[14px] font-[600]"
+                        >
+                          <span className="flex-1 min-w-0 truncate text-start">
+                            {selectedIntegrations.length
+                              ? [
+                                  chosenClients.length > 1
+                                    ? t('count_clients', '{{count}} clients', {
+                                        count: chosenClients.length,
+                                      })
+                                    : chosenClients[0],
+                                  channelsCount(selectedIntegrations.length),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                              : asksClient
+                              ? t(
+                                  'choose_client_and_channels',
+                                  'Choose client and channels'
+                                )
+                              : t('choose_channels', 'Choose channels')}
+                          </span>
+                          <DropdownArrowIcon size={16} />
+                        </button>
+                        {previewButton}
+                        {settingsButton}
+                      </div>
+                    )}
                     <div className="flex gap-[8px] mobile:items-center mobile:gap-[4px]">
-                      <div className="flex-1 mobile:flex-initial min-w-0">
+                      <div
+                        className={clsx(
+                          'flex-1 min-w-0',
+                          !selectedIntegrations.length && 'mobile:hidden'
+                        )}
+                      >
                         {(!existingData.integration ||
                           !!existingData.siblings?.length) && <SelectCurrent />}
                       </div>
@@ -1350,19 +1894,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                           </svg>
                           {t('add_location', 'Add location')}
                         </button>
-                      )}
-                      {!existingData.integration && (
-                        <>
-                          <div
-                            onClick={() => setMobileSheet('channels')}
-                            className="hidden mobile:flex shrink-0 w-[44px] h-[44px] rounded-[8px] border border-btnBorder bg-btnSimple justify-center items-center cursor-pointer"
-                          >
-                            <PlusIcon size={24} />
-                          </div>
-                          <div className="hidden mobile:block flex-1" />
-                          {previewButton}
-                          {settingsButton}
-                        </>
                       )}
                     </div>
                     <div
@@ -1462,10 +1993,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
           >
             <div className="bg-newBgColor h-[65px] rounded-e-[16px] !rounded-b-[0] mobile:hidden flex items-center px-[20px] font-heading text-[18px] font-[600]">
-              <div className="flex-1">{t('post_preview', 'Post Preview')}</div>
+              <div className="flex-1">{t('post_preview', 'Post preview')}</div>
               <div
                 {...clickable(askClose, t('close', 'Close'))}
-                className="cursor-pointer mobile:hidden w-[32px] h-[32px] -me-[6px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors">
+                className="cursor-pointer mobile:hidden w-[32px] h-[32px] -me-[6px] rounded-[8px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover transition-colors"
+              >
                 <CloseIcon />
               </div>
             </div>
@@ -1479,8 +2011,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             </div>
           </div>
         </div>
-        <div className="select-none h-[84px] py-[20px] border-t border-newBorder flex items-center mobile:hidden">
-          <div className="flex-1 flex ps-[20px] gap-[8px]">
+        <div className="select-none min-h-[84px] py-[20px] border-t border-newBorder flex flex-wrap items-center gap-y-[12px] mobile:hidden">
+          <div className="flex-auto shrink-0 flex ps-[20px] gap-[8px]">
             {/* keep a single tags component mounted, the tags sheet has its own */}
             {!dummy && mobileSheet !== 'tags' && (
               <TagsComponent
@@ -1498,20 +2030,30 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
           </div>
           {/* pe-[40px]: clear of the assistant button in the corner of the screen */}
-          <div className="pe-[40px] flex items-center justify-end gap-[8px]">
+          <div className="ps-[20px] pe-[40px] ms-auto min-w-0 flex items-center justify-end gap-[8px]">
             {existingData?.integration && (
               <button
                 onClick={deletePost}
-                className="cursor-pointer flex text-red-500 gap-[8px] items-center h-[40px] px-[12px] rounded-[10px] hover:bg-red-500/10 transition-colors text-[14px] font-[600]"
+                className="shrink-0 whitespace-nowrap cursor-pointer flex text-red-500 gap-[8px] items-center h-[40px] px-[12px] rounded-[10px] hover:bg-red-500/10 transition-colors text-[14px] font-[600]"
               >
                 <div>
                   <TrashIcon />
                 </div>
-                <div>{t('delete_post', 'Delete Post')}</div>
+                <div>{t('delete_post', 'Delete post')}</div>
               </button>
             )}
+            {!!forWhom && (
+              <div
+                title={forWhom}
+                className="min-w-0 max-w-[280px] line-clamp-2 text-end text-[13px] leading-[18px] font-[600] text-newTextColor"
+              >
+                {forWhom}
+              </div>
+            )}
             {!addEditSets && (
-              <DatePicker onChange={setPickerDate} date={pickerDate} />
+              <DatePicker onChange={setPickerDate} date={pickerDate}>
+                {dateFor(moveAll, (all) => setPickerDate(pickerDate, all))}
+              </DatePicker>
             )}
             {!addEditSets && (
               <button
@@ -1527,7 +2069,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   </div>
                 )}
                 <div className={clsx(loading && 'invisible')}>
-                  {t('save_as_draft', 'Save as Draft')}
+                  {t('save_as_draft', 'Save as draft')}
                 </div>
               </button>
             )}
@@ -1543,13 +2085,16 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               </button>
             )}
             {!addEditSets && (
-              <div ref={postNowRef} className="group cursor-pointer relative">
+              <div ref={postNowRef} className="relative shrink-0 flex">
                 <button
                   disabled={
                     selectedIntegrations.length === 0 || loading || locked
                   }
-                  onClick={schedule('schedule')}
-                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 enabled:hover:brightness-[1.15] outline-none gap-[8px] flex justify-center items-center h-[40px] rounded-[10px] bg-btnPrimary ps-[20px] pe-[16px]"
+                  onClick={mainAction}
+                  className={clsx(
+                    'text-white relative min-w-[150px] btnSub disabled:cursor-not-allowed disabled:opacity-80 enabled:hover:brightness-[1.15] flex justify-center items-center h-[40px] bg-btnPrimary px-[18px]',
+                    showArrow ? 'rounded-s-[10px]' : 'rounded-[10px]'
+                  )}
                 >
                   {loading && (
                     <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
@@ -1558,48 +2103,47 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   )}
                   <div
                     className={clsx(
-                      'text-[14px] font-[600]',
+                      'text-[14px] font-[600] whitespace-nowrap',
                       loading && 'invisible'
                     )}
                   >
-                    {selectedIntegrations.length === 0
+                    {clientMissing && selectedIntegrations.length === 0
+                      ? t('choose_a_client', 'Choose a client')
+                      : selectedIntegrations.length === 0
                       ? t('choose_a_channel', 'Choose a channel')
                       : scheduleLabel}
                   </div>
-                  {!dummy && (
-                    <div
-                      {...clickable((e) => {
-                        e.stopPropagation();
-                        setShowPostNow(!showPostNow);
-                      }, t('more_options', 'More options'))}
-                      aria-expanded={showPostNow}
-                      className="flex justify-center items-center h-[20px] w-[20px] pt-[4px] arrow-change"
-                    >
-                      <DropdownArrowSmallIcon
-                        className={clsx(
-                          'group-hover:rotate-180 text-white',
-                          showPostNow && 'rotate-180'
-                        )}
-                      />
-                    </div>
-                  )}
                 </button>
-
-                {!dummy && (
+                {showArrow && (
                   <button
-                    onClick={schedule('now')}
-                    disabled={
-                      selectedIntegrations.length === 0 || loading || locked
-                    }
-                    className={clsx(
-                      'rounded-[12px] border border-newBorder shadow-menu z-[300] disabled:cursor-not-allowed disabled:opacity-80 absolute bottom-[100%] -left-[12px] p-[12px] w-[206px] bg-newBgColorInner',
-                      showPostNow ? 'flex' : 'hidden group-hover:flex'
-                    )}
+                    type="button"
+                    onClick={() => setShowPostNow(!showPostNow)}
+                    aria-label={t('more_options', 'More options')}
+                    aria-expanded={showPostNow}
+                    className="w-[36px] h-[40px] flex justify-center items-center rounded-e-[10px] border-s border-white/30 bg-btnPrimary text-white hover:brightness-[1.15]"
                   >
-                    <div className="text-white text-[14px] font-[600] rounded-[10px] bg-btnPrimary hover:brightness-[1.15] h-[40px] w-full flex justify-center items-center post-now">
-                      {t('post_now', 'Post Now')}
-                    </div>
+                    <DropdownArrowSmallIcon
+                      className={clsx(
+                        'text-white',
+                        !showPostNow && 'rotate-180'
+                      )}
+                    />
                   </button>
+                )}
+
+                {showArrow && showPostNow && (
+                  <div className="absolute z-[300] bottom-[100%] end-0 mb-[6px] p-[6px] min-w-[240px] rounded-[12px] border border-newBorder bg-newBgColorInner shadow-menu">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPostNow(false);
+                        schedule('now')();
+                      }}
+                      className="w-full h-[40px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] text-newTextColor hover:bg-boxHover transition-colors"
+                    >
+                      {postNowLabel}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -1608,7 +2152,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       </div>
       {mobileSheet === 'channels' && (
         <BottomSheet
-          title={t('select_channels', 'Select Channels')}
+          title={
+            clientMissing
+              ? t('which_client_question', 'Which client is this for?')
+              : t('select_channels', 'Select channels')
+          }
           onClose={() => setMobileSheet(null)}
           button={{
             label: t('done', 'Done'),
@@ -1616,18 +2164,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             disabled: selectedIntegrations.length === 0,
           }}
         >
-          {!dummy && (
-            <div className="flex pb-[8px] empty:hidden">
-              <SelectCustomer
-                onChange={changeCustomer}
-                integrations={integrations}
-                customer={customer}
-                allowAll={true}
-                list={true}
-              />
-            </div>
-          )}
-          <PicksSocialsComponent list={true} customer={customer} />
+          {chooseChannels(true)}
         </BottomSheet>
       )}
       {mobileSheet === 'settings' && (
@@ -1641,7 +2178,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 icon={<SettingsOutlineIcon size={24} />}
                 label={
                   current === 'global'
-                    ? t('channels_settings', 'Channel Settings')
+                    ? t('channels_settings', 'Channel settings')
                     : `${integrations.find((p) => p.id === current)?.name} ${t(
                         'channel_settings',
                         'Settings'
@@ -1655,13 +2192,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
             <BottomSheetRow
               icon={<TagIcon width={24} height={24} />}
-              label={t('add_tag', 'Add Tag')}
+              label={t('add_tag', 'Add tag')}
               onClick={() => setMobileSheet('tags')}
             />
             {!addEditSets && (
               <BottomSheetRow
                 icon={<RepeatIcon size={24} />}
-                label={t('repeat_post', 'Repeat Post')}
+                label={t('repeat_post', 'Repeat post')}
                 onClick={() => setMobileSheet('repeat')}
               />
             )}
@@ -1672,7 +2209,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               >
                 <TrashIcon size={24} />
                 <div className="text-[15px] font-[600]">
-                  {t('delete_post', 'Delete Post')}
+                  {t('delete_post', 'Delete post')}
                 </div>
               </div>
             )}
@@ -1681,7 +2218,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       )}
       {mobileSheet === 'tags' && (
         <BottomSheet
-          title={t('add_tag', 'Add Tag')}
+          title={t('add_tag', 'Add tag')}
           onClose={() => setMobileSheet(null)}
           button={{
             label: t('done', 'Done'),
@@ -1701,16 +2238,17 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       )}
       {mobileSheet === 'date' && (
         <BottomSheet
-          title={t('change_date_or_time', 'Change Date or Time')}
+          title={t('change_date_or_time', 'Change date or time')}
           onClose={() => setMobileSheet(null)}
           button={{
             label: t('save', 'Save'),
             onClick: () => {
-              setPickerDate(dateDraft);
+              setPickerDate(dateDraft, moveAllDraft);
               setMobileSheet(null);
             },
           }}
         >
+          {dateFor(moveAllDraft, setMoveAllDraft)}
           <DatePickerPanel
             date={dateDraft}
             onChange={setDateDraft}
@@ -1720,7 +2258,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       )}
       {mobileSheet === 'repeat' && (
         <BottomSheet
-          title={t('repeat_post', 'Repeat Post')}
+          title={t('repeat_post', 'Repeat post')}
           onClose={() => setMobileSheet(null)}
           button={{
             label: t('done', 'Done'),
@@ -1750,7 +2288,7 @@ Post content can be added using the addPostContentFor{num} function.
 After using the addPostFor{num} it will create a new addPostContentFor{num+ 1} function.
 `}
         labels={{
-          title: t('your_assistant', 'Your Assistant'),
+          title: t('your_assistant', 'Your assistant'),
           initial: t(
             'assistant_initial_message',
             'Hi! I can help you to refine your social media posts.'

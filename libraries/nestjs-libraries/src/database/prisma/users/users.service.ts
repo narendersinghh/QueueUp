@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
+import {
+  UsersRepository,
+  wasOnline,
+} from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
 import { Provider, Role } from '@prisma/client';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
@@ -7,6 +10,9 @@ import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+
+// how old "Last active" can get while someone uses the app
+const LAST_ONLINE_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class UsersService {
@@ -25,6 +31,22 @@ export class UsersService {
 
   getUserById(id: string) {
     return this._usersRepository.getUserById(id);
+  }
+
+  // Someone uses the app: at most one write in 15 minutes, the request never
+  // waits for it and never fails because of it
+  markOnline(user: { id: string; lastOnline: Date; createdAt: Date }) {
+    // the first use after signing up is always saved, until then the date is
+    // only the one of the account
+    if (
+      wasOnline(user) &&
+      Date.now() - user.lastOnline.getTime() < LAST_ONLINE_MS
+    ) {
+      return;
+    }
+    this._usersRepository
+      .setLastOnline(user.id, user.lastOnline)
+      .catch(() => {});
   }
 
   getUserWithActiveSubscriptionByEmail(email: string, excludeUserId: string) {

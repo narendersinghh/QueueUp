@@ -47,7 +47,7 @@ export const WhopCompanySelect: FC<{
   if (!companies.length) {
     return (
       <NothingToSelect
-        label="Select Company"
+        label="Select company"
         text={t(
           'whop_no_companies',
           'No Whop companies found. Create one on Whop, or reconnect this channel.'
@@ -58,7 +58,7 @@ export const WhopCompanySelect: FC<{
   return (
     <Select
       name={name}
-      label="Select Company"
+      label="Select company"
       onChange={onChangeInner}
       value={currentCompany}
     >

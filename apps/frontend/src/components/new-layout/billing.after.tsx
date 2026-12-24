@@ -24,7 +24,7 @@ export const BillingAfter = () => {
 
           {t(
             'to_manage_all_your_social_media_channels',
-            'To Manage All Your Social Media Channels'
+            'To manage all your social media channels'
           )}
         </h1>
         <br />

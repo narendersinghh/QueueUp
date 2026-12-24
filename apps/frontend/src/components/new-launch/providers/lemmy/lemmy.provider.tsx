@@ -54,7 +54,7 @@ const LemmySettings: FC = () => {
           </div>
         ))}
       </div>
-      <Button onClick={addField}>{t('add_community', 'Add Community')}</Button>
+      <Button onClick={addField}>{t('add_community', 'Add community')}</Button>
       {fields.length === 0 && (
         <div className="text-red-500 text-[12px] mt-[10px]">
           {t(

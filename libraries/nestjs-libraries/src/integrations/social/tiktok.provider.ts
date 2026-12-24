@@ -1082,6 +1082,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Followers',
             percentageChange: 0,
+            kind: 'followers',
             aggregation: 'latest',
             data: [{ total: String(userStats.follower_count), date: today }],
           });

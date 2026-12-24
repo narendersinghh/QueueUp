@@ -1077,6 +1077,7 @@ export class TiktokBusinessProvider
           result.push({
             label: 'Followers',
             percentageChange: 0,
+            kind: 'followers',
             aggregation: 'latest',
             data: [{ total: String(userStats.followers_count), date: today }],
           });

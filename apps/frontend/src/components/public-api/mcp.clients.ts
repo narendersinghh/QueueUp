@@ -11,7 +11,7 @@ export const remoteMcpClients = {
     'Type QueueUp as the name, paste the link as the address and choose "Add".',
   ],
   ChatGPT: [
-    'In ChatGPT, open Settings > Apps (called Connectors in some versions). In the advanced settings, turn on Developer mode.',
+    'In ChatGPT, open Settings → Apps (called Connectors in some versions). In the advanced settings, turn on Developer mode.',
     'Choose "Create", type QueueUp as the name and paste the link as the server address. If it asks about authentication, choose none for a link that contains your key, or OAuth when you sign in.',
   ],
   [anyAssistant]: [
@@ -145,7 +145,7 @@ export const getMcpConfig = (
       case 'Warp':
         return {
           config: json({ queueup: { url: oauthUrl } }),
-          steps: ['Open Settings > MCP Servers > + Add, then paste this config.'],
+          steps: ['Open Settings → MCP Servers → + Add, then paste this config.'],
         };
       case 'Hermes':
         return {
@@ -233,7 +233,7 @@ export const getMcpConfig = (
         config: json({
           queueup: { url: urlBase, headers: { Authorization: bearer } },
         }),
-        steps: ['Open Settings > MCP Servers > + Add, then paste this config.'],
+        steps: ['Open Settings → MCP Servers → + Add, then paste this config.'],
       };
     case 'Hermes':
       return {

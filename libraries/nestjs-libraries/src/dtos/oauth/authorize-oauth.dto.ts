@@ -123,7 +123,7 @@ export class AuthorizeSelfHostedDto {
 
   // Required (in the controller) for clients that read the email from
   // userinfo, like ChatGPT
-  @IsEmail()
+  @IsEmail({}, { message: 'Enter a valid email' })
   @IsOptional()
   email?: string;
 }

@@ -50,7 +50,7 @@ export const MediaSettingsSection: FC = () => {
   const openSettings = useCallback(
     (index: number, media: any) => {
       modals.openModal({
-        title: t('media_settings', 'Media Settings'),
+        title: t('media_settings', 'Media settings'),
         children: (close) => (
           <MediaComponentInner
             media={media}

@@ -207,6 +207,8 @@ export class IntegrationsController {
             changeNickName: !!findIntegration?.changeNickname,
             // "Send test post" deletes its post again
             canDeletePost: !!findIntegration?.deletePost,
+            testPostVideo: !!findIntegration?.testPostVideo,
+            testPostNote: findIntegration?.testPostNote,
             // "Check connection" validates the login without posting
             canCheckConnection: !!findIntegration?.checkConnection,
             connectionCheckCost: findIntegration?.connectionCheckCost,
@@ -214,6 +216,8 @@ export class IntegrationsController {
             outOfCredits: outOfCredits.includes(p.providerIdentifier),
             ...loginExpiry.get(p.id),
             analyticsDays: findIntegration?.analyticsDays?.() || [],
+            // the platform charges for reading them: loaded on a click
+            paidAnalytics: !!findIntegration?.paidAnalytics,
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
             // the automation actions this channel's permissions allow
@@ -371,7 +375,19 @@ export class IntegrationsController {
 
       return { url };
     } catch (err) {
-      return { err: true };
+      // a reconnect is not refused before (checkConfigured), here it can be
+      // told that the keys are why it failed
+      return {
+        err: true,
+        ...(refresh &&
+        !this._integrationManager.isConfigured(integrationProvider.identifier)
+          ? {
+              message: this._integrationManager.notConfiguredMessage(
+                integrationProvider.identifier
+              ),
+            }
+          : {}),
+      };
     }
   }
 

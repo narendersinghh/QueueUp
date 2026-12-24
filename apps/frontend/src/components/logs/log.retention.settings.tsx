@@ -111,7 +111,7 @@ export const LogRetentionSettings: FC = () => {
         <>
           <RetentionField
             id="activity-retention"
-            title={t('logs_activity_log', 'Activity Log')}
+            title={t('logs_activity_log', 'Activity log')}
             description={t(
               'logs_activity_retention_description',
               'What people did: sign-ins, posts, channels, team and settings changes.'
@@ -122,7 +122,7 @@ export const LogRetentionSettings: FC = () => {
           />
           <RetentionField
             id="error-retention"
-            title={t('logs_error_logs', 'Error Logs')}
+            title={t('logs_error_logs', 'Error logs')}
             description={t(
               'logs_error_retention_description',
               'Errors from the app, the API, the workers and the channels.'

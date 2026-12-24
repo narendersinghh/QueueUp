@@ -138,8 +138,8 @@ export const StarsAndForks: FC<StarsAndForksInterface> = (props) => {
               </div>
               <div className="text-[20px]">
                 {p === 0
-                  ? t('last_github_trending', 'Last Github Trending')
-                  : t('next_predicted_github_trending', 'Next Predicted GitHub Trending')}
+                  ? t('last_github_trending', 'Last Github trending')
+                  : t('next_predicted_github_trending', 'Next predicted GitHub trending')}
               </div>
             </div>
             <div className="flex items-center">

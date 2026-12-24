@@ -25,6 +25,8 @@ export interface AddEditModalProps {
   integrations: Integrations[];
   allIntegrations?: Integrations[];
   selectedChannels?: string[];
+  // the client whose channels are offered first, "All clients" can be chosen
+  customer?: string;
   set?: any;
   focusedChannel?: string;
   addEditSets?: (data: any) => void;

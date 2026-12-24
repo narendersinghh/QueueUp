@@ -149,6 +149,7 @@ export class IntegrationManager {
             // can be connected by the client with an invite link
             linkable: linkable.includes(p.identifier),
             analyticsDays: p.analyticsDays?.() || [],
+            paidAnalytics: !!p.paidAnalytics,
             ...(p.extensionCookies
               ? { extensionCookies: p.extensionCookies }
               : {}),
@@ -343,7 +344,7 @@ export class IntegrationManager {
     return `${this.getSocialIntegration(identifier).name.replace(
       /\n/g,
       ' '
-    )} is not set up on this server yet. Ask the instance admin to add its keys (Settings > Setup check)`;
+    )} is not set up on this server yet. Ask the instance admin to add its keys (Settings → Setup check).`;
   }
 
   private getEnvStatus(provider?: SocialProvider) {

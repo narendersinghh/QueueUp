@@ -20,6 +20,7 @@ export const StorageSettings: FC = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('storage_and_cleanup', 'Storage & clean-up')}
+        help={{ guide: 'settings', topic: 'storage' }}
         description={t(
           'storage_and_cleanup_description',
           'QueueUp deletes old files and logs by itself, so the server does not fill up. Choose here how long they are kept.'

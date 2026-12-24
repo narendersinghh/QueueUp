@@ -67,12 +67,12 @@ const InstagramCollaborators: FC<{
   return (
     <>
       <Select
-        label="Post Type"
+        label="Post type"
         {...register('post_type', {
           value: 'post',
         })}
       >
-        <option value="">{t('select_post_type', 'Select Post Type...')}</option>
+        <option value="">{t('select_post_type', 'Select post type...')}</option>
         {postType.map((item) => (
           <option key={item.value} value={item.value}>
             {item.label}
@@ -159,7 +159,7 @@ const InstagramCollaborators: FC<{
 
           {isTrialReel && (
             <Select
-              label="Graduation Strategy"
+              label="Graduation strategy"
               {...register('graduation_strategy', {
                 value: 'MANUAL',
               })}

@@ -213,10 +213,10 @@ export const StarsTableComponent = () => {
                   <UpDown name={t('date', 'Date')} param="date" />
                 </th>
                 <th>
-                  <UpDown name={t('total_stars', 'Total Stars')} param="totalStars" />
+                  <UpDown name={t('total_stars', 'Total stars')} param="totalStars" />
                 </th>
                 <th>
-                  <UpDown name={t('total_forks', 'Total Forks')} param="totalForks" />
+                  <UpDown name={t('total_forks', 'Total forks')} param="totalForks" />
                 </th>
                 <th>
                   <UpDown name={t('stars', 'Stars')} param="stars" />
@@ -241,7 +241,7 @@ export const StarsTableComponent = () => {
                   <td>{p.forks}</td>
                   <td>
                     <Link href={renderMediaLink(p.date)}>
-                      <Button>{t('check_launch', 'Check Launch')}</Button>
+                      <Button>{t('check_launch', 'Check launch')}</Button>
                     </Link>
                   </td>
                 </tr>

@@ -103,7 +103,7 @@ export function Activate() {
                 onClick={resetToForm}
                 className="!h-[44px]"
               >
-                {t('send_again', 'Send Again')}
+                {t('send_again', 'Send again')}
               </Button>
             )}
           </div>
@@ -117,19 +117,19 @@ export function Activate() {
             </div>
             <Link href="/auth/login">
               <Button className="!h-[44px] w-full">
-                {t('go_to_login', 'Go to Login')}
+                {t('go_to_login', 'Go to login')}
               </Button>
             </Link>
           </div>
         ) : (
           <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+            <form noValidate={true} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
               <Input
                 label={t('label_email', 'Email')}
                 translationKey="label_email"
                 {...form.register('email', { required: true })}
                 type="email"
-                placeholder={t('email_address', 'Email Address')}
+                placeholder={t('email_address', 'Email address')}
               />
               <Button
                 type="submit"
@@ -139,7 +139,7 @@ export function Activate() {
               >
                 {cooldown > 0
                   ? `${t('resend_available_in', 'You can resend in')} ${cooldown}s`
-                  : t('resend_activation_email', 'Resend Activation Email')}
+                  : t('resend_activation_email', 'Resend activation email')}
               </Button>
             </form>
           </FormProvider>
@@ -148,7 +148,7 @@ export function Activate() {
           <p className="mt-[20px] text-[14px] text-textItemBlur">
             {t('already_activated', 'Already activated?')}&nbsp;
             <Link href="/auth/login" className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer">
-              {t('sign_in', 'Sign In')}
+              {t('sign_in', 'Sign in')}
             </Link>
           </p>
         )}

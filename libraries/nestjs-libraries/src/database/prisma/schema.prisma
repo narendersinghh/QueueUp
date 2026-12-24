@@ -27,6 +27,9 @@ model Organization {
   // days without a change until the files of a creative are deleted, 0 = never,
   // null = the default (90)
   creativeRetentionDays Int?
+  // shown to the clients, in reports and on the pages they open
+  logoId              String?
+  logo                Media?               @relation("organizationLogo", fields: [logoId], references: [id], onDelete: SetNull)
   activityLogs        ActivityLog[]
   errorLogs           ErrorLog[]
   autoPost            AutoPost[]
@@ -68,6 +71,7 @@ model Organization {
   @@index([streakSince])
   @@index([paymentId])
   @@index([deletedAt])
+  @@index([logoId])
 }
 
 model Tags {
@@ -301,6 +305,7 @@ model Media {
   agencies           SocialMediaAgency[]
   userPicture        User[]
   oauthApps          OAuthApp[]
+  organizationLogos  Organization[]      @relation("organizationLogo")
 
   // The media library: the count is answered from this index alone and the
   // newest-first page is read in index order. With organizationId only, both

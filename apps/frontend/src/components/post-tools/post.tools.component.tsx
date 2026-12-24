@@ -70,7 +70,7 @@ export const usePostToolsGroups = () => {
             ? [
                 {
                   tab: 'autopost',
-                  label: t('auto_post', 'Auto Post'),
+                  label: t('auto_post', 'Auto post'),
                   description: t('auto_post_hint', 'Drafts from a news feed'),
                   icon: 'autopost' as const,
                 },

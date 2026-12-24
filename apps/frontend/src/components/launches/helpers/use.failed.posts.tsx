@@ -9,6 +9,12 @@ import { expandPostsList } from '@gitroom/helpers/utils/posts.list.minify';
 // an older failed post was seen already, it stays in the calendar list
 const FAILED_DAYS = 14;
 
+interface FailedPost {
+  id: string;
+  publishDate: string;
+  integration?: { id: string };
+}
+
 export const useFailedPosts = () => {
   const fetch = useFetch();
   const load = useCallback(async (path: string) => {
@@ -17,7 +23,7 @@ export const useFailedPosts = () => {
       throw new Error('Could not load the posts');
     }
     const { posts } = expandPostsList(await response.json());
-    return (posts as { id: string; publishDate: string }[]).filter((p) =>
+    return (posts as FailedPost[]).filter((p) =>
       dayjs.utc(p.publishDate).isAfter(dayjs().subtract(FAILED_DAYS, 'day'))
     );
   }, []);

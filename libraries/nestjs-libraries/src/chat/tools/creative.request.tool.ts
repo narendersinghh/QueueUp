@@ -13,6 +13,7 @@ const date = z
 export class CreativeRequestTool implements AgentToolInterface {
   constructor(private _creativesService: CreativesService) {}
   name = 'creativeRequestTool';
+  job = 'requests' as const;
   optionalOnSelfHosted = true;
 
   run() {

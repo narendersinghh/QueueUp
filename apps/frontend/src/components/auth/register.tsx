@@ -164,11 +164,11 @@ export function RegisterAfter({
   };
   return (
     <FormProvider {...form}>
-      <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
+      <form noValidate={true} className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="flex flex-col flex-1">
           <div>
             <h1 className="font-heading text-[28px] leading-[34px] font-[650] text-start text-newTextColor">
-              {t('sign_up', 'Sign Up')}
+              {t('sign_up', 'Sign up')}
             </h1>
             <p className="mt-[6px] text-[14px] text-textItemBlur">
               {t('sign_up_subtitle', 'Create your workspace and connect your first channels.')}
@@ -187,7 +187,7 @@ export function RegisterAfter({
                       type="email"
                       autoComplete="username"
                       aria-label={t('label_email', 'Email')}
-                      placeholder={t('email_address', 'Email Address')}
+                      placeholder={t('email_address', 'Email address')}
                     />
                     <PasswordInput
                       label="Password"
@@ -243,17 +243,17 @@ export function RegisterAfter({
                     className="flex-1 !h-[44px]"
                     loading={loading}
                   >
-                    {t('create_account', 'Create Account')}
+                    {t('create_account', 'Create account')}
                   </Button>
                 </div>
                 <p className="mt-[20px] text-[14px] text-textItemBlur">
-                  {t('already_have_an_account', 'Already Have An Account?')}
+                  {t('already_have_an_account', 'Already have an account?')}
                   &nbsp;
                   <Link
                     href="/auth/login"
                     className="text-newTableTextFocused font-[500] hover:underline underline-offset-2 cursor-pointer"
                   >
-                    {t('sign_in', 'Sign In')}
+                    {t('sign_in', 'Sign in')}
                   </Link>
                 </p>
               </div>

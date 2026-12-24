@@ -155,8 +155,8 @@ export const BillingHistory: FC<{ modal?: boolean }> = ({ modal }) => {
       [
         t('billing_plan', 'Plan'),
         t('billing_amount', 'Amount'),
-        t('billing_purchase_date', 'Purchase Date'),
-        t('billing_end_date', 'End Date'),
+        t('billing_purchase_date', 'Purchase date'),
+        t('billing_end_date', 'End date'),
         t('billing_status', 'Status'),
         t('billing_invoice', 'Invoice'),
       ],
@@ -209,7 +209,7 @@ export const BillingHistory: FC<{ modal?: boolean }> = ({ modal }) => {
     >
       <div className="flex items-center gap-[12px] mobile:flex-col mobile:items-stretch">
         <div className="flex-1 text-[20px] font-[600]">
-          {!modal && t('billing_history', 'Billing History')}
+          {!modal && t('billing_history', 'Billing history')}
         </div>
         <div className="flex items-center gap-[8px] mobile:flex-wrap">
           <div className="relative w-[240px] mobile:w-full">
@@ -297,8 +297,8 @@ export const BillingHistory: FC<{ modal?: boolean }> = ({ modal }) => {
         >
           <div>{t('billing_plan', 'Plan')}</div>
           <div>{t('billing_amount', 'Amount')}</div>
-          <div>{t('billing_purchase_date', 'Purchase Date')}</div>
-          <div>{t('billing_end_date', 'End Date')}</div>
+          <div>{t('billing_purchase_date', 'Purchase date')}</div>
+          <div>{t('billing_end_date', 'End date')}</div>
           <div>{t('billing_status', 'Status')}</div>
           <div>{t('billing_action', 'Action')}</div>
         </div>

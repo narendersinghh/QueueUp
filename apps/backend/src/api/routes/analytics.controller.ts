@@ -19,7 +19,13 @@ export class AnalyticsController {
     @Param('integration') integration: string,
     @Query('date') date: string
   ) {
-    return this._integrationService.checkAnalytics(org, integration, date);
+    const { analytics, problem } = await this._integrationService.loadAnalytics(
+      org,
+      integration,
+      date
+    );
+    // the page says why there are no numbers
+    return problem ? { problem } : analytics;
   }
 
   @Get('/:integration/posts')
@@ -41,6 +47,11 @@ export class AnalyticsController {
     @Param('postId') postId: string,
     @Query('date') date: string
   ) {
-    return this._postsService.checkPostAnalytics(org.id, postId, +date);
+    const { analytics, problem } = await this._postsService.loadPostAnalytics(
+      org.id,
+      postId,
+      +date
+    );
+    return problem ? { problem } : analytics;
   }
 }

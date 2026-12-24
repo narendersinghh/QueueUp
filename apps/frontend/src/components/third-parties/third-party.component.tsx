@@ -92,7 +92,7 @@ export const ThirdPartyDelete: FC<{ onClick: () => void }> = ({ onClick }) => {
         </svg>
       </div>
       <div className="text-[13px] font-[500]">
-        {t('delete_integration', 'Delete Integration')}
+        {t('delete_integration', 'Delete integration')}
       </div>
     </button>
   );
@@ -167,6 +167,7 @@ export const ThirdPartyComponent: FC<{
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('design_and_media_tools', 'Design & media tools')}
+        help={{ guide: 'settings', topic: 'canva' }}
         description={t(
           'design_and_media_tools_description',
           'Tools you make images and videos with. Once a tool is added, you find it where you add images and videos to a post.'
@@ -180,7 +181,7 @@ export const ThirdPartyComponent: FC<{
           {!data?.length && !connected ? (
             <SettingsEmpty
               icon={<SettingsIcon name="integrations" />}
-              title={t('no_integrations_yet', 'No Integrations Yet')}
+              title={t('no_integrations_yet', 'No integrations yet')}
               description={t(
                 'no_integrations_description',
                 'Pick a service below to connect it to this workspace.'

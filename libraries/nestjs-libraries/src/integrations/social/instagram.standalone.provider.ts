@@ -571,6 +571,8 @@ export class InstagramStandaloneProvider
     );
   }
 
+  analyticsPeriodTotals = 30;
+
   analyticsDays() {
     return [7, 30];
   }

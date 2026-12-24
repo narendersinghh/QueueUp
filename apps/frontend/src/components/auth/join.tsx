@@ -141,9 +141,9 @@ const InvalidInvite: FC<{ reason: InvalidReason }> = ({ reason }) => {
             )}
       </JoinHeader>
       <p className="mt-[24px] text-[14px] text-textItemBlur">
-        {t('already_have_an_account', 'Already Have An Account?')}&nbsp;
+        {t('already_have_an_account', 'Already have an account?')}&nbsp;
         <Link href="/auth/login" className={linkClass}>
-          {t('sign_in', 'Sign In')}
+          {t('sign_in', 'Sign in')}
         </Link>
       </p>
     </div>
@@ -396,7 +396,7 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
                   autoComplete="username"
                   readOnly={!!invite.email}
                   className={invite.email ? '!bg-newBgLineColor' : undefined}
-                  placeholder={t('email_address', 'Email Address')}
+                  placeholder={t('email_address', 'Email address')}
                 />
                 {!hasAccount && (
                   <Input
@@ -510,13 +510,13 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
           )}
           {!invite.email && (
             <p className="mt-[20px] text-center text-[14px] text-textItemBlur">
-              {t('already_have_an_account', 'Already Have An Account?')}&nbsp;
+              {t('already_have_an_account', 'Already have an account?')}&nbsp;
               <Link
                 href="/auth/login"
                 onClick={keepInvite}
                 className={linkClass}
               >
-                {t('sign_in', 'Sign In')}
+                {t('sign_in', 'Sign in')}
               </Link>
             </p>
           )}

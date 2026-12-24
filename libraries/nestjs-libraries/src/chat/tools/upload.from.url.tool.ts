@@ -9,6 +9,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class UploadFromUrlTool implements AgentToolInterface {
   constructor(private _mediaService: MediaService) {}
   name = 'uploadFromUrlTool';
+  job = 'schedule' as const;
 
   run() {
     return createTool({

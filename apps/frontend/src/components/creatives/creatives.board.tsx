@@ -24,6 +24,13 @@ import {
   useStages,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
 
+export const isFiltered = ({
+  customer,
+  mine,
+  overdue,
+  search,
+}: CreativesFilters) => !!(customer || mine || overdue || search);
+
 const CreativeCard: FC<{
   creative: CreativeSummary;
   onOpen: (id: string) => void;
@@ -131,7 +138,9 @@ const StagePage: FC<{
   if (!page && !data.creatives?.length) {
     return (
       <div className="rounded-[12px] border border-dashed border-newSep px-[14px] py-[18px] text-[13px] leading-[19px] text-center text-textItemBlur col-span-full">
-        {stages[status].empty}
+        {isFiltered(filters)
+          ? t('none_with_these_filters', 'None with these filters')
+          : stages[status].empty}
       </div>
     );
   }

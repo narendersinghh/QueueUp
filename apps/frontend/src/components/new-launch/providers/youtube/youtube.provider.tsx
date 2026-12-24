@@ -83,7 +83,7 @@ const YoutubeSettings: FC = () => {
         </div>
       </div>
       <Select
-        label="Privacy Status"
+        label="Privacy status"
         {...register('type', {
           value: 'public',
         })}
@@ -115,6 +115,18 @@ const YoutubeSettings: FC = () => {
           )}
           {...register('made_with_ai')}
         />
+      </div>
+      <div className="mt-[18px] flex flex-col gap-[6px]">
+        <Checkbox
+          label={t('youtube_notify_subscribers', 'Notify subscribers')}
+          {...register('notify_subscribers', { value: true })}
+        />
+        <div className="text-[12px] opacity-70">
+          {t(
+            'youtube_notify_subscribers_hint',
+            'YouTube tells your subscribers about the new video. Only for public videos.'
+          )}
+        </div>
       </div>
       {!!thumbnail?.path && (
         <div className="mt-[20px] flex items-center gap-[10px] text-[12px]">

@@ -126,14 +126,14 @@ const ChangePassword: FC = () => {
           autoFocus={true}
         />
         <PasswordInput
-          label="New Password"
+          label="New password"
           translationKey="label_new_password"
           {...form.register('password')}
           autoComplete="new-password"
           placeholder={t('at_least_8_characters', 'At least 8 characters')}
         />
         <PasswordInput
-          label="Repeat Password"
+          label="Repeat password"
           translationKey="label_repeat_password"
           {...form.register('repeatPassword')}
           autoComplete="new-password"
@@ -143,7 +143,7 @@ const ChangePassword: FC = () => {
           className="mt-[8px]"
           loading={form.formState.isSubmitting}
         >
-          {t('change_password', 'Change Password')}
+          {t('change_password', 'Change password')}
         </Button>
         <ForgotPassword />
       </form>
@@ -293,7 +293,7 @@ const AuthenticationComponent = () => {
 
   const changePassword = useCallback(() => {
     modals.openModal({
-      title: t('change_password', 'Change Password'),
+      title: t('change_password', 'Change password'),
       withCloseButton: true,
       size: 440,
       children: <ChangePassword />,
@@ -381,7 +381,7 @@ const AuthenticationComponent = () => {
               className={smallButton}
               onClick={changePassword}
             >
-              {t('change_password', 'Change Password')}
+              {t('change_password', 'Change password')}
             </Button>
           ) : (
             <Button

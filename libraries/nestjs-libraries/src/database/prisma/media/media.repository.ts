@@ -166,13 +166,15 @@ export class MediaRepository {
     }
   }
 
-  // deleted before that date, and not the picture of a user, agency or app
+  // deleted before that date, and not the picture of a user, agency or app or
+  // the logo of a workspace
   private oldWhere(before: Date): Prisma.MediaWhereInput {
     return {
       deletedAt: { lt: before },
       userPicture: { none: {} },
       agencies: { none: {} },
       oauthApps: { none: {} },
+      organizationLogos: { none: {} },
     };
   }
 
@@ -186,6 +188,7 @@ export class MediaRepository {
         { userPicture: { some: {} } },
         { agencies: { some: {} } },
         { oauthApps: { some: {} } },
+        { organizationLogos: { some: {} } },
       ],
     };
   }

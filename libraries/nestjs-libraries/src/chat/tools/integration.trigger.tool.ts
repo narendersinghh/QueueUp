@@ -20,6 +20,7 @@ export class IntegrationTriggerTool implements AgentToolInterface {
     private _refreshIntegrationService: RefreshIntegrationService
   ) {}
   name = 'triggerTool';
+  job = 'schedule' as const;
 
   run() {
     return createTool({

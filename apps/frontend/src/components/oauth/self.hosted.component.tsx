@@ -107,12 +107,12 @@ export const OAuthSelfHosted: FC<{
           removeError={true}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="Settings > API & developers on your instance"
+          placeholder="Settings → API & developers on your instance"
           autoComplete="off"
           spellCheck={false}
         />
         <div className="text-[12px] text-textItemBlur">
-          You can also paste the MCP URL from Settings &gt; API &amp; developers (Developers or
+          You can also paste the MCP URL from Settings → API &amp; developers (Developers or
           Public API on older versions) in the Instance URL, it includes the key.
         </div>
       </div>

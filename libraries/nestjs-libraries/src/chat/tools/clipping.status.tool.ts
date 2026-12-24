@@ -10,6 +10,7 @@ import { z } from 'zod';
 export class ClippingStatusTool implements AgentToolInterface {
   constructor(private _clippingService: ClippingService) {}
   name = 'clippingStatusTool';
+  job = 'video' as const;
 
   available() {
     return UploadFactory.clippingEnabled();

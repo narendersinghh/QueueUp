@@ -94,6 +94,7 @@ export const Webhooks: FC = () => {
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
         title={t('webhooks', 'Webhooks')}
+        help={{ guide: 'settings', topic: 'other-tools' }}
         description={t(
           'webhooks_description',
           'Tell another tool, like Zapier, Make or n8n, that a post was published.'
@@ -389,7 +390,7 @@ export const AddOrEditWebhook: FC<{
                     !integrations?.length)
                 }
               >
-                {t('send_test', 'Send Test')}
+                {t('send_test', 'Send test')}
               </Button>
             </div>
           </div>

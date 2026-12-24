@@ -158,6 +158,65 @@ describe('Creatives service', () => {
       expect(seen).not.toContain('designer');
     });
 
+    it('shows a new version with what the client asked for before, and no note of the team', async () => {
+      const note = (id: string, clientId: string | null, version = 2) => ({
+        ...event('CHANGES_REQUESTED', version),
+        id,
+        clientId,
+        message: `${id} message`,
+      });
+      const row = creative({
+        status: 'IN_REVIEW',
+        clientVersion: 3,
+        events: [
+          note('first-round', 'client-a', 1),
+          note('mine', 'client-a'),
+          note('mine-too', 'client-a'),
+          note('manager', null),
+          note('other-client', 'client-b'),
+          { ...event('SUBMITTED', 3), clientId: null, message: 'designer' },
+        ],
+      });
+      // answers with what the query asks for, like the database
+      const findMany = vi.fn(async ({ where, select }: any) =>
+        where.NOT
+          ? []
+          : [
+              {
+                ...row,
+                events: row.events.filter(
+                  (p) => p.clientId === select.events.where.clientId
+                ),
+              },
+            ]
+      );
+      const real = new CreativesRepository(
+        { model: { creative: { findMany } } } as any,
+        ...([] as unknown as [any, any, any, any, any, any, any, any, any, any])
+      );
+      repository.getClientCreatives = vi.fn(real.getClientCreatives.bind(real));
+
+      const [seen] = (await service.getClientPage('token')).creatives;
+      expect(seen).toMatchObject({ status: 'waiting', version: 3, notes: [] });
+      expect(seen.previousNotes).toEqual([
+        { id: 'mine', message: 'mine message' },
+        { id: 'mine-too', message: 'mine-too message' },
+      ]);
+      expect(JSON.stringify(seen)).not.toMatch(/manager|other-client|designer/);
+
+      // an approved version came after it: that request is done
+      expect(
+        (
+          await open({
+            events: [
+              event('CHANGES_REQUESTED', 1),
+              event('CLIENT_APPROVED', 2),
+            ],
+          })
+        ).previousNotes
+      ).toEqual([]);
+    });
+
     it('shows a post scheduled without the client as it goes out', async () => {
       expect(
         await open({
@@ -453,6 +512,29 @@ describe('Creatives service', () => {
     ).toEqual([
       ['A creative is due soon', ['designer']],
       ['A creative is late', ['manager', 'other-manager']],
+    ]);
+  });
+
+  it('finds the requests without a person next to the own ones, when asked to', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const groupBy = vi.fn().mockResolvedValue([]);
+    const real = new CreativesRepository(
+      { model: { creative: { findMany, groupBy } } } as any,
+      ...([] as unknown as [any, any, any, any, any, any, any, any, any, any])
+    );
+    const own = async (unassigned: boolean) => {
+      await real.getCreatives(designer, { mine: true, unassigned }, 0, 1);
+      return groupBy.mock.lastCall![0].where.AND[1].OR;
+    };
+    expect(await own(false)).toEqual([
+      { createdById: 'designer' },
+      { assigneeIds: { has: 'designer' } },
+    ]);
+    expect(await own(true)).toEqual([
+      { createdById: 'designer' },
+      { assigneeIds: { has: 'designer' } },
+      { status: 'REQUESTED', assigneeIds: { isEmpty: true } },
+      { versions: { some: { createdById: 'designer' } } },
     ]);
   });
 

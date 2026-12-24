@@ -28,6 +28,8 @@ All the --color-custom* are deprecated, don't use them.
 
 And check other components in the system before to get the right design.
 
+Before designing, changing, reviewing or writing text for anything people see (pages, dialogs, buttons, errors, the agent, the client approval page), read .agents/skills/queueup-ui-ux/SKILL.md and follow it. It holds the researched UI/UX rules of this project.
+
 When working on the backend we need to pass the 3 layers:
 DTO >> Controller >> Service >> Repository (no shortcuts)
 In some cases we will have

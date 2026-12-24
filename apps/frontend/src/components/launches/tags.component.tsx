@@ -100,7 +100,7 @@ export const TagsComponentInner: FC<{
   const addTag = useCallback(async () => {
     const val: string | undefined = await new Promise((resolve) => {
       modals.openModal({
-        title: t('add_new_tag', 'Add New Tag'),
+        title: t('add_new_tag', 'Add new tag'),
         children: (close) => (
           <ShowModal tag="" close={close} resolve={resolve} />
         ),
@@ -159,7 +159,7 @@ export const TagsComponentInner: FC<{
       try {
         const val: string | undefined = await new Promise((resolve) => {
           modals.openModal({
-            title: t('edit_tag', 'Edit Tag'),
+            title: t('edit_tag', 'Edit tag'),
             onClose: () => resolve(undefined),
             children: (close) => (
               <ShowModal
@@ -209,7 +209,7 @@ export const TagsComponentInner: FC<{
       try {
         const confirmed: boolean = await new Promise((resolve) => {
           modals.openModal({
-            title: t('delete_tag', 'Delete Tag'),
+            title: t('delete_tag', 'Delete tag'),
             children: (close) => (
               <ConfirmDeleteModal
                 tagName={tag.name}
@@ -289,7 +289,7 @@ export const TagsComponentInner: FC<{
         >
           <PlusIcon size={20} />
           <div className="text-[15px] font-[600]">
-            {t('add_new_tag', 'Add New Tag')}
+            {t('add_new_tag', 'Add new tag')}
           </div>
         </div>
       </div>
@@ -314,7 +314,7 @@ export const TagsComponentInner: FC<{
         </div>
         <div className="cursor-pointer flex gap-[4px]">
           {tagValue.length === 0 ? (
-            t('add_tag', 'Add Tag')
+            t('add_tag', 'Add tag')
           ) : (
             <>
               <div
@@ -377,7 +377,7 @@ export const TagsComponentInner: FC<{
               <PlusIcon />
             </div>
             <div className="text-[13px] font-[600]">
-              {t('add_new_tag', 'Add New Tag')}
+              {t('add_new_tag', 'Add new tag')}
             </div>
           </div>
         </div>
@@ -682,7 +682,7 @@ const ShowModal: FC<{
       />
       <ColorPicker
         onChange={(e) => setColor(e.target.value)}
-        label={t('label_tag_color', 'Tag Color')}
+        label={t('label_tag_color', 'Tag color')}
         name="color"
         value={color}
         enabled={true}

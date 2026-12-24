@@ -3,6 +3,7 @@
 import 'reflect-metadata';
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
+import useCookie from 'react-use-cookie';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -17,12 +18,16 @@ import {
   useDesignSetup,
 } from '@gitroom/frontend/components/creatives/use.creatives';
 import {
+  CreativeEmpty,
   CreativeIcon,
   STAGES,
   StageDot,
   useStages,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
-import { StageColumn } from '@gitroom/frontend/components/creatives/creatives.board';
+import {
+  isFiltered,
+  StageColumn,
+} from '@gitroom/frontend/components/creatives/creatives.board';
 import { CreativesClients } from '@gitroom/frontend/components/creatives/creatives.clients';
 import { CreativePage } from '@gitroom/frontend/components/creatives/creative.detail';
 import { useImportRequests } from '@gitroom/frontend/components/creatives/creative.import';
@@ -115,7 +120,7 @@ const FirstCreative: FC<{
         <p className="text-[13px] leading-[19px] text-textItemBlur text-center">
           {t(
             'creatives_invite_hint',
-            'Invite designers and content creators in Settings > Workspace & team.'
+            'Invite designers and content creators in Settings → Workspace & team.'
           )}
         </p>
       )}
@@ -140,23 +145,80 @@ export const CreativesComponent: FC = () => {
 
   const opened = params.get('creative');
   const clientsTab = params.get('tab') === 'clients';
-  const [customer, setCustomer] = useState('');
-  const [mine, setMine] = useState(false);
-  const [overdue, setOverdue] = useState(false);
-  const [sort, setSort] = useState('');
-  const [search, setSearch] = useState('');
+  const [customer, setCustomer] = useState(params.get('customer') || '');
+  // the last choice stays. Designers and content creators start with their own
+  // work and the requests nobody has yet
+  const [savedMine, saveMine] = useCookie('creatives-mine', '');
+  const mineByDefault = savedMine ? savedMine === '1' : !manager;
+  const [mine, setMine] = useState(
+    params.has('mine') ? params.get('mine') === '1' : mineByDefault
+  );
+  const [overdue, setOverdue] = useState(params.get('overdue') === '1');
+  const [sort, setSort] = useState(params.get('sort') || '');
+  const [search, setSearch] = useState(params.get('search') || '');
   const [debounced] = useDebouncedValue(search.trim(), 300);
   const filters = useMemo(
-    () => ({ customer, mine, overdue, sort, search: debounced }),
-    [customer, mine, overdue, sort, debounced]
+    () => ({
+      customer,
+      mine,
+      unassigned: !manager,
+      overdue,
+      sort,
+      search: debounced,
+    }),
+    [customer, mine, manager, overdue, sort, debounced]
   );
-  const filtered = !!(customer || mine || overdue || debounced);
+  const filtered = isFiltered(filters);
+  const clearFilters = () => {
+    setCustomer('');
+    setMine(false);
+    setOverdue(false);
+    setSearch('');
+  };
+
+  // the filters stay in the address, to reload or share it
+  const address = useCallback(
+    (page: { creative?: string; tab?: string } = {}) => {
+      const query = new URLSearchParams({
+        ...(customer ? { customer } : {}),
+        ...(mine || mineByDefault ? { mine: mine ? '1' : '0' } : {}),
+        ...(overdue ? { overdue: '1' } : {}),
+        ...(sort ? { sort } : {}),
+        ...(debounced ? { search: debounced } : {}),
+        ...page,
+      }).toString();
+      return query ? `${pathname}?${query}` : pathname;
+    },
+    [pathname, customer, mine, mineByDefault, overdue, sort, debounced]
+  );
+  useEffect(() => {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      address({
+        ...(opened ? { creative: opened } : {}),
+        ...(clientsTab ? { tab: 'clients' } : {}),
+      })
+    );
+  }, [address, opened, clientsTab]);
 
   const { data: clients } = useCreativeClients();
   // the counts of every stage come with any of them
-  const { data } = useCreatives('IN_REVIEW', filters);
+  const { data, isLoading } = useCreatives('IN_REVIEW', filters);
   const counts = data?.counts;
   const total = STAGES.reduce((all, stage) => all + (counts?.[stage] || 0), 0);
+  const none = !isLoading && !!counts && !total;
+  const noneFound = filtered && none;
+  // is it the filters, or is there nothing at all
+  const { data: everything, isLoading: counting } = useCreatives(
+    'IN_REVIEW',
+    noneFound ? {} : filters
+  );
+  const hasNothing =
+    noneFound &&
+    !counting &&
+    !!everything &&
+    !Object.values(everything.counts).some(Boolean);
 
   // phones start at the stage with something to do for this person
   const [chosen, setChosen] = useState<CreativeStatus>();
@@ -166,10 +228,10 @@ export const CreativesComponent: FC = () => {
   const stage = chosen || order.find((p) => !!counts?.[p]) || order[0];
 
   const open = useCallback(
-    (id: string) => router.push(`${pathname}?creative=${id}`),
-    [router, pathname]
+    (id: string) => router.push(address({ creative: id })),
+    [router, address]
   );
-  const close = useCallback(() => router.push(pathname), [router, pathname]);
+  const close = useCallback(() => router.push(address()), [router, address]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -182,12 +244,16 @@ export const CreativesComponent: FC = () => {
   }
 
   // the first steps have the same buttons
-  const isEmpty = !clientsTab && !!counts && !total && !filtered;
+  const isEmpty = !clientsTab && (hasNothing || (none && !filtered));
 
   const tabs = [
-    { path: pathname, label: t('creatives', 'Creatives'), active: !clientsTab },
     {
-      path: `${pathname}?tab=clients`,
+      path: address(),
+      label: t('creatives', 'Creatives'),
+      active: !clientsTab,
+    },
+    {
+      path: address({ tab: 'clients' }),
       label: t('clients', 'Clients'),
       active: clientsTab,
     },
@@ -308,7 +374,16 @@ export const CreativesComponent: FC = () => {
               </div>
             )}
             {[
-              { label: t('only_mine', 'Only mine'), on: mine, set: setMine },
+              {
+                label: manager
+                  ? t('only_mine', 'Only mine')
+                  : t('mine_and_unassigned', 'Mine and unassigned'),
+                on: mine,
+                set: (on: boolean) => {
+                  setMine(on);
+                  saveMine(on ? '1' : '0');
+                },
+              },
               { label: t('overdue', 'Overdue'), on: overdue, set: setOverdue },
             ].map(({ label, on, set }) => (
               <button
@@ -318,7 +393,7 @@ export const CreativesComponent: FC = () => {
                 aria-checked={on}
                 onClick={() => set(!on)}
                 className={clsx(
-                  'h-[36px] px-[14px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
+                  'h-[36px] px-[14px] mobile:px-[10px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
                   on
                     ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
                     : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
@@ -328,6 +403,15 @@ export const CreativesComponent: FC = () => {
                 {label}
               </button>
             ))}
+            {filtered && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="h-[36px] px-[8px] mobile:px-0 text-[13px] font-[600] text-textItemFocused hover:underline whitespace-nowrap"
+              >
+                {t('clear_filters', 'Clear filters')}
+              </button>
+            )}
             <div className="w-[190px] ms-auto mobile:w-full mobile:ms-0">
               <Select
                 name="sort"
@@ -350,7 +434,24 @@ export const CreativesComponent: FC = () => {
             </div>
           </div>
 
-          {phone ? (
+          {noneFound && !counting ? (
+            <CreativeEmpty
+              icon="search"
+              title={t('no_creatives_match', 'No creatives match')}
+              description={t(
+                'no_creatives_match_hint',
+                'No creative fits this search or these filters.'
+              )}
+            >
+              <Button
+                secondary={true}
+                className="mt-[12px]"
+                onClick={clearFilters}
+              >
+                {t('clear_filters', 'Clear filters')}
+              </Button>
+            </CreativeEmpty>
+          ) : phone ? (
             <>
               <div
                 role="tablist"

@@ -37,7 +37,8 @@ export class CreativeDesignsRepository {
     private _creativeDesign: PrismaRepository<'creativeDesign'>,
     private _creativeFont: PrismaRepository<'creativeFont'>,
     private _customer: PrismaRepository<'customer'>,
-    private _media: PrismaRepository<'media'>
+    private _media: PrismaRepository<'media'>,
+    private _integration: PrismaRepository<'integration'>
   ) {}
 
   createDesign(data: Prisma.CreativeDesignUncheckedCreateInput) {
@@ -155,6 +156,41 @@ export class CreativeDesignsRepository {
             createdAt: 'asc',
           },
           select: fontSelect,
+        },
+      },
+    });
+  }
+
+  // the chosen channels, and the clients they belong to
+  getChannels(orgId: string, ids: string[]) {
+    return this._integration.model.integration.findMany({
+      where: {
+        id: { in: ids },
+        organizationId: orgId,
+        deletedAt: null,
+        disabled: false,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+      select: {
+        id: true,
+        name: true,
+        customName: true,
+        providerIdentifier: true,
+        additionalSettings: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            deletedAt: true,
+            website: true,
+            about: true,
+            brandNotes: true,
+            brandColors: true,
+            headingFont: true,
+            textFont: true,
+          },
         },
       },
     });

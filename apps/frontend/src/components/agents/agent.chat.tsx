@@ -628,7 +628,7 @@ const AssistantMessage: FC<{
               {!user?.creativeOnly && (
                 <MessageButton
                   text={true}
-                  label={t('create_new_post', 'Create Post')}
+                  label={t('create_new_post', 'Create post')}
                   onClick={() => openEditor(toPost(content))}
                 >
                   <path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z" />

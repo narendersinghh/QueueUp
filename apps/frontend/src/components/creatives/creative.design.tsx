@@ -345,7 +345,7 @@ export const DesignStudio: FC<{
         onUse(media);
         return;
       }
-      toaster.show(t('saved_to_media', 'Saved to Media'));
+      toaster.show(t('saved_to_media', 'Saved to media'));
     },
     [design, save, close, onUse, onReview, toaster, t]
   );
@@ -536,7 +536,7 @@ export const DesignStudio: FC<{
               >
                 {onUse
                   ? t('design_use', 'Use this')
-                  : t('save_to_media', 'Save to Media')}
+                  : t('save_to_media', 'Save to media')}
               </Button>
               {!!onReview && (
                 <Button

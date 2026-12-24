@@ -127,23 +127,13 @@ export const Input: FC<
             : '') +
           `
 [--integrations--]
-${
-  properties.length
-    ? `Use the following social media platforms: ${JSON.stringify(
-        properties.map((p) => ({
-          id: p.id,
-          platform: p.identifier,
-          profilePicture: p.picture,
-          additionalSettings: p.additionalSettings,
-        }))
-      )}
-`
-    : ''
-}${graphicsLine(graphics.graphics)}The user's timezone is ${getTimezone()}: read and show dates in it, the tools use UTC
+${graphicsLine(
+            graphics.graphics
+          )}Sent at ${new Date().toISOString().slice(0, 16)} UTC. The user's timezone is ${getTimezone()}: read and show dates in it, the tools use UTC
 [--integrations--]`
       );
     },
-    [inProgress, disabled, onSend, properties, graphics.graphics]
+    [inProgress, disabled, onSend, graphics.graphics]
   );
 
   const sendDraft = useCallback(() => {
@@ -182,7 +172,7 @@ ${
 
   const openLibrary = useCallback(() => {
     modals.openModal({
-      title: t('media_library', 'Media Library'),
+      title: t('media_library', 'Media library'),
       closeOnEscape: true,
       fullScreen: true,
       size: mediaLibrarySize(),

@@ -332,7 +332,7 @@ export const GeneratorComponent = () => {
         await deleteDialog(
           t('upgrade_required', 'You need to upgrade to use this feature'),
           t('move_to_billing', 'Move to billing'),
-          t('payment_required', 'Payment Required')
+          t('payment_required', 'Payment required')
         )
       ) {
         router.push('/billing');
@@ -340,7 +340,7 @@ export const GeneratorComponent = () => {
       return;
     }
     modal.openModal({
-      title: t('generate_posts', 'Generate Posts'),
+      title: t('generate_posts', 'Generate posts'),
       withCloseButton: true,
       classNames: {
         modal: 'bg-transparent text-textColor',
@@ -356,9 +356,9 @@ export const GeneratorComponent = () => {
   return (
     <button
       type="button"
-      aria-label={t('generate_posts', 'Generate Posts')}
+      aria-label={t('generate_posts', 'Generate posts')}
       data-tooltip-id="tooltip"
-      data-tooltip-content={t('generate_posts', 'Generate Posts')}
+      data-tooltip-content={t('generate_posts', 'Generate posts')}
       className="h-[34px] w-[34px] min-w-[34px] mobile:h-[40px] mobile:w-[40px] group-[.sidebar]:w-full text-newTableTextFocused bg-btnSimple border border-btnBorder hover:bg-btnHover justify-center items-center flex rounded-[8px] cursor-pointer transition-colors"
       onClick={generate}
     >

@@ -33,7 +33,7 @@ export const Total: FC<{
       </div>
       <div
         className={clsx(
-          'bg-newBgColorInner h-[40px] border-newBorder border rounded-[10px] text-newTextColor items-center justify-center flex'
+          'bg-newBgColorInner h-[40px] border-btnBorder border rounded-[10px] text-newTextColor items-center justify-center flex'
         )}
       >
         <div className="flex-1 px-[16px] text-[14px] select-none flex gap-[8px] items-center">

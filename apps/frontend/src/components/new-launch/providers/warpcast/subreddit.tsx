@@ -115,7 +115,7 @@ export const Subreddit: FC<{
           <Input
             placeholder="Channel"
             name="search"
-            label="Search Channel"
+            label="Search channel"
             readOnly={loading}
             value={searchValue}
             error={errors?.message}

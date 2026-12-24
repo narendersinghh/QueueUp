@@ -29,7 +29,7 @@ const InvoicesIcon: FC = () => {
 
   const handleClick = useCallback(() => {
     openModal({
-      title: t('billing_history', 'Billing History'),
+      title: t('billing_history', 'Billing history'),
       size: '1000px',
       children: <BillingHistory modal={true} />,
     });
@@ -43,7 +43,7 @@ const InvoicesIcon: FC = () => {
     <div
       className="hover:text-newTextColor cursor-pointer"
       data-tooltip-id="tooltip"
-      data-tooltip-content={t('billing_history', 'Billing History')}
+      data-tooltip-content={t('billing_history', 'Billing history')}
       onClick={handleClick}
     >
       <svg

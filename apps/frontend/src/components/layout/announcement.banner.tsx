@@ -55,7 +55,7 @@ const AnnouncementDetailModal: FC<{
           'Are you sure you want to delete this announcement?'
         ),
         t('yes_delete', 'Yes, delete'),
-        t('confirm_delete', 'Confirm Delete'),
+        t('confirm_delete', 'Confirm delete'),
         t('no_cancel', 'No, cancel'),
         true
       ))
@@ -88,7 +88,7 @@ const AnnouncementDetailModal: FC<{
             loading={deleting}
             className="!bg-red-600 !shadow-none"
           >
-            {t('delete_announcement', 'Delete Announcement')}
+            {t('delete_announcement', 'Delete announcement')}
           </Button>
         </div>
       )}

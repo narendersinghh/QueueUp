@@ -2,6 +2,8 @@
 
 import React, { FC, ReactNode, useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
+import { HelpTip } from '@gitroom/frontend/components/help/help.component';
+import { HelpGuideKey } from '@gitroom/frontend/components/help/help.guides';
 
 // Shared bits of the settings tabs: page header, cards and label/control rows
 
@@ -18,11 +20,14 @@ export const SettingsHeader: FC<{
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
-}> = ({ title, description, action }) => (
+  // where the help explains this page
+  help?: { guide: HelpGuideKey; topic?: string };
+}> = ({ title, description, action, help }) => (
   <div className="flex items-start justify-between gap-[16px] mobile:flex-col mobile:items-stretch mobile:gap-[12px]">
     <div className="flex flex-col gap-[4px] min-w-0">
-      <h2 className="font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
+      <h2 className="flex items-center gap-[4px] font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
         {title}
+        {!!help && <HelpTip {...help} label={String(title)} />}
       </h2>
       {!!description && (
         <div className="text-[13px] leading-[19px] text-textItemBlur max-w-[680px]">
@@ -163,7 +168,7 @@ export const SectionBody: FC<{ children: ReactNode }> = ({ children }) => (
   </div>
 );
 
-// How a tool works, in a few numbered steps
+// How a tool works, as long as nothing is made with it. Later the help has it
 export const SettingsSteps: FC<{ steps: ReactNode[] }> = ({ steps }) => (
   <ol className="grid grid-cols-3 tablet:grid-cols-1 gap-[12px]">
     {steps.map((step, index) => (

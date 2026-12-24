@@ -46,7 +46,7 @@ export const SocialSignIn: FC<{ divider?: boolean; onClick?: () => void }> = ({
   return (
     <>
       <div className="text-[13px] font-[500] text-textItemBlur mt-[28px] mb-[10px]">
-        {t('continue_with', 'Continue With')}
+        {t('continue_with', 'Continue with')}
       </div>
       <div className="flex" onClickCapture={onClick}>
         {!isGeneral ? (

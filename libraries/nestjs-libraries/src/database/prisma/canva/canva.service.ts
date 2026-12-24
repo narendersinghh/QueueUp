@@ -831,7 +831,7 @@ export class CanvaService {
     // invalid_access_token is the answer to a wrong secret
     if (['invalid_client', 'invalid_access_token'].includes(answer.body.code)) {
       return problem(
-        'Canva does not accept the Client ID and secret of QueueUp. Ask your admin to check them in Settings > Design & media tools'
+        'Canva does not accept the Client ID and secret of QueueUp. Ask your admin to check them in Settings → Design & media tools'
       );
     }
     return this.requestProblem(answer);
@@ -843,7 +843,7 @@ export class CanvaService {
     }
     if (['missing_scope', 'invalid_scope'].includes(body.code)) {
       return problem(
-        'The Canva app has too few permissions. Ask your admin to check the scopes in Settings > Design & media tools, then disconnect Canva and connect again'
+        'The Canva app has too few permissions. Ask your admin to check the scopes in Settings → Design & media tools, then disconnect Canva and connect again'
       );
     }
     if (EXPORT_PROBLEMS[body.code]) {

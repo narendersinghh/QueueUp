@@ -133,7 +133,7 @@ export const ChannelsSearch: FC<{
         onKeyDown={(e) => e.key === 'Escape' && onChange('')}
         placeholder={t('search_channels', 'Search channels')}
         aria-label={t('search_channels', 'Search channels')}
-        className="w-full h-[34px] ps-[32px] pe-[10px] rounded-[8px] bg-newBgColor border border-newBorder text-[13px] text-newTextColor placeholder:text-textItemBlur outline-none transition-colors focus-visible:border-btnPrimary focus-visible:ring-[3px] focus-visible:ring-boxFocused"
+        className="w-full h-[34px] ps-[32px] pe-[10px] rounded-[8px] bg-newBgColor border border-btnBorder text-[13px] text-newTextColor placeholder:text-textItemBlur outline-none transition-colors focus-visible:border-btnPrimary focus-visible:ring-[3px] focus-visible:ring-boxFocused"
       />
     </div>
   );

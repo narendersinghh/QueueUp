@@ -1433,6 +1433,9 @@ export class InstagramProvider
     return '';
   }
 
+  // likes, views and the like come as one total, for 30 days at most
+  analyticsPeriodTotals = 30;
+
   analyticsDays() {
     return [7, 30];
   }
@@ -1449,13 +1452,35 @@ export class InstagramProvider
     // previous period: follower_count returns only the last 30 days.
     const end = dayjs().subtract(offset, 'day');
     const until = end.startOf('day').unix();
-    const since = end.subtract(date, 'day').unix();
+    // from midnight, but 30 days before midnight is too far back for
+    // follower_count
+    const since = (offset || date < 30 ? end.startOf('day') : end)
+      .subtract(date, 'day')
+      .unix();
 
     const { data, ...all } = await (
       await fetch(
-        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric=follower_count,reach&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric=${
+          offset ? 'reach' : 'follower_count,reach'
+        }&access_token=${accessToken}&period=day&since=${since}&until=${until}`
       )
     ).json();
+
+    // Asked for older days follower_count fails the whole request, so for an
+    // earlier window it is asked on its own, for the days that are left
+    const followersSince = Math.max(
+      since,
+      dayjs().subtract(30, 'day').add(1, 'hour').unix()
+    );
+    const newFollowers =
+      offset && followersSince < until
+        ? await fetch(
+            `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric=follower_count&access_token=${accessToken}&period=day&since=${followersSince}&until=${until}`
+          )
+            .then((res) => res.json())
+            .then((res) => res.data || [])
+            .catch(() => [])
+        : [];
 
     const { data: data2, ...all2 } = await (
       await fetch(
@@ -1502,24 +1527,32 @@ export class InstagramProvider
       ]);
 
     const analytics: any[] = [];
+    const totalKind = (name: string) =>
+      name === 'views'
+        ? { kind: 'views' }
+        : name === 'total_interactions'
+        ? { kind: 'engagement' }
+        : {};
 
     analytics.push(
-      ...(data?.map((d: any) => ({
+      ...[...(data || []), ...newFollowers].map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
         // reach counts unique accounts per day, new followers add up
         aggregation: d.name === 'reach' ? 'average' : 'sum',
+        kind: d.name === 'reach' ? 'reach' : 'newFollowers',
         data: d.values.map((v: any) => ({
           total: v.value,
-          date: dayjs(v.end_time).format('YYYY-MM-DD'),
+          date: this.measuredDay(v.end_time),
         })),
-      })) || [])
+      }))
     );
 
     analytics.push(
       ...[...(data2 || []), ...(data3 || [])].map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
+        ...totalKind(d.name),
         data: [
           {
             total: d.total_value?.value,
@@ -1543,6 +1576,7 @@ export class InstagramProvider
           card = {
             label: this.setTitle(d.name),
             percentageChange: 5,
+            ...totalKind(d.name),
             data: [
               {
                 total: d.total_value?.value || 0,

@@ -21,7 +21,7 @@ export const LogoutComponent: FC<{ isIcon?: boolean; asMenuItem?: boolean }> = (
           'are_you_sure_you_want_to_logout',
           'Are you sure you want to logout?'
         ),
-        t('yes_logout', 'Yes logout')
+        t('log_out', 'Log out')
       )
     ) {
       if (!isSecured) {

@@ -169,7 +169,7 @@ const CanvaForm: FC<{ data: CanvaSettings; onSaved: () => void }> = ({
             value={data.redirectUrl}
             aria-label={t('canva_redirect_url', 'Redirect URL')}
             onFocus={(e) => e.currentTarget.select()}
-            className="flex-1 min-w-0 h-[40px] rounded-[10px] border border-newBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary mobile:flex-none"
+            className="flex-1 min-w-0 h-[40px] rounded-[10px] border border-btnBorder bg-newBgColorInner px-[12px] text-[14px] text-newTextColor outline-none focus:border-btnPrimary mobile:flex-none"
           />
           <Button
             type="button"
