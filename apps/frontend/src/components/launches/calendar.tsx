@@ -1332,7 +1332,7 @@ export const CalendarColumn: FC<{
           {list.map((post) => (
             <div
               key={post.id}
-              className="relative flex flex-col justify-center items-center"
+              className="relative flex flex-col items-center"
             >
               <div className="relative w-full flex flex-col items-center">
                 <CalendarItem
@@ -1599,10 +1599,12 @@ const CalendarItem: FC<{
       destructive: true,
     },
   ];
+  // what failed still needs someone, it stays as clear as what is to come
+  const faded = isBeforeNow && state !== 'ERROR';
   const actionClass =
     'w-[22px] h-[22px] rounded-[6px] flex items-center justify-center cursor-pointer text-textItemBlur hover:text-newTextColor hover:bg-boxHover [&_svg]:w-[13px] [&_svg]:h-[13px]';
-  // the channel avatar with its platform icon. The avatar, text and time of a
-  // past post are faded, the card isn't: a brand mark can't be (see
+  // the channel avatar with its platform icon. The avatar and text of a past post
+  // are faded, the card isn't: a brand mark can't be (see
   // isBrandMark). The mark is also bigger than this avatar, so it sits next to it
   // and not on it (above the now line, z-[15]), and the avatar-only cards of
   // the phone month view go without it
@@ -1624,7 +1626,7 @@ const CalendarItem: FC<{
           compact
             ? 'w-[16px] h-[16px] mobile:w-[20px] mobile:h-[20px]'
             : 'w-[18px] h-[18px]',
-          isBeforeNow && 'opacity-60'
+          faded && 'opacity-60'
         )}
         src={post.integration.picture! || '/no-picture.jpg'}
         alt={post.integration?.name || ''}
@@ -1747,10 +1749,7 @@ const CalendarItem: FC<{
             <div className="w-full min-w-0 flex items-center gap-[5px] mobile:justify-center">
               {avatar}
               <span
-                className={clsx(
-                  'flex-1 min-w-0 truncate text-[11px] leading-[16px] font-[600] tabular-nums text-newTextColor/60 mobile:hidden',
-                  isBeforeNow && 'opacity-60'
-                )}
+                className="flex-1 min-w-0 truncate text-[11px] leading-[16px] font-[600] tabular-nums text-newTextColor/60 mobile:hidden"
               >
                 {time}
               </span>
@@ -1764,7 +1763,7 @@ const CalendarItem: FC<{
             <div
               className={clsx(
                 'w-full min-w-0 truncate text-[12px] leading-[16px] text-newTextColor mobile:hidden',
-                isBeforeNow && 'opacity-60'
+                faded && 'opacity-60'
               )}
             >
               {text}
@@ -1780,20 +1779,14 @@ const CalendarItem: FC<{
             >
               {avatar}
               <span
-                className={clsx(
-                  'min-w-0 truncate text-[11px] tablet:text-[10px] leading-[18px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap',
-                  isBeforeNow && 'opacity-60'
-                )}
+                className="min-w-0 truncate text-[11px] tablet:text-[10px] leading-[18px] font-[600] tabular-nums text-newTextColor/60 whitespace-nowrap"
               >
                 {time}
               </span>
               {/* a wide card has room for the channel's name */}
               {display === 'day' && (
                 <span
-                  className={clsx(
-                    'min-w-0 truncate text-[11px] leading-[18px] font-[500] text-textItemBlur',
-                    isBeforeNow && 'opacity-60'
-                  )}
+                  className="min-w-0 truncate text-[11px] leading-[18px] font-[500] text-textItemBlur"
                 >
                   {post.integration?.name}
                 </span>
@@ -1816,7 +1809,7 @@ const CalendarItem: FC<{
             <div
               className={clsx(
                 'flex items-start gap-[8px]',
-                isBeforeNow && 'opacity-60'
+                faded && 'opacity-60'
               )}
             >
               <div className="flex-1 min-w-0 text-[12px] leading-[16px] text-newTextColor break-words line-clamp-2">

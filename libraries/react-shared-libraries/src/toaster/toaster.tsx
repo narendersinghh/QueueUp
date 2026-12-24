@@ -53,10 +53,10 @@ export const Toaster = () => {
   }
   return (
     <div
+      role="status"
       // it waits while someone is on its button
       {...(action
         ? {
-            role: 'status',
             onMouseEnter: () => clearTimeout(timeout.current),
             onMouseLeave: () => hideIn(ACTION_TIME),
             onFocus: () => clearTimeout(timeout.current),
@@ -64,10 +64,7 @@ export const Toaster = () => {
           }
         : {})}
       className={clsx(
-        'animate-fadeDown rounded-[8px] gap-[18px] flex items-center overflow-hidden bg-btnSimple border border-btnBorder p-[16px] min-w-[319px] fixed start-[50%] text-newTextColor z-[900] top-[32px] -translate-x-[50%]',
-        action
-          ? 'min-h-[56px] w-max max-w-[min(640px,calc(100vw-24px))]'
-          : 'h-[56px]',
+        'animate-fadeDown rounded-[8px] gap-[18px] flex items-center overflow-hidden bg-btnSimple border border-btnBorder p-[16px] min-w-[319px] min-h-[56px] w-max max-w-[min(640px,calc(100vw-24px))] fixed start-[50%] text-newTextColor z-[900] top-[32px] -translate-x-[50%]',
         toasterType === 'success' ? 'shadow-greenToast' : 'shadow-yellowToast'
       )}
     >
@@ -100,7 +97,7 @@ export const Toaster = () => {
           </svg>
         )}
       </div>
-      <div className="flex-1 text-textColor">{toasterText}</div>
+      <div className="flex-1 min-w-0 break-words text-textColor">{toasterText}</div>
       {action && (
         <button
           type="button"

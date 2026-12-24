@@ -37,7 +37,7 @@ const POLL_INTERVAL = 2000;
 const MAX_WAIT = 15 * 60 * 1000;
 const hint = 'text-[13px] leading-[19px] text-textItemBlur';
 const textButton =
-  'text-[13px] font-[600] text-textItemFocused hover:underline outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary rounded-[4px]';
+  'text-[13px] font-[600] text-newTableTextFocused hover:underline outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary rounded-[4px]';
 
 const Problem: FC<{ children: string }> = ({ children }) =>
   children ? (

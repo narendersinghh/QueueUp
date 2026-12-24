@@ -252,7 +252,7 @@ const PostResults: FC<{ posts: CreativePost[] }> = ({ posts }) => {
               href={post.releaseURL.split(',')[0]}
               target="_blank"
               rel="noreferrer"
-              className="font-[600] text-textItemFocused hover:underline"
+              className="font-[600] text-newTableTextFocused hover:underline"
             >
               {t('view_live_post', 'View post')}
             </a>
@@ -662,7 +662,7 @@ const BrandCard: FC<{ creative: CreativeDetail }> = ({ creative }) => {
           <button
             type="button"
             onClick={() => forms.editClient(client)}
-            className="text-[13px] font-[600] text-textItemFocused hover:underline"
+            className="text-[13px] font-[600] text-newTableTextFocused hover:underline"
           >
             {client.brandNotes || hasBrand
               ? t('edit', 'Edit')
@@ -739,7 +739,7 @@ const NextToReview: FC<{ current: string; onOpen: (id: string) => void }> = ({
     <button
       type="button"
       onClick={() => onOpen(others[0].id)}
-      className="h-[36px] px-[12px] rounded-[10px] flex items-center gap-[6px] text-[13px] font-[600] text-textItemFocused hover:bg-boxHover whitespace-nowrap"
+      className="h-[36px] px-[12px] rounded-[10px] flex items-center gap-[6px] text-[13px] font-[600] text-newTableTextFocused hover:bg-boxHover whitespace-nowrap"
     >
       {t('next_to_review', 'Next to review')} ({others.length})
       <CreativeIcon name="right" size={16} />

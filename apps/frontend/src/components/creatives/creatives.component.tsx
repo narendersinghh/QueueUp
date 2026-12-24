@@ -31,6 +31,7 @@ import {
 import { CreativesClients } from '@gitroom/frontend/components/creatives/creatives.clients';
 import { CreativePage } from '@gitroom/frontend/components/creatives/creative.detail';
 import { useImportRequests } from '@gitroom/frontend/components/creatives/creative.import';
+import { useNewContent } from '@gitroom/frontend/components/creatives/new.content';
 import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
 
 // How it works, for a workspace without creatives
@@ -84,7 +85,7 @@ const FirstCreative: FC<{
             key={step.title}
             className="rounded-[14px] border border-newBorder bg-newBgColorInner p-[18px] flex flex-col gap-[10px] mobile:flex-row mobile:gap-[14px]"
           >
-            <span className="w-[28px] h-[28px] shrink-0 rounded-full bg-boxFocused text-textItemFocused flex items-center justify-center text-[13px] font-[700]">
+            <span className="w-[28px] h-[28px] shrink-0 rounded-full bg-boxFocused text-newTableTextFocused flex items-center justify-center text-[13px] font-[700]">
               {index + 1}
             </span>
             <div>
@@ -136,6 +137,7 @@ export const CreativesComponent: FC = () => {
   const params = useSearchParams();
   const stages = useStages();
   const forms = useCreativeForms();
+  const newContent = useNewContent();
   const { data: setup } = useDesignSetup();
   const importRequests = useImportRequests();
   const phone = useMediaQuery('(max-width: 1025px)', undefined, {
@@ -281,7 +283,7 @@ export const CreativesComponent: FC = () => {
           ))}
         </div>
         {!isEmpty && (
-          <div className="ms-auto flex gap-[8px] mobile:w-full mobile:[&>*]:flex-1 mobile:[&>*]:px-[10px]">
+          <div className="ms-auto flex gap-[8px] mobile:w-full mobile:flex-wrap mobile:[&>*]:basis-[28%] mobile:[&>*]:flex-1 mobile:[&>*]:px-[10px]">
             {manager && (
               <Button secondary={true} onClick={() => importRequests(customer)}>
                 {phone
@@ -299,6 +301,9 @@ export const CreativesComponent: FC = () => {
                   : t('request_creative', 'Request a creative')}
               </Button>
             )}
+            <Button secondary={true} onClick={() => newContent(customer)}>
+              {t('new_content', 'New content')}
+            </Button>
             <Button
               secondary={true}
               onClick={() => forms.designCreative(open, customer)}
@@ -395,7 +400,7 @@ export const CreativesComponent: FC = () => {
                 className={clsx(
                   'h-[36px] px-[14px] mobile:px-[10px] rounded-[10px] border text-[13px] font-[600] flex items-center gap-[6px] transition-colors',
                   on
-                    ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+                    ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-newTableTextFocused'
                     : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
                 )}
               >
@@ -407,7 +412,7 @@ export const CreativesComponent: FC = () => {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="h-[36px] px-[8px] mobile:px-0 text-[13px] font-[600] text-textItemFocused hover:underline whitespace-nowrap"
+                className="h-[36px] px-[8px] mobile:px-0 text-[13px] font-[600] text-newTableTextFocused hover:underline whitespace-nowrap"
               >
                 {t('clear_filters', 'Clear filters')}
               </button>
@@ -467,7 +472,7 @@ export const CreativesComponent: FC = () => {
                     className={clsx(
                       'h-[36px] px-[12px] shrink-0 rounded-full border text-[13px] font-[600] flex items-center gap-[7px] whitespace-nowrap',
                       status === stage
-                        ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+                        ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-newTableTextFocused'
                         : 'border-btnBorder bg-btnSimple text-newTextColor'
                     )}
                   >

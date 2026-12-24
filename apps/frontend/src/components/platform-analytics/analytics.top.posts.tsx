@@ -57,7 +57,11 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
   const t = useT();
   const mediaDirectory = useMediaDirectory();
   const { data, isLoading } = useChannelPosts(integrationId, date);
-  const posts = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const posts = useMemo(
+    () =>
+      (Array.isArray(data) ? data : []).filter((p) => Array.isArray(p.analytics)),
+    [data]
+  );
 
   // the metrics most posts have, as columns
   const columns = useMemo(() => {

@@ -243,7 +243,35 @@ export interface CreativeDesign {
   path: string | null;
   mediaId: string | null;
   error: string | null;
+  layoutName: string | null;
+  // what can be written into it without AI
+  texts: DesignText[];
 }
+
+export interface DesignText {
+  name: string;
+  text: string;
+}
+
+export interface DesignLayout {
+  id: string;
+  customerId: string | null;
+  name: string;
+  width: number;
+  height: number;
+  path: string;
+  canDelete: boolean;
+}
+
+// the designs that were kept for a client, and the ones for everyone
+export const useDesignLayouts = (customerId?: string) => {
+  const load = useLoadCreatives();
+  return useSWR<DesignLayout[]>(
+    `/creatives/layouts${customerId ? `?customer=${customerId}` : ''}`,
+    load,
+    { revalidateOnFocus: false }
+  );
+};
 
 export const useCreativeDesign = (id: string) => {
   const load = useLoadCreatives();

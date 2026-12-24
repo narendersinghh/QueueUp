@@ -837,7 +837,7 @@ const ErrorRow: FC<{
                 </span>
               )}
               {item.resolved && (
-                <span className="inline-flex items-center gap-[4px] rounded-full px-[8px] leading-[18px] border border-green-500/40 text-green-500">
+                <span className="inline-flex items-center gap-[4px] rounded-full px-[8px] leading-[18px] border border-green-500/40 text-green-700 dark:text-green-400">
                   {t('logs_resolved', 'Resolved')}
                 </span>
               )}

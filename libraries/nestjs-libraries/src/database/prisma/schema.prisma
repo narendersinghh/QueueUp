@@ -1177,6 +1177,8 @@ model CreativeDesign {
   path           String?
   mediaId        String?
   error          String?
+  // kept as a layout, new texts go into it without AI
+  layoutName     String?
   createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 

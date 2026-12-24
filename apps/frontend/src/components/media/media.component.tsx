@@ -1003,7 +1003,7 @@ export const MediaBox: FC<{
                     : uniqBy([...selected, ...results], 'id')
                 )
               }
-              className="h-[36px] px-[10px] text-[13px] font-[600] text-textItemFocused hover:underline whitespace-nowrap mobile:ms-auto disabled:opacity-50"
+              className="h-[36px] px-[10px] text-[13px] font-[600] text-newTableTextFocused hover:underline whitespace-nowrap mobile:ms-auto disabled:opacity-50"
             >
               {pageSelected
                 ? t('unselect_page', 'Unselect page')
@@ -1346,7 +1346,7 @@ export const MultiMediaComponent: FC<{
           )}
         </div>
       </div>
-      <div className="text-[12px] text-red-400">{error}</div>
+      <div className="text-[12px] text-red-600 dark:text-red-400">{error}</div>
     </>
   );
 };

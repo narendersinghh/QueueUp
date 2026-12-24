@@ -250,7 +250,7 @@ export const MediaFilterBar: FC<{
           <button
             type="button"
             onClick={() => onChange(fixedType ? { type } : {})}
-            className="h-[30px] px-[8px] text-[13px] font-[600] text-textItemFocused hover:underline"
+            className="h-[30px] px-[8px] text-[13px] font-[600] text-newTableTextFocused hover:underline"
           >
             {t('clear_filters', 'Clear filters')}
           </button>

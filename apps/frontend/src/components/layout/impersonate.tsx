@@ -309,7 +309,7 @@ const ApplyCouponModal: FC<{ close: () => void }> = ({ close }) => {
               )}
             </div>
           )}
-          {!!error && <div className="text-red-400 text-[12px]">{error}</div>}
+          {!!error && <div className="text-red-600 dark:text-red-400 text-[12px]">{error}</div>}
           <div className="flex gap-[12px] justify-end">
             <Button onClick={close}>
               {t('close', 'Close')}
@@ -495,15 +495,15 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                   </td>
                   <td className="p-[8px]">
                     {charge.refunded ? (
-                      <span className="text-red-400">
+                      <span className="text-red-600 dark:text-red-400">
                         {t('refunded', 'Refunded')}
                       </span>
                     ) : charge.disputed ? (
-                      <span className="text-red-400">
+                      <span className="text-red-600 dark:text-red-400">
                         {t('disputed', 'Disputed')}
                       </span>
                     ) : (
-                      <span className="text-green-400">
+                      <span className="text-green-700 dark:text-green-400">
                         {t('paid', 'Paid')}
                       </span>
                     )}

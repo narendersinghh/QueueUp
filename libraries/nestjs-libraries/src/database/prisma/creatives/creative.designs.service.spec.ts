@@ -15,6 +15,7 @@ const ai = vi.hoisted(() => ({
 }));
 vi.mock('@gitroom/nestjs-libraries/openai/ai.connection', () => ({
   getAiConnection: () => ai.text,
+  getDesignConnection: () => ai.text,
   getImageConnection: () => ai.image,
 }));
 
@@ -48,6 +49,7 @@ const design = (overrides: Record<string, any> = {}) => ({
   path: null,
   mediaId: null,
   error: null,
+  layoutName: null,
   createdAt: new Date(),
   ...overrides,
 });
@@ -91,6 +93,8 @@ describe('CreativeDesignsService', () => {
       countFonts: vi.fn(async () => 0),
       addFont: vi.fn(async (data: any) => data),
       deleteFont: vi.fn(),
+      getLayouts: vi.fn(async () => []),
+      getChannels: vi.fn(async () => []),
     };
     openAi = {
       writeDesign: vi.fn(async () => ({
@@ -286,5 +290,137 @@ describe('CreativeDesignsService', () => {
     await expect(
       service.updateBrand(designer, 'client-a', { colors: [] })
     ).rejects.toThrow('manager');
+  });
+
+  describe('Texts of a design', () => {
+    const page =
+      '<html><head><style>h1{color:red}</style></head><body><h1 data-text="headline">Free <em class="x">solar</em><br>check</h1><p>Call us</p><div data-text="text"><span>Nested</span><p data-text="text">Deep</p></div><b data-text="button">Book</b></body></html>';
+    const ready = (overrides: Record<string, any> = {}) =>
+      design({ html: page, path: 'https://app/uploads/a.png', ...overrides });
+
+    it('names every text once, also what the AI forgot', () => {
+      const html = service.nameTexts(page, [
+        { name: 'contact', text: 'Call us' },
+      ]);
+      expect(service.textsOf(service.dom(html).window.document)).toEqual([
+        { name: 'headline', text: 'Free *solar*\ncheck' },
+        { name: 'contact', text: 'Call us' },
+        { name: 'text', text: 'Deep' },
+        { name: 'button', text: 'Book' },
+      ]);
+      expect(html).toContain('h1{color:red}');
+    });
+
+    it('writes new ones without the AI, safely and smaller when longer', async () => {
+      repository.getDesign.mockResolvedValue(ready());
+      await service.createDesign(manager, org, {
+        designId: 'design',
+        texts: [
+          { name: 'headline', text: 'Save *now*' },
+          { name: 'button', text: '' },
+          { name: 'text', text: '<script>alert(1)</script> & much more' },
+        ],
+      });
+      const { html, prompt } = repository.createDesign.mock.calls[0][0];
+      expect(html).toContain('Save <em class="x">now</em>');
+      expect(html).not.toContain('Book');
+      expect(html).not.toContain('<script>');
+      expect(html).toMatch(/font-size:0\.\d+em/);
+      expect(prompt).toContain('Save now');
+      await vi.waitFor(() =>
+        expect(repository.updateDesign).toHaveBeenCalledWith('design', {
+          path: 'https://app/uploads/made.png',
+        })
+      );
+      expect(openAi.writeDesign).not.toHaveBeenCalled();
+    });
+
+    it('keeps the marked word and the size when a text changes again', () => {
+      const long = service.writeTexts(page, [
+        {
+          name: 'headline',
+          text: 'A much longer headline with one *marked* word in it',
+        },
+      ]);
+      expect(service.textsOf(service.dom(long).window.document)[0].text).toBe(
+        'A much longer headline with one *marked* word in it'
+      );
+      const short = service.writeTexts(long, [
+        { name: 'headline', text: 'Free *sun*' },
+      ]);
+      expect(short).toContain(
+        '<h1 data-text="headline">Free <em class="x">sun</em></h1>'
+      );
+      expect(
+        service.writeTexts(short, [
+          {
+            name: 'headline',
+            text: 'A much longer headline with one *marked* word in it',
+          },
+        ])
+      ).toMatch(/data-fit[^>]*>A much longer.*<em class="x">marked<\/em>/);
+    });
+
+    it('says which text has no place instead of leaving it out', () => {
+      expect(() =>
+        service.writeTexts(page, [
+          { name: 'headline', text: 'Two' },
+          { name: 'label', text: 'The point' },
+        ])
+      ).toThrow('no place for "The point"');
+    });
+
+    it('lets everyone who works for the client use its layouts, nobody else', async () => {
+      repository.getDesign.mockResolvedValue(
+        ready({ layoutName: 'Offer', customerId: 'client-a' })
+      );
+      expect((await service.getDesign(designer, 'design')).layoutName).toBe(
+        'Offer'
+      );
+      await expect(service.deleteLayout(designer, 'design')).rejects.toThrow(
+        'Only a social media manager'
+      );
+      repository.getDesign.mockResolvedValue(
+        ready({ layoutName: 'Offer', customerId: 'client-b' })
+      );
+      await expect(service.getDesign(designer, 'design')).rejects.toThrow(
+        'Design not found'
+      );
+    });
+  });
+
+  it('writes captions by length and the texts of every slide in one request', async () => {
+    const channel = (id: string, providerIdentifier: string) => ({
+      id,
+      name: id,
+      providerIdentifier,
+      additionalSettings: '[]',
+      customer: null,
+    });
+    repository.getChannels.mockResolvedValue([
+      channel('li', 'linkedin'),
+      channel('bs', 'bluesky'),
+    ]);
+    openAi.writeContent = vi.fn(async () => ({
+      caption: 'Long',
+      shortCaption: 'Short',
+      slides: [{ texts: [{ name: 'headline', text: 'One' }] }],
+    }));
+    const { captions, slides } = await service.writeContent(manager, {
+      topic: 'Solar',
+      type: 'carousel',
+      slides: 3,
+      channels: ['li', 'bs'],
+    });
+    expect(captions).toEqual([
+      { channels: ['li'], max: 3000, text: 'Long' },
+      { channels: ['bs'], max: 300, text: 'Short' },
+    ]);
+    expect(slides).toHaveLength(3);
+    expect(slides[0]).toEqual([
+      { name: 'headline', text: 'One' },
+      { name: 'text', text: '' },
+    ]);
+    expect(openAi.writeContent).toHaveBeenCalledTimes(1);
   });
 });

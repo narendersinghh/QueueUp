@@ -73,7 +73,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         id: 'quick-actions',
         title: 'What are the four big buttons?',
-        text: '**Create a post** opens the post editor and **Review creatives** the work of your designers. **Plan with the agent** opens the AI agent. **Make a client report** makes a monthly report for one client.',
+        text: '**Create a post** opens the post editor and **Review creatives** the work of your designers. **Make content with AI** opens the AI agent. **Make a client report** makes a monthly report for one client.',
       },
       {
         id: 'coming-up',
@@ -530,6 +530,23 @@ export const HELP_GUIDES: HelpGuide[] = [
       'Ask an AI assistant to write posts, plan a week, make images or explain numbers.',
     topics: [
       {
+        id: 'new-content',
+        title: 'Make a post or carousel with few AI costs',
+        steps: [
+          'Click **Make content with AI** on **Home**, or **New content** on **Creatives**.',
+          'Choose the client, the channels and what to make, and say what it is about.',
+          'Choose **New look**, or a layout you saved before.',
+          'Click **Write the texts**. Correct the captions and the words of each slide.',
+          'Click **Make the graphics**, then **Check and schedule**. The post editor opens with everything in it.',
+        ],
+        tip: 'The AI writes once and designs one graphic. The other slides, corrected words and saved layouts do not use AI.',
+      },
+      {
+        id: 'layouts',
+        title: 'Use a design again without AI',
+        text: 'Click **Save as layout** below a finished design and give it a name. It then shows up for that client under **What should it look like?**, and only the words and the photo change.',
+      },
+      {
         id: 'ask-agent',
         title: 'Ask the agent for something',
         steps: [
@@ -582,6 +599,23 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
     ],
     creative: [
+      {
+        id: 'new-content',
+        title: 'Make a post or carousel with few AI costs',
+        steps: [
+          'Click **New content** on **Creatives**.',
+          'Choose the client, the channels and what to make, and say what it is about.',
+          'Choose **New look**, or a layout you saved before.',
+          'Click **Write the texts**. Correct the captions and the words of each slide.',
+          'Click **Make the graphics**, then **Send for review**. Your social media manager gets it.',
+        ],
+        tip: 'The AI writes once and designs one graphic. The other slides, corrected words and saved layouts do not use AI.',
+      },
+      {
+        id: 'layouts',
+        title: 'Use a design again without AI',
+        text: 'Click **Save as layout** below a finished design and give it a name. It then shows up for that client under **What should it look like?**, and only the words and the photo change.',
+      },
       {
         id: 'what-to-make',
         title: 'Ask what I should make next',

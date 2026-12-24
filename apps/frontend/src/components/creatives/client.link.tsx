@@ -67,7 +67,7 @@ const ShareLink: FC<{ token: string }> = ({ token }) => {
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="px-[6px] text-[13px] font-[600] text-textItemFocused hover:underline"
+          className="px-[6px] text-[13px] font-[600] text-newTableTextFocused hover:underline"
         >
           {t('see_what_client_sees', 'See what the client sees')}
         </a>

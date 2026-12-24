@@ -113,6 +113,27 @@ describe('the results of a channel in the client report', () => {
     ]);
   });
 
+  it('does not count the day before twice on the 31st', async () => {
+    vi.setSystemTime(new Date('2026-12-31T10:00:00Z'));
+    const { results, loadAnalytics } = setup(
+      (count) => ({
+        analytics: [
+          {
+            label: 'Views',
+            kind: 'views',
+            total: String(count),
+            data: [{ total: count, date: '2026-12-31' }],
+          },
+        ],
+      }),
+      { analyticsPeriodTotals: 30 }
+    );
+    expect((await results('2026-12')).reach?.total).toBe(30);
+    expect(loadAnalytics.mock.calls.map((p) => [p[2], p[4]])).toEqual([
+      ['30', 0],
+    ]);
+  });
+
   it('tells when the platform only has a part of the month', async () => {
     const { results } = setup(() => ({
       analytics: [

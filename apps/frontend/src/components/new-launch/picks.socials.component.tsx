@@ -140,7 +140,7 @@ export const ChooseClient: FC<{
           onChange={(e) => setSearch(e.target.value)}
           aria-label={t('search_clients', 'Search clients')}
           placeholder={t('search_clients', 'Search clients')}
-          className="w-full max-w-[320px] mobile:max-w-none h-[40px] mobile:h-[44px] px-[12px] rounded-[10px] border border-newColColor bg-newBgColorInner text-[14px] mobile:text-[16px] text-newTextColor outline-none focus:border-btnPrimary"
+          className="w-full max-w-[320px] mobile:max-w-none h-[40px] mobile:h-[44px] px-[12px] rounded-[10px] border border-btnBorder bg-newBgColorInner text-[14px] mobile:text-[16px] text-newTextColor outline-none focus:border-btnPrimary"
         />
       )}
       <div className="flex flex-wrap gap-[8px] mobile:flex-col">

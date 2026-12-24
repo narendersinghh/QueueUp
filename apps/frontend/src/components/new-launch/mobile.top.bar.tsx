@@ -74,7 +74,7 @@ export const MobileTopBar: FC<{
           )}
         </button>
         {open && (
-          <div className="absolute end-0 top-[100%] mt-[8px] w-[268px] p-[12px] flex flex-col gap-[12px] bg-newBgColorInner menu-shadow z-[300]">
+          <div className="absolute end-0 top-[100%] mt-[8px] w-[292px] p-[12px] flex flex-col gap-[12px] rounded-[12px] border border-newBorder bg-newBgColorInner menu-shadow z-[300]">
             {actions.map((action, index) => (
               <button
                 key={index}

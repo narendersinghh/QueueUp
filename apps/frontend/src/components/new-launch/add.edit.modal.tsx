@@ -47,6 +47,8 @@ export interface AddEditModalProps {
       path: string;
     }>;
   }>;
+  // channels with a text of their own, the media are the ones of all
+  channelTexts?: Array<{ channel: string; content: string }>;
 }
 
 export const AddEditModal: FC<AddEditModalProps> = (props) => {
@@ -295,6 +297,19 @@ export const AddEditModalInnerInner: FC<AddEditModalProps> = (props) => {
             },
           ]
     );
+
+    for (const { channel, content } of props.channelTexts || []) {
+      if (selectedIntegrations.some((p) => p.integration.id === channel)) {
+        addInternalValue(0, channel, [
+          {
+            id: makeId(10),
+            delay: 0,
+            content,
+            media: (props.onlyValues?.[0]?.image || []) as any[],
+          },
+        ]);
+      }
+    }
 
     return () => {
       reset();

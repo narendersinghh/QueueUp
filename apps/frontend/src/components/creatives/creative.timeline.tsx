@@ -328,7 +328,7 @@ export const CreativeTimeline: FC<{
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="self-start text-[13px] font-[600] text-textItemFocused hover:underline"
+          className="self-start text-[13px] font-[600] text-newTableTextFocused hover:underline"
         >
           {t('show_earlier', 'Show earlier')} ({events.length - list.length})
         </button>

@@ -164,6 +164,16 @@ describe('the reason of a failed post', () => {
     expect(post.siblings[0].posts[0].error).toContain('your Acme page account');
     expect(post.siblings[1].posts[0].error).toBeNull();
   });
+
+  it('is in a single loaded post, without the stored text', async () => {
+    const { service } = load([]);
+    vi.spyOn(service, 'getPostsRecursively').mockResolvedValue([
+      row({ error: 'some internal text', childrenPost: [row()] }),
+    ] as any);
+    const post = await service.getPost('org', 'post');
+    expect(post.posts[0].error).toContain('no reason was given');
+    expect(post.posts[0]).not.toHaveProperty('childrenPost');
+  });
 });
 
 describe('a test post on a platform that only takes videos', () => {

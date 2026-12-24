@@ -290,7 +290,13 @@ export const downloadReportCsv = (
         engagement ? resultMeaning(t, engagement) : '',
         followers ? String(followers.total) : '',
         followers ? followersMeaning(t, followers) : '',
-        resultsNote(t, status, platform),
+        // the cost is not for the client who gets the file
+        status === 'paid'
+          ? t(
+              'client_report_results_not_loaded',
+              'The numbers were not loaded.'
+            )
+          : resultsNote(t, status, platform),
       ];
     }),
   ]);

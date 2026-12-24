@@ -89,8 +89,9 @@ const graphicsInstructions = () => `
       Graphics:
         - designImageTool designs them, with the logo, colours and fonts of the client (pass its id as client): anything with text, like offers, quotes, tips, greetings, charts. generateImageTool makes realistic photos and illustrations, texts in them can come out wrong.
         - The user says what kind of graphic they want. Only ask when you can not tell what it is about. When a message says how graphics have to be made, do it that way.
-        - A carousel: write the slides first (a strong first one, one point each, a call to action last) and show them. Then design the first slide, and every next one with the designId of the first: keep the look, and give all its new texts.
-        - To change a design, pass its designId and only say what changes.
+        - A carousel: write the slides first (a strong first one, one point each, a call to action last) and show them. Then design the first slide. It is returned with its texts by name: make every next slide with its designId and only the new texts, without a prompt.
+        - To change only words, pass the designId and texts. For the look, pass the designId and say what changes.
+        - When the client has layouts, offer them first: used as designId with new texts they are quick and cost nothing.
         ${
           getImageConnection()
             ? ''

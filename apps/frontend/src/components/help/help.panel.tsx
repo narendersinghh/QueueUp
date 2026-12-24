@@ -54,7 +54,7 @@ const Topic: FC<{
             href={`/docs/${guide.key}#${topic.id}`}
             target="_blank"
             rel="noreferrer"
-            className="self-start text-[13px] font-[600] text-textItemFocused hover:underline"
+            className="self-start text-[13px] font-[600] text-newTableTextFocused hover:underline"
           >
             {t('open_in_documentation', 'Open in the documentation')}
           </a>
@@ -227,7 +227,7 @@ export const HelpPanel: FC = () => {
           </div>
         )}
       </div>
-      <div className="shrink-0 px-[20px] py-[12px] border-t border-newBorder flex items-center justify-between gap-[12px] text-[13px] font-[600] text-textItemFocused">
+      <div className="shrink-0 px-[20px] py-[12px] border-t border-newBorder flex items-center justify-between gap-[12px] text-[13px] font-[600] text-newTableTextFocused">
         <a
           href={`/docs/${guide.key}`}
           target="_blank"

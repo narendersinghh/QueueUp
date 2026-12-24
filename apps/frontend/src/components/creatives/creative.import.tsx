@@ -701,7 +701,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
     return (
       <div className="flex flex-col gap-[16px] whitespace-normal">
         <div className="flex flex-col items-center text-center gap-[6px] py-[20px]">
-          <span className="w-[44px] h-[44px] rounded-full bg-boxFocused text-textItemFocused flex items-center justify-center mb-[6px]">
+          <span className="w-[44px] h-[44px] rounded-full bg-boxFocused text-newTableTextFocused flex items-center justify-center mb-[6px]">
             <CreativeIcon name="check" size={22} />
           </span>
           <div className="font-heading text-[18px] leading-[24px] font-[600] text-newTextColor">
@@ -766,7 +766,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
             onClick={open}
             className="w-full flex flex-col items-center gap-[4px] py-[36px] px-[16px] rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
           >
-            <span className="w-[40px] h-[40px] rounded-[11px] bg-boxFocused text-textItemFocused flex items-center justify-center mb-[6px]">
+            <span className="w-[40px] h-[40px] rounded-[11px] bg-boxFocused text-newTableTextFocused flex items-center justify-center mb-[6px]">
               <CreativeIcon name="upload" size={20} />
             </span>
             <span className="text-[14px] font-[600] text-newTextColor">
@@ -792,7 +792,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
           <button
             type="button"
             onClick={downloadTemplate}
-            className="text-[13px] font-[600] text-textItemFocused hover:underline"
+            className="text-[13px] font-[600] text-newTableTextFocused hover:underline"
           >
             {t('download_example', 'Download an example')}
           </button>
@@ -832,7 +832,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
         <span className="font-[600] text-[14px] text-newTextColor truncate max-w-full">
           {fileName}
         </span>
-        <span className={clsx(chip, 'bg-boxFocused text-textItemFocused')}>
+        <span className={clsx(chip, 'bg-boxFocused text-newTableTextFocused')}>
           {t('rows_chosen', '{{total}} of {{all}} rows', {
             total: chosen.length,
             all: rows.length,
@@ -850,7 +850,7 @@ const ImportRequests: FC<{ client?: string; close: () => void }> = ({
             })}
           </span>
         )}
-        <div className="ms-auto flex gap-[14px] text-[13px] font-[600] text-textItemFocused">
+        <div className="ms-auto flex gap-[14px] text-[13px] font-[600] text-newTableTextFocused">
           <button
             type="button"
             aria-expanded={showColumns}

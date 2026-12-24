@@ -100,7 +100,7 @@ export const DelayComponent: FC<{
         }
         className={clsx(
           'cursor-pointer flex items-center gap-[4px]',
-          currentDelay > 0 && 'bg-[#101EC5] text-white rounded-full'
+          currentDelay > 0 && 'bg-btnPrimary text-white rounded-full'
         )}
       >
         <DelayIcon />
@@ -115,7 +115,7 @@ export const DelayComponent: FC<{
                 className={clsx(
                   'h-[32px] flex items-center justify-center rounded-[4px] cursor-pointer hover:bg-newBgColor text-[13px]',
                   currentDelay === option.value &&
-                    'bg-[#101EC5] text-white hover:bg-[#101EC5]'
+                    'bg-btnPrimary text-white'
                 )}
               >
                 {option.label}
@@ -132,8 +132,8 @@ export const DelayComponent: FC<{
                 onClick={(e) => e.stopPropagation()}
                 placeholder="Custom min"
                 className={clsx(
-                  'flex-1 w-full h-[32px] px-[8px] rounded-[4px] bg-newBgColor border text-[13px] outline-none focus:border-[#101EC5]',
-                  isCustomDelay ? 'border-[#101EC5]' : 'border-newTextColor/10'
+                  'flex-1 w-full h-[32px] px-[8px] rounded-[4px] bg-newBgColor border text-[13px] outline-none focus:border-btnPrimary',
+                  isCustomDelay ? 'border-btnPrimary' : 'border-newTextColor/10'
                 )}
               />
               <button
@@ -145,7 +145,7 @@ export const DelayComponent: FC<{
                     setCustomValue('');
                   }
                 }}
-                className="h-[32px] px-[10px] rounded-[4px] bg-[#101EC5] text-white text-[12px] font-[600] hover:bg-[#101EC5]/80"
+                className="h-[32px] px-[10px] rounded-[4px] bg-btnPrimary text-white text-[12px] font-[600] hover:brightness-[1.15]"
               >
                 Set
               </button>
@@ -154,7 +154,7 @@ export const DelayComponent: FC<{
           {currentDelay > 0 && (
             <button
               onClick={() => handleSelectDelay(0)}
-              className="mt-[8px] h-[32px] w-full rounded-[4px] text-[13px] text-red-400 hover:bg-red-400/10"
+              className="mt-[8px] h-[32px] w-full rounded-[4px] text-[13px] text-red-600 dark:text-red-400 hover:bg-red-400/10"
             >
               Remove delay
             </button>

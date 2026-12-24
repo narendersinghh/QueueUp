@@ -1215,7 +1215,8 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         this.identifier,
         JSON.stringify(error),
         '{}',
-        error.message
+        this.handleErrors(JSON.stringify({ error }), 200)?.value ||
+          error.message
       );
     }
 

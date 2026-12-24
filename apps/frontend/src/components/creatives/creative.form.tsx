@@ -60,14 +60,14 @@ export const textArea =
 const errorBorder = '!border-red-600 dark:!border-red-400';
 
 // what a control with an error needs, `name` is the one of its Field
-const invalid = (name: string, error?: string) => ({
+export const invalid = (name: string, error?: string) => ({
   'aria-invalid': !!error,
   'aria-describedby': error ? `${name}-error` : undefined,
 });
 
 // What is still wrong shows after the first try to send it, and goes away the
 // moment it is right. `check` puts the cursor on the first one
-const useFormErrors = <T extends string>(
+export const useFormErrors = <T extends string>(
   errors: Partial<Record<T, string | false>>
 ) => {
   const form = useRef<HTMLDivElement>(null);
@@ -168,7 +168,7 @@ const ChannelPicker: FC<{
           <button
             type="button"
             onClick={() => onChange(all ? [] : channels.map((p) => p.id))}
-            className="text-[13px] font-[600] text-textItemFocused hover:underline"
+            className="text-[13px] font-[600] text-newTableTextFocused hover:underline"
           >
             {all ? t('clear', 'Clear') : t('select_all', 'Select all')}
           </button>
@@ -196,7 +196,7 @@ const ChannelPicker: FC<{
                 className={clsx(
                   'h-[44px] ps-[8px] pe-[12px] max-w-full rounded-[10px] border flex items-center gap-[10px] text-[13px] font-[500] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
                   selected
-                    ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+                    ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-newTableTextFocused'
                     : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover',
                   error && errorBorder
                 )}
@@ -221,7 +221,10 @@ const ChannelPicker: FC<{
 };
 
 // the clients this person works for, and the channels of the chosen one
-const useClientChannels = (initialClient?: string, initialIds?: string[]) => {
+export const useClientChannels = (
+  initialClient?: string,
+  initialIds?: string[]
+) => {
   const { data } = useCreativeClients();
   const t = useT();
   const [chosen, setChosen] = useState(initialClient || '');
@@ -270,7 +273,7 @@ const useClientChannels = (initialClient?: string, initialIds?: string[]) => {
   };
 };
 
-const ClientField: FC<{
+export const ClientField: FC<{
   clients: ReturnType<typeof useClientChannels>;
   errors: { client?: string; channels?: string };
 }> = ({ clients, errors }) => {
@@ -354,19 +357,30 @@ const titleFrom = (content: string, client?: string) => {
 
 export const SubmitCreative: FC<{
   client?: string;
-  media?: CreativeMedia;
+  channels?: string[];
+  content?: string;
+  note?: string;
+  media?: CreativeMedia[];
   close: () => void;
   onCreated: (id: string) => void;
-}> = ({ client, media: first, close, onCreated }) => {
+}> = ({
+  client,
+  channels,
+  content: written,
+  note: added,
+  media: files,
+  close,
+  onCreated,
+}) => {
   const t = useT();
   const save = useCreativeAction();
   const toaster = useToaster();
-  const clients = useClientChannels(client);
+  const clients = useClientChannels(client, channels);
   const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [note, setNote] = useState('');
+  const [content, setContent] = useState(written || '');
+  const [note, setNote] = useState(added || '');
   const [publishDate, setPublishDate] = useState('');
-  const [media, setMedia] = useState<CreativeMedia[]>(first ? [first] : []);
+  const [media, setMedia] = useState<CreativeMedia[]>(files || []);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   useUnsavedChanges([title, content, note, publishDate, media]);
@@ -1049,7 +1063,7 @@ export const NewVersion: FC<{
             <button
               type="button"
               onClick={keepOld}
-              className="font-[600] text-textItemFocused hover:underline mobile:min-h-[44px]"
+              className="font-[600] text-newTableTextFocused hover:underline mobile:min-h-[44px]"
             >
               {old.length === 1
                 ? t('keep_both_files', 'Keep both')
@@ -1237,7 +1251,8 @@ export const useCreativeForms = () => {
   const submitCreative = (
     onCreated: (id: string) => void,
     client?: string,
-    media?: CreativeMedia
+    media?: CreativeMedia[],
+    made?: { content: string; note: string; channels: string[] }
   ) =>
     open(t('submit_creative', 'Submit creative'), (close) => (
       <SubmitCreative
@@ -1245,6 +1260,7 @@ export const useCreativeForms = () => {
         onCreated={onCreated}
         client={client}
         media={media}
+        {...made}
       />
     ));
 
@@ -1253,7 +1269,7 @@ export const useCreativeForms = () => {
     designCreative: (onCreated: (id: string) => void, client?: string) =>
       openStudio({
         client,
-        onReview: (media, of) => submitCreative(onCreated, of, media),
+        onReview: (media, of) => submitCreative(onCreated, of, [media]),
       }),
     requestCreative: (onCreated: (id: string) => void, client?: string) =>
       open(t('request_creative', 'Request a creative'), (close) => (

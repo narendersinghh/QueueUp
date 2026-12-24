@@ -13,6 +13,10 @@ export const designOutput = z.object({
   id: z.string().optional(),
   path: z.string().optional(),
   error: z.string().optional(),
+  texts: z
+    .array(z.object({ name: z.string(), text: z.string() }))
+    .optional()
+    .describe('What is written on it, by name'),
 });
 
 @Injectable()
@@ -29,6 +33,7 @@ export class DesignImageTool implements AgentToolInterface {
     return createTool({
       id: 'designImageTool',
       description: `Design a graphic with sharp text, shapes and the logo, colours and fonts of the client: offers, announcements, quotes, tips, greetings, events, price lists, charts. It can also change a design it made before (designId), or put texts over a photo (media).
+                    The same look with other texts, for the next slide of a carousel or a saved layout: pass its designId and only texts. That is quick and costs nothing.
                     For a realistic photo, a scene or an illustration without text use generateImageTool instead.
                     It takes up to a few minutes: when the status is "working", call designStatusTool with the designId until it is ready.
       `,
@@ -45,10 +50,10 @@ export class DesignImageTool implements AgentToolInterface {
         prompt: z
           .string()
           .trim()
-          .min(1)
           .max(5000)
+          .default('')
           .describe(
-            'What it shows, with every text, date and price exactly as it has to appear. With a designId only what to change'
+            'What it shows, with every text, date and price exactly as it has to appear. With a designId only what to change, nothing when only its texts are new'
           ),
         size: z
           .enum(Object.keys(DESIGN_SIZES) as [keyof typeof DESIGN_SIZES])
@@ -69,13 +74,27 @@ export class DesignImageTool implements AgentToolInterface {
           .max(5)
           .optional()
           .describe('Ids of images to use in it'),
-        designId: z.string().uuid().optional().describe('The design to change'),
+        designId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe('The design to change, or the layout to use'),
+        texts: z
+          .array(z.object({ name: z.string(), text: z.string() }))
+          .max(40)
+          .optional()
+          .describe(
+            'The new texts of the design, by the names it was returned with. An empty text goes away'
+          ),
       }),
       outputSchema: designOutput,
       execute: async (inputData, context) => {
         checkAuth(inputData, context);
         const requestContext = context?.requestContext as any;
         const org = JSON.parse(requestContext?.get('organization') as string);
+        if (!inputData.prompt && !(inputData.designId && inputData.texts)) {
+          return { error: 'Say what it shows, or give a designId and texts' };
+        }
         try {
           const viewer =
             requestContext?.get('creativeViewer') ||
@@ -87,6 +106,7 @@ export class DesignImageTool implements AgentToolInterface {
             customerId: inputData.client,
             mediaIds: inputData.media,
             designId: inputData.designId,
+            texts: inputData.texts,
           });
           return await this._designsService.waitForDesign(viewer, id);
         } catch (err) {

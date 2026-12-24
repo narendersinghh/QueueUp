@@ -1534,32 +1534,16 @@ export class PostsService {
       (batchPosts) => batchPosts[0].integrationId
     );
 
-    // the editor shows why a channel failed: only the curated reason, never
-    // the stored one
-    const withReason = async (groupPosts: PostWithConditionals[]) => {
-      const loaded = await this.groupForEditor(groupPosts);
-      return {
-        ...loaded,
-        posts: loaded.posts.map((post) => ({
-          ...post,
-          error:
-            post.state === 'ERROR'
-              ? this._postRepository.curatedError(
-                  post.error,
-                  groupPosts[0].integration || undefined
-                )
-              : null,
-        })),
-      };
-    };
-
     return {
-      ...(await withReason(posts)),
-      siblings: await Promise.all(siblings.map(withReason)),
+      ...(await this.groupForEditor(posts)),
+      siblings: await Promise.all(
+        siblings.map((batchPosts) => this.groupForEditor(batchPosts))
+      ),
     };
   }
 
-  // the post as the editor loads it, its channel without the tokens
+  // the post as the editor loads it, its channel without the tokens. It shows
+  // why a channel failed: only the curated reason, never the stored one
   private async groupForEditor(
     posts: PostWithConditionals[],
     convertToJPEG = false
@@ -1567,8 +1551,15 @@ export class PostsService {
     return {
       group: posts?.[0]?.group,
       posts: await Promise.all(
-        (posts || []).map(async ({ integration, ...post }) => ({
+        (posts || []).map(async ({ integration, childrenPost, ...post }) => ({
           ...post,
+          error:
+            post.state === 'ERROR'
+              ? this._postRepository.curatedError(
+                  post.error,
+                  posts[0].integration || undefined
+                )
+              : null,
           ...(integration
             ? {
                 integration: {

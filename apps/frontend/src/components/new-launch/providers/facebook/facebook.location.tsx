@@ -121,7 +121,7 @@ export const FacebookLocationSelector: FC<{
             'meta_location_help',
             'A location is a Facebook Page that has an address. If the search finds nothing, open the place on Facebook and type its numeric Page ID.'
           )}
-          className="cursor-help text-[#A3A3A3]"
+          className="cursor-help text-textItemBlur"
           xmlns="http://www.w3.org/2000/svg"
           width="14"
           height="14"

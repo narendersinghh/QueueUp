@@ -124,7 +124,7 @@ export const TimeTable: FC<{
       {/* Add Time Slot Section */}
       <div className="bg-newBgColorInner rounded-[12px] p-[20px] border border-newTableBorder">
         <div className="text-[15px] font-semibold mb-[16px] flex items-center gap-[8px]">
-          <DelayIcon size={18} className="text-[#101EC5]" />
+          <DelayIcon size={18} className="text-newTableTextFocused" />
           {t('add_time_slot', 'Add time slot')}
         </div>
 
@@ -191,11 +191,11 @@ export const TimeTable: FC<{
                   'group flex items-center justify-between',
                   'h-[48px] px-[16px] rounded-[8px]',
                   'bg-newBgColorInner border border-newTableBorder',
-                  'hover:border-[#101EC5]/40 transition-colors'
+                  'hover:border-textItemBlur transition-colors'
                 )}
               >
                 <div className="flex items-center gap-[12px]">
-                  <div className="w-[8px] h-[8px] rounded-full bg-[#101EC5]" />
+                  <div className="w-[8px] h-[8px] rounded-full bg-btnPrimary" />
                   <span className="text-[15px] font-medium tabular-nums">
                     {timeSlot.formatted}
                   </span>

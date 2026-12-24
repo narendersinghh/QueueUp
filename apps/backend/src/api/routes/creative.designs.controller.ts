@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,6 +22,8 @@ import { CreativeDesignsService } from '@gitroom/nestjs-libraries/database/prism
 import {
   ClientBrandDto,
   CreateDesignDto,
+  DesignLayoutDto,
+  WriteContentDto,
 } from '@gitroom/nestjs-libraries/dtos/creatives/creative.designs.dto';
 
 // Graphics made with AI and the brand they follow. Like every route under
@@ -58,6 +61,40 @@ export class CreativeDesignsController {
     @Param('id') id: string
   ) {
     return this._designsService.saveDesign(viewer, id);
+  }
+
+  // the captions and the texts of the graphics
+  @Post('/content')
+  writeContent(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Body() body: WriteContentDto
+  ) {
+    return this._designsService.writeContent(viewer, body);
+  }
+
+  @Get('/layouts')
+  getLayouts(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Query('customer') customer?: string
+  ) {
+    return this._designsService.getLayouts(viewer, customer);
+  }
+
+  @Post('/designs/:id/layout')
+  saveLayout(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string,
+    @Body() body: DesignLayoutDto
+  ) {
+    return this._designsService.saveLayout(viewer, id, body.name);
+  }
+
+  @Delete('/layouts/:id')
+  deleteLayout(
+    @GetCreativeViewer() viewer: CreativeViewer,
+    @Param('id') id: string
+  ) {
+    return this._designsService.deleteLayout(viewer, id);
   }
 
   @Get('/clients/:id/brand')

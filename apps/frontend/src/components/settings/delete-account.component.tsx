@@ -127,7 +127,7 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
       <>
         {loadingOverlay}
         <div
-          className="cursor-pointer flex items-center gap-[8px] text-red-400 hover:text-red-500 text-[14px]"
+          className="cursor-pointer flex items-center gap-[8px] text-red-600 dark:text-red-400 hover:text-red-500 text-[14px]"
           onClick={deleteAccount}
         >
           <TrashIcon size={16} />

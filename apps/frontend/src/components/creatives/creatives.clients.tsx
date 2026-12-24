@@ -101,7 +101,7 @@ export const CreativesClients: FC<{
                   href={websiteUrl(client.website)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block text-[13px] text-textItemFocused hover:underline truncate"
+                  className="block text-[13px] text-newTableTextFocused hover:underline truncate"
                 >
                   {client.website.replace(/^https?:\/\//i, '')}
                 </a>
@@ -148,7 +148,7 @@ export const CreativesClients: FC<{
                 onClick={() => forms.editClient(client)}
                 className="rounded-[10px] border border-dashed border-newSep px-[14px] py-[12px] text-start text-[13px] leading-[19px] text-textItemBlur hover:bg-boxHover"
               >
-                <span className="font-[600] text-textItemFocused">
+                <span className="font-[600] text-newTableTextFocused">
                   {t('add_brand_notes', 'Add brand notes')}
                 </span>
                 <br />
@@ -163,7 +163,7 @@ export const CreativesClients: FC<{
             <button
               type="button"
               onClick={() => onShow(client.id)}
-              className="text-[13px] font-[600] text-textItemFocused hover:underline"
+              className="text-[13px] font-[600] text-newTableTextFocused hover:underline"
             >
               {client.open
                 ? `${client.open} ${t('in_progress', 'in progress')}`

@@ -2,6 +2,8 @@
 
 import React, { FC, useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
+import { isEqual } from 'lodash';
+import { useSWRConfig } from 'swr';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Button } from '@gitroom/react/form/button';
 import { Select } from '@gitroom/react/form/select';
@@ -20,6 +22,7 @@ import { CreativeIcon } from '@gitroom/frontend/components/creatives/creatives.u
 import {
   CreativeDesign,
   CreativeMedia,
+  DesignText,
   useClientBrand,
   useCreativeAction,
   useCreativeClients,
@@ -43,7 +46,7 @@ const readRecent = (): string[] => {
   }
 };
 
-function Choice<T extends string>({
+export function Choice<T extends string>({
   label,
   options,
   value,
@@ -71,7 +74,7 @@ function Choice<T extends string>({
           className={clsx(
             'min-h-[44px] px-[10px] py-[7px] rounded-[10px] border text-[13px] leading-[18px] font-[600] flex flex-col items-center justify-center text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary disabled:opacity-50 disabled:pointer-events-none',
             option.value === value
-              ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-textItemFocused'
+              ? 'border-btnPrimary dark:border-newTableTextFocused bg-boxFocused text-newTableTextFocused'
               : 'border-btnBorder bg-btnSimple text-newTextColor hover:bg-btnHover'
           )}
         >
@@ -151,7 +154,7 @@ const BrandLine: FC<{ client: { id: string; name: string } }> = ({
         <button
           type="button"
           onClick={edit}
-          className="font-[600] text-textItemFocused hover:underline"
+          className="font-[600] text-newTableTextFocused hover:underline"
         >
           {empty ? t('add_brand', 'Add them') : t('edit', 'Edit')}
         </button>
@@ -192,6 +195,113 @@ const RecentDesign: FC<{
         </span>
       )}
     </button>
+  );
+};
+
+// Kept for the next graphics: they only need new texts then, no AI
+export const SaveLayout: FC<{ design: CreativeDesign }> = ({ design }) => {
+  const t = useT();
+  const toaster = useToaster();
+  const { mutate } = useSWRConfig();
+  const save = useCreativeAction();
+  const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const keep = useCallback(async () => {
+    setSaving(true);
+    const layout = await save<CreativeDesign>(
+      'POST',
+      `/designs/${design.id}/layout`,
+      { name: name?.trim() }
+    );
+    setSaving(false);
+    if (!layout) {
+      return;
+    }
+    setName(null);
+    mutate(
+      (key) => typeof key === 'string' && key.startsWith('/creatives/layouts')
+    );
+    toaster.show(
+      t('layout_saved', 'Saved. Choose it for your next graphics, without AI')
+    );
+  }, [design.id, name, save, mutate, toaster, t]);
+
+  if (!design.texts.length) {
+    return null;
+  }
+  return name === null ? (
+    <Button secondary={true} onClick={() => setName('')}>
+      {t('save_as_layout', 'Save as layout')}
+    </Button>
+  ) : (
+    <form
+      className="flex flex-wrap items-center gap-[8px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim() && !saving) keep();
+      }}
+    >
+      <input
+        autoFocus={true}
+        value={name}
+        maxLength={60}
+        aria-label={t('layout_name', 'Name of the layout')}
+        placeholder={t('layout_name_example', 'Name, for example Weekly tip')}
+        onChange={(e) => setName(e.target.value)}
+        className={clsx(textArea, '!h-[44px] !py-0 w-[220px] flex-1')}
+      />
+      <Button type="submit" loading={saving} disabled={!name.trim()}>
+        {t('save', 'Save')}
+      </Button>
+    </form>
+  );
+};
+
+// The words of a design, one field each
+export const DesignTexts: FC<{
+  texts: DesignText[];
+  onChange: (texts: DesignText[]) => void;
+}> = ({ texts, onChange }) => {
+  const t = useT();
+  const labels: Record<string, string> = {
+    headline: t('design_text_headline', 'Headline'),
+    text: t('design_text_text', 'Text'),
+    label: t('design_text_label', 'Small line'),
+    button: t('design_text_button', 'Button'),
+    number: t('design_text_number', 'Number'),
+    contact: t('design_text_contact', 'Contact'),
+  };
+  return (
+    <div className="flex flex-col gap-[10px]">
+      {texts.map(({ name, text }, index) => {
+        const [, word, number] = /^(.*?)( \d+)?$/.exec(name) || [];
+        const label = `${
+          labels[word] || word.charAt(0).toUpperCase() + word.slice(1)
+        }${number || ''}`;
+        return (
+          <label
+            key={name}
+            className="flex flex-col gap-[4px] text-[12px] leading-[16px] text-textItemBlur"
+          >
+            {label}
+            <textarea
+              value={text}
+              rows={text.length > 45 || text.includes('\n') ? 3 : 1}
+              maxLength={1000}
+              onChange={(e) =>
+                onChange(
+                  texts.map((p, i) =>
+                    i === index ? { ...p, text: e.target.value } : p
+                  )
+                )
+              }
+              className={clsx(textArea, '!min-h-[44px]')}
+            />
+          </label>
+        );
+      })}
+    </div>
   );
 };
 
@@ -264,14 +374,16 @@ export const DesignStudio: FC<{
   const [photos, setPhotos] = useState<CreativeMedia[]>([]);
   const [uploading, setUploading] = useState(false);
   const [change, setChange] = useState('');
+  const [words, setWords] = useState<DesignText[] | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [current, setCurrent] = useState('');
-  const [busy, setBusy] = useState<'' | 'make' | 'change' | 'save' | 'review'>(
-    ''
-  );
+  const [busy, setBusy] = useState<
+    '' | 'make' | 'change' | 'words' | 'save' | 'review'
+  >('');
   const { data: design } = useCreativeDesign(current);
 
   useEffect(() => setRecent(readRecent()), []);
+  useEffect(() => setWords(null), [current]);
 
   const selected = clients?.clients.find((p) => p.id === client);
   const method: Method = !setup?.design
@@ -281,9 +393,9 @@ export const DesignStudio: FC<{
     : picked;
 
   const make = useCallback(
-    async (designId?: string) => {
+    async (designId?: string, texts?: DesignText[]) => {
       const text = (designId ? change : prompt).trim();
-      if (!text) {
+      if (!text && !texts) {
         toaster.show(
           designId
             ? t('design_say_change', 'Say what should change first')
@@ -292,9 +404,9 @@ export const DesignStudio: FC<{
         );
         return;
       }
-      setBusy(designId ? 'change' : 'make');
+      setBusy(texts ? 'words' : designId ? 'change' : 'make');
       const made = await save<CreativeDesign>('POST', '/designs', {
-        prompt: text,
+        ...(texts ? { texts } : { prompt: text }),
         ...(designId
           ? { designId }
           : {
@@ -547,8 +659,45 @@ export const DesignStudio: FC<{
                   {t('send_for_review', 'Send for review')}
                 </Button>
               )}
+              <SaveLayout key={design.id} design={design} />
             </div>
-            <Field label={t('design_change', 'What should change?')}>
+            {!!design.texts.length && (
+              <Field
+                label={t('design_words', 'Change the words')}
+                hint={
+                  words &&
+                  t('design_words_hint', 'This does not use AI, it is free.')
+                }
+                action={
+                  !words && (
+                    <button
+                      type="button"
+                      onClick={() => setWords(design.texts)}
+                      className="text-[13px] font-[600] text-newTableTextFocused hover:underline"
+                    >
+                      {t('edit', 'Edit')}
+                    </button>
+                  )
+                }
+              >
+                {!!words && (
+                  <>
+                    <DesignTexts texts={words} onChange={setWords} />
+                    <Button
+                      secondary={true}
+                      onClick={() => make(design.id, words)}
+                      loading={busy === 'words'}
+                      disabled={!!busy || isEqual(words, design.texts)}
+                    >
+                      {t('design_words_update', 'Update the words')}
+                    </Button>
+                  </>
+                )}
+              </Field>
+            )}
+            <Field
+              label={t('design_change', 'What should change in the look?')}
+            >
               <textarea
                 aria-label={t('design_change', 'What should change?')}
                 value={change}
@@ -621,7 +770,7 @@ export const DesignLink: FC<{
     <button
       type="button"
       onClick={() => openStudio({ client, onUse })}
-      className="flex items-center gap-[5px] text-[13px] font-[600] text-textItemFocused hover:underline"
+      className="flex items-center gap-[5px] text-[13px] font-[600] text-newTableTextFocused hover:underline"
     >
       <CreativeIcon name="sparkle" size={15} />
       {t('design_with_ai', 'Design with AI')}

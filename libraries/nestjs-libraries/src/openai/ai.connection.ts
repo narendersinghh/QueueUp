@@ -19,6 +19,8 @@ export interface AiConnection {
 
 export interface AiConnections {
   text?: AiConnection;
+  // writes the pages of the designs, the service of the texts without it
+  design?: AiConnection;
   image?: AiConnection;
 }
 
@@ -46,6 +48,8 @@ const serverConnection = (): AiConnection | undefined => {
 export const getAiConnection = () => saved.text || serverConnection();
 
 export const isAiConfigured = () => !!getAiConnection();
+
+export const getDesignConnection = () => saved.design || getAiConnection();
 
 // The service of the texts also makes the pictures, unless another one is
 // chosen. When it can't, the key of the compose file does.

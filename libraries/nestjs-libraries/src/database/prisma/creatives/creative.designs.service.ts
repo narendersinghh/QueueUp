@@ -9,7 +9,8 @@ import { execFile } from 'child_process';
 import dayjs from 'dayjs';
 import { existsSync } from 'fs';
 import { chown, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
-import { uniq, uniqBy } from 'lodash';
+import { JSDOM, VirtualConsole } from 'jsdom';
+import { escape, partition, uniq, uniqBy } from 'lodash';
 import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { tmpdir } from 'os';
 import { extname, join, resolve, sep } from 'path';
@@ -24,10 +25,13 @@ import {
   ClientBrandDto,
   CreateDesignDto,
   DESIGN_SIZES,
+  DesignTextDto,
+  WriteContentDto,
 } from '@gitroom/nestjs-libraries/dtos/creatives/creative.designs.dto';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import {
   getAiConnection,
+  getDesignConnection,
   getImageConnection,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
 import { getAiProvider } from '@gitroom/nestjs-libraries/openai/ai.providers';
@@ -94,12 +98,22 @@ const FONT_WEIGHTS: [RegExp, string][] = [
 
 const WORKING_MINUTES = 12;
 const MAX_WORKING = 3;
+// new texts for a design take a second each, a carousel is that many at once
+const MAX_FILLING = 30;
 const KEEP_DAYS = 30;
 const MAX_HTML = 300 * 1024;
 const NOBODY = 65534;
 // what the assistant reads about a client, and for how many of them
 const MAX_BRIEF_TEXT = 2000;
 const MAX_BRIEF_CLIENTS = 3;
+const MAX_BRIEF_LAYOUTS = 8;
+// a channel with less room gets a caption of its own
+const SHORT_CAPTION = 1000;
+// the texts of a design that has no layout yet
+const GRAPHIC_TEXTS = [
+  { name: 'headline', about: 'up to 45 characters' },
+  { name: 'text', about: 'up to 110 characters' },
+];
 const NO_BROWSER =
   'This server has no browser to make designs with. Update QueueUp, or set CHROMIUM_PATH';
 // A browser prints no background of the page itself in a frame: then it is on
@@ -148,11 +162,12 @@ export class CreativeDesignsService {
   // what this server can make, and whose name goes on the button
   getSetup() {
     const text = getAiConnection();
+    const design = getDesignConnection();
     return {
       configured: !!text,
-      design: !!text && !!this.browser(),
+      design: !!design && !!this.browser(),
       picture: !!getImageConnection(),
-      name: (text && getAiProvider(text.provider)?.name) || null,
+      name: (design && getAiProvider(design.provider)?.name) || null,
       fonts: Object.keys(FONTS),
     };
   }
@@ -174,6 +189,12 @@ export class CreativeDesignsService {
         : ('working' as const),
       path: design.path,
       mediaId: design.mediaId,
+      layoutName: design.layoutName,
+      // what can be written into it without AI
+      texts:
+        design.path && design.html
+          ? this.textsOf(this.dom(design.html).window.document)
+          : [],
       error:
         design.error ||
         (!design.path && stale ? 'It took too long, please try again' : null),
@@ -184,7 +205,10 @@ export class CreativeDesignsService {
     const design = await this._designsRepository.getDesign(viewer.orgId, id);
     if (
       !design ||
-      (viewer.creativeOnly && design.createdById !== viewer.userId)
+      (viewer.creativeOnly &&
+        design.createdById !== viewer.userId &&
+        // the layouts of a client are for everyone who works for it
+        !(design.layoutName && this.canUseLayout(viewer, design.customerId)))
     ) {
       throw new NotFoundException('Design not found');
     }
@@ -195,24 +219,336 @@ export class CreativeDesignsService {
     return this.view(await this.load(viewer, id));
   }
 
-  // Making one takes up to a few minutes, longer than a request can stay open:
-  // it goes on after the answer and the caller asks how it is going
+  private canUseLayout(viewer: CreativeViewer, customerId: string | null) {
+    return !customerId || canAccessCustomer(viewer, customerId);
+  }
+
+  private dom(html: string) {
+    // without its own console it logs every style it does not know
+    return new JSDOM(html, { virtualConsole: new VirtualConsole() });
+  }
+
+  private slots(document: Document) {
+    return Array.from(document.querySelectorAll('[data-text]'));
+  }
+
+  // The texts of a design by name, a word in another style is *marked*
+  private textsOf(document: Document) {
+    return this.slots(document).map((slot) => {
+      const copy = slot.cloneNode(true) as Element;
+      // only there to make a long text fit
+      copy
+        .querySelectorAll('[data-fit]')
+        .forEach((p) => p.replaceWith(...Array.from(p.childNodes)));
+      copy.querySelectorAll('br').forEach((p) => p.replaceWith('\n'));
+      Array.from(copy.children).forEach((p) => {
+        const word = p.textContent?.trim();
+        p.replaceWith(word && !/^\W+$/.test(word) ? `*${word}*` : word || '');
+      });
+      return {
+        name: slot.getAttribute('data-text')!,
+        text: (copy.textContent || '')
+          .split('\n')
+          .map((line) => line.replace(/\s+/g, ' ').trim())
+          .filter((line) => line)
+          .join('\n'),
+      };
+    });
+  }
+
+  // Every text gets a name that only it has. The AI names them, what it forgot
+  // is found by its text
+  private nameTexts(html: string, wanted: DesignTextDto[] = []) {
+    const dom = this.dom(html);
+    const { document } = dom.window;
+    const plain = (text?: string | null) =>
+      (text || '').replace(/[\s*]+/g, '').toLowerCase();
+    const texts = Array.from(document.body.querySelectorAll('*')).filter(
+      (p) =>
+        !p.closest('svg, style, script') &&
+        Array.from(p.childNodes).some(
+          (node) => node.nodeType === 3 && node.textContent?.trim()
+        )
+    );
+    for (const { name, text } of wanted) {
+      if (
+        plain(text) &&
+        !this.slots(document).some((p) => p.getAttribute('data-text') === name)
+      ) {
+        texts
+          .find((p) => plain(p.textContent) === plain(text))
+          ?.setAttribute('data-text', name);
+      }
+    }
+    for (const element of texts) {
+      if (!element.closest('[data-text]')) {
+        element.setAttribute('data-text', 'text');
+      }
+    }
+    // one in another one, and one without a text, can not be written into
+    for (const slot of this.slots(document)) {
+      if (
+        !slot.textContent?.trim() ||
+        slot.querySelector('[data-text], img, svg, div, p, ul, li')
+      ) {
+        slot.removeAttribute('data-text');
+      }
+    }
+    const used: string[] = [];
+    for (const slot of this.slots(document)) {
+      const name = slot.getAttribute('data-text')?.trim() || 'text';
+      let free = name;
+      for (let i = 2; used.includes(free); i++) {
+        free = `${name} ${i}`;
+      }
+      used.push(free);
+      slot.setAttribute('data-text', free);
+    }
+    return dom.serialize();
+  }
+
+  // The design with other texts. A text that is longer than the one before is
+  // written smaller, an empty one goes away
+  private writeTexts(html: string, texts: DesignTextDto[]) {
+    const dom = this.dom(html);
+    const { document } = dom.window;
+    const before = this.textsOf(document);
+    const slots = this.slots(document);
+    const missing = texts.find(
+      ({ name, text }) =>
+        text.trim() && !slots.some((p) => p.getAttribute('data-text') === name)
+    );
+    if (missing) {
+      throw new BadRequestException(
+        `This design has no place for "${missing.text}" (${missing.name}). Leave that text empty, or make a new design`
+      );
+    }
+    slots.forEach((slot, index) => {
+      const entered = texts.find(
+        ({ name }) => name === slot.getAttribute('data-text')
+      );
+      const old = before[index].text.replace(/\*/g, '');
+      if (!entered || entered.text === before[index].text) {
+        return;
+      }
+      const text = entered.text.replace(/\*/g, '');
+      if (!text) {
+        slot.remove();
+        return;
+      }
+      const longest = (value: string) =>
+        Math.max(...value.split(/\s+/).map((word) => word.length));
+      // the lengths the design was made for stay the measure
+      const fitted = slot.querySelector('[data-fit]');
+      const [length, word] = fitted
+        ?.getAttribute('data-fit')
+        ?.split(' ')
+        .map(Number) || [old.length, longest(old)];
+      fitted?.replaceWith(...Array.from(fitted.childNodes));
+      const size = Math.max(
+        0.5,
+        Math.min(
+          1,
+          Math.sqrt((length * 1.15) / text.length),
+          (word * 1.3) / longest(text)
+        )
+      );
+      // the style of the marked word
+      const mark = Array.from(slot.children).find((p) => p.tagName !== 'BR');
+      const [open, close] = mark
+        ? (mark.cloneNode(false) as Element).outerHTML.split(/(?=<\/)/)
+        : ['', ''];
+      const content = escape(entered.text)
+        .replace(/\*([^*\n]+)\*/g, (all, word) => `${open}${word}${close}`)
+        .replace(/\*/g, '')
+        .replace(/\n/g, '<br>');
+      slot.innerHTML =
+        size < 1
+          ? `<span data-fit="${length} ${word}" style="display:inline-block;font-size:${size.toFixed(
+              2
+            )}em">${content}</span>`
+          : content;
+    });
+    return dom.serialize();
+  }
+
+  // The layouts of a client, and the ones that belong to nobody
+  async getLayouts(viewer: CreativeViewer, customerId?: string) {
+    if (customerId && !canAccessCustomer(viewer, customerId)) {
+      throw new NotFoundException('Client not found');
+    }
+    const layouts = await this._designsRepository.getLayouts(viewer.orgId, [
+      null,
+      ...(customerId ? [customerId] : []),
+    ]);
+    return layouts.map(({ createdById, layoutName, ...layout }) => ({
+      ...layout,
+      name: layoutName,
+      canDelete: !viewer.creativeOnly || createdById === viewer.userId,
+    }));
+  }
+
+  // A copy with files of its own: the design and the photos in it can be
+  // deleted afterwards
+  async saveLayout(viewer: CreativeViewer, id: string, name: string) {
+    const design = await this.load(viewer, id);
+    if (!design.path || !design.html) {
+      throw new BadRequestException(
+        design.path
+          ? 'An AI picture has no texts to change, only a design can be a layout'
+          : 'The design is not ready yet'
+      );
+    }
+    const copy = async (path: string) => this.store(await this.read(path));
+    const layout = await this._designsRepository.createDesign({
+      organizationId: viewer.orgId,
+      customerId: design.customerId,
+      createdById: viewer.userId || null,
+      prompt: design.prompt,
+      method: design.method,
+      width: design.width,
+      height: design.height,
+      html: this.nameTexts(design.html),
+      images: (await Promise.all(
+        (design.images as unknown as DesignImage[])
+          // the logo is always the one the client has now
+          .filter((p) => p.name !== 'logo')
+          .map(async (p) => ({ name: p.name, path: await copy(p.path) }))
+      )) as any,
+      path: await copy(design.path),
+      layoutName: name,
+    });
+    return this.view(layout);
+  }
+
+  // From then on it is an old design, which is cleaned up with the others
+  async deleteLayout(viewer: CreativeViewer, id: string) {
+    const layout = await this.load(viewer, id);
+    if (viewer.creativeOnly && layout.createdById !== viewer.userId) {
+      throw new ForbiddenException(
+        'Only a social media manager can delete the layouts of others'
+      );
+    }
+    await this._designsRepository.updateDesign(id, { layoutName: null });
+    return { id };
+  }
+
+  // Captions for the channels and the texts of the graphics, with one request
+  async writeContent(viewer: CreativeViewer, body: WriteContentDto) {
+    const layout =
+      body.layoutId && body.type !== 'text'
+        ? await this.getDesign(viewer, body.layoutId)
+        : undefined;
+    const count =
+      body.type === 'text' ? 0 : body.type === 'single' ? 1 : body.slides || 5;
+    // contact details stay as they are, and the app counts the slides itself
+    const fixed = (layout?.texts || []).filter((p) => /^contact/.test(p.name));
+    const fields = layout
+      ? layout.texts
+          .filter((p) => p.name !== 'number' && !fixed.includes(p))
+          .map((p) => ({
+            name: p.name,
+            about: `up to ${Math.ceil(
+              Math.max(p.text.length * 1.2, 8)
+            )} characters, now "${p.text.replace(/\n/g, ' ')}"`,
+          }))
+      : GRAPHIC_TEXTS;
+    const channels = (await this.briefChannels(viewer, body.channels)).map(
+      (p) => ({ id: p.id, max: p.max })
+    );
+    const [long, short] = partition(channels, (p) => p.max >= SHORT_CAPTION);
+    const most = (list: typeof channels) =>
+      Math.min(3000, ...list.map((p) => p.max));
+
+    const answer = await this._openAi.writeContent(
+      [
+        await this.getBrief(viewer, body.channels, body.customerId),
+        `Topic: ${body.topic}`,
+        long.length || !short.length
+          ? `caption: up to ${most(long)} characters.`
+          : 'caption: leave it empty.',
+        short.length
+          ? `shortCaption: up to ${most(short)} characters.`
+          : 'shortCaption: leave it empty.',
+        count
+          ? `slides: ${count}${
+              body.type === 'carousel' ? ', a carousel' : ''
+            }. The fields of each:\n${fields
+              .map((p) => `- ${p.name}: ${p.about}`)
+              .join('\n')}`
+          : 'slides: none.',
+      ].join('\n\n')
+    );
+
+    return {
+      captions: [
+        { list: long, text: answer.caption },
+        { list: short, text: answer.shortCaption },
+      ]
+        .filter((p) => p.list.length || (!channels.length && p.list === long))
+        .map((p) => ({
+          channels: p.list.map(({ id }) => id),
+          max: most(p.list),
+          text: p.text.trim(),
+        })),
+      slides: Array.from({ length: count }, (_, index) => [
+        ...fields.map(({ name }) => ({
+          name,
+          text:
+            answer.slides[index]?.texts
+              .find((p) => p.name === name)
+              ?.text.trim() || '',
+        })),
+        ...fixed,
+      ]),
+    };
+  }
+
+  // the chosen channels with the length of their posts
+  private async briefChannels(viewer: CreativeViewer, ids: string[]) {
+    return (
+      ids.length
+        ? await this._designsRepository.getChannels(viewer.orgId, ids)
+        : []
+    )
+      .map(({ customer, ...channel }) => ({
+        ...channel,
+        customer: customer?.deletedAt ? null : customer,
+        max:
+          socialIntegrationList
+            .find((p) => p.identifier === channel.providerIdentifier)
+            ?.maxLength(JSON.parse(channel.additionalSettings || '[]')) || 3000,
+      }))
+      .filter((p) => canAccessCustomer(viewer, p.customer?.id || null));
+  }
+
   // All that the assistant has to know: the business and the brand of the
   // client, and the channels it writes for. It comes with every message, so it
   // is short, and never different for the same channels.
-  async getBrief(viewer: CreativeViewer, channelIds: string[]) {
-    const channels = channelIds.length
-      ? (
-          await this._designsRepository.getChannels(viewer.orgId, channelIds)
-        ).map(({ customer, ...channel }) => ({
-          ...channel,
-          customer: customer?.deletedAt ? null : customer,
-        }))
-      : [];
+  async getBrief(
+    viewer: CreativeViewer,
+    channelIds: string[],
+    customerId?: string
+  ) {
+    const channels = await this.briefChannels(viewer, channelIds);
+    // the client of the channels is known already
+    const chosen =
+      customerId && !channels.some((p) => p.customer?.id === customerId)
+        ? await this.clientBrand(viewer, customerId)
+        : undefined;
     const clients = uniqBy(
-      channels.flatMap((p) => p.customer || []),
+      [
+        ...(chosen ? [{ id: customerId!, ...chosen }] : []),
+        ...channels.flatMap((p) => p.customer || []),
+      ],
       'id'
     );
+    const layouts = clients.length
+      ? await this._designsRepository.getLayouts(
+          viewer.orgId,
+          clients.map((p) => p.id)
+        )
+      : [];
     const line = (label: string, value?: string | null) =>
       value?.trim()
         ? [`${label}: ${value.trim().slice(0, MAX_BRIEF_TEXT)}`]
@@ -220,15 +556,12 @@ export class CreativeDesignsService {
     const channelLines = (customerId?: string) =>
       channels
         .filter((p) => p.customer?.id === customerId)
-        .map((p) => {
-          const settings = JSON.parse(p.additionalSettings || '[]');
-          const platform = socialIntegrationList.find(
-            (s) => s.identifier === p.providerIdentifier
-          );
-          return `- ${p.customName || p.name} (${
-            p.providerIdentifier
-          }, id ${p.id}): up to ${platform?.maxLength(settings)} characters`;
-        });
+        .map(
+          (p) =>
+            `- ${p.customName || p.name} (${p.providerIdentifier}, id ${
+              p.id
+            }): up to ${p.max} characters`
+        );
 
     return [
       ...clients.flatMap((p) => [
@@ -246,8 +579,17 @@ export class CreativeDesignsService {
                 uniq([p.headingFont, p.textFont].filter(Boolean)).join(', ')
               ),
             ]),
-        'Channels:',
-        ...channelLines(p.id),
+        ...line(
+          'Layouts (id, name)',
+          layouts
+            .filter((layout) => layout.customerId === p.id)
+            .slice(0, MAX_BRIEF_LAYOUTS)
+            .map((layout) => `${layout.id} ${layout.layoutName}`)
+            .join(', ')
+        ),
+        ...(channelLines(p.id).length
+          ? ['Channels:', ...channelLines(p.id)]
+          : []),
       ]),
       ...(channelLines().length
         ? ['Channels without a client:', ...channelLines()]
@@ -258,6 +600,8 @@ export class CreativeDesignsService {
     ].join('\n');
   }
 
+  // Making one takes up to a few minutes, longer than a request can stay open:
+  // it goes on after the answer and the caller asks how it is going
   async createDesign(
     viewer: CreativeViewer,
     org: Organization,
@@ -268,6 +612,9 @@ export class CreativeDesignsService {
       : undefined;
     if (previous && !previous.path) {
       throw new BadRequestException('The design to change is not ready');
+    }
+    if (previous && body.texts && !body.prompt) {
+      return this.fillDesign(viewer, previous, body);
     }
     const method = previous?.method || body.method || 'auto';
     const customerId = previous ? previous.customerId : body.customerId || null;
@@ -323,7 +670,17 @@ export class CreativeDesignsService {
       organizationId: viewer.orgId,
       customerId,
       createdById: viewer.userId || null,
-      prompt: body.prompt,
+      prompt: [
+        body.prompt,
+        ...(body.texts?.some((p) => p.text)
+          ? [
+              `Exactly these texts, each with its name as data-text:\n${body.texts
+                .filter((p) => p.text)
+                .map((p) => `${p.name}: ${p.text}`)
+                .join('\n')}`,
+            ]
+          : []),
+      ].join('\n\n'),
       method,
       width,
       height,
@@ -337,7 +694,17 @@ export class CreativeDesignsService {
       ] as any,
     });
 
-    this.make(org, design, brand, previous).catch(async (err) => {
+    this.finish(design, this.make(org, design, brand, previous, body.texts));
+    this.deleteOldDesigns().catch((err) => {
+      console.error('Could not clean up old designs:', err);
+    });
+
+    return this.view(design);
+  }
+
+  // what went wrong is shown with the design
+  private finish(design: DesignRow, making: Promise<unknown>) {
+    making.catch(async (err) => {
       const readable = generationError(err);
       if (readable.getStatus() >= 500) {
         console.error('Could not make a design:', err);
@@ -351,10 +718,100 @@ export class CreativeDesignsService {
         })
         .catch((e) => console.error('Could not save a failed design:', e));
     });
+  }
+
+  // The same design or layout with other texts and photos. Nothing of it goes
+  // to the AI
+  private async fillDesign(
+    viewer: CreativeViewer,
+    previous: DesignRow,
+    { texts, mediaIds }: CreateDesignDto
+  ) {
+    if (!previous.html) {
+      throw new BadRequestException(
+        'An AI picture has no texts to change, only a design has them'
+      );
+    }
+    if (!this.browser()) {
+      throw new BadRequestException(NO_BROWSER);
+    }
+    if (
+      (await this._designsRepository.countWorking(
+        viewer.orgId,
+        dayjs().subtract(WORKING_MINUTES, 'minute').toDate(),
+        true
+      )) >= MAX_FILLING
+    ) {
+      throw new BadRequestException(
+        'Many designs are being made right now, wait a moment'
+      );
+    }
+    const html = this.writeTexts(this.nameTexts(previous.html, texts), texts!);
+    const brand = previous.customerId
+      ? await this._designsRepository.getBrand(
+          viewer.orgId,
+          previous.customerId
+        )
+      : null;
+    const photoIds = uniq(mediaIds || []);
+    const files = await this._designsRepository.getImages(viewer.orgId, [
+      ...photoIds,
+      ...(brand?.logoId ? [brand.logoId] : []),
+    ]);
+    const pathOf = (id?: string | null) => files.find((p) => p.id === id)?.path;
+    if (photoIds.some((id) => !pathOf(id))) {
+      throw new BadRequestException('Media not found');
+    }
+    this.onlyImages(files);
+    const [logos, photos] = partition(
+      previous.images as unknown as DesignImage[],
+      (p) => p.name === 'logo'
+    );
+    const logo = pathOf(brand?.logoId);
+    const design = await this._designsRepository.createDesign({
+      organizationId: viewer.orgId,
+      customerId: previous.customerId,
+      createdById: viewer.userId || null,
+      prompt:
+        texts!
+          .map((p) => p.text.replace(/\*/g, ''))
+          .filter((p) => p)
+          .join('\n') || previous.prompt,
+      method: previous.method,
+      width: previous.width,
+      height: previous.height,
+      html,
+      images: [
+        ...(logo ? [{ name: 'logo', path: logo }] : logos),
+        // new photos take the places of the ones in it
+        ...photos.map((p, index) =>
+          photoIds[index] ? { name: p.name, path: pathOf(photoIds[index])! } : p
+        ),
+      ] as any,
+    });
+    this.finish(
+      design,
+      (async () => {
+        const used = await Promise.all(
+          (design.images as unknown as DesignImage[]).map(async (p) => ({
+            ...p,
+            data: await this.read(p.path),
+          }))
+        );
+        await this._designsRepository.updateDesign(design.id, {
+          path: await this.store(
+            await this.render(
+              await this.compose(html, used, design),
+              design.width,
+              design.height
+            )
+          ),
+        });
+      })()
+    );
     this.deleteOldDesigns().catch((err) => {
       console.error('Could not clean up old designs:', err);
     });
-
     return this.view(design);
   }
 
@@ -362,7 +819,8 @@ export class CreativeDesignsService {
     org: Organization,
     design: DesignRow,
     brand: Awaited<ReturnType<CreativeDesignsRepository['getBrand']>>,
-    previous?: DesignRow
+    previous?: DesignRow,
+    texts?: DesignTextDto[]
   ) {
     const enforce = !!process.env.STRIPE_PUBLISHABLE_KEY;
     const { width, height } = design;
@@ -456,7 +914,10 @@ export class CreativeDesignsService {
           'The design is too complex, describe it with fewer elements'
         );
       }
-      return { html, photo: withPhoto ? photo : undefined };
+      return {
+        html: this.nameTexts(html, texts),
+        photo: withPhoto ? photo : undefined,
+      };
     };
 
     // the image is part of what the credit is for
@@ -826,7 +1287,12 @@ export class CreativeDesignsService {
       }
       if (design.status === 'ready') {
         const media = await this.saveDesign(viewer, id);
-        return { designId: id, status: 'ready', ...media };
+        return {
+          designId: id,
+          status: 'ready',
+          ...media,
+          ...(design.texts.length ? { texts: design.texts } : {}),
+        };
       }
       if (Date.now() > until) {
         return { designId: id, status: 'working' };

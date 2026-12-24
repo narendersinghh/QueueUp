@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 
 describe('Facebook media', () => {
@@ -31,5 +31,20 @@ describe('the day a daily value measures', () => {
     expect(day('2026-12-24T00:00:00+0000')).toBe('2026-12-23');
     expect(day('2026-12-24T00:00:00-0800')).toBe('2026-12-23');
     expect(day('2026-12-24T00:00:00+0530')).toBe('2026-12-23');
+  });
+});
+
+describe('page insights that Meta refuses', () => {
+  it('says in words that the login ended', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', async () => ({
+      json: async () => ({
+        error: { code: 190, error_subcode: 463, message: 'Session expired' },
+      }),
+    }));
+    await expect(
+      new FacebookProvider().analytics('page', 'token', 7)
+    ).rejects.toThrow('The login expired');
+    vi.unstubAllGlobals();
   });
 });

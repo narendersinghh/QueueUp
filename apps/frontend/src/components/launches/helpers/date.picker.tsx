@@ -96,7 +96,7 @@ const TimeField: FC<{
           }
           setText(null);
         }}
-        className="w-full h-[52px] rounded-[10px] border border-newColColor focus:border-btnPrimary bg-newBgColorInner text-center text-[14px] text-textColor outline-none"
+        className="w-full h-[52px] rounded-[10px] border border-btnBorder focus:border-btnPrimary bg-newBgColorInner text-center text-[14px] text-textColor outline-none"
       />
       <div {...clickable(step(-1), t('earlier', 'Earlier'))} className="cursor-pointer">
         <DropdownArrowIcon />
@@ -127,7 +127,7 @@ export const DatePickerPanel: FC<{
         )
       );
     },
-    [date]
+    [date, onChange]
   );
 
   const changeTime = useCallback(
@@ -140,7 +140,7 @@ export const DatePickerPanel: FC<{
         )
       );
     },
-    [date]
+    [date, onChange]
   );
 
   if (sheet) {
@@ -152,7 +152,7 @@ export const DatePickerPanel: FC<{
           <div className="w-[55px] text-[15px] font-[600]">
             {t('date', 'Date')}
           </div>
-          <div className="flex-1 h-[52px] px-[16px] flex items-center rounded-[10px] border border-newColColor bg-newBgColorInner text-[14px]">
+          <div className="flex-1 h-[52px] px-[16px] flex items-center rounded-[10px] border border-btnBorder bg-newBgColorInner text-[14px]">
             {date.format('ddd, D MMMM')}
           </div>
         </div>
@@ -203,8 +203,9 @@ export const DatePickerPanel: FC<{
                 '!w-full !max-w-[40px] !h-[40px] !leading-[40px] !rounded-[8px] !text-[14px]',
                 modifiers.selected
                   ? '!bg-boxFocused !text-textItemFocused !font-[600] !outline-none'
-                  : modifiers.outside
-                  ? '!text-newTextColor/20 !font-[400]'
+                  : modifiers.outside ||
+                    dayjs(day).isBefore(toPickerDate(newDayjs()), 'day')
+                  ? '!text-newTextColor/30 !font-[400]'
                   : dayjs(day).isSame(toPickerDate(newDayjs()), 'day')
                   ? '!text-newTableTextFocused !font-[600]'
                   : '!text-textItemBlur !font-[400]'
@@ -253,7 +254,7 @@ export const DatePickerPanel: FC<{
               />
             </div>
             {twelveHours && (
-              <div className="h-[52px] flex gap-[3px] p-[4px] rounded-[8px] border border-newColColor bg-newBgColorInner">
+              <div className="h-[52px] flex gap-[3px] p-[4px] rounded-[8px] border border-btnBorder bg-newBgColorInner">
                 {[false, true].map((isPm) => (
                   <div
                     key={String(isPm)}
@@ -357,7 +358,7 @@ export const DatePicker: FC<{
   }, [open]);
   return (
     <div
-      className="px-[16px] border border-btnBorder bg-btnSimple rounded-[10px] mobile:rounded-[6px] justify-center flex gap-[8px] items-center relative h-[40px] mobile:h-[34px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-btnHover"
+      className="px-[16px] border border-btnBorder bg-btnSimple rounded-[10px] justify-center flex gap-[8px] items-center relative h-[40px] text-[14px] mobile:text-[13px] whitespace-nowrap font-[600] ml-[7px] mobile:ml-0 select-none flex-1 mobile:min-w-0 cursor-pointer transition-colors hover:bg-btnHover"
       {...clickable(onOpen || changeShow)}
       aria-expanded={open}
       ref={ref}

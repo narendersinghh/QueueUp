@@ -114,9 +114,17 @@ export class PublicController {
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
     // the batch only links the posts in the dashboard and how a post was
-    // created is internal, they stay out of the public preview
+    // created is internal, they stay out of the public preview. So does the
+    // stored error: the raw failure of the workflow
     return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, automationId, creationMethod, ...p }) => ({
+      ({
+        childrenPost,
+        batchId,
+        automationId,
+        creationMethod,
+        error,
+        ...p
+      }) => ({
         ...p,
         ...(p.integration
           ? {

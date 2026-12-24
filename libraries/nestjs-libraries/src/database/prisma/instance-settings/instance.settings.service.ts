@@ -7,6 +7,7 @@ import {
   AiConnection,
   AiConnections,
   getAiConnection,
+  getDesignConnection,
   getImageConnection,
   setAiConnections,
 } from '@gitroom/nestjs-libraries/openai/ai.connection';
@@ -67,6 +68,7 @@ const AI_KEY_INTERVAL = 60 * 1000;
 interface StoredAiSettings {
   openaiKey?: string;
   text?: AiConnection;
+  design?: AiConnection;
   image?: AiConnection;
 }
 
@@ -286,9 +288,10 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async loadAiConnections(): Promise<AiConnections> {
-    const { text, image } = await this.getStoredAiSettings();
+    const { text, design, image } = await this.getStoredAiSettings();
     const connections = {
       text: await this.decryptConnection(text),
+      design: await this.decryptConnection(design),
       image: await this.decryptConnection(image),
     };
     setAiConnections(connections);
@@ -299,6 +302,7 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
   async getAiSettings() {
     const saved = await this.loadAiConnections();
     const text = getAiConnection();
+    const design = getDesignConnection();
     const image = getImageConnection();
     const shown = (connection: AiConnection) => ({
       provider: connection.provider,
@@ -310,6 +314,9 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
       configured: !!text,
       source: saved.text ? 'settings' : text ? 'server' : null,
       text: text ? shown(text) : null,
+      design: design ? shown(design) : null,
+      // false: the designs follow the service of the texts
+      ownDesign: !!saved.design,
       image: image ? shown(image) : null,
       // false: the pictures follow the service of the texts
       ownImage: !!saved.image,
@@ -342,10 +349,11 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     const baseUrl =
       provider.baseUrl || (entered.baseUrl || '').replace(/\/+$/, '');
     const saved = await this.loadAiConnections();
-    // both can use the same service with a key of their own
+    // all can use the same service with a key of their own
     const known = [
       saved[kind],
       saved.text,
+      saved.design,
       saved.image,
       getAiConnection(),
       getImageConnection(),
@@ -362,8 +370,8 @@ export class InstanceSettingsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  // null removes it: the texts use the key of the server again, the pictures
-  // the service of the texts
+  // null removes it: the texts use the key of the server again, the designs and
+  // the pictures the service of the texts
   async saveAiConnection(
     kind: keyof AiConnections,
     connection: AiConnection | null

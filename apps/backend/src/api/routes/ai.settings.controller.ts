@@ -79,6 +79,30 @@ export class AiSettingsController {
     return this._instanceSettingsService.saveAiConnection('text', null);
   }
 
+  // another model for the designs, checked like the one of the texts
+  @Put('/designs')
+  async saveDesignSettings(
+    @GetUserFromRequest() user: User,
+    @Body() body: AiSettingsDto
+  ) {
+    await this.assertInstanceAdmin(user);
+    const connection = await this._instanceSettingsService.getAiConnectionFrom(
+      'design',
+      body
+    );
+    const problem = await this._openaiService.checkConnection(connection);
+    if (problem) {
+      throw new HttpException({ message: problem }, 400);
+    }
+    return this._instanceSettingsService.saveAiConnection('design', connection);
+  }
+
+  @Delete('/designs')
+  async removeDesignSettings(@GetUserFromRequest() user: User) {
+    await this.assertInstanceAdmin(user);
+    return this._instanceSettingsService.saveAiConnection('design', null);
+  }
+
   @Put('/images')
   async saveImageSettings(
     @GetUserFromRequest() user: User,

@@ -1560,7 +1560,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const settingsButton = !dummy && (
     <div
       onClick={() => setMobileSheet('settings')}
-      className="hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer text-[#A3A3A3]"
+      className="hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer text-textItemBlur"
     >
       <SettingsOutlineIcon />
     </div>
@@ -1572,7 +1572,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       onClick={() => setMobileTab(mobileTab === 'preview' ? 'edit' : 'preview')}
       className={clsx(
         'hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer',
-        mobileTab === 'preview' ? 'text-newTableTextFocused' : 'text-[#A3A3A3]'
+        mobileTab === 'preview' ? 'text-newTableTextFocused' : 'text-textItemBlur'
       )}
     >
       <EyeIcon />
@@ -2034,7 +2034,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             {existingData?.integration && (
               <button
                 onClick={deletePost}
-                className="shrink-0 whitespace-nowrap cursor-pointer flex text-red-500 gap-[8px] items-center h-[40px] px-[12px] rounded-[10px] hover:bg-red-500/10 transition-colors text-[14px] font-[600]"
+                className="shrink-0 whitespace-nowrap cursor-pointer flex text-red-600 dark:text-red-400 gap-[8px] items-center h-[40px] px-[12px] rounded-[10px] hover:bg-red-500/10 transition-colors text-[14px] font-[600]"
               >
                 <div>
                   <TrashIcon />

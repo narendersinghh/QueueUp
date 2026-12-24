@@ -82,7 +82,7 @@ export const ShowNotification: FC<{
               <Link
                 href={path}
                 onClick={onOpen}
-                className="font-[600] text-textItemFocused hover:underline underline-offset-2"
+                className="font-[600] text-newTableTextFocused hover:underline underline-offset-2"
               >
                 {t('open', 'Open')}
               </Link>

@@ -31,6 +31,8 @@ interface AiSettings {
   configured: boolean;
   source: 'settings' | 'server' | null;
   text: AiService | null;
+  design: AiService | null;
+  ownDesign: boolean;
   image: AiService | null;
   ownImage: boolean;
   providers: {
@@ -106,21 +108,32 @@ export const Step: FC<{ number: number; title: string; children: ReactNode }> = 
 );
 
 // Service and key, step by step, also shown in the Agent page
-export const AiServiceForm: FC<{ images?: boolean; onSaved?: () => void }> = ({
+export const AiServiceForm: FC<{
+  images?: boolean;
+  designs?: boolean;
+  onSaved?: () => void;
+}> = ({
   images = false,
+  designs = false,
   onSaved,
 }) => {
   const { data } = useAiSettings();
   return data ? (
-    <ServiceForm data={data} images={images} onSaved={onSaved} />
+    <ServiceForm
+      data={data}
+      images={images}
+      designs={designs}
+      onSaved={onSaved}
+    />
   ) : null;
 };
 
 const ServiceForm: FC<{
   data: AiSettings;
   images: boolean;
+  designs: boolean;
   onSaved?: () => void;
-}> = ({ data, images, onSaved }) => {
+}> = ({ data, images, designs, onSaved }) => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
@@ -131,7 +144,7 @@ const ServiceForm: FC<{
     ...data.providers.filter((p) => !p.images && !images),
     ...data.providers.filter((p) => p.needsAddress),
   ];
-  const current = images ? data.image : data.text;
+  const current = images ? data.image : designs ? data.design : data.text;
   const suggested = (id: string) => {
     const found = providers.find((p) => p.id === id);
     return (images ? found?.imageModel : found?.model) || '';
@@ -152,12 +165,13 @@ const ServiceForm: FC<{
   // the key and address when the field was left, not every letter of them
   const [entered, setEntered] = useState({ key: '', baseUrl });
   const [saving, setSaving] = useState(false);
-  const [otherModel, setOtherModel] = useState(false);
+  // another model is what this one is for
+  const [otherModel, setOtherModel] = useState(designs);
   const [problem, setProblem] = useState('');
 
   const chosen = providers.find((p) => p.id === provider)!;
   // a key that is saved already is used again for the same service
-  const known = [current, data.text, data.image].find(
+  const known = [current, data.text, data.design, data.image].find(
     (p) =>
       p?.provider === provider &&
       (!chosen.needsAddress || p.baseUrl === baseUrl.trim())
@@ -179,10 +193,10 @@ const ServiceForm: FC<{
       setModel(current?.provider === id ? current.model : suggested(id));
       setKey('');
       setEntered({ key: '', baseUrl: baseUrl.trim() });
-      setOtherModel(false);
+      setOtherModel(designs);
       setProblem('');
     },
-    [current, baseUrl, providers]
+    [current, baseUrl, providers, designs]
   );
 
   const enter = useCallback(() => {
@@ -194,7 +208,11 @@ const ServiceForm: FC<{
     setProblem('');
     try {
       const response = await fetch(
-        images ? '/ai-settings/images' : '/ai-settings',
+        images
+          ? '/ai-settings/images'
+          : designs
+          ? '/ai-settings/designs'
+          : '/ai-settings',
         {
           method: 'PUT',
           body: JSON.stringify({ provider, baseUrl, key, model }),
@@ -214,6 +232,8 @@ const ServiceForm: FC<{
       toaster.show(
         images
           ? t('ai_images_saved', 'Saved. New images are made with this service')
+          : designs
+          ? t('ai_designs_saved', 'Saved. New designs are made with this model')
           : t('ai_service_saved', 'It works. The assistant is ready')
       );
       await Promise.all([
@@ -226,7 +246,7 @@ const ServiceForm: FC<{
     } finally {
       setSaving(false);
     }
-  }, [provider, baseUrl, key, model, images, mutate, onSaved, t]);
+  }, [provider, baseUrl, key, model, images, designs, mutate, onSaved, t]);
 
   const onEnter = useCallback(
     (e: React.KeyboardEvent) => {
@@ -249,6 +269,11 @@ const ServiceForm: FC<{
             ? t(
                 'ai_step_service_images',
                 'It is only used for images. Your texts stay with the service you have.'
+              )
+            : designs
+            ? t(
+                'ai_step_service_designs',
+                'It only writes the designs. Take the best model here and a cheaper one for chat and texts.'
               )
             : t(
                 'ai_step_service_hint',
@@ -279,7 +304,7 @@ const ServiceForm: FC<{
                   ? t('ai_service_another', 'Another service')
                   : p.label}
               </span>
-              {!images && (
+              {!images && !designs && (
                 <span className="text-[12px] leading-[16px] text-textItemBlur">
                   {p.needsAddress
                     ? t('ai_makes_custom', 'Enter its address')
@@ -291,7 +316,7 @@ const ServiceForm: FC<{
             </button>
           ))}
         </div>
-        {!images && !chosen.images && (
+        {!images && !designs && !chosen.images && (
           <div className={hint}>
             {t(
               'ai_only_texts_hint',
@@ -414,7 +439,7 @@ const ServiceForm: FC<{
             <Input
               label={t('ai_model', 'Model')}
               name="aiModel"
-              list={`ai-models-${images}`}
+              list={`ai-models-${images}-${designs}`}
               autoComplete="off"
               disableForm={true}
               removeError={true}
@@ -423,7 +448,7 @@ const ServiceForm: FC<{
               onChange={(e) => setModel(e.target.value)}
               onKeyDown={onEnter}
             />
-            <datalist id={`ai-models-${images}`}>
+            <datalist id={`ai-models-${images}-${designs}`}>
               {(list?.models || []).map((p) => (
                 <option key={p} value={p} />
               ))}
@@ -614,7 +639,7 @@ export const AiSettingsComponent: FC = () => {
   const toaster = useToaster();
   const { mutate: mutateAll } = useSWRConfig();
   const { data, error, mutate } = useAiSettings();
-  const [edit, setEdit] = useState<'' | 'text' | 'image'>('');
+  const [edit, setEdit] = useState<'' | 'text' | 'design' | 'image'>('');
   const close = useCallback(() => setEdit(''), []);
 
   const removeFrom = useCallback(
@@ -733,6 +758,47 @@ export const AiSettingsComponent: FC = () => {
           {edit === 'text' && (
             <div className="py-[20px] border-b border-newTableBorder">
               <AiServiceForm onSaved={close} />
+            </div>
+          )}
+          <SettingsRow
+            label={t('ai_designs_label', 'Designs')}
+            description={
+              <span className="[overflow-wrap:anywhere]">
+                {data.ownDesign && data.design
+                  ? describe(data.design)
+                  : t(
+                      'ai_designs_same',
+                      'Made with the same model as the texts. A strong model makes better designs, while a cheaper one is good enough for chat and texts.'
+                    )}
+              </span>
+            }
+          >
+            <Button
+              type="button"
+              secondary={true}
+              className={smallButton}
+              onClick={() => setEdit(edit === 'design' ? '' : 'design')}
+            >
+              {edit === 'design'
+                ? t('close', 'Close')
+                : data.ownDesign
+                ? t('change', 'Change')
+                : t('ai_designs_other', 'Use another model')}
+            </Button>
+            {data.ownDesign && (
+              <Button
+                type="button"
+                secondary={true}
+                className={`${smallButton} ${dangerButton}`}
+                onClick={() => removeFrom('/ai-settings/designs')}
+              >
+                {t('remove', 'Remove')}
+              </Button>
+            )}
+          </SettingsRow>
+          {edit === 'design' && (
+            <div className="py-[20px] border-b border-newTableBorder">
+              <AiServiceForm designs={true} onSaved={close} />
             </div>
           )}
           <SettingsRow

@@ -16,6 +16,7 @@ const designSelect = {
   path: true,
   mediaId: true,
   error: true,
+  layoutName: true,
   createdAt: true,
 };
 
@@ -68,6 +69,29 @@ export class CreativeDesignsRepository {
     });
   }
 
+  getLayouts(orgId: string, customerIds: (string | null)[]) {
+    return this._creativeDesign.model.creativeDesign.findMany({
+      where: {
+        organizationId: orgId,
+        layoutName: { not: null },
+        OR: customerIds.map((customerId) => ({ customerId })),
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 50,
+      select: {
+        id: true,
+        customerId: true,
+        createdById: true,
+        layoutName: true,
+        width: true,
+        height: true,
+        path: true,
+      },
+    });
+  }
+
   // false when it was saved in the meantime
   async setMedia(id: string, mediaId: string, before: string | null) {
     const { count } =
@@ -90,9 +114,7 @@ export class CreativeDesignsRepository {
         organizationId: {
           in: orgIds,
         },
-        createdAt: {
-          gte: after,
-        },
+        OR: [{ createdAt: { gte: after } }, { layoutName: { not: null } }],
       },
       select: {
         images: true,
@@ -100,12 +122,14 @@ export class CreativeDesignsRepository {
     });
   }
 
-  countWorking(orgId: string, after: Date) {
+  // the ones the AI makes, or with the ones that only get other texts too
+  countWorking(orgId: string, after: Date, withFilled = false) {
     return this._creativeDesign.model.creativeDesign.count({
       where: {
         organizationId: orgId,
         path: null,
         error: null,
+        ...(withFilled ? {} : { html: null }),
         createdAt: {
           gt: after,
         },
@@ -119,6 +143,7 @@ export class CreativeDesignsRepository {
         createdAt: {
           lt: before,
         },
+        layoutName: null,
       },
       take,
       select: designSelect,

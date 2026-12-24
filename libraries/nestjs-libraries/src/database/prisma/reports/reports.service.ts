@@ -222,7 +222,9 @@ export class ReportsService {
 
     const loaded: AnalyticsData[] = [];
     let from = first;
-    while (!from.isAfter(last)) {
+    // a window that only holds today has nothing measured yet, asked for it
+    // the platform gives yesterday a second time
+    while (!from.isAfter(last) && from.isBefore(today)) {
       const longest = from.add(
         (periodTotals || MAX_WINDOW_DAYS) - 1,
         'day'

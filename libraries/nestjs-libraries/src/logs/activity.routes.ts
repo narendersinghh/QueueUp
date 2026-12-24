@@ -224,6 +224,16 @@ export const activityRoutes: Record<string, ActivityRoute> = {
     action: 'Removed the AI service for images',
     entityType: 'organization',
   },
+  'PUT /ai-settings/designs': {
+    category: 'settings',
+    action: 'Changed the AI service for designs',
+    entityType: 'organization',
+  },
+  'DELETE /ai-settings/designs': {
+    category: 'settings',
+    action: 'Removed the AI service for designs',
+    entityType: 'organization',
+  },
   'POST /ai-settings/models': {
     category: 'settings',
     action: 'Looked up the models of an AI service',
@@ -310,6 +320,18 @@ export const activityRoutes: Record<string, ActivityRoute> = {
   'POST /creatives/designs': {
     category: 'media',
     action: 'Made a design with AI',
+  },
+  'POST /creatives/content': {
+    category: 'media',
+    action: 'Wrote content with AI',
+  },
+  'POST /creatives/designs/:id/layout': {
+    category: 'media',
+    action: 'Saved a design layout',
+  },
+  'DELETE /creatives/layouts/:id': {
+    category: 'media',
+    action: 'Deleted a design layout',
   },
   'POST /creatives/designs/:id/save': {
     category: 'media',

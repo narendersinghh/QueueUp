@@ -168,7 +168,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                   <span className="font-[500]">
                     {t('error', 'Error')}:
                   </span>{' '}
-                  <span className="text-red-400">{parsed._debug.error}</span>
+                  <span className="text-red-600 dark:text-red-400">{parsed._debug.error}</span>
                 </div>
               )}
               {parsed._debug.errors?.length > 0 && (
@@ -203,7 +203,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
             </div>
 
             {matchingIntegrations.length === 0 ? (
-              <div className="text-[13px] text-red-400">
+              <div className="text-[13px] text-red-600 dark:text-red-400">
                 {t(
                   'no_matching_integrations',
                   `No ${parsed._debug.providerIdentifier} integrations found. Add one first.`

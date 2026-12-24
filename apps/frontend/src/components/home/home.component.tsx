@@ -15,6 +15,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { MediaImage } from '@gitroom/react/helpers/media.image';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { useReconnectChannel } from '@gitroom/frontend/components/layout/use.reconnect.channel';
+import { useNewContent } from '@gitroom/frontend/components/creatives/new.content';
 import { useGreeting } from '@gitroom/frontend/components/layout/use.greeting';
 import {
   fromUtc,
@@ -139,7 +140,7 @@ const Action: FC<{
       <span
         className={clsx(
           'w-[40px] h-[40px] shrink-0 rounded-[11px] flex items-center justify-center',
-          primary ? 'bg-white/15' : 'bg-boxFocused text-textItemFocused'
+          primary ? 'bg-white/15' : 'bg-boxFocused text-newTableTextFocused'
         )}
       >
         {icon}
@@ -192,7 +193,7 @@ const Panel: FC<{ title: string; action?: ReactNode; children: ReactNode }> = ({
 );
 
 const link =
-  'text-[13px] font-[600] text-textItemFocused hover:underline whitespace-nowrap';
+  'text-[13px] font-[600] text-newTableTextFocused hover:underline whitespace-nowrap';
 
 // What a new workspace does first
 const FirstSteps: FC<{ addChannel: () => void }> = ({ addChannel }) => {
@@ -300,7 +301,7 @@ const WeekStrip: FC<{ posts: HomePost[] }> = ({ posts }) => {
             <span
               className={clsx(
                 'text-[12px] font-[600] tabular-nums whitespace-nowrap',
-                total ? 'text-textItemFocused' : 'text-textItemBlur/50'
+                total ? 'text-newTableTextFocused' : 'text-textItemBlur/50'
               )}
             >
               {total || '–'}
@@ -436,6 +437,7 @@ export const HomeComponent: FC = () => {
   const router = useRouter();
   const command = useCalendarCommand();
   const reconnect = useReconnectChannel();
+  const newContent = useNewContent();
   const { data: integrations, isLoading, error } = useIntegrationList();
   const {
     data: scheduled,
@@ -611,15 +613,15 @@ export const HomeComponent: FC = () => {
                 href="/creatives"
               />
               <Action
-                title={t('plan_with_the_agent', 'Plan with the agent')}
+                title={t('make_content_with_ai', 'Make content with AI')}
                 description={t(
-                  'plan_with_the_agent_hint',
-                  'Ask for ideas or a full week of posts'
+                  'make_content_with_ai_hint',
+                  'Captions and graphics in the brand of a client'
                 )}
                 icon={icon(
                   <path d="M11 4.5c.7 4 2.5 5.8 6.5 6.5-4 .7-5.8 2.5-6.5 6.5-.7-4-2.5-5.8-6.5-6.5 4-.7 5.8-2.5 6.5-6.5ZM18.5 15.5v5M21 18h-5" />
                 )}
-                href="/agents"
+                onClick={() => newContent()}
               />
               <Action
                 title={t('make_a_report', 'Make a client report')}
@@ -672,7 +674,7 @@ export const HomeComponent: FC = () => {
                       onClick={() =>
                         command('status', { state: 'scheduled', list: true })
                       }
-                      className="w-full h-[44px] border-t border-newTableBorder text-[13px] font-[600] text-textItemFocused hover:bg-boxHover"
+                      className="w-full h-[44px] border-t border-newTableBorder text-[13px] font-[600] text-newTableTextFocused hover:bg-boxHover"
                     >
                       {t('see_all_scheduled', 'See all scheduled posts')}
                     </button>
