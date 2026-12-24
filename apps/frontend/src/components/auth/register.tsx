@@ -5,6 +5,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import Link from 'next/link';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
+import { PasswordInput } from '@gitroom/frontend/components/auth/password.input';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
@@ -188,13 +189,12 @@ export function RegisterAfter({
                       aria-label={t('label_email', 'Email')}
                       placeholder={t('email_address', 'Email Address')}
                     />
-                    <Input
+                    <PasswordInput
                       label="Password"
                       translationKey="label_password"
                       {...form.register('password')}
                       autoComplete="new-password"
                       aria-label={t('label_password', 'Password')}
-                      type="password"
                       placeholder={t(
                         'at_least_8_characters',
                         'At least 8 characters'

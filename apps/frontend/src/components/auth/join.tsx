@@ -8,6 +8,7 @@ import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
+import { PasswordInput } from '@gitroom/frontend/components/auth/password.input';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { SocialSignIn } from '@gitroom/frontend/components/auth/providers/social.sign.in';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -280,7 +281,6 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
     }).catch(() => {});
   }, [token]);
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<Inputs>({
     defaultValues: { email: invite.email || '', name: '', password: '' },
   });
@@ -420,65 +420,47 @@ const JoinForm: FC<{ token: string; invite: Invite; reload: () => void }> = ({
                     placeholder={t('label_your_name', 'Your name')}
                   />
                 )}
-                <div className="relative">
-                  <Input
-                    label={hasAccount ? 'Password' : 'Choose a password'}
-                    translationKey={
-                      hasAccount ? 'label_password' : 'label_choose_password'
-                    }
-                    {...form.register('password', {
-                      required: t('enter_your_password', 'Enter your password'),
-                      ...(hasAccount
-                        ? {}
-                        : {
-                            minLength: {
-                              value: 8,
-                              message: t(
-                                'password_min_length',
-                                'Use at least 8 characters'
-                              ),
-                            },
-                            maxLength: {
-                              value: 64,
-                              message: t(
-                                'password_max_length',
-                                'Use at most 64 characters'
-                              ),
-                            },
-                          }),
-                    })}
-                    {...field(
-                      'password',
-                      hasAccount
-                        ? t('label_password', 'Password')
-                        : t('label_choose_password', 'Choose a password')
-                    )}
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={
-                      hasAccount ? 'current-password' : 'new-password'
-                    }
-                    className="[&>input]:!pe-[64px]"
-                    placeholder={
-                      hasAccount
-                        ? t('label_password', 'Password')
-                        : t('at_least_8_characters', 'At least 8 characters')
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={
-                      showPassword
-                        ? t('hide_password', 'Hide password')
-                        : t('show_password', 'Show password')
-                    }
-                    className="absolute end-[4px] top-[28px] h-[32px] px-[10px] rounded-[8px] text-[13px] font-[500] text-textItemBlur hover:text-newTextColor outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
-                  >
-                    {showPassword
-                      ? t('hide', 'Hide')
-                      : t('show_the_password', 'Show')}
-                  </button>
-                </div>
+                <PasswordInput
+                  label={hasAccount ? 'Password' : 'Choose a password'}
+                  translationKey={
+                    hasAccount ? 'label_password' : 'label_choose_password'
+                  }
+                  {...form.register('password', {
+                    required: t('enter_your_password', 'Enter your password'),
+                    ...(hasAccount
+                      ? {}
+                      : {
+                          minLength: {
+                            value: 8,
+                            message: t(
+                              'password_min_length',
+                              'Use at least 8 characters'
+                            ),
+                          },
+                          maxLength: {
+                            value: 64,
+                            message: t(
+                              'password_max_length',
+                              'Use at most 64 characters'
+                            ),
+                          },
+                        }),
+                  })}
+                  {...field(
+                    'password',
+                    hasAccount
+                      ? t('label_password', 'Password')
+                      : t('label_choose_password', 'Choose a password')
+                  )}
+                  autoComplete={
+                    hasAccount ? 'current-password' : 'new-password'
+                  }
+                  placeholder={
+                    hasAccount
+                      ? t('label_password', 'Password')
+                      : t('at_least_8_characters', 'At least 8 characters')
+                  }
+                />
               </div>
               {hasAccount ? (
                 <div className="flex justify-end">

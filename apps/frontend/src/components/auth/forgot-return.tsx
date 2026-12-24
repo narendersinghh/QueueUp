@@ -3,7 +3,7 @@ import { useForm, SubmitHandler, FormProvider } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import Link from 'next/link';
 import { Button } from '@gitroom/react/form/button';
-import { Input } from '@gitroom/react/form/input';
+import { PasswordInput } from '@gitroom/frontend/components/auth/password.input';
 import { useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
@@ -76,11 +76,10 @@ export function ForgotReturn({ token }: { token: string }) {
           {!state ? (
             <>
               <div className="flex flex-col gap-[2px] text-newTextColor">
-                <Input
+                <PasswordInput
                   label="New Password"
                   translationKey="label_new_password"
                   {...form.register('password')}
-                  type="password"
                   autoComplete="new-password"
                   aria-label={t('label_new_password', 'New Password')}
                   placeholder={t(
@@ -88,11 +87,10 @@ export function ForgotReturn({ token }: { token: string }) {
                     'At least 8 characters'
                   )}
                 />
-                <Input
+                <PasswordInput
                   label="Repeat Password"
                   translationKey="label_repeat_password"
                   {...form.register('repeatPassword')}
-                  type="password"
                   autoComplete="new-password"
                   aria-label={t('label_repeat_password', 'Repeat Password')}
                   placeholder={t('label_repeat_password', 'Repeat Password')}

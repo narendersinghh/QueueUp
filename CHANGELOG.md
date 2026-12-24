@@ -4,6 +4,7 @@ QueueUp versions follow [semantic versioning](https://semver.org). Each release 
 
 ## Unreleased
 
+- **Show or hide a password** while you type it: on the sign-in page and everywhere else you enter your password.
 - **Change your email and password** in Settings → My account. A new email address is confirmed with a code first. Whoever does not remember the current password gets a link by email from the same window. The link of a *Forgot password* email also works while you are signed in.
 - **Settings are rearranged** into *You*, *Workspace*, *Connections* and *This server*, and every entry says what it is for. The name of the workspace, its members and invitations are on one page (*Workspace & team*). The AI assistant is with the other connections. Everything that is deleted by itself is on one page (*Storage & clean-up*). Old links still open the right page.
 - **Post tools** is a new page in the main menu: hashtag groups, signatures, post templates, short links, Auto Post and Auto actions moved there from Settings, each with how it works in three steps. In the post editor the hashtag button has its name, and *Save as a group* saves the hashtags of the open post.

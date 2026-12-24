@@ -5,6 +5,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import Link from 'next/link';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
+import { PasswordInput } from '@gitroom/frontend/components/auth/password.input';
 import { useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
@@ -94,13 +95,12 @@ export function Login() {
                   aria-label={t('label_email', 'Email')}
                   placeholder={t('email_address', 'Email Address')}
                 />
-                <Input
+                <PasswordInput
                   label="Password"
                   translationKey="label_password"
                   {...form.register('password')}
                   autoComplete="current-password"
                   aria-label={t('label_password', 'Password')}
-                  type="password"
                   placeholder={t('label_password', 'Password')}
                 />
               </div>

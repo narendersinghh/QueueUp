@@ -6,6 +6,7 @@ import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { Button } from '@gitroom/react/form/button';
 import { Input } from '@gitroom/react/form/input';
+import { PasswordInput } from '@gitroom/frontend/components/auth/password.input';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useSettingsRequest } from '@gitroom/frontend/components/settings/use.settings.request';
@@ -117,27 +118,24 @@ const ChangePassword: FC = () => {
         className="flex flex-col gap-[4px]"
         onSubmit={form.handleSubmit(save)}
       >
-        <Input
+        <PasswordInput
           label="Current password"
           translationKey="label_current_password"
           {...form.register('currentPassword')}
-          type="password"
           autoComplete="current-password"
           autoFocus={true}
         />
-        <Input
+        <PasswordInput
           label="New Password"
           translationKey="label_new_password"
           {...form.register('password')}
-          type="password"
           autoComplete="new-password"
           placeholder={t('at_least_8_characters', 'At least 8 characters')}
         />
-        <Input
+        <PasswordInput
           label="Repeat Password"
           translationKey="label_repeat_password"
           {...form.register('repeatPassword')}
-          type="password"
           autoComplete="new-password"
         />
         <Button
@@ -259,11 +257,10 @@ const ChangeEmail: FC = () => {
           autoComplete="email"
           autoFocus={true}
         />
-        <Input
+        <PasswordInput
           label="Current password"
           translationKey="label_current_password"
           {...form.register('currentPassword')}
-          type="password"
           autoComplete="current-password"
         />
         <Button
