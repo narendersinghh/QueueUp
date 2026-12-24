@@ -13,6 +13,7 @@ import {
 import {
   ChannelAvatar,
   CreativeEmpty,
+  ReadMore,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
 import { useClientLink } from '@gitroom/frontend/components/creatives/client.link';
 import { useCreativeForms } from '@gitroom/frontend/components/creatives/creative.form';
@@ -128,18 +129,17 @@ export const CreativesClients: FC<{
             </div>
           )}
           {!!client.about && (
-            <div className="text-[14px] leading-[21px] text-newTextColor whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {client.about}
-            </div>
+            <ReadMore text={client.about} label={client.name} />
           )}
           {client.brandNotes ? (
             <div className="rounded-[10px] bg-newTableHeader border border-newTableBorder px-[14px] py-[12px]">
               <div className="text-[12px] font-[600] text-textItemBlur pb-[4px]">
                 {t('brand_notes', 'Brand notes')}
               </div>
-              <div className="text-[14px] leading-[21px] text-newTextColor whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {client.brandNotes}
-              </div>
+              <ReadMore
+                text={client.brandNotes}
+                label={`${client.name}, ${t('brand_notes', 'Brand notes')}`}
+              />
             </div>
           ) : (
             manager && (

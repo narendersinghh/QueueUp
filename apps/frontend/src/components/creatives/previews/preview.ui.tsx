@@ -26,6 +26,7 @@ import {
   isVideo,
   MediaThumb,
   PlayBadge,
+  useReadMore,
 } from '@gitroom/frontend/components/creatives/creatives.ui';
 
 export interface PreviewProps {
@@ -88,24 +89,7 @@ export const PreviewText: FC<{
   className?: string;
 }> = ({ text, name, className }) => {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [text]);
-  useEffect(() => {
-    const box = ref.current;
-    if (!box || open) {
-      return;
-    }
-    const measure = () => setLong(box.scrollHeight > box.clientHeight + 2);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [text, open]);
+  const { ref, open, setOpen, long } = useReadMore(text);
 
   if (!text) {
     return null;

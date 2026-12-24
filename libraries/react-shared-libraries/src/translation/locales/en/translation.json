@@ -2022,6 +2022,8 @@
   "ready_made_connector": "Ready-made connector",
   "hide": "Hide",
   "show_key": "Show key",
+  "read_more": "Read more",
+  "read_less": "Read less",
   "read_the_guide": "Read the guide",
   "ai_key_check_save": "Check and save",
   "ai_key_remove_confirm": "Remove the key? The AI features stop working, unless the server file has a key too.",

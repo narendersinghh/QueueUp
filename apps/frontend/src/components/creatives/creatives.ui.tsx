@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, ReactNode, useState } from 'react';
+import React, { FC, ReactNode, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { MediaImage } from '@gitroom/react/helpers/media.image';
 import { PdfTile } from '@gitroom/react/helpers/pdf.frame';
@@ -514,4 +514,62 @@ const iconPaths = {
     </>
   ),
   send: <path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6Z" />,
+};
+
+// if a text is cut by its line-clamp, so "read more" only shows when needed
+export const useReadMore = (text: string) => {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [text]);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || open) {
+      return;
+    }
+    const measure = () => setLong(box.scrollHeight > box.clientHeight + 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [text, open]);
+
+  return { ref, open, setOpen, long };
+};
+
+// A long text on a card: the first 4 lines, the rest after "Read more"
+export const ReadMore: FC<{ text: string; label: string }> = ({
+  text,
+  label,
+}) => {
+  const t = useT();
+  const { ref, open, setOpen, long } = useReadMore(text);
+  const action = open ? t('read_less', 'Read less') : t('read_more', 'Read more');
+  return (
+    <div>
+      <div
+        ref={ref}
+        className={clsx(
+          'text-[14px] leading-[21px] text-newTextColor whitespace-pre-wrap [overflow-wrap:anywhere]',
+          !open && 'line-clamp-4'
+        )}
+      >
+        {text}
+      </div>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={`${action}: ${label}`}
+          className="mt-[4px] min-h-[24px] mobile:min-h-[44px] mobile:-my-[6px] text-[13px] font-[600] text-newTableTextFocused hover:underline"
+        >
+          {action}
+        </button>
+      )}
+    </div>
+  );
 };
